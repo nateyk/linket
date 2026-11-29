@@ -21,4 +21,19 @@ class MyOrderCourseRoutesTest extends TestCase
         $this->get('/my-portal/courses/1/lessons/2')->assertOk();
         $this->get('/my-order')->assertRedirect('/my-portal');
     }
+
+    public function test_misspelled_portal_address_redirects_with_its_query(): void
+    {
+        $this->get('/my-protal?section=orders')->assertRedirect('/my-portal?section=orders');
+    }
+
+    public function test_bookmarked_portal_pages_are_served_by_the_application(): void
+    {
+        foreach (['downloads/sample-order', 'audio/sample-order', 'tickets', 'tickets/new', 'tickets/42'] as $path) {
+            $route = Route::getRoutes()->match(\Illuminate\Http\Request::create("/my-portal/{$path}"));
+
+            $this->assertSame(\Common\Core\Controllers\HomeController::class.'@render', $route->getActionName());
+            $this->get("/my-portal/{$path}")->assertOk();
+        }
+    }
 }

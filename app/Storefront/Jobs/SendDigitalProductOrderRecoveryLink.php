@@ -7,13 +7,14 @@ use App\Mail\ReactEmailRenderer;
 use App\Storefront\Models\DigitalProductOrderRecovery;
 use App\Storefront\Models\DigitalProductOrderRecoveryDelivery;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 
-class SendDigitalProductOrderRecoveryLink implements ShouldQueue
+class SendDigitalProductOrderRecoveryLink implements ShouldQueue, ShouldBeEncrypted
 {
     use Dispatchable, Queueable, SerializesModels;
 
@@ -36,7 +37,13 @@ class SendDigitalProductOrderRecoveryLink implements ShouldQueue
             $recovery = DigitalProductOrderRecovery::find($this->recoveryId);
             $delivery = DigitalProductOrderRecoveryDelivery::find($this->deliveryId);
 
-            if (! $recovery || ! $delivery || $recovery->expires_at->isPast() || $recovery->redeemed_at) {
+            if (! $recovery || ! $delivery || $delivery->status !== 'queued') {
+                return;
+            }
+
+            if ($recovery->expires_at->isPast() || $recovery->redeemed_at) {
+                $this->markFailed('otp_no_longer_valid');
+
                 return;
             }
 
@@ -48,6 +55,17 @@ class SendDigitalProductOrderRecoveryLink implements ShouldQueue
                 'portalUrl' => url('/my-portal'),
                 'siteName' => $siteName,
             ]);
+
+            $superseded = DigitalProductOrderRecovery::query()
+                ->where('email_hash', $recovery->email_hash)
+                ->where('id', '>', $recovery->id)
+                ->exists();
+
+            if ($superseded) {
+                $this->markFailed('otp_superseded');
+
+                return;
+            }
 
             Mail::to($recovery->email)->send(new ReactEmailMailable(
                 html: $rendered['html'],
@@ -61,9 +79,14 @@ class SendDigitalProductOrderRecoveryLink implements ShouldQueue
 
     public function failed(\Throwable $exception): void
     {
+        $this->markFailed('mail_delivery_failed');
+    }
+
+    private function markFailed(string $failureCode): void
+    {
         DigitalProductOrderRecoveryDelivery::query()
             ->whereKey($this->deliveryId)
             ->where('status', 'queued')
-            ->update(['status' => 'failed', 'failure_code' => 'mail_delivery_failed']);
+            ->update(['status' => 'failed', 'failure_code' => $failureCode]);
     }
 }
