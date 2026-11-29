@@ -128,6 +128,32 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
     expect(screen.getByLabelText('Email address')).toBeTruthy();
   });
 
+  test('keeps the email form available when a code request is throttled', async () => {
+    vi.mocked(apiClient.post)
+      .mockRejectedValueOnce({status: 429})
+      .mockResolvedValueOnce({data: {}});
+
+    render(
+      <MemoryRouter>
+        <RecoveryRequest />
+      </MemoryRouter>,
+    );
+
+    const emailInput = screen.getByLabelText('Email address');
+    const send = screen.getByRole('button', {name: 'Email me a sign-in code'});
+    fireEvent.change(emailInput, {target: {value: 'buyer@example.com'}});
+    fireEvent.click(send);
+
+    expect(
+      await screen.findByText('Too many attempts. Wait a moment and try again.'),
+    ).toBeTruthy();
+    expect(emailInput).toHaveProperty('value', 'buyer@example.com');
+    expect(send).toHaveProperty('disabled', false);
+
+    fireEvent.click(send);
+    expect(await screen.findByText('Check your inbox')).toBeTruthy();
+  });
+
   test('reports a temporary verification failure and refreshes the library on retry', async () => {
     const onVerified = vi.fn().mockResolvedValue(undefined);
     vi.mocked(apiClient.post)
