@@ -91,6 +91,39 @@ class ProductPublicSeoTest extends TestCase
         $response->assertDontSee('<h1>Test Guide</h1>', false);
     }
 
+    public function test_order_confirmation_is_not_indexable_or_cacheable_for_crawlers(): void
+    {
+        [$biolink, $product] = $this->visibleProduct();
+        $reference = 'lk-seo-'.Str::random(12);
+        $order = \App\Storefront\Models\StorefrontOrder::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'digital_product_id' => $product->id,
+            'biolink_id' => $biolink->id,
+            'creator_id' => $product->user_id,
+            'buyer_email' => 'buyer@example.test',
+            'currency' => 'ETB',
+            'gross_amount_cents' => 1000,
+            'commission_bps' => 500,
+            'platform_fee_percent' => 5,
+            'platform_fee_cents' => 50,
+            'creator_earnings_cents' => 950,
+            'status' => 'paid',
+            'chapa_tx_ref' => $reference,
+        ]);
+        ActiveWorkspace::clearCache();
+
+        $url = "/{$biolink->back_half}/products/{$product->id}/orders/{$order->uuid}/success";
+        $response = $this->get($url.'?tx_ref='.$reference.'&_escaped_fragment_=');
+
+        $response->assertOk();
+        $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $response->assertSee('<meta name="robots" content="noindex, nofollow"', false);
+        $response->assertDontSee('<script type="application/ld+json">', false);
+        $response->assertDontSee('<h1>Test Guide</h1>', false);
+        $this->get($url.'?tx_ref=incorrect')->assertForbidden();
+    }
+
     public function test_draft_product_page_404s_for_crawlers(): void
     {
         [$biolink, $product] = $this->visibleProduct('<p>hi</p>', 'draft');
