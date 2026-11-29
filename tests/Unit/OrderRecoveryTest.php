@@ -40,12 +40,12 @@ class OrderRecoveryTest extends TestCase
         $this->assertArrayNotHasKey('email_hash', $delivery->toArray());
     }
 
-    public function testRecoveryEmailsUseTheMailQueueAndEmailValuesAreNormalized(): void
+    public function testRecoveryEmailsInheritTheDefaultQueueAndEmailValuesAreNormalized(): void
     {
         $job = new SendDigitalProductOrderRecoveryLink(1, 'secure-token', 1);
         $service = app(OrderRecoveryService::class);
 
-        $this->assertSame('mail', $job->queue);
+        $this->assertNull($job->queue);
         $this->assertSame(3, $job->tries);
         $this->assertSame([60, 300, 900], $job->backoff);
         $this->assertSame($service->emailHash('buyer@example.test'), $service->emailHash(' BUYER@EXAMPLE.TEST '));
