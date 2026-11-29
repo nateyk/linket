@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import {selectCreatorStep} from './creator-steps-helper';
 
 /**
  * Read-only authenticated viewport evidence for all four creation types.
@@ -47,9 +48,9 @@ async function verifyProductStageVisibility(
     return;
   }
   await expect(page.getByRole('heading', {name: section})).toHaveCount(0);
-  await page.getByRole('button', {name: 'Files & sample, step 2 of 4'}).click();
+  await selectCreatorStep(page, 'Files & sample', 2);
   await expect(page.getByRole('heading', {name: section})).toBeVisible();
-  await page.getByRole('button', {name: 'Details, step 1 of 4'}).click();
+  await selectCreatorStep(page, 'Details', 1);
 }
 
 test.describe('product creation responsive evidence', () => {
@@ -196,16 +197,16 @@ test('connected steps scroll within the editor without shifting the dashboard pa
   for (const width of [375, 1440]) {
     await page.setViewportSize({width, height: 812});
     await page.goto('/dashboard/items/new/ebook');
-    const navigation = page.getByRole('navigation', {name: 'Product creation steps'});
-    const storefrontStep = navigation.getByRole('button', {name: 'Storefront, step 4 of 4'});
+    const navigation = width < 1280
+      ? page.locator('[data-slot="creator-steps-mobile"]')
+      : page.getByRole('navigation', {name: 'Product creation steps'});
     const editor = page.locator('[data-slot="section-content"]');
-    await expect(storefrontStep).toBeVisible();
+    await expect(navigation).toBeVisible();
 
     const documentTop = await page.evaluate(() => window.scrollY);
     const editorTop = await editor.evaluate(node => node.scrollTop);
-    await storefrontStep.click();
+    await selectCreatorStep(page, 'Storefront', 4);
 
-    await expect(storefrontStep).toHaveAttribute('aria-current', 'step');
     await expect(page.getByRole('heading', {name: 'Storefront placement (optional)'})).toBeFocused();
     expect(await page.evaluate(() => window.scrollY), `outer document must not move at ${width}px`)
       .toBe(documentTop);
@@ -395,7 +396,7 @@ test('optional Storefront lookup failure can retry without creating or saving a 
   });
 
   await page.goto('/dashboard/items/new/digital?billing=free');
-  await page.getByRole('button', {name: 'Storefront, step 4 of 4'}).click();
+  await selectCreatorStep(page, 'Storefront', 4);
   const placement = page.getByRole('region', {name: 'Storefront placement (optional)'});
   await expect(placement.getByText('Unable to load Storefronts. Your product can still be saved or submitted. Retry to choose placement.')).toBeVisible();
   await expect(placement.getByText(/Create a Storefront later if you want to display it there/)).toHaveCount(0);
@@ -415,7 +416,7 @@ test('invalid upload is announced and removable without submitting a product', a
   );
   await loginAsSeededCreator(page);
   await page.goto('/dashboard/items/new/digital');
-  await page.getByRole('button', {name: 'Files & sample, step 2 of 4'}).click();
+  await selectCreatorStep(page, 'Files & sample', 2);
   const files = page.getByRole('region', {name: 'Files buyers receive'});
   const browse = files.getByRole('button', {name: 'Browse files', exact: true});
   const fileInput = files.locator('input[type="file"]');

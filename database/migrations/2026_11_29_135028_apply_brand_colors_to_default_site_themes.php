@@ -61,37 +61,64 @@ return new class extends Migration
             return;
         }
 
-        $themes = DB::table('css_themes')->where('type', 'site')->get();
+        foreach (DB::table('css_themes')->where('type', 'site')->get() as $theme) {
+            $this->updateDefaultTheme($theme);
+        }
+    }
 
-        foreach ($themes as $theme) {
-            $scheme = $theme->default_light && !$theme->is_dark ? 'light' : ($theme->default_dark && $theme->is_dark ? 'dark' : null);
-            $values = json_decode($theme->values ?? '', true);
-            if (!$scheme || !is_array($values)) {
-                continue;
-            }
+    private function updateDefaultTheme(object $theme): void
+    {
+        $scheme = $this->defaultScheme($theme);
+        $values = json_decode($theme->values ?? '', true);
+        if (!$scheme || !is_array($values)) {
+            return;
+        }
 
-            $colors = self::COLORS[$scheme];
-            foreach ($colors as $key => [$old, $new]) {
-                if (array_key_exists($key, $values) && $values[$key] !== $old && $values[$key] !== $new) {
-                    continue 2;
-                }
-            }
+        $colors = self::COLORS[$scheme];
+        if (!$this->matchesDefaultPalette($values, $colors)) {
+            return;
+        }
 
-            $changed = false;
-            foreach ($colors as $key => [$old, $new]) {
-                if (($values[$key] ?? null) === $old) {
-                    $values[$key] = $new;
-                    $changed = true;
-                }
-            }
+        $updated = $this->replaceDefaultColors($values, $colors);
+        if ($updated === $values) {
+            return;
+        }
 
-            if ($changed) {
-                DB::table('css_themes')->where('id', $theme->id)->update([
-                    'values' => json_encode($values, JSON_THROW_ON_ERROR),
-                    'updated_at' => now(),
-                ]);
+        DB::table('css_themes')->where('id', $theme->id)->update([
+            'values' => json_encode($updated, JSON_THROW_ON_ERROR),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function defaultScheme(object $theme): ?string
+    {
+        if ($theme->is_dark) {
+            return $theme->default_dark ? 'dark' : null;
+        }
+
+        return $theme->default_light ? 'light' : null;
+    }
+
+    private function matchesDefaultPalette(array $values, array $colors): bool
+    {
+        foreach ($colors as $key => [$old, $new]) {
+            if (array_key_exists($key, $values) && !in_array($values[$key], [$old, $new], true)) {
+                return false;
             }
         }
+
+        return true;
+    }
+
+    private function replaceDefaultColors(array $values, array $colors): array
+    {
+        foreach ($colors as $key => [$old, $new]) {
+            if (($values[$key] ?? null) === $old) {
+                $values[$key] = $new;
+            }
+        }
+
+        return $values;
     }
 
     public function down(): void

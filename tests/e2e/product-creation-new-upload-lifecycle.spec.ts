@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {expect, test, type Browser, type Page, type Response, type TestInfo} from '@playwright/test';
+import {selectCreatorStep} from './creator-steps-helper';
 
 /**
  * UX-35: REAL browser upload/create flows, not synthetic API fixtures.
@@ -203,11 +204,11 @@ async function createUploadedProduct(
   })).toBeVisible();
   await page.locator('#product-title').fill(title);
   if (scenario.billing === 'paid') {
-    await page.getByRole('button', {name: 'Price, step 3 of 4'}).click();
+    await selectCreatorStep(page, 'Price', 3);
     await page.locator('#product-price, input[type="number"]').first()
       .fill((scenario.cents / 100).toFixed(2));
   }
-  await page.getByRole('button', {name: 'Files & sample, step 2 of 4'}).click();
+  await selectCreatorStep(page, 'Files & sample', 2);
   await uploadPrivateFile(page, scenario);
 
   const creates: string[] = [];
@@ -241,9 +242,9 @@ async function editAndSubmitNewProduct(
   const {id, scenario, title} = item;
   await page.reload();
   await expect(page.locator('#product-title')).toHaveValue(title);
-  await page.getByRole('button', {name: 'Files & sample, step 2 of 4'}).click();
+  await selectCreatorStep(page, 'Files & sample', 2);
   await expect(page.getByRole('button', {name: 'Remove ' + scenario.name})).toBeVisible();
-  await page.getByRole('button', {name: 'Details, step 1 of 4'}).click();
+  await selectCreatorStep(page, 'Details', 1);
 
   const updatedTitle = title + ' revised';
   await page.locator('#product-title').fill(updatedTitle);

@@ -1,4 +1,5 @@
 import {expect, test, type Locator, type Page, type TestInfo} from '@playwright/test';
+import {selectCreatorStep} from './creator-steps-helper';
 
 /**
  * Authenticated Service Creation QA against the isolated Laravel test server.
@@ -23,10 +24,6 @@ async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
 }
 
-function expectedServiceStepColumns(width: number): number {
-  return width >= 1280 ? 1 : 4;
-}
-
 async function verifyResponsiveServiceSetup(
   page: Page,
   steps: Locator,
@@ -38,7 +35,7 @@ async function verifyResponsiveServiceSetup(
   const layout = await steps.evaluate(navigation => {
     const content = navigation.closest('[data-slot="section-content"]')!;
     const basics = document.getElementById('service-step-basics')!;
-    const list = navigation.querySelector('ol')!;
+    const list = navigation.querySelector('ol');
     const rail = navigation.getBoundingClientRect();
     const form = basics.getBoundingClientRect();
     return {
@@ -50,17 +47,14 @@ async function verifyResponsiveServiceSetup(
       formLeft: form.left,
       formTop: form.top,
       formWidth: form.width,
-      columns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
+      columns: list ? getComputedStyle(list).gridTemplateColumns.split(' ').length : null,
     };
   });
 
   expect(Math.abs(layout.stepperLeft - layout.gutterLeft),
     'Builder rail aligns with the dashboard content gutter').toBeLessThanOrEqual(2);
-  expect(layout.columns,
-    'Step navigation is one row on phones and tablets, and a desktop rail')
-    .toBe(expectedServiceStepColumns(width));
-
   if (width >= 1280) {
+    expect(layout.columns, 'Desktop step navigation uses a vertical rail').toBe(1);
     expect(layout.formLeft - layout.stepperRight,
       'Desktop editor starts beside the rail with breathing room').toBeGreaterThanOrEqual(12);
     expect(layout.formWidth,
@@ -126,12 +120,25 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
 
       const heading = page.getByRole('heading', {name: 'Create a service', level: 1});
       await expect(heading).toBeVisible();
-      const steps = page.getByRole('navigation', {name: 'Service creation steps'});
+      const steps = viewport.width < 1280
+        ? page.locator('[data-slot="creator-steps-mobile"]')
+        : page.getByRole('navigation', {name: 'Service creation steps'});
       await expect(steps).toBeVisible();
-      for (const [i, label] of ['Details', 'Media', 'Packages', 'Settings'].entries()) {
-        await expect(steps.getByRole('button', {name: `${label}, step ${i + 1} of 4`})).toBeVisible();
+      if (viewport.width < 1280) {
+        await expect(steps.getByRole('progressbar', {name: 'Service creation steps'})).toHaveAttribute('aria-valuenow', '25');
+        const picker = steps.getByRole('combobox', {name: 'Jump to step'});
+        await expect(picker).toContainText('Details');
+        await picker.click();
+        for (const label of ['Details', 'Media', 'Packages', 'Settings']) {
+          await expect(page.getByRole('option', {name: label, exact: true})).toBeVisible();
+        }
+        await page.keyboard.press('Escape');
+      } else {
+        for (const [i, label] of ['Details', 'Media', 'Packages', 'Settings'].entries()) {
+          await expect(steps.getByRole('button', {name: `${label}, step ${i + 1} of 4`})).toBeVisible();
+        }
+        await expect(steps.getByRole('button', {name: 'Details, step 1 of 4'})).toHaveAttribute('aria-current', 'step');
       }
-      await expect(steps.getByRole('button', {name: 'Details, step 1 of 4'})).toHaveAttribute('aria-current', 'step');
 
       await verifyResponsiveServiceSetup(page, steps, viewport.width, testInfo);
 
@@ -139,9 +146,9 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
 
       // Moving between stages is local-only and retains unsaved details.
       await page.locator('#title').fill('E2E preview draft');
-      await steps.getByRole('button', {name: 'Media, step 2 of 4'}).click();
+      await selectCreatorStep(page, 'Media', 2);
       await expect(page.getByRole('heading', {name: 'Media and links'})).toBeVisible();
-      await steps.getByRole('button', {name: 'Packages, step 3 of 4'}).click();
+      await selectCreatorStep(page, 'Packages', 3);
       await expect(page.getByRole('heading', {name: 'Packages'})).toBeVisible();
 
       // The outer Packages panel owns the visual surface. Inner tier choices,
@@ -185,16 +192,16 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
         contentType: 'image/png',
       });
 
-      await steps.getByRole('button', {name: 'Settings, step 4 of 4'}).click();
+      await selectCreatorStep(page, 'Settings', 4);
       await expect(page.getByRole('heading', {name: 'FAQ'})).toBeVisible();
-      await steps.getByRole('button', {name: 'Details, step 1 of 4'}).click();
+      await selectCreatorStep(page, 'Details', 1);
       await expect(page.locator('#title')).toHaveValue('E2E preview draft');
-      await steps.getByRole('button', {name: 'Packages, step 3 of 4'}).click();
+      await selectCreatorStep(page, 'Packages', 3);
       await expect(page.getByRole('region', {name: 'Basic package details'})
         .getByRole('textbox', {name: 'Delivery days'})).toHaveValue('5');
       await expect(page.getByRole('checkbox', {name: 'Include Vector source files in Standard'}))
         .toHaveAttribute('aria-checked', 'true');
-      await steps.getByRole('button', {name: 'Details, step 1 of 4'}).click();
+      await selectCreatorStep(page, 'Details', 1);
       // Capture scroll ownership if this assertion fails. Do not scroll the
       // page from the test: that would conceal a real navigation regression.
       if (viewport.width === 320) {
