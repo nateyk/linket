@@ -24,6 +24,41 @@ async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
 }
 
+function serviceStepControl(page: Page, width: number): Locator {
+  return width < 1280
+    ? page.locator('[data-slot="creator-steps-mobile"]')
+    : page.getByRole('navigation', {name: 'Service creation steps'});
+}
+
+async function verifyMobileStepControls(page: Page, steps: Locator) {
+  await expect(steps.getByRole('progressbar', {name: 'Service creation steps'}))
+    .toHaveAttribute('aria-valuenow', '25');
+  const picker = steps.getByRole('combobox', {name: 'Jump to step'});
+  await expect(picker).toContainText('Details');
+  await picker.click();
+  for (const label of ['Details', 'Media', 'Packages', 'Settings']) {
+    await expect(page.getByRole('option', {name: label, exact: true})).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
+}
+
+async function verifyDesktopStepControls(steps: Locator) {
+  for (const [i, label] of ['Details', 'Media', 'Packages', 'Settings'].entries()) {
+    await expect(steps.getByRole('button', {name: `${label}, step ${i + 1} of 4`})).toBeVisible();
+  }
+  await expect(steps.getByRole('button', {name: 'Details, step 1 of 4'}))
+    .toHaveAttribute('aria-current', 'step');
+}
+
+async function verifyServiceStepControls(page: Page, steps: Locator, width: number) {
+  await expect(steps).toBeVisible();
+  if (width < 1280) {
+    await verifyMobileStepControls(page, steps);
+    return;
+  }
+  await verifyDesktopStepControls(steps);
+}
+
 async function verifyResponsiveServiceSetup(
   page: Page,
   steps: Locator,
@@ -120,25 +155,8 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
 
       const heading = page.getByRole('heading', {name: 'Create a service', level: 1});
       await expect(heading).toBeVisible();
-      const steps = viewport.width < 1280
-        ? page.locator('[data-slot="creator-steps-mobile"]')
-        : page.getByRole('navigation', {name: 'Service creation steps'});
-      await expect(steps).toBeVisible();
-      if (viewport.width < 1280) {
-        await expect(steps.getByRole('progressbar', {name: 'Service creation steps'})).toHaveAttribute('aria-valuenow', '25');
-        const picker = steps.getByRole('combobox', {name: 'Jump to step'});
-        await expect(picker).toContainText('Details');
-        await picker.click();
-        for (const label of ['Details', 'Media', 'Packages', 'Settings']) {
-          await expect(page.getByRole('option', {name: label, exact: true})).toBeVisible();
-        }
-        await page.keyboard.press('Escape');
-      } else {
-        for (const [i, label] of ['Details', 'Media', 'Packages', 'Settings'].entries()) {
-          await expect(steps.getByRole('button', {name: `${label}, step ${i + 1} of 4`})).toBeVisible();
-        }
-        await expect(steps.getByRole('button', {name: 'Details, step 1 of 4'})).toHaveAttribute('aria-current', 'step');
-      }
+      const steps = serviceStepControl(page, viewport.width);
+      await verifyServiceStepControls(page, steps, viewport.width);
 
       await verifyResponsiveServiceSetup(page, steps, viewport.width, testInfo);
 
