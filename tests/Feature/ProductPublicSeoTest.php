@@ -52,6 +52,21 @@ class ProductPublicSeoTest extends TestCase
         $this->assertSame('10.00', $schema['offers']['price']);
     }
 
+    public function test_creator_title_cannot_break_out_of_json_ld(): void
+    {
+        [$biolink, $product] = $this->visibleProduct();
+        $title = 'Guide </script><script data-seo-regression>alert(1)</script> & more';
+        $product->update(['title' => $title]);
+        ActiveWorkspace::clearCache();
+
+        $response = $this->get("/{$biolink->back_half}/products/{$product->id}?_escaped_fragment_=");
+
+        $response->assertOk();
+        $response->assertDontSee('<script data-seo-regression>', false);
+        $schema = $this->decodeJsonLd($response->getContent());
+        $this->assertSame($title, $schema['name']);
+    }
+
     public function test_crawler_meta_description_has_no_html_tags(): void
     {
         [$biolink, $product] = $this->visibleProduct('<p>Great <strong>guide</strong></p>');
@@ -74,6 +89,40 @@ class ProductPublicSeoTest extends TestCase
         $response->assertOk();
         $response->assertSee('og:title', false);
         $response->assertDontSee('<h1>Test Guide</h1>', false);
+    }
+
+    public function test_order_confirmation_is_not_indexable_or_cacheable_for_crawlers(): void
+    {
+        [$biolink, $product] = $this->visibleProduct();
+        $reference = 'lk-seo-'.Str::random(12);
+        $order = \App\Storefront\Models\StorefrontOrder::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'digital_product_id' => $product->id,
+            'biolink_id' => $biolink->id,
+            'creator_id' => $product->user_id,
+            'buyer_email' => 'buyer@example.test',
+            'currency' => 'ETB',
+            'gross_amount_cents' => 1000,
+            'commission_bps' => 500,
+            'platform_fee_percent' => 5,
+            'platform_fee_cents' => 50,
+            'creator_earnings_cents' => 950,
+            'status' => 'paid',
+            'chapa_tx_ref' => $reference,
+        ]);
+        ActiveWorkspace::clearCache();
+
+        $url = "/{$biolink->back_half}/products/{$product->id}/orders/{$order->uuid}/success";
+        $response = $this->get($url.'?tx_ref='.$reference.'&_escaped_fragment_=');
+
+        $response->assertOk();
+        $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $response->assertSee('<meta name="robots" content="noindex, nofollow"', false);
+        $response->assertDontSee('<script type="application/ld+json">', false);
+        $response->assertDontSee('<h1>Test Guide</h1>', false);
+        $this->get($url.'?tx_ref=incorrect')->assertRedirect('/login');
+        $this->getJson($url.'?tx_ref=incorrect')->assertForbidden();
     }
 
     public function test_draft_product_page_404s_for_crawlers(): void
