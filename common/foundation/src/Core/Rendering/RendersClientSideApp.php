@@ -114,7 +114,9 @@ trait RendersClientSideApp
             'agent', 'agent/*', 'account-settings', 'account-settings/*',
             'billing', 'billing/*', 'checkout', 'checkout/*',
             'notifications', 'notifications/*', 'my-portal', 'my-portal/*',
-            'link-pages/*/preview', '404',
+            'link-pages/*/preview', '404', 'folders', 'folders/*',
+            'hc/tickets', 'hc/tickets/*', 'help/tickets', 'help/tickets/*',
+            'hc/search/*', 'help/search/*',
         );
     }
 

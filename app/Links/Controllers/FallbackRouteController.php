@@ -63,8 +63,40 @@ class FallbackRouteController extends Controller
             return app(LandingPageController::class)->show();
         }
 
-        // fallback to client side app
-        return $this->clientSideResponse();
+        // Keep known React routes working on hard refresh. Unmatched public
+        // URLs must not return a successful response for the SPA's 404 page.
+        if ($this->isKnownClientPath(trim($path, '/'))) {
+            return $this->clientSideResponse();
+        }
+
+        return $this->clientSideResponse(['noIndex' => true])
+            ->setStatusCode(404);
+    }
+
+    private function isKnownClientPath(string $path): bool
+    {
+        // Private route families have their own client-side authorization and
+        // routing. Keep those contracts intact rather than duplicating every
+        // nested dashboard route on the server.
+        if (request()->is(
+            'dashboard', 'dashboard/*', 'admin', 'admin/*',
+            'agent', 'agent/*', 'account-settings', 'account-settings/*',
+            'billing', 'billing/*', 'workspace', 'workspace/*',
+            'folders', 'folders/*',
+        )) {
+            return true;
+        }
+
+        return preg_match(
+            '~^(?:pricing|login|register|forgot-password|verify-email|suspended'
+            . '|password/reset/[^/]+|notifications(?:/settings)?'
+            . '|checkout/[^/]+/[^/]+(?:/chapa/return|/stripe/done|/paypal/done)?'
+            . '|link-pages/[^/]+/preview|pages/[^/]+/[^/]+'
+            . '|(?:hc|help)(?:/search/[^/]+|/tickets(?:/[^/]+)?'
+            . '|/articles/[^/]+/[^/]+(?:/[^/]+){0,2}'
+            . '|/categories/[^/]+/[^/]+(?:/[^/]+)?)?)$~iD',
+            $path,
+        ) === 1;
     }
 
     protected function findLinkeable(string $backHalf): Linkeable|null
