@@ -2,73 +2,73 @@
 
 return [
     'light' => [
-        '--be-background' => 'oklch(1 0 0)',
-        '--be-foreground' => 'oklch(0.2478 0 0)',
+        '--be-background' => '#F8FAFC',
+        '--be-foreground' => '#0B162C',
 
-        '--be-card' => 'oklch(1 0 0)',
-        '--be-card-foreground' => 'oklch(0.2478 0 0)',
+        '--be-card' => '#FFFFFF',
+        '--be-card-foreground' => '#0B162C',
 
-        '--be-popover' => 'oklch(1 0 0)',
-        '--be-popover-foreground' => 'oklch(0.2478 0 0)',
+        '--be-popover' => '#FFFFFF',
+        '--be-popover-foreground' => '#0B162C',
 
-        '--be-primary' => 'oklch(46% 0.214 259.815)',
-        '--be-primary-foreground' => 'oklch(0.9911 0 190.05)',
+        '--be-primary' => '#0047D4',
+        '--be-primary-foreground' => '#FFFFFF',
 
-        '--be-secondary' => 'oklch(0.967 0.001 286.375)',
-        '--be-secondary-foreground' => 'oklch(0.21 0.006 285.885)',
+        '--be-secondary' => '#E2E8F0',
+        '--be-secondary-foreground' => '#0B162C',
 
-        '--be-muted' => 'oklch(0.97 0 0)',
-        '--be-muted-foreground' => 'oklch(0.556 0 0)',
+        '--be-muted' => '#F8FAFC',
+        '--be-muted-foreground' => '#475569',
 
-        '--be-accent' => 'oklch(0.97 0 0)',
-        '--be-accent-foreground' => 'oklch(0.205 0 0)',
+        '--be-accent' => '#E2E8F0',
+        '--be-accent-foreground' => '#0B162C',
 
         '--be-destructive' => 'oklch(0.46 0.187 25.74)',
 
-        '--be-border' => 'oklch(0.922 0 0)',
-        '--be-input' => 'oklch(0.922 0 0)',
+        '--be-border' => '#E2E8F0',
+        '--be-input' => '#E2E8F0',
 
-        '--be-sidebar' => 'oklch(0.985 0 0)',
-        '--be-sidebar-foreground' => 'oklch(0.145 0 0)',
-        '--be-sidebar-primary' => 'oklch(0.546 0.245 262.881)',
-        '--be-sidebar-primary-foreground' => 'oklch(0.97 0.014 254.604)',
-        '--be-sidebar-accent' => 'oklch(0.94 0.001 286.37)',
-        '--be-sidebar-accent-foreground' => 'oklch(0.2478 0 0)',
-        '--be-sidebar-border' => 'oklch(0.922 0 0)',
+        '--be-sidebar' => '#F8FAFC',
+        '--be-sidebar-foreground' => '#0B162C',
+        '--be-sidebar-primary' => '#0047D4',
+        '--be-sidebar-primary-foreground' => '#FFFFFF',
+        '--be-sidebar-accent' => '#E2E8F0',
+        '--be-sidebar-accent-foreground' => '#0B162C',
+        '--be-sidebar-border' => '#E2E8F0',
     ],
     'dark' => [
-        '--be-background' => 'oklch(0.145 0 0)',
-        '--be-foreground' => 'oklch(0.985 0 0)',
+        '--be-background' => '#0B162C',
+        '--be-foreground' => '#F8FAFC',
 
-        '--be-card' => 'oklch(0.205 0 0)',
-        '--be-card-foreground' => 'oklch(0.985 0 0)',
+        '--be-card' => '#16243B',
+        '--be-card-foreground' => '#F8FAFC',
 
-        '--be-popover' => 'oklch(0.205 0 0)',
-        '--be-popover-foreground' => 'oklch(0.985 0 0)',
+        '--be-popover' => '#16243B',
+        '--be-popover-foreground' => '#F8FAFC',
 
-        '--be-primary' => 'oklch(88.2% 0.059 254.128)',
-        '--be-primary-foreground' => 'oklch(0.2478 0 0)',
+        '--be-primary' => '#60A5FA',
+        '--be-primary-foreground' => '#0B162C',
 
-        '--be-secondary' => 'oklch(0.274 0.006 286.033)',
-        '--be-secondary-foreground' => 'oklch(0.985 0 0)',
+        '--be-secondary' => '#243550',
+        '--be-secondary-foreground' => '#F8FAFC',
 
-        '--be-muted' => 'oklch(0.269 0 0)',
-        '--be-muted-foreground' => 'oklch(0.708 0 0)',
+        '--be-muted' => '#243550',
+        '--be-muted-foreground' => '#C1CDDD',
 
-        '--be-accent' => 'oklch(0.269 0 0)',
-        '--be-accent-foreground' => 'oklch(0.985 0 0)',
+        '--be-accent' => '#243550',
+        '--be-accent-foreground' => '#F8FAFC',
 
         '--be-destructive' => 'oklch(0.77 0.136 24.63)',
 
         '--be-border' => 'oklch(1 0 0 / 10%)',
         '--be-input' => 'oklch(1 0 0 / 15%)',
 
-        '--be-sidebar' => 'oklch(0.145 0 0)',
-        '--be-sidebar-foreground' => 'oklch(0.985 0 0)',
-        '--be-sidebar-primary' => 'oklch(0.6204 0.195 253.83)',
-        '--be-sidebar-primary-foreground' => 'oklch(0.9911 0 190.05)',
-        '--be-sidebar-accent' => 'oklch(0.230 0 0)',
-        '--be-sidebar-accent-foreground' => 'oklch(0.985 0 0)',
+        '--be-sidebar' => '#0B162C',
+        '--be-sidebar-foreground' => '#F8FAFC',
+        '--be-sidebar-primary' => '#60A5FA',
+        '--be-sidebar-primary-foreground' => '#0B162C',
+        '--be-sidebar-accent' => '#243550',
+        '--be-sidebar-accent-foreground' => '#F8FAFC',
         '--be-sidebar-border' => 'oklch(1 0 0 / 10%)',
     ],
 ];

@@ -60,7 +60,7 @@ export function StatisticsPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <PeriodPicker from={period.from} to={period.to} onChange={setPeriod} />
       <KpiCards stats={data} currency={currency} />
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">

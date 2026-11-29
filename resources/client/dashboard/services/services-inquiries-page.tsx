@@ -1,14 +1,21 @@
 import {apiClient} from '@common/http/query-client';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Alert} from '@shadcn/alert/alert';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
+import {Avatar} from '@shadcn/avatar/avatar';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Dialog} from '@shadcn/dialog/dialog';
+import {Empty} from '@shadcn/empty/empty';
 import {Select} from '@shadcn/forms/select/select';
-import {Field} from '@shadcn/forms/field';
+import {Separator} from '@shadcn/separator';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
+import {Table} from '@shadcn/table/table';
+import {Toggle} from '@shadcn/toggle';
+import {ToggleGroup} from '@shadcn/toggle-group/toggle-group';
+import {Tooltip} from '@shadcn/tooltip/tooltip';
 import {FormattedDate} from '@ui/i18n/formatted-date';
 import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
@@ -16,11 +23,15 @@ import {useTrans} from '@ui/i18n/use-trans';
 import {toast} from '@ui/toast/toast';
 import {
   ArrowLeftIcon,
+  CalendarDaysIcon,
   CircleAlertIcon,
+  EyeIcon,
   InboxIcon,
   MailIcon,
+  PackageIcon,
   PhoneIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react';
 import {useCallback, useEffect, useState} from 'react';
 import {Link, useSearchParams} from 'react-router';
@@ -199,37 +210,76 @@ export function Component() {
     setSearchParams(next, {replace: true});
   };
 
+  const clearFilters = () => {
+    setStatus('');
+    applyServiceFilter('');
+  };
+
+  const hasFilters = Boolean(serviceId || status);
+  const totalCount = meta?.total ?? inquiries.length;
+
   return (
     <DashboardLayout.MainSection>
+      <StaticPageTitle>
+        <Trans message="Inquiries" />
+      </StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={trans({message: 'Back to services'})}
-          render={<Link to="/dashboard/services" />}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <DashboardLayout.SectionTitle>
+        <DashboardLayout.SectionTitle render={<h1 />}>
           <Trans message="Inquiries" />
         </DashboardLayout.SectionTitle>
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={<Link to="/dashboard/services" />}
+        >
+          <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+          <Trans message="Back to services" />
+        </Button>
       </DashboardLayout.SectionHeader>
 
-      <DashboardLayout.SectionContent className="overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 py-5">
+      <DashboardLayout.SectionContent>
+        <div className="flex w-full min-w-0 flex-col gap-5">
           {error && (
-            <Alert variant="destructive">
-              <CircleAlertIcon />
-              {error}
-            </Alert>
+            <Alert.Root variant="destructive" fillStyle="subtleFill">
+              <CircleAlertIcon aria-hidden="true" />
+              <Alert.Title>
+                <Trans message="Unable to load inquiries" />
+              </Alert.Title>
+              <Alert.Description>{error}</Alert.Description>
+              <Alert.Action>
+                <Button size="sm" variant="outline" onClick={() => void load()}>
+                  <Trans message="Retry" />
+                </Button>
+              </Alert.Action>
+            </Alert.Root>
           )}
 
-          <div className="flex flex-wrap items-end gap-3">
-            <Field.Root className="min-w-44 gap-1.5">
-              <Field.Label htmlFor="inquiry-service-filter" className="text-xs text-muted-foreground">
-                <Trans message="Service" />
-              </Field.Label>
+          <DashboardLayout.SectionContentHeader className="justify-between">
+            <ToggleGroup
+              variant="segmented"
+              buttonVariant="ghost"
+              aria-label={trans({message: 'Filter by status'})}
+              value={[status || 'all']}
+              onValueChange={value => {
+                const next = value[0] ? String(value[0]) : 'all';
+                setStatus(next === 'all' ? '' : next);
+                setPage(1);
+              }}
+              className="max-w-full flex-wrap"
+            >
+              <Toggle value="all">
+                <Trans message="All" />
+              </Toggle>
+              {STATUSES.map(item => (
+                <Toggle key={item} value={item}>
+                  {inquiryStatusMessage(item).message}
+                </Toggle>
+              ))}
+            </ToggleGroup>
+
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <Select.Root
                 value={serviceId || 'all'}
                 onValueChange={value =>
@@ -238,7 +288,8 @@ export function Component() {
               >
                 <Select.Trigger
                   id="inquiry-service-filter"
-                  className="w-full"
+                  aria-label={trans(message('Filter by service'))}
+                  className="h-9 w-full sm:w-60"
                 >
                   <Select.Value>
                     {serviceId
@@ -259,90 +310,222 @@ export function Component() {
                   ))}
                 </Select.Content>
               </Select.Root>
-            </Field.Root>
 
-            <Field.Root className="min-w-40 gap-1.5">
-              <Field.Label htmlFor="inquiry-status-filter" className="text-xs text-muted-foreground">
-                <Trans message="Status" />
-              </Field.Label>
-              <Select.Root
-                value={status || 'all'}
-                onValueChange={value => {
-                  setStatus(value === 'all' ? '' : String(value));
-                  setPage(1);
-                }}
-              >
-                <Select.Trigger id="inquiry-status-filter" className="w-full">
-                  <Select.Value>
-                    {status
-                      ? inquiryStatusMessage(status).message
-                      : trans(message('All statuses'))}
-                  </Select.Value>
-                </Select.Trigger>
-                <Select.Content>
-                  <Select.Item value="all">
-                    {trans(message('All statuses'))}
-                  </Select.Item>
-                  {STATUSES.map(item => (
-                    <Select.Item key={item} value={item}>
-                      {inquiryStatusMessage(item).message}
-                    </Select.Item>
-                  ))}
-                </Select.Content>
-              </Select.Root>
-            </Field.Root>
-          </div>
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="shrink-0"
+                >
+                  <XIcon data-icon="inline-start" aria-hidden="true" />
+                  <Trans message="Clear" />
+                </Button>
+              )}
+            </div>
+          </DashboardLayout.SectionContentHeader>
 
-          {loading ? (
-            <InquirySkeleton />
-          ) : inquiries.length ? (
-            <div className="flex flex-col gap-2">
-              {inquiries.map(inquiry => (
-                <InquiryRow
-                  key={inquiry.id}
-                  inquiry={inquiry}
-                  onOpen={() => void openInquiry(inquiry)}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-3 rounded-card border border-dashed py-16 text-center">
-              <InboxIcon className="size-8 text-muted-foreground" />
-              <p className="text-sm font-medium">
-                <Trans message="No inquiries yet" />
-              </p>
-              <p className="max-w-sm text-sm text-muted-foreground">
-                <Trans message="When someone asks about a service, their message appears here." />
-              </p>
-            </div>
-          )}
+          <Card.Root size="sm" className="min-w-0">
+            <Card.Header className="border-b border-border">
+              <Card.Title>
+                <Trans message="Client inquiries" />
+              </Card.Title>
+              <Card.Description>
+                <Trans message="Messages and quote requests submitted through your service pages." />
+              </Card.Description>
+              {!loading && totalCount > 0 && (
+                <Card.Action>
+                  <Badge variant="secondary" className="tabular-nums">
+                    <Trans
+                      message=":count inquiries"
+                      values={{count: totalCount}}
+                    />
+                  </Badge>
+                </Card.Action>
+              )}
+            </Card.Header>
+            <Card.Content className="px-0">
+              <Tooltip.Provider>
+                <div className="overflow-x-auto">
+                  <Table.Root>
+                    <Table.Header>
+                      <Table.Row className="hover:bg-transparent">
+                        <Table.Head className="ps-4">
+                          <Trans message="Client" />
+                        </Table.Head>
+                        <Table.Head>
+                          <Trans message="Service & message" />
+                        </Table.Head>
+                        <Table.Head className="text-center">
+                          <Trans message="Status" />
+                        </Table.Head>
+                        <Table.Head className="hidden sm:table-cell">
+                          <Trans message="Received" />
+                        </Table.Head>
+                        <Table.Head className="w-16 pe-4 text-end">
+                          <span className="sr-only">
+                            <Trans message="Actions" />
+                          </span>
+                        </Table.Head>
+                      </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
+                      {loading ? (
+                        <LoadingRows colSpan={5} />
+                      ) : inquiries.length ? (
+                        inquiries.map(inquiry => (
+                          <Table.Row key={inquiry.id}>
+                            <Table.Cell className="max-w-44 ps-4 whitespace-normal sm:max-w-56">
+                              <div className="flex items-center gap-2">
+                                {inquiry.read_at == null && (
+                                  <span
+                                    role="img"
+                                    aria-label={trans({
+                                      message: 'Unread inquiry',
+                                    })}
+                                    className="size-2 shrink-0 rounded-full bg-primary"
+                                  />
+                                )}
+                                <span className="truncate font-medium text-foreground">
+                                  {inquiry.name}
+                                </span>
+                              </div>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {inquiry.email}
+                              </span>
+                            </Table.Cell>
+                            <Table.Cell className="max-w-48 whitespace-normal sm:max-w-xs lg:max-w-md">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate font-medium text-foreground">
+                                  {inquiry.service?.title ?? '—'}
+                                </span>
+                                {inquiry.package && (
+                                  <Badge
+                                    variant="secondary"
+                                    className="shrink-0"
+                                  >
+                                    {inquiry.package.name}
+                                  </Badge>
+                                )}
+                              </div>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {inquiry.message}
+                              </span>
+                              <span className="mt-0.5 block truncate text-xs text-muted-foreground sm:hidden">
+                                <FormattedDate
+                                  date={inquiry.created_at}
+                                  preset="short"
+                                />
+                              </span>
+                            </Table.Cell>
+                            <Table.Cell className="text-center">
+                              <Badge variant={inquiryStatusVariant(inquiry.status)}>
+                                {inquiryStatusMessage(inquiry.status).message}
+                              </Badge>
+                            </Table.Cell>
+                            <Table.Cell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                              <FormattedDate
+                                date={inquiry.created_at}
+                                preset="short"
+                              />
+                            </Table.Cell>
+                            <Table.Cell className="pe-4 text-end">
+                              <Tooltip.Root>
+                                <Tooltip.Trigger
+                                  render={
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label={trans({
+                                        message: 'View inquiry details',
+                                      })}
+                                      onClick={() => void openInquiry(inquiry)}
+                                    />
+                                  }
+                                >
+                                  <EyeIcon aria-hidden="true" />
+                                </Tooltip.Trigger>
+                                <Tooltip.Content>
+                                  <Trans message="View details" />
+                                </Tooltip.Content>
+                              </Tooltip.Root>
+                            </Table.Cell>
+                          </Table.Row>
+                        ))
+                      ) : (
+                        <Table.Row>
+                          <Table.Cell colSpan={5} className="whitespace-normal">
+                            <Empty.Root className="rounded-none border-none py-8">
+                              <Empty.Header>
+                                <Empty.Media variant="icon">
+                                  <InboxIcon aria-hidden="true" />
+                                </Empty.Media>
+                                <Empty.Title>
+                                  {hasFilters ? (
+                                    <Trans message="No matching inquiries" />
+                                  ) : (
+                                    <Trans message="No inquiries yet" />
+                                  )}
+                                </Empty.Title>
+                                <Empty.Description>
+                                  {hasFilters ? (
+                                    <Trans message="Try clearing your service or status filter." />
+                                  ) : (
+                                    <Trans message="When someone asks about a service, their message appears here." />
+                                  )}
+                                </Empty.Description>
+                              </Empty.Header>
+                              {hasFilters && (
+                                <Empty.Content>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={clearFilters}
+                                  >
+                                    <Trans message="Clear filters" />
+                                  </Button>
+                                </Empty.Content>
+                              )}
+                            </Empty.Root>
+                          </Table.Cell>
+                        </Table.Row>
+                      )}
+                    </Table.Body>
+                  </Table.Root>
+                </div>
+              </Tooltip.Provider>
+            </Card.Content>
 
-          {meta && meta.last_page > 1 && (
-            <div className="flex items-center justify-between gap-3">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage(current => Math.max(1, current - 1))}
-              >
-                <Trans message="Previous" />
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                <Trans
-                  message="Page :page of :last"
-                  values={{page: meta.current_page, last: meta.last_page}}
-                />
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= meta.last_page}
-                onClick={() => setPage(current => current + 1)}
-              >
-                <Trans message="Next" />
-              </Button>
-            </div>
-          )}
+            {meta && meta.last_page > 1 && (
+              <Card.Footer className="justify-between gap-3 border-t border-border">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage(current => Math.max(1, current - 1))}
+                >
+                  <Trans message="Previous" />
+                </Button>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  <Trans
+                    message="Page :page of :last"
+                    values={{page: meta.current_page, last: meta.last_page}}
+                  />
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= meta.last_page}
+                  onClick={() => setPage(current => current + 1)}
+                >
+                  <Trans message="Next" />
+                </Button>
+              </Card.Footer>
+            )}
+          </Card.Root>
         </div>
       </DashboardLayout.SectionContent>
 
@@ -357,111 +540,228 @@ export function Component() {
       >
         <Dialog.Portal>
           <Dialog.Backdrop />
-          <Dialog.Content>
+          <Dialog.Content className="sm:max-w-md">
             <Dialog.Header>
-              <Dialog.Title>
-                {selected?.service?.title ?? (
-                  <Trans message="Inquiry" />
-                )}
-              </Dialog.Title>
-              {selected?.package && (
-                <Dialog.Description>
-                  <Trans
-                    message="Package: :package"
-                    values={{package: selected.package.name}}
+              <div className="flex items-center justify-between gap-3 pe-8">
+                <Dialog.Title>
+                  <MailIcon
+                    className="text-muted-foreground"
+                    aria-hidden="true"
                   />
-                </Dialog.Description>
-              )}
-            </Dialog.Header>
-
-            {detailLoading ? (
-              <Skeleton className="h-40 w-full" />
-            ) : selected ? (
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-wrap items-center gap-2">
+                  <Trans message="Client inquiry" />
+                </Dialog.Title>
+                {selected && !detailLoading && (
                   <Badge variant={inquiryStatusVariant(selected.status)}>
                     {inquiryStatusMessage(selected.status).message}
                   </Badge>
-                  <span className="text-sm text-muted-foreground">
-                    <FormattedDate
-                      date={selected.created_at}
-                      preset="timestamp"
-                    />
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <p className="text-base font-medium">{selected.name}</p>
-                  <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <a
-                      href={`mailto:${selected.email}`}
-                      className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
-                    >
-                      <MailIcon className="size-4" />
-                      {selected.email}
-                    </a>
-                    {selected.phone && (
-                      <a
-                        href={`tel:${selected.phone}`}
-                        className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
-                      >
-                        <PhoneIcon className="size-4" />
-                        {selected.phone}
-                      </a>
-                    )}
-                  </div>
-                </div>
-
-                <div className="rounded-card-sm bg-muted/50 p-4 text-sm leading-relaxed whitespace-pre-wrap">
-                  {selected.message}
-                </div>
-
-                {!!selected.question_answers?.length && (
-                  <section className="min-w-0 space-y-3 border-t pt-4" aria-label={trans({message: 'Buyer answers'})}>
-                    <h3 className="text-sm font-semibold"><Trans message="Buyer answers" /></h3>
-                    <dl className="space-y-3">
-                      {selected.question_answers.map((item, index) => (
-                        <div key={index} className="min-w-0 space-y-1">
-                          <dt className="break-words text-sm font-medium">{item.question}</dt>
-                          <dd className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.answer}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </section>
                 )}
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Select.Root
-                    value={selected.status}
-                    onValueChange={value =>
-                      void updateStatus(value as InquiryStatus)
-                    }
-                  >
-                    <Select.Trigger disabled={saving}>
-                      <Select.Value>
-                        {inquiryStatusMessage(selected.status).message}
-                      </Select.Value>
-                    </Select.Trigger>
-                    <Select.Content>
-                      {STATUSES.map(statusOption => (
-                        <Select.Item key={statusOption} value={statusOption}>
-                          {inquiryStatusMessage(statusOption).message}
-                        </Select.Item>
-                      ))}
-                    </Select.Content>
-                  </Select.Root>
-
-                  <Button
-                    variant="outline"
-                    color="danger"
-                    onClick={() => setDeleteOpen(true)}
-                  >
-                    <Trash2Icon data-icon="inline-start" />
-                    <Trans message="Delete" />
-                  </Button>
-                </div>
               </div>
-            ) : null}
+              <Dialog.Description className="sr-only">
+                {selected?.service?.title ?? (
+                  <Trans message="Service inquiry details" />
+                )}
+              </Dialog.Description>
+            </Dialog.Header>
+
+            <Separator />
+
+            <Dialog.Body className="flex flex-col gap-4 text-sm">
+              {detailLoading ? (
+                <Skeleton className="h-44 w-full" />
+              ) : selected ? (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      <Trans message="Service" />
+                    </span>
+                    <h3 className="text-base leading-snug font-semibold tracking-tight text-foreground">
+                      {selected.service?.title ?? (
+                        <Trans message="Service inquiry" />
+                      )}
+                    </h3>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5">
+                        <PackageIcon
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        {selected.package ? (
+                          <Trans
+                            message=":package package"
+                            values={{package: selected.package.name}}
+                          />
+                        ) : (
+                          <Trans message="Direct inquiry" />
+                        )}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                        <CalendarDaysIcon
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <FormattedDate
+                          date={selected.created_at}
+                          preset="timestamp"
+                        />
+                      </span>
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div className="flex flex-col gap-3">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      <Trans message="Client" />
+                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <Avatar.Root size="sm">
+                        <Avatar.ColorFallback>{selected.name}</Avatar.ColorFallback>
+                      </Avatar.Root>
+                      <p className="truncate font-medium text-foreground">
+                        {selected.name}
+                      </p>
+                    </div>
+                    <dl className="flex flex-col gap-2 text-sm">
+                      <div className="flex items-center gap-2.5">
+                        <MailIcon
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        <dt className="sr-only">
+                          <Trans message="Email" />
+                        </dt>
+                        <dd className="min-w-0">
+                          <a
+                            href={`mailto:${selected.email}`}
+                            className="block truncate text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                          >
+                            {selected.email}
+                          </a>
+                        </dd>
+                      </div>
+                      {selected.phone && (
+                        <div className="flex items-center gap-2.5">
+                          <PhoneIcon
+                            className="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          <dt className="sr-only">
+                            <Trans message="Phone" />
+                          </dt>
+                          <dd>
+                            <a
+                              href={`tel:${selected.phone}`}
+                              className="text-foreground tabular-nums underline-offset-4 transition-colors hover:text-primary hover:underline"
+                            >
+                              {selected.phone}
+                            </a>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+
+                  <Separator />
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      <Trans message="Message" />
+                    </span>
+                    <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-foreground">
+                      {selected.message}
+                    </p>
+                  </div>
+
+                  {!!selected.question_answers?.length && (
+                    <>
+                      <Separator />
+                      <section
+                        className="flex min-w-0 flex-col gap-2.5"
+                        aria-label={trans({message: 'Buyer answers'})}
+                      >
+                        <h4 className="text-xs font-medium text-muted-foreground">
+                          <Trans message="Buyer answers" />
+                        </h4>
+                        <dl className="flex flex-col gap-2.5">
+                          {selected.question_answers.map((item, index) => (
+                            <div
+                              key={index}
+                              className="flex min-w-0 flex-col gap-0.5"
+                            >
+                              <dt className="break-words text-sm font-medium text-foreground">
+                                {item.question}
+                              </dt>
+                              <dd className="break-words whitespace-pre-wrap text-sm text-muted-foreground">
+                                {item.answer}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </section>
+                    </>
+                  )}
+
+                  <Separator />
+
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        <Trans message="Status" />
+                      </span>
+                      <Select.Root
+                        value={selected.status}
+                        onValueChange={value =>
+                          void updateStatus(value as InquiryStatus)
+                        }
+                      >
+                        <Select.Trigger
+                          aria-label={trans({message: 'Update inquiry status'})}
+                          disabled={saving}
+                          className="h-8 w-40"
+                        >
+                          <Select.Value>
+                            {inquiryStatusMessage(selected.status).message}
+                          </Select.Value>
+                        </Select.Trigger>
+                        <Select.Content>
+                          {STATUSES.map(statusOption => (
+                            <Select.Item key={statusOption} value={statusOption}>
+                              {inquiryStatusMessage(statusOption).message}
+                            </Select.Item>
+                          ))}
+                        </Select.Content>
+                      </Select.Root>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <Button
+                        nativeButton={false}
+                        render={<a href={`mailto:${selected.email}`} />}
+                        className="w-full"
+                      >
+                        <MailIcon
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                        <Trans message="Reply by email" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        color="danger"
+                        className="w-full"
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <Trash2Icon
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                        <Trans message="Delete" />
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </Dialog.Body>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -500,65 +800,16 @@ export function Component() {
   );
 }
 
-function InquiryRow({
-  inquiry,
-  onOpen,
-}: {
-  inquiry: ServiceInquiry;
-  onOpen: () => void;
-}) {
+function LoadingRows({colSpan}: {colSpan: number}) {
   return (
-    <Card.Root className="py-0">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex w-full flex-col gap-2 p-4 text-start outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <div className="flex w-full flex-wrap items-center gap-2">
-          {inquiry.read_at === null && (
-            <span
-              className="size-2 shrink-0 rounded-full bg-primary"
-              aria-label={inquiryStatusMessage('new').message}
-            />
-          )}
-          <span className="text-sm font-medium">{inquiry.name}</span>
-          <span className="truncate text-sm text-muted-foreground">
-            {inquiry.email}
-          </span>
-          <span className="ms-auto text-xs text-muted-foreground">
-            <FormattedDate date={inquiry.created_at} preset="timestamp" />
-          </span>
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2">
-          <span className="truncate text-sm font-medium">
-            {inquiry.service?.title}
-          </span>
-          {inquiry.package && (
-            <span className="text-xs text-muted-foreground">
-              {inquiry.package.name}
-            </span>
-          )}
-          <Badge
-            variant={inquiryStatusVariant(inquiry.status)}
-            className="ms-auto"
-          >
-            {inquiryStatusMessage(inquiry.status).message}
-          </Badge>
-        </div>
-        <p className="line-clamp-1 text-sm text-muted-foreground">
-          {inquiry.message}
-        </p>
-      </button>
-    </Card.Root>
-  );
-}
-
-function InquirySkeleton() {
-  return (
-    <div className="flex flex-col gap-2">
-      {[1, 2, 3].map(item => (
-        <Skeleton key={item} className="h-24 w-full rounded-card" />
+    <>
+      {Array.from({length: 4}, (_, index) => (
+        <Table.Row key={index}>
+          <Table.Cell colSpan={colSpan}>
+            <Skeleton className="h-6 w-full" />
+          </Table.Cell>
+        </Table.Row>
       ))}
-    </div>
+    </>
   );
 }

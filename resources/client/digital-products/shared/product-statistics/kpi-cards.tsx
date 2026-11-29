@@ -33,27 +33,31 @@ function KpiCard({
   tone: Tone;
 }) {
   return (
-    <Card size="sm" className="min-w-0">
-      <Card.Content className="flex items-start gap-3">
-        <div
-          className={cn(
-            'flex size-10 shrink-0 items-center justify-center rounded-card-sm',
-            tone === 'primary' && 'bg-primary/10 text-primary',
-            tone === 'positive' && 'bg-positive/10 text-positive',
-            tone === 'warning' && 'bg-warning/10 text-warning',
-            tone === 'neutral' && 'bg-muted text-muted-foreground',
-          )}
-        >
-          <Icon className="size-5" />
-        </div>
-        <div className="min-w-0">
-          <div className="text-sm text-muted-foreground">{label}</div>
-          <div className="mt-1 truncate text-2xl font-semibold tabular-nums">
-            {value}
-          </div>
-        </div>
+    <Card.Root size="sm" className="min-w-0 gap-2.5">
+      <Card.Header className="items-center">
+        <Card.Title className="truncate text-xs font-medium text-muted-foreground">
+          {label}
+        </Card.Title>
+        <Card.Action>
+          <span
+            className={cn(
+              'flex size-6 shrink-0 items-center justify-center rounded-card-xs [&>svg]:size-3.5',
+              tone === 'primary' && 'bg-primary/10 text-primary',
+              tone === 'positive' && 'bg-positive/10 text-positive',
+              tone === 'warning' && 'bg-warning/10 text-warning',
+              tone === 'neutral' && 'bg-muted text-muted-foreground',
+            )}
+          >
+            <Icon aria-hidden="true" />
+          </span>
+        </Card.Action>
+      </Card.Header>
+      <Card.Content>
+        <p className="text-lg leading-tight font-semibold tracking-tight whitespace-nowrap text-foreground tabular-nums xl:text-xl">
+          {value}
+        </p>
       </Card.Content>
-    </Card>
+    </Card.Root>
   );
 }
 
@@ -99,7 +103,7 @@ export function KpiCards({stats, currency = 'ETB'}: KpiCardsProps) {
   ];
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {items.map((item, index) => (
         <KpiCard key={index} {...item} />
       ))}

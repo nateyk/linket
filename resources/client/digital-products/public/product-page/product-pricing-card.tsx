@@ -14,7 +14,6 @@ import {
   LockKeyholeIcon,
   ReceiptIcon,
   RefreshCwIcon,
-  ShieldCheckIcon,
   ShoppingBagIcon,
   TimerIcon,
   type LucideIcon,
@@ -43,25 +42,19 @@ export function ProductPricingCard({
   actionRef?: Ref<HTMLDivElement>;
 }) {
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
-  const TypeIcon = productTypeIcon(product.type);
   const isCourse = !!product.is_course;
   const isFree = product.payment_mode === 'free';
 
   return (
     <Card.Root className={biolinkSurfaceCard}>
       <Card.Content className={biolinkSurfaceContent}>
-        <div className="flex items-start justify-between gap-4">
-          <p className="min-w-0 text-3xl leading-tight font-semibold tracking-tight tabular-nums break-words [overflow-wrap:anywhere] sm:text-4xl">
-            {isFree ? (
-              <Trans message="Free" />
-            ) : (
-              formatPrice(product.price_cents, product.currency)
-            )}
-          </p>
-          <span className="grid size-10 shrink-0 place-items-center rounded-card-sm bg-[var(--biolink-surface)] text-[var(--biolink-muted-text)] ring-1 ring-(color:--biolink-border)">
-            <TypeIcon className="size-5" aria-hidden="true" />
-          </span>
-        </div>
+        <p className="min-w-0 text-3xl leading-none font-semibold tracking-tight tabular-nums break-words [overflow-wrap:anywhere] sm:text-4xl">
+          {isFree ? (
+            <Trans message="Free" />
+          ) : (
+            formatPrice(product.price_cents, product.currency)
+          )}
+        </p>
 
         {/* The Buy action stays pinned directly under the price so a
             cancelled/failed return never pushes the only recovery CTA below
@@ -75,7 +68,11 @@ export function ProductPricingCard({
             disabled={submitting || product.can_buy === false || completed}
             onClick={onBuy}
           >
-            {isFree ? <ShoppingBagIcon aria-hidden="true" /> : <LockKeyholeIcon aria-hidden="true" />}
+            {isFree ? (
+              <ShoppingBagIcon aria-hidden="true" />
+            ) : (
+              <LockKeyholeIcon aria-hidden="true" />
+            )}
             {completed && isFree ? (
               <Trans message="Free order complete" />
             ) : product.can_buy === false ? (
@@ -143,7 +140,7 @@ export function ProductPricingCard({
 
         <Separator className="bg-[var(--biolink-border)]" />
 
-        <ul className="flex flex-col gap-3 text-base text-[var(--biolink-muted-text)]">
+        <ul className="flex flex-col gap-2.5 text-sm text-[var(--biolink-muted-text)]">
           {isCourse ? (
             <>
               {typeof product.lessons_count === 'number' && (
@@ -189,18 +186,6 @@ export function ProductPricingCard({
             </IncludesItem>
           )}
         </ul>
-
-        <div className="flex items-start gap-2 rounded-card bg-[var(--biolink-surface)] p-3 text-base text-[var(--biolink-muted-text)]">
-          <ShieldCheckIcon
-            className="mt-0.5 size-4 shrink-0 text-positive"
-            aria-hidden="true"
-          />
-          {isFree ? (
-            <Trans message="Complete the free checkout to access your purchase." />
-          ) : (
-            <Trans message="Secure payment with protected access after confirmation." />
-          )}
-        </div>
       </Card.Content>
     </Card.Root>
   );
@@ -214,11 +199,12 @@ function IncludesItem({
   children: React.ReactNode;
 }) {
   return (
-    <li className="flex items-start gap-3">
-      <span className="grid size-7 shrink-0 place-items-center rounded-card-xs bg-[var(--biolink-surface)] text-[var(--biolink-muted-text)] ring-1 ring-(color:--biolink-border)">
-        <Icon className="size-4" aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1 pt-1 leading-5">{children}</span>
+    <li className="flex items-start gap-2.5">
+      <Icon
+        className="mt-0.5 size-4 shrink-0 text-[var(--biolink-muted-text)]"
+        aria-hidden="true"
+      />
+      <span className="min-w-0 flex-1 leading-5">{children}</span>
     </li>
   );
 }

@@ -76,6 +76,13 @@ test('KpiCards formats money and shows conversion as a percentage when present',
   expect(screen.getByText('135.00 Br')).toBeTruthy();
   expect(screen.getByText('30%')).toBeTruthy();
   expect(screen.queryByText('—')).toBeNull();
+
+  expect(document.querySelectorAll('[data-slot="card-action"] .size-6')).toHaveLength(5);
+  const valueNodes = document.querySelectorAll('[data-slot="card-content"] p.tabular-nums');
+  expect(valueNodes).toHaveLength(5);
+  for (const node of valueNodes) {
+    expect(node.className).not.toContain('truncate');
+  }
 });
 
 test('PeriodPicker quick action proposes the current month start and end', () => {

@@ -67,10 +67,10 @@ export function ProductAuthoringSteps({
 }) {
   const {trans} = useTrans();
   const steps = [
-    {id: 'details', title: trans({message: 'Details'}), description: trans({message: 'Title, description and cover.'})},
-    {id: 'files', title: trans({message: 'Files & sample'}), description: trans({message: 'Upload buyer files and an optional public sample.'})},
-    {id: 'pricing', title: trans({message: 'Price'}), description: trans({message: 'Free access or paid price.'})},
-    {id: 'storefront', title: trans({message: 'Storefront'}), description: trans({message: 'Optional Storefront placement.'})},
+    {id: 'details', title: trans({message: 'Details'}), description: trans({message: 'Title, details & cover.'})},
+    {id: 'files', title: trans({message: 'Files & sample'}), description: trans({message: 'Buyer files & sample.'})},
+    {id: 'pricing', title: trans({message: 'Price'}), description: trans({message: 'Free or paid price.'})},
+    {id: 'storefront', title: trans({message: 'Storefront'}), description: trans({message: 'Storefront placement.'})},
   ] as const;
 
   return (
