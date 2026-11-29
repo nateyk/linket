@@ -45,6 +45,21 @@ class ServicePublicSeoTest extends TestCase
         $this->assertStringEndsWith('.jpg', $schema['image']);
     }
 
+    public function test_creator_title_cannot_break_out_of_json_ld(): void
+    {
+        [$store, $service] = $this->visibleService();
+        $title = 'Guide </script><script data-seo-regression>alert(1)</script> & more';
+        $service->update(['title' => $title]);
+        ActiveWorkspace::clearCache();
+
+        $response = $this->get("/{$store->back_half}/services/{$service->slug}?_escaped_fragment_=");
+
+        $response->assertOk();
+        $response->assertDontSee('<script data-seo-regression>', false);
+        $schema = $this->decodeJsonLd($response->getContent());
+        $this->assertSame($title, $schema['name']);
+    }
+
     public function test_crawler_meta_description_has_no_html_tags(): void
     {
         [$store, $service] = $this->visibleService(
