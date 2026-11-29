@@ -65,7 +65,8 @@ class PublicDigitalProductPageController extends Controller
 
         return $this->clientSideOrPrerenderedResponse([
             'loader' => 'digitalProductOrderSuccessPage',
-            'pageName' => 'digital-product',
+            'pageName' => 'digital-product-order-success',
+            'noPrerender' => true,
             'data' => [
                 'data' => [
                     'biolink' => (new BiolinkResource($biolink))->resolve(),
@@ -77,6 +78,7 @@ class PublicDigitalProductPageController extends Controller
                     'back_url' => $biolink->short_url,
                 ],
             ],
-        ]);
+        ])->header('X-Robots-Tag', 'noindex, nofollow')
+            ->header('Cache-Control', 'private, no-store');
     }
 }
