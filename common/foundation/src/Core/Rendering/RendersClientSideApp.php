@@ -63,6 +63,7 @@ trait RendersClientSideApp
         return $this->clientSideResponse([
             'data' => $data,
             'loader' => Arr::get($options, 'loader'),
+            'noIndex' => Arr::get($options, 'noIndex', false),
         ]);
     }
 
@@ -71,12 +72,17 @@ trait RendersClientSideApp
         $bootstrapData = app(BootstrapData::class)->init();
         $data = Arr::get($options, 'data', []);
 
-        if ($loader = Arr::get($options, 'loader')) {
+        $loader = Arr::get($options, 'loader');
+        $noIndex = (bool) Arr::get($options, 'noIndex', false)
+            || (!$loader && $this->isPrivateClientShell());
+
+        if ($loader) {
             $bootstrapData->set("loaders.$loader", $data);
         }
 
         $view = view('app')
             ->with($data)
+            ->with('privateSeoPage', $noIndex)
             ->with('devCssPath', $this->getDevCssPath())
             ->with('bootstrapData', $bootstrapData)
             ->with('htmlBaseUri', app(AppUrl::class)->htmlBaseUri)
@@ -89,7 +95,27 @@ trait RendersClientSideApp
                 public_path('storage/custom-code/custom-styles.css'),
             );
 
-        return response($view);
+        $response = response($view);
+
+        if ($noIndex) {
+            $response->header('X-Robots-Tag', 'noindex, nofollow')
+                ->header('Cache-Control', 'private, no-store');
+        }
+
+        return $response;
+    }
+
+    private function isPrivateClientShell(): bool
+    {
+        return request()->is(
+            'login', 'register', 'forgot-password', 'password/reset/*',
+            'verify-email', 'suspended', 'workspace', 'workspace/*',
+            'dashboard', 'dashboard/*', 'admin', 'admin/*',
+            'agent', 'agent/*', 'account-settings', 'account-settings/*',
+            'billing', 'billing/*', 'checkout', 'checkout/*',
+            'notifications', 'notifications/*', 'my-portal', 'my-portal/*',
+            'link-pages/*/preview', '404',
+        );
     }
 
     protected function getDevCssPath(): string|null
