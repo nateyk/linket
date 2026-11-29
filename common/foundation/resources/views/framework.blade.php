@@ -29,6 +29,10 @@
         </style>
     @endforeach
 
+    @if (!empty($privateSeoPage))
+        <meta name="robots" content="noindex, nofollow" data-keep="true" />
+    @endif
+
     @if (isset($seoTags))
         {!! $seoTags !!}
     @else
