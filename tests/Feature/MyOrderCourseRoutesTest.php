@@ -43,6 +43,28 @@ class MyOrderCourseRoutesTest extends TestCase
         $this->get('/contact')->assertOk()->assertHeaderMissing('X-Robots-Tag');
     }
 
+    public function test_unknown_public_urls_return_404_for_every_user_agent(): void
+    {
+        foreach (['/seo-nonexistent-0f7e94a6', '/seo-nonexistent-0f7e94a6/deeper', '/404'] as $path) {
+            foreach (['Mozilla/5.0', 'Googlebot'] as $agent) {
+                $this->withHeader('User-Agent', $agent)->get($path)
+                    ->assertNotFound()
+                    ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                    ->assertSee('window.bootstrapData', false);
+            }
+        }
+    }
+
+    public function test_known_public_spa_routes_remain_available(): void
+    {
+        foreach (['/pricing', '/hc', '/hc/articles/1/example', '/help/search/guide'] as $path) {
+            $this->get($path)->assertOk();
+        }
+        $this->get('/pricing')->assertHeaderMissing('X-Robots-Tag');
+        $this->get('/hc/tickets')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get('/help/tickets/new')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
     public function test_misspelled_portal_address_redirects_with_its_query(): void
     {
         $this->get('/my-protal?section=orders')->assertRedirect('/my-portal?section=orders');

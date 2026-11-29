@@ -86,6 +86,17 @@ class StorePreviewPrerenderTest extends TestCase
         );
     }
 
+    public function test_unknown_store_subpath_returns_a_real_404(): void
+    {
+        $biolink = $this->previewBiolink();
+        ActiveWorkspace::clearCache();
+
+        $this->withCrawlerAgent("/{$biolink->back_half}/not-a-page")
+            ->assertNotFound()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertDontSee(self::PREVIEW_MARKER, false);
+    }
+
     private function previewBiolink(): Biolink
     {
         $creator = $this->createCreator();
