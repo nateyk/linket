@@ -2,6 +2,7 @@
 import {cleanup, render, screen} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, expect, test, vi} from 'vitest';
+import {brandingLogoUrl} from './branding-logo-url';
 import {Logo} from './logo';
 
 const state = vi.hoisted(() => ({
@@ -52,4 +53,10 @@ test('keeps administrator-provided logo URLs unchanged', () => {
   render(<MemoryRouter><Logo logoType="wide" /></MemoryRouter>);
   expect(screen.getByRole('link', {name: 'Linket'}).querySelector('img')?.getAttribute('src'))
     .toBe('https://cdn.example.test/custom-logo.svg?revision=7');
+});
+
+test('handles missing logo URLs without generating an asset URL', () => {
+  expect(brandingLogoUrl()).toBeUndefined();
+  expect(brandingLogoUrl(null)).toBeUndefined();
+  expect(brandingLogoUrl('')).toBeUndefined();
 });
