@@ -27,9 +27,7 @@ class SendDigitalProductOrderRecoveryLink implements ShouldQueue, ShouldBeEncryp
         private readonly int $recoveryId,
         private readonly string $code,
         private readonly int $deliveryId,
-    ) {
-        $this->onQueue('mail');
-    }
+    ) {}
 
     public function handle(): void
     {

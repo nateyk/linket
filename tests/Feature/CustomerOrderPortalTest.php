@@ -15,6 +15,7 @@ use Common\Workspaces\Actions\CreateWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Common\Core\Middleware\VerifyCsrfToken;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
@@ -87,6 +88,30 @@ class CustomerOrderPortalTest extends TestCase
             'failure_code' => 'mail_dispatch_failed',
         ]);
         Exceptions::assertReported(fn (RuntimeException $exception) => $exception->getMessage() === 'Mail queue unavailable');
+    }
+
+    public function testDefaultDatabaseWorkerSendsSignInCode(): void
+    {
+        $email = 'worker-otp@example.test';
+        $this->createPaidOrder($email);
+        config()->set('queue.default', 'database');
+        config()->set('queue.connections.database.queue', 'portal-worker-test');
+        Mail::fake();
+
+        $this->postJson('/api/v1/public/my-portal/request-code', ['email' => $email])->assertOk();
+
+        $this->assertDatabaseHas('jobs', ['queue' => 'portal-worker-test']);
+        Mail::assertNothingSent();
+
+        $this->assertSame(0, Artisan::call('queue:work', ['--once' => true]));
+
+        Mail::assertSent(ReactEmailMailable::class, fn (ReactEmailMailable $mail) => $mail->hasTo($email));
+        $this->assertDatabaseHas('digital_product_order_recovery_deliveries', [
+            'email_hash' => hash('sha256', $email),
+            'event' => 'otp_email',
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseMissing('jobs', ['queue' => 'portal-worker-test']);
     }
 
     public function testExhaustedMailRetriesAreRecordedAsDeliveryFailure(): void

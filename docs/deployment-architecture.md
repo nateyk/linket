@@ -479,10 +479,10 @@ If the host **does not** allow Supervisor (common on cheap cPanel):
 Horizon is a **persistent process** and must not be spawned from cron every minute — that creates overlapping workers and memory leaks. **Require a real process manager** (Supervisor, systemd, or cPanel's Application Manager / Node.js-style persistent process feature). If no process manager is available, **do not run Horizon**; instead run a **locked, bounded** queue worker under cron:
 
 ```cron
-* * * * * /usr/bin/flock -n /tmp/linket-queue.lock /opt/alt/php84/usr/bin/php /home/<user>/linket/current/artisan queue:work --stop-when-empty --max-jobs=100 --max-time=55 --sleep=3 >> /dev/null 2>&1
+* * * * * /usr/bin/flock -n /tmp/linket-queue.lock /opt/alt/php84/usr/bin/php /home/<user>/linket/current/artisan queue:work --queue=default,mail --stop-when-empty --max-jobs=100 --max-time=55 --sleep=3 >> /dev/null 2>&1
 ```
 
-This uses `flock -n` so only one `queue:work` runs at a time, `--stop-when-empty` exits when queues are drained, and `--max-time=55` guarantees exit before next minute. Monitor `failed_jobs`. This fallback is **not** Horizon — Horizon metrics/dashboard will not be available.
+The worker processes the `default` queue first, including My Portal sign-in codes, and also processes transactional messages on `mail`. The `flock -n` lock prevents overlapping runs, and Laravel checks the time limit between jobs. Monitor `failed_jobs` when using this fallback.
 
 Detection: `which supervisord; supervisorctl status | grep horizon; ps aux | grep horizon`.
 
