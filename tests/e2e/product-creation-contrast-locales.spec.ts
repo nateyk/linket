@@ -1,4 +1,5 @@
 import {expect, test, type Page, type TestInfo} from '@playwright/test';
+import {selectCreatorStep} from './creator-steps-helper';
 
 /**
  * UX-35 supplementary audit: real installed locale metadata and measured
@@ -46,11 +47,7 @@ async function signInCreator(page: Page) {
  */
 async function openPriceStage(page: Page, type: 'digital' | 'ebook' | 'audio' | 'course') {
   if (type === 'course') return;
-  const steps = page.getByRole('navigation', {name: 'Product creation steps'});
-  const priceStep = steps.getByRole('button', {name: 'Price, step 3 of 4'});
-  await expect(priceStep).toBeVisible();
-  await priceStep.click();
-  await expect(priceStep).toHaveAttribute('aria-current', 'step');
+  await selectCreatorStep(page, 'Price', 3);
   await expect(page.getByRole('region', {name: 'Price'})).toBeVisible();
 }
 

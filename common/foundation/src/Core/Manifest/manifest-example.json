@@ -4,7 +4,7 @@
   "theme_color": "DUMMY_THEME_COLOR",
   "background_color": "DUMMY_BACKGROUND_COLOR",
   "orientation": "portrait",
-  "display": "minimal-ui",
+  "display": "standalone",
   "scope": "DUMMY_START_URL",
   "start_url": "DUMMY_START_URL",
   "icons": [
@@ -36,7 +36,8 @@
     {
       "src": "favicon/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "favicon/icon-384x384.png",
@@ -46,7 +47,8 @@
     {
       "src": "favicon/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

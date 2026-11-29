@@ -93,7 +93,10 @@ export function Component() {
             <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-12">
               <RecentOrders dateRange={dateRange} />
               <TopReferrers dateRange={dateRange} />
-              <SalesTrend dateRange={dateRange} />
+              <SalesTrend
+                dateRange={dateRange}
+                onDateRangeChange={setDateRange}
+              />
               <EngagementTrend
                 dateRange={dateRange}
                 onDateRangeChange={setDateRange}
@@ -107,11 +110,143 @@ export function Component() {
   );
 }
 
-function SalesTrend({dateRange}: {dateRange: DateRangeValue}) {
+function formatSalesTrendDate(
+  locale: string,
+  value: string,
+  withYear = false,
+): string {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    ...(withYear ? {year: 'numeric'} : {}),
+    timeZone: 'UTC',
+  }).format(parsed);
+}
+
+function buildSalesTrendSeries(
+  points: {date: string; amount_cents: number}[],
+  dateRange: DateRangeValue,
+): {date: string; amount_cents: number}[] {
+  if (!points.length) {
+    return [];
+  }
+
+  const startStr = dateRange.start.toString().slice(0, 10);
+  const endStr = dateRange.end.toString().slice(0, 10);
+  const start = new Date(`${startStr}T00:00:00Z`);
+  const end = new Date(`${endStr}T00:00:00Z`);
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+    return points;
+  }
+
+  const dayCount = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  if (dayCount > 45) {
+    return points;
+  }
+
+  const byDate = new Map(points.map(point => [point.date, point.amount_cents]));
+  const filled: {date: string; amount_cents: number}[] = [];
+  for (let offset = 0; offset < dayCount; offset += 1) {
+    const day = new Date(start.getTime() + offset * 86_400_000);
+    const iso = day.toISOString().slice(0, 10);
+    filled.push({date: iso, amount_cents: byDate.get(iso) ?? 0});
+  }
+
+  return filled;
+}
+
+function SalesTrend({
+  dateRange,
+  onDateRangeChange,
+}: {
+  dateRange: DateRangeValue;
+  onDateRangeChange: (dateRange: DateRangeValue) => void;
+}) {
+  const {localeCode} = useSelectedLocale();
   const {data, isLoading, isError} = useDashboardSales(dateRange);
-  return <Card size="sm" className="min-w-0 lg:col-span-12"><Card.Header><Card.Title><Trans message="Sales trend" /></Card.Title><Card.Description><Trans message="Gross revenue from completed orders in the selected period" /></Card.Description></Card.Header><Card.Content className="min-h-52">
-    {isLoading ? <Skeleton className="h-48 w-full" /> : isError ? <SalesErrorState /> : !data?.sales_trend.length ? <OverviewEmptyState icon={CircleDollarSignIcon} title={<Trans message="No completed sales in this period" />} description={<Trans message="Completed sales will appear here." />} /> : <Chart.Container className="h-52 w-full"><AreaChart data={data.sales_trend}><CartesianGrid vertical={false} /><XAxis dataKey="date" /><YAxis hide /><Chart.Tooltip formatter={value => formatMoney(Number(value), 'ETB')} /><Area dataKey="amount_cents" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.15} /></AreaChart></Chart.Container>}
-  </Card.Content></Card>;
+  const currency = data?.summary?.currency ?? getSiteCurrency() ?? 'ETB';
+  const trendData = buildSalesTrendSeries(data?.sales_trend ?? [], dateRange);
+
+  return (
+    <Card size="sm" className="min-w-0 lg:col-span-12">
+      <Card.Header>
+        <Card.Title>
+          <Trans message="Sales trend" />
+        </Card.Title>
+        <Card.Description>
+          <Trans message="Gross revenue from completed orders in the selected period" />
+        </Card.Description>
+        <Card.Action className="max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-3 max-sm:mt-2 max-sm:w-full max-sm:[&>button]:w-full">
+          <ReportDateSelector
+            value={dateRange}
+            onChange={onDateRangeChange}
+            compactOnMobile
+          />
+        </Card.Action>
+      </Card.Header>
+      <Card.Content className="relative h-64 min-w-0">
+        {isLoading ? (
+          <Skeleton className="h-64 w-full rounded-card-sm" />
+        ) : isError ? (
+          <SalesErrorState />
+        ) : !trendData.length ? (
+          <OverviewEmptyState
+            icon={CircleDollarSignIcon}
+            title={<Trans message="No completed sales in this period" />}
+            description={<Trans message="Completed sales will appear here." />}
+          />
+        ) : (
+          <Chart.Container className="h-64 w-full">
+            <AreaChart data={trendData} margin={{left: 0, right: 8, top: 8}}>
+              <defs>
+                <linearGradient id="fillSalesTrend" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} />
+              <XAxis
+                dataKey="date"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={10}
+                minTickGap={32}
+                interval="preserveStartEnd"
+                tickFormatter={value => formatSalesTrendDate(localeCode, String(value))}
+              />
+              <YAxis dataKey="amount_cents" domain={[0, 'dataMax']} hide />
+              <Chart.Tooltip
+                content={
+                  <Chart.TooltipContent
+                    itemName={<Trans message="Gross revenue" />}
+                    labelFormatter={value =>
+                      formatSalesTrendDate(localeCode, String(value ?? ''), true)
+                    }
+                    valueFormatter={value => formatMoney(Number(value ?? 0), currency)}
+                  />
+                }
+              />
+              <Area
+                type="monotone"
+                dataKey="amount_cents"
+                fill="url(#fillSalesTrend)"
+                stroke="var(--chart-1)"
+                strokeWidth={2}
+                dot={false}
+                activeDot={{r: 4}}
+              />
+            </AreaChart>
+          </Chart.Container>
+        )}
+      </Card.Content>
+    </Card>
+  );
 }
 
 function StatCards({dateRange}: {dateRange: DateRangeValue}) {
@@ -422,7 +557,7 @@ function RecentOrders({dateRange}: {dateRange: DateRangeValue}) {
   const orders = salesData?.data.data?.slice(0, 5) ?? [];
 
   return (
-    <Card size="sm" className="min-w-0 lg:col-span-8">
+    <Card size="sm" className="min-w-0 gap-4 rounded-card-sm lg:col-span-8">
       <Card.Header>
         <Card.Title>
           <Trans message="Recent orders" />
@@ -448,10 +583,10 @@ function RecentOrders({dateRange}: {dateRange: DateRangeValue}) {
                 className="grid grid-cols-[1fr_auto] items-center gap-4 px-3 py-3 md:grid-cols-[2fr_1.4fr_1fr_auto]"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <Skeleton className="size-8 shrink-0 rounded-card-sm" />
+                  <Skeleton className="size-9 shrink-0 rounded-card-sm" />
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <Skeleton className="h-4 w-20" />
-                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-20" />
                   </div>
                 </div>
                 <Skeleton className="hidden h-4 w-24 md:block" />
@@ -463,53 +598,89 @@ function RecentOrders({dateRange}: {dateRange: DateRangeValue}) {
         ) : isError ? (
           <SalesErrorState />
         ) : orders.length ? (
-          <div className="min-w-0 overflow-hidden rounded-card-sm border border-border/80">
-            <div className="hidden min-w-0 overflow-x-auto md:block">
-              <Table.Root aria-label={trans({message: 'Recent orders'})} className="w-full border-collapse">
-                <Table.Header>
-                  <Table.Row className="hover:bg-transparent">
-                    <Table.Head className="h-10 min-w-40 px-3 text-xs text-muted-foreground"><Trans message="Order" /></Table.Head>
-                    <Table.Head className="h-10 min-w-32 px-3 text-xs text-muted-foreground"><Trans message="Customer" /></Table.Head>
-                    <Table.Head className="h-10 px-3 text-xs text-muted-foreground"><Trans message="Status" /></Table.Head>
-                    <Table.Head className="h-10 px-3 text-end text-xs text-muted-foreground"><Trans message="Total" /></Table.Head>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {orders.map(order => (
+          <div
+            role="region"
+            aria-label={trans({message: 'Scrollable recent orders table'})}
+            tabIndex={0}
+            className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-card-sm border border-border focus-visible:outline-2 focus-visible:outline-foreground"
+          >
+            <Table.Root
+              aria-label={trans({message: 'Recent orders'})}
+              className="w-full border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_td]:border-b [&_td]:border-border/60 [&_tbody_tr:last-child_td]:border-b-0"
+            >
+              <Table.Header>
+                <Table.Row className="bg-muted/30 hover:bg-muted/30">
+                  <Table.Head className="h-10 min-w-52 px-3 text-xs font-medium text-muted-foreground">
+                    <Trans message="Order" />
+                  </Table.Head>
+                  <Table.Head className="h-10 min-w-40 px-3 text-xs font-medium text-muted-foreground">
+                    <Trans message="Customer" />
+                  </Table.Head>
+                  <Table.Head className="h-10 min-w-28 px-3 text-xs font-medium text-muted-foreground">
+                    <Trans message="Status" />
+                  </Table.Head>
+                  <Table.Head className="h-10 min-w-28 px-3 text-end text-xs font-medium text-muted-foreground">
+                    <Trans message="Total" />
+                  </Table.Head>
+                </Table.Row>
+              </Table.Header>
+              <Table.Body>
+                {orders.map(order => {
+                  const orderDate = order.paid_at ?? order.created_at;
+                  return (
                     <Table.Row key={order.uuid} className="hover:bg-muted/40">
-                      <Table.Cell className="max-w-56 px-3 py-2.5 whitespace-normal">
-                        <Link to="/dashboard/orders" className="flex min-w-0 items-center gap-2.5 rounded-sm outline-offset-2 focus-visible:outline-2">
-                          <span className="flex size-8 shrink-0 overflow-hidden rounded-card-sm bg-muted">
-                            {order.product?.cover_url
-                              ? <img src={order.product.cover_url} alt="" className="size-full object-cover" />
-                              : <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{Avatar.initials(order.product?.title) || 'P'}</span>}
+                      <Table.Cell className="min-w-52 max-w-68 px-3 py-2.5 whitespace-normal">
+                        <Link
+                          to="/dashboard/orders"
+                          data-slot="recent-order-row"
+                          className="flex min-w-0 items-center gap-2.5 rounded-sm outline-offset-2 focus-visible:outline-2"
+                        >
+                          <span className="flex size-9 shrink-0 overflow-hidden rounded-card-sm bg-muted">
+                            {order.product?.cover_url ? (
+                              <img src={order.product.cover_url} alt="" className="size-full object-cover" />
+                            ) : (
+                              <span className="flex size-full items-center justify-center text-xs font-medium text-muted-foreground">
+                                {Avatar.initials(order.product?.title) || 'P'}
+                              </span>
+                            )}
                           </span>
                           <span className="min-w-0">
-                            <span className="block truncate font-mono text-xs font-semibold tabular-nums">{'#' + order.uuid.slice(0, 8)}</span>
-                            <span className="block truncate text-xs text-muted-foreground">{order.product?.title ?? <Trans message="Digital product" />}</span>
+                            <span
+                              className="block truncate text-sm font-medium text-foreground"
+                              title={order.product?.title ?? undefined}
+                            >
+                              {order.product?.title ?? <Trans message="Digital product" />}
+                            </span>
+                            <span className="block truncate font-mono text-xs text-muted-foreground tabular-nums">
+                              {'#' + order.uuid.slice(0, 8)}
+                            </span>
                           </span>
                         </Link>
                       </Table.Cell>
-                      <Table.Cell className="max-w-40 px-3 py-2.5 whitespace-normal">
-                        <span className="block truncate text-sm">{order.buyer_name?.trim() || <Trans message="Guest buyer" />}</span>
+                      <Table.Cell className="min-w-40 max-w-52 px-3 py-2.5 whitespace-normal">
+                        <span className="block truncate text-sm text-foreground">
+                          {order.buyer_name?.trim() || <Trans message="Guest buyer" />}
+                        </span>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {order.buyer_email?.trim() || (order.paid_at ?? order.created_at
-                            ? <FormattedRelativeTime date={order.paid_at ?? order.created_at} />
-                            : <Trans message="Date unavailable" />)}
+                          {order.buyer_email?.trim() ||
+                            (orderDate ? (
+                              <FormattedRelativeTime date={orderDate} />
+                            ) : (
+                              <Trans message="Date unavailable" />
+                            ))}
                         </span>
                       </Table.Cell>
-                      <Table.Cell className="px-3 py-2.5"><OrderStatusBadge status={order.status} /></Table.Cell>
-                      <Table.Cell className="px-3 py-2.5 text-end font-medium tabular-nums">
+                      <Table.Cell className="min-w-28 px-3 py-2.5 whitespace-nowrap">
+                        <OrderStatusBadge status={order.status} />
+                      </Table.Cell>
+                      <Table.Cell className="min-w-28 px-3 py-2.5 text-end font-medium tabular-nums whitespace-nowrap">
                         <FormattedCurrency valueInCents={order.gross_amount_cents} currency={order.currency} />
                       </Table.Cell>
                     </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Root>
-            </div>
-            <div role="list" aria-label={trans({message: 'Recent orders'})} className="divide-y divide-border/70 md:hidden">
-              {orders.map(order => <RecentOrderRow key={order.uuid} order={order} />)}
-            </div>
+                  );
+                })}
+              </Table.Body>
+            </Table.Root>
           </div>
         ) : (
           <OverviewEmptyState
@@ -522,73 +693,6 @@ function RecentOrders({dateRange}: {dateRange: DateRangeValue}) {
         )}
       </Card.Content>
     </Card>
-  );
-}
-
-function RecentOrderRow({order}: {order: DashboardOrder}) {
-  const buyerLabel = order.buyer_name?.trim() || null;
-  const buyerEmail = order.buyer_email?.trim() || null;
-  const productTitle = order.product?.title;
-  const orderDate = order.paid_at ?? order.created_at;
-
-  return (
-    <Link
-      to="/dashboard/orders"
-      data-slot="recent-order-row"
-      role="listitem"
-      className="grid grid-cols-[1fr_auto] items-center gap-3 px-3 py-3 text-sm hover:bg-muted/40"
-    >
-      <span className="flex min-w-0 items-center gap-3">
-        <span className="flex size-9 shrink-0 overflow-hidden rounded-card-sm bg-muted">
-          {order.product?.cover_url ? (
-            <img src={order.product.cover_url} alt="" className="size-full object-cover" />
-          ) : (
-            <span className="flex size-full items-center justify-center text-xs font-medium text-muted-foreground">
-              {Avatar.initials(productTitle) || 'P'}
-            </span>
-          )}
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="font-mono font-medium tabular-nums">
-            #{order.uuid.slice(0, 8)}
-          </span>
-          <span
-            className="truncate text-xs text-muted-foreground"
-            title={productTitle ?? undefined}
-          >
-            {productTitle ?? <Trans message="Digital product" />}
-          </span>
-        </span>
-      </span>
-      <span className="hidden min-w-0 flex-col md:flex">
-        <span className="truncate text-sm">
-          {buyerLabel || <Trans message="Guest buyer" />}
-        </span>
-        <span className="truncate text-xs text-muted-foreground">
-          {buyerEmail ? (
-            buyerEmail
-          ) : orderDate ? (
-            <FormattedRelativeTime date={orderDate} />
-          ) : (
-            <Trans message="Date unavailable" />
-          )}
-        </span>
-      </span>
-      <span className="hidden md:block">
-        <OrderStatusBadge status={order.status} />
-      </span>
-      <span className="flex w-auto flex-col items-end gap-1 md:w-24">
-        <span className="font-mono text-sm font-medium tabular-nums">
-          <FormattedCurrency
-            valueInCents={order.gross_amount_cents}
-            currency={order.currency}
-          />
-        </span>
-        <span className="md:hidden">
-          <OrderStatusBadge status={order.status} />
-        </span>
-      </span>
-    </Link>
   );
 }
 

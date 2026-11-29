@@ -194,43 +194,40 @@ describe('the service form shell', () => {
       screen.getByRole('heading', {level: 1, name: /Create a service/}),
     ).toBeTruthy();
     expect(screen.getByRole('navigation', {name: 'Service creation steps'})).toBeTruthy();
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy();
+    expect(screen.getAllByText('Step 1 of 4').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', {name: 'Preview'})).toBeTruthy();
     // The form owns the width; preview is available only on demand.
     expect(screen.queryByRole('complementary', {name: 'Service preview'})).toBeNull();
     expect(screen.queryByRole('dialog', {name: 'Customer preview'})).toBeNull();
     const steps = screen.getByRole('navigation', {name: 'Service creation steps'});
+    expect(steps.className).toContain('hidden');
     expect(steps.className).toContain('xl:border-e');
     expect(steps.className).not.toContain('rounded-card border bg-card');
     expect(steps.querySelectorAll('ol > li button > span[aria-hidden="true"]')).toHaveLength(4);
     expect(screen.getByRole('heading', {name: 'Service setup', level: 2})).toBeTruthy();
     expect(steps.parentElement?.className).toContain('xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]');
     expect(steps.parentElement?.className).not.toContain('mx-auto');
-    expect(steps.querySelector('ol')?.className).toContain('grid-cols-4');
-    expect(steps.querySelector('ol')?.className).not.toContain('grid-cols-2');
-    expect(steps.querySelector('ol')?.className).toContain('xl:grid-cols-1');
+    expect(steps.querySelector('ol')?.className).toContain('grid-cols-1');
+    expect(steps.querySelector('ol')?.className).not.toContain('grid-cols-4');
     expect(screen.queryByText('Move between steps anytime. Use Save draft to keep your changes.')).toBeNull();
     expect(steps.querySelectorAll('li > [data-slot="separator"]')).toHaveLength(3);
-    expect(steps.querySelectorAll('li > span[aria-hidden="true"]')).toHaveLength(3);
-    expect(steps.querySelector('li > [data-slot="separator"]')?.className)
-      .toContain('hidden xl:block');
-    expect(steps.querySelector('li > span[aria-hidden="true"]')?.className)
-      .toContain('start-1/2 -end-1/2 top-6');
     expect(steps.querySelector('li > [data-slot="separator"]')?.className)
       .toContain('top-8 bottom-0');
     expect(steps.querySelectorAll('ol > li')).toHaveLength(4);
+    const mobileBar = screen.getByRole('progressbar', {name: 'Service creation steps'});
+    expect(mobileBar.getAttribute('aria-valuenow')).toBe('25');
+    expect(mobileBar.querySelector('[data-slot="progress-indicator"]')?.className).toContain('bg-primary');
     const selected = screen.getByRole('button', {name: 'Details, step 1 of 4'});
     expect(selected.getAttribute('data-step-state')).toBe('current');
     expect(selected.querySelector('[aria-hidden="true"]')?.className).toContain('bg-primary');
     expect(selected.getAttribute('data-step-complete')).toBe('false');
     expect(selected.getAttribute('data-slot')).toBe('button');
-    expect(selected.className).toContain('rounded-card-xs');
+    expect(selected.className).toContain('rounded-card-sm');
     expect(selected.className).not.toContain('border-primary/40');
-    expect(selected.className).toContain('bg-primary/5');
     expect(steps.querySelector('[data-slot="creator-step-title"]')).not.toBeNull();
     expect(steps.querySelector('[data-slot="creator-step-description"]')?.className)
-      .toContain('xl:block');
-    expect(steps.querySelectorAll('[data-slot="creator-step-connector"]')).toHaveLength(3);
+      .toContain('block');
+    expect(steps.querySelectorAll('[data-slot="creator-step-connector"]')).toHaveLength(0);
     const basicsHeader = screen.getByRole('heading', {name: 'Basics'}).closest('header');
     expect(basicsHeader?.className).toContain('border-b');
     expect(basicsHeader?.className).toContain('border-border');
