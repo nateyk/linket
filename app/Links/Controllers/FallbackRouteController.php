@@ -139,13 +139,15 @@ class FallbackRouteController extends Controller
         }
 
         $data = $linkeable->getFrontendRenderData();
+        $privatePage = (bool) $linkeable->password || request()->query->has('preview');
+
         return $this->clientSideOrPrerenderedResponse([
             'loader' => 'linkeablePage',
             // The editor frames this page with ?preview=1 — the crawler
             // prerender is for search/social scrapers, never for that
             // request, even when it arrives with a crawler user agent (A-20).
-            'noPrerender' =>
-                !!$linkeable->password || request()->boolean('preview'),
+            'noPrerender' => $privatePage,
+            'noIndex' => $privatePage,
             ...$data,
         ]);
     }
