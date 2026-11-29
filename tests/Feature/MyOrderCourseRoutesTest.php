@@ -22,6 +22,27 @@ class MyOrderCourseRoutesTest extends TestCase
         $this->get('/my-order')->assertRedirect('/my-portal');
     }
 
+    public function test_private_client_shells_are_not_indexable_or_cacheable(): void
+    {
+        foreach ([
+            '/my-portal', '/my-portal/purchases', '/my-portal/courses/1/lessons/2',
+            '/dashboard', '/admin', '/agent/conversations', '/account-settings/security',
+            '/checkout/1/2', '/login', '/register', '/forgot-password',
+            '/notifications/settings', '/link-pages/1/preview',
+        ] as $path) {
+            $response = $this->get($path);
+            $response->assertOk();
+            $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $response->assertSee('<meta name="robots" content="noindex, nofollow"', false);
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        }
+    }
+
+    public function test_public_contact_shell_remains_indexable(): void
+    {
+        $this->get('/contact')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+    }
+
     public function test_misspelled_portal_address_redirects_with_its_query(): void
     {
         $this->get('/my-protal?section=orders')->assertRedirect('/my-portal?section=orders');
