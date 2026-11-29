@@ -45,6 +45,7 @@ class StorePreviewPrerenderTest extends TestCase
 
         $response->assertOk();
         $response->assertSee(self::PREVIEW_MARKER, false);
+        $response->assertHeaderMissing('X-Robots-Tag');
     }
 
     public function test_headless_chrome_with_preview_param_gets_the_spa_shell(): void
@@ -59,6 +60,9 @@ class StorePreviewPrerenderTest extends TestCase
         $response->assertOk();
         $response->assertDontSee(self::PREVIEW_MARKER, false);
         $response->assertSee('window.bootstrapData', false);
+        $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $response->assertSee('<meta name="robots" content="noindex, nofollow"', false);
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
 
     public function test_preview_param_sends_the_same_loader_data_as_a_regular_visit(): void
