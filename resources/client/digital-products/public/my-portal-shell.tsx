@@ -1,6 +1,8 @@
 import {cn} from '@ui/utils/cn';
 import {Trans} from '@ui/i18n/trans';
 import {useSettings} from '@ui/settings/use-settings';
+import {useIsDarkMode} from '@ui/themes/use-is-dark-mode';
+import {brandingLogoUrl} from '@common/ui/navigation/navbar/branding-logo-url';
 import {ReactNode} from 'react';
 import {Link} from 'react-router';
 
@@ -12,12 +14,16 @@ export function MyPortalShell({
   wide?: boolean;
 }) {
   const {branding} = useSettings();
+  const isDarkMode = useIsDarkMode();
+  const logo = isDarkMode
+    ? branding.logo_light || branding.logo_dark
+    : branding.logo_dark || branding.logo_light;
   return (
     <div className="min-h-screen bg-background">
       <header className="mx-auto flex w-full items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-        {branding.logo_dark ? (
+        {logo ? (
           <Link to="/" aria-label={branding.site_name} className="flex items-center">
-            <img src={branding.logo_dark} alt="" className="h-7 w-auto" />
+            <img src={brandingLogoUrl(logo)} alt="" className="h-7 w-auto" />
           </Link>
         ) : (
           <Link

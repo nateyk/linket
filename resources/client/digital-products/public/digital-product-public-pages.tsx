@@ -1,4 +1,5 @@
 import {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
+import {brandingLogoUrl} from '@common/ui/navigation/navbar/branding-logo-url';
 import {
   biolinkSurfaceEdgeClassName,
   resolveBiolinkButtonAppearance,
@@ -1089,7 +1090,7 @@ function ProductBranding({
       >
         <img
           className="h-4.5 w-auto"
-          src={src}
+          src={brandingLogoUrl(src)}
           alt={trans(message(':site logo', {values: {site: branding.site_name}}))}
         />
       </Link>
