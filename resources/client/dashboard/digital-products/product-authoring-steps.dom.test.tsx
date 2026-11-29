@@ -28,14 +28,20 @@ test('four steps group optional samples with buyer files in one row and a vertic
     />,
   );
   const nav = screen.getByRole('navigation', {name: 'Product creation steps'});
+  expect(nav.className).toContain('hidden');
+  expect(nav.className).toContain('xl:block');
   expect(within(nav).getAllByRole('listitem')).toHaveLength(4);
-  expect(nav.querySelector('ol')?.className).toContain('grid-cols-4');
-  expect(nav.querySelector('ol')?.className).toContain('xl:grid-cols-1');
+  expect(nav.querySelector('ol')?.className).toContain('grid-cols-1');
   expect(nav.querySelectorAll('[data-slot="separator"]')).toHaveLength(3);
-  expect(nav.querySelector('li > span[aria-hidden="true"]')?.className).toContain('start-1/2 -end-1/2');
+  expect(nav.querySelectorAll('[data-slot="creator-step-connector"]')).toHaveLength(0);
   expect(PRODUCT_AUTHORING_STEP_ORDER).toEqual(['details', 'files', 'pricing', 'storefront']);
   expect(within(nav).queryByText('Step 2 of 4')).toBeNull();
   expect(within(nav).queryByText('Product setup')).toBeNull();
+
+  const progressbar = screen.getByRole('progressbar', {name: 'Product creation steps'});
+  expect(nav.contains(progressbar)).toBe(false);
+  expect(progressbar.getAttribute('aria-valuenow')).toBe('50');
+  expect(progressbar.querySelector('[data-slot="progress-indicator"]')?.className).toContain('bg-primary');
 
   const selected = within(nav).getByRole('button', {name: 'Files & sample, step 2 of 4'});
   expect(selected.getAttribute('aria-current')).toBe('step');
@@ -44,12 +50,11 @@ test('four steps group optional samples with buyer files in one row and a vertic
   expect(selected.getAttribute('aria-description')).toBe('Complete');
   // The current step retains the primary focus cue even when complete.
   expect(selected.querySelector('span[aria-hidden="true"]')?.className).toContain('bg-primary');
-  expect(selected.className).toContain('bg-primary/5');
   const previous = within(nav).getByRole('button', {name: 'Details, step 1 of 4'});
   expect(previous.querySelector('span[aria-hidden="true"]')?.className).toContain('bg-positive');
   expect(previous.getAttribute('data-step-state')).toBe('previous');
-  expect(within(nav).getAllByText('Upload buyer files and an optional public sample.')).toHaveLength(1);
-  expect(nav.querySelector('[data-slot="creator-step-description"]')?.className).toContain('xl:block');
+  expect(within(nav).getAllByText('Buyer files & sample.')).toHaveLength(1);
+  expect(nav.querySelector('[data-slot="creator-step-description"]')?.className).toContain('truncate');
   expect(within(nav).getByRole('button', {name: 'Storefront, step 4 of 4'}).getAttribute('data-step-complete')).toBe('false');
 });
 

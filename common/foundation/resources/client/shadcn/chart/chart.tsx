@@ -53,7 +53,11 @@ function ChartTooltipContent({
   label,
   labelFormatter,
   itemName,
-}: RechartsPrimitive.DefaultTooltipContentProps & {itemName?: ReactNode}) {
+  valueFormatter,
+}: RechartsPrimitive.DefaultTooltipContentProps & {
+  itemName?: ReactNode;
+  valueFormatter?: (value: unknown) => ReactNode;
+}) {
   if (!payload?.length) {
     return null;
   }
@@ -76,7 +80,7 @@ function ChartTooltipContent({
             />
             <div className="text-muted-foreground">{itemName ?? item.name}</div>
             <div className="ml-auto font-mono font-medium text-foreground tabular-nums">
-              {item.value}
+              {valueFormatter ? valueFormatter(item.value) : item.value}
             </div>
           </div>
         ))}

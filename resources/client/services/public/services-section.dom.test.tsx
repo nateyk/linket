@@ -38,8 +38,9 @@ describe('services section', () => {
     render(<ServicesSection biolink={biolink} appearance={null} />);
 
     expect(await screen.findByText('Brand identity sprint')).toBeTruthy();
-    // One package reads as "1 package", not "1 packages".
-    expect(screen.getByText('1 package')).toBeTruthy();
+    expect(screen.getByText('Starting at')).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'View Brand identity sprint'})).toBeTruthy();
+    expect(screen.queryByText('1 package')).toBeNull();
   });
 
   it('reports a failed load instead of claiming there are no services', async () => {

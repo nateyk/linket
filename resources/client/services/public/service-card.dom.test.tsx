@@ -22,20 +22,24 @@ const service: PublicService = {
 };
 
 describe('service card', () => {
-  it('reads like the product card: cover, title, description, price, action', () => {
-    render(<ServiceCard service={service} appearance={null} />);
+  it('renders a clean showcase card without description, package count, or cover overlay clutter', () => {
+    const {container} = render(
+      <ServiceCard service={service} appearance={null} />,
+    );
 
     expect(
       screen.getByRole('img', {name: 'Brand identity sprint'}),
     ).toHaveProperty('src', 'https://cdn.test/cover.jpg');
     expect(screen.getByText('Brand identity sprint')).toBeTruthy();
-    expect(
-      screen.getByText('A complete identity for your business.'),
-    ).toBeTruthy();
-    expect(screen.getByText('Design')).toBeTruthy();
     expect(screen.getByText('Starting at')).toBeTruthy();
     expect(screen.getByText(formatMoney(29900, 'ETB'))).toBeTruthy();
-    expect(screen.getByText('3 packages')).toBeTruthy();
+
+    expect(
+      screen.queryByText('A complete identity for your business.'),
+    ).toBeNull();
+    expect(screen.queryByText('3 packages')).toBeNull();
+    expect(screen.queryByText('Design')).toBeNull();
+    expect(container.querySelector('.z-10')).toBeNull();
   });
 
   it('carries one View action to the service page, like a product card', () => {
@@ -70,22 +74,9 @@ describe('service card', () => {
     expect(container.querySelector('svg')).toBeTruthy();
   });
 
-  it('contains its cover badge in a stacking context below the sticky section strip', () => {
-    const {container} = render(
-      <ServiceCard service={service} appearance={null} />,
-    );
-    const card = container.firstElementChild as HTMLElement;
-
-    // The badge is positioned z-10; without an isolated card it competes with
-    // the sticky Products/Services/About strip and floats over it on scroll.
-    expect(card.className).toContain('isolate');
-    expect(card.querySelector('.z-10')).toBeTruthy();
-  });
-
   it('names the action for screen readers without repeating the title', () => {
     render(<ServiceCard service={service} appearance={null} />);
 
-    // The visible label is "View"; the accessible name carries the service.
     expect(
       screen.getByRole('link', {name: 'View Brand identity sprint'}),
     ).toBeTruthy();
@@ -96,13 +87,17 @@ describe('service card', () => {
       path.resolve('resources/client/services/public/service-card.tsx'),
       'utf8',
     );
-    expect(source).toContain("import {ProductCard} from '@app/digital-products/shared/product-card'");
+    expect(source).toContain(
+      "import {ProductCard} from '@app/digital-products/shared/product-card'",
+    );
     expect(source).toContain('<ProductCard');
     expect(source).not.toContain('<ProductCover');
   });
 
   it('keeps the same media and card edge anatomy with one View link', () => {
-    const {container} = render(<ServiceCard service={service} appearance={null} />);
+    const {container} = render(
+      <ServiceCard service={service} appearance={null} />,
+    );
     const card = container.firstElementChild as HTMLElement;
     expect(card.className).toContain('rounded-card');
     expect(card.className).toContain('isolate');
@@ -112,15 +107,11 @@ describe('service card', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
-  it('uses creator Appearance text tokens for supporting descriptions', () => {
-    render(<ServiceCard service={service} appearance={null} />);
-    const summary = screen.getByText('A complete identity for your business.');
-    expect(summary.className).toContain('text-[var(--biolink-muted-text)]');
-  });
-
   it('clamps long untranslated names without introducing a second action', () => {
     const longTitle = 'የንግድ መለያ ንድፍ '.repeat(20).trim();
-    render(<ServiceCard service={{...service, title: longTitle}} appearance={null} />);
+    render(
+      <ServiceCard service={{...service, title: longTitle}} appearance={null} />,
+    );
     const heading = screen.getByRole('heading', {level: 3, name: longTitle});
     expect(heading.className).toContain('line-clamp-2');
     expect(heading.className).toContain('[overflow-wrap:anywhere]');

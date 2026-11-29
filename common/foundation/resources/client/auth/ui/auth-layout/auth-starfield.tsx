@@ -24,8 +24,8 @@ export interface StarfieldProps extends Omit<
   warp?: number;
 }
 
-const HAZE = ['var(--primary)', '#006BE4', '#0097CC', '#00B585'] as const;
-const STAR_COLORS = ['var(--primary)', '#0092F6', '#00CBE9', '#00A7AA'] as const;
+const HAZE = ['var(--be-primary)', '#006BE4', '#0097CC', '#00B585'] as const;
+const STAR_COLORS = ['var(--be-primary)', '#0092F6', '#00CBE9', '#00A7AA'] as const;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 // Based on the supplied Starfield GLSL scene. The BackgroundCanvas runtime
@@ -152,7 +152,7 @@ vec4 scene(vec2 frag) {
 `;
 
 export function Starfield({
-  color = 'var(--foreground)',
+  color = 'var(--be-foreground)',
   density = 1,
   depth = 0.7,
   direction = 160,
@@ -194,7 +194,7 @@ export function Starfield({
       palettes={palette}
       uniforms={uniforms}
       still={8}
-      fallback="radial-gradient(ellipse at 25% 38%, color-mix(in oklch, var(--primary) 10%, transparent), transparent 67%), radial-gradient(ellipse at 86% 75%, color-mix(in oklch, #00A7AA 5%, transparent), transparent 65%)"
+      fallback="radial-gradient(ellipse at 25% 38%, color-mix(in oklch, var(--be-primary) 10%, transparent), transparent 67%), radial-gradient(ellipse at 86% 75%, color-mix(in oklch, #00A7AA 5%, transparent), transparent 65%)"
     />
   );
 }

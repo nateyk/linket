@@ -4,21 +4,18 @@ import {
   biolinkSurfaceEdgeClassName,
   resolveBiolinkButtonAppearance,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
-import {Badge} from '@shadcn/badge/badge';
 import {buttonVariants} from '@shadcn/button/button';
 import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
-import {BriefcaseBusinessIcon, PackageIcon} from 'lucide-react';
+import {BriefcaseBusinessIcon} from 'lucide-react';
 import {serviceStartingPrice} from './service-price';
 import type {PublicService} from './service-types';
 
 /**
- * Services and digital products are both public store catalog items. Reuse the
- * shared ProductCard anatomy so the cover, title, description, metadata, price
- * and one View action align without a parallel service-only card implementation.
- * The service-only content (packages / starting price / quote) is still distinct.
+ * Clean storefront service showcase card built on the shared ProductCard
+ * anatomy: unobstructed cover, title, starting price (or quote CTA), and View.
  */
 export function ServiceCard({
   service,
@@ -42,30 +39,10 @@ export function ServiceCard({
       quiet
       images={service.cover?.url ? [service.cover.url] : []}
       title={service.title}
-      description={service.short_description}
-      mediaOverlay={
-        service.category ? (
-          <Badge
-            variant="secondary"
-            className="bg-[var(--biolink-surface-strong)] text-[var(--biolink-text)]"
-          >
-            {service.category}
-          </Badge>
-        ) : undefined
-      }
-      meta={
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--biolink-muted-text)]">
-          <PackageIcon className="size-4 shrink-0" aria-hidden="true" />
-          <Trans
-            message="[one :count package|other :count packages]"
-            values={{count: service.packages_count}}
-          />
-        </span>
-      }
       price={
         price ? (
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-xs font-medium leading-snug text-[var(--biolink-muted-text)]">
+          <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xs font-medium text-[var(--biolink-muted-text)]">
               <Trans message="Starting at" />
             </span>
             <span className="text-base leading-tight font-semibold tracking-tight tabular-nums sm:text-lg">
@@ -82,7 +59,7 @@ export function ServiceCard({
           className={cn(
             buttonVariants({variant: 'ghost', size: 'sm'}),
             buttonAppearance.className,
-            'min-h-9 pointer-coarse:min-h-11',
+            'min-h-9 shrink-0 pointer-coarse:min-h-11',
           )}
           style={buttonAppearance.style}
           aria-label={trans(
@@ -103,7 +80,6 @@ export function ServiceCard({
         body: 'gap-3 p-4',
         title:
           'line-clamp-2 text-base leading-snug font-semibold text-[var(--biolink-text)] sm:text-lg',
-        description: 'text-[var(--biolink-muted-text)]',
         price:
           'min-w-0 text-base leading-snug font-semibold tracking-tight text-[var(--biolink-text)] tabular-nums sm:text-lg',
         footer: 'gap-3 pt-1',
