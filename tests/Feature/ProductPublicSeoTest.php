@@ -121,7 +121,8 @@ class ProductPublicSeoTest extends TestCase
         $response->assertSee('<meta name="robots" content="noindex, nofollow"', false);
         $response->assertDontSee('<script type="application/ld+json">', false);
         $response->assertDontSee('<h1>Test Guide</h1>', false);
-        $this->get($url.'?tx_ref=incorrect')->assertForbidden();
+        $this->get($url.'?tx_ref=incorrect')->assertRedirect('/login');
+        $this->getJson($url.'?tx_ref=incorrect')->assertForbidden();
     }
 
     public function test_draft_product_page_404s_for_crawlers(): void
