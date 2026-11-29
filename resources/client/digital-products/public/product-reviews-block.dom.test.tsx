@@ -79,7 +79,7 @@ describe('ProductReviewsBlock DOM', () => {
       await screen.findByText('4.6 out of 5 · 6 reviews'),
     ).toBeTruthy();
     expect(screen.getByRole('img', {name: '4.6 / 5'})).toBeTruthy();
-    expect(onSummary).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onSummary).toHaveBeenCalledTimes(1));
     expect(screen.getAllByText('Verified Purchase').length).toBe(3);
 
     expect(screen.queryByText('Review title 6')).toBeNull();
