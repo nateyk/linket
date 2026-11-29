@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Courses\Models\Course;
+use App\Mail\ReactEmailMailable;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductOrderRecovery;
@@ -13,6 +14,7 @@ use Common\Workspaces\Actions\CreateWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Common\Core\Middleware\VerifyCsrfToken;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Common\Core\Middleware\EnsureFrontendRequestsAreStateful;
@@ -24,11 +26,21 @@ class CustomerOrderPortalTest extends TestCase
 
     public function testCodeRequestAlwaysReturnsTheGenericResponse(): void
     {
-        $this->postJson('/api/v1/public/my-portal/request-code', ['email' => 'not-an-email'])
-            ->assertOk()
-            ->assertJson([
-                'message' => 'If paid purchases match that email address, we will send a sign-in code shortly.',
-            ]);
+        foreach (['not-an-email', 'unknown@example.test', ['buyer@example.test']] as $email) {
+            $this->postJson('/api/v1/public/my-portal/request-code', ['email' => $email])
+                ->assertOk()
+                ->assertJson([
+                    'message' => 'If paid purchases match that email address, we will send a sign-in code shortly.',
+                ]);
+        }
+    }
+
+    public function testMalformedCodeIsRejected(): void
+    {
+        $this->postJson('/api/v1/public/my-portal/verify-code', [
+            'email' => 'buyer@example.test',
+            'code' => ['123456'],
+        ])->assertUnprocessable();
     }
 
     public function testPaidPurchaseRequestCreatesAnExpiringSignInChallenge(): void
@@ -66,6 +78,30 @@ class CustomerOrderPortalTest extends TestCase
             'code' => '123456',
         ])->assertOk()
             ->assertCookie(OrderRecoveryService::COOKIE);
+    }
+
+    public function testIssuedCodeOpensTheLibraryAndCanOnlyBeUsedOnce(): void
+    {
+        Mail::fake();
+        $email = 'issued-otp@example.test';
+        $order = $this->createPaidOrder($email);
+        $portal = '/api/v1/public/my-portal';
+
+        $this->stateful()->postJson("{$portal}/request-code", ['email' => strtoupper($email)])->assertOk();
+
+        $mail = Mail::sent(ReactEmailMailable::class, fn (ReactEmailMailable $mail) => $mail->hasTo($email))->sole();
+        $this->assertSame(1, preg_match('/^[0-9]{6}$/m', $mail->renderText(), $matches));
+        $input = ['email' => $email, 'code' => $matches[0]];
+
+        $verification = $this->stateful()->postJson("{$portal}/verify-code", $input)->assertOk();
+        $cookie = $verification->getCookie(OrderRecoveryService::COOKIE, decrypt: false);
+        $this->assertTrue($cookie->isHttpOnly());
+
+        $this->stateful()->postJson("{$portal}/verify-code", $input)->assertUnprocessable();
+        $this->stateful()->withUnencryptedCookies([OrderRecoveryService::COOKIE => $cookie->getValue()])
+            ->getJson("{$portal}/library")
+            ->assertOk()
+            ->assertJsonPath('orders.0.id', $order->uuid);
     }
 
     public function testVerifiedBrowserSessionCanLoadItsPaidPurchases(): void

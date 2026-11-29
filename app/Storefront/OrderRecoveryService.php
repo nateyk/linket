@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Throwable;
 
 class OrderRecoveryService
 {
@@ -19,10 +20,12 @@ class OrderRecoveryService
     public function request(string $email, string $ip): void
     {
         $email = $this->normalizeEmail($email);
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
         $emailHash = $this->emailHash($email);
 
         if (
-            !filter_var($email, FILTER_VALIDATE_EMAIL) ||
             RateLimiter::tooManyAttempts("digital-product-recovery:email:{$emailHash}", 3) ||
             RateLimiter::tooManyAttempts("digital-product-recovery:ip:{$ip}", 10)
         ) {
@@ -37,30 +40,41 @@ class OrderRecoveryService
         }
 
         $code = (string) random_int(100000, 999999);
-        $recovery = DigitalProductOrderRecovery::create([
-            'uuid' => (string) Str::uuid(),
-            'email' => $email,
-            'email_hash' => $emailHash,
-            'token_hash' => hash('sha256', "{$emailHash}.{$code}"),
-            'expires_at' => now()->addMinutes(10),
-        ]);
+        $uuid = (string) Str::uuid();
+        $maskedEmail = $this->maskEmail($email);
+        [$recovery, $delivery] = DB::transaction(function () use ($email, $emailHash, $maskedEmail, $uuid, $code): array {
+            $recovery = DigitalProductOrderRecovery::create([
+                'uuid' => $uuid,
+                'email' => $email,
+                'email_hash' => $emailHash,
+                'token_hash' => $this->codeHash($uuid, $code),
+                'expires_at' => now()->addMinutes(10),
+            ]);
 
-        DigitalProductOrderRecoveryDelivery::create([
-            'digital_product_order_recovery_id' => $recovery->id,
-            'email_hash' => $emailHash,
-            'masked_email' => $this->maskEmail($email),
-            'event' => 'otp_requested',
-            'status' => 'accepted',
-        ]);
-        $delivery = DigitalProductOrderRecoveryDelivery::create([
-            'digital_product_order_recovery_id' => $recovery->id,
-            'email_hash' => $emailHash,
-            'masked_email' => $this->maskEmail($email),
-            'event' => 'otp_email',
-            'status' => 'queued',
-        ]);
+            $recovery->deliveries()->create([
+                'email_hash' => $emailHash,
+                'masked_email' => $maskedEmail,
+                'event' => 'otp_requested',
+                'status' => 'accepted',
+            ]);
+            $delivery = $recovery->deliveries()->create([
+                'email_hash' => $emailHash,
+                'masked_email' => $maskedEmail,
+                'event' => 'otp_email',
+                'status' => 'queued',
+            ]);
 
-        SendDigitalProductOrderRecoveryLink::dispatch($recovery->id, $code, $delivery->id)->afterCommit();
+            return [$recovery, $delivery];
+        });
+
+        try {
+            SendDigitalProductOrderRecoveryLink::dispatch($recovery->id, $code, $delivery->id)->afterCommit();
+        } catch (Throwable $exception) {
+            DigitalProductOrderRecoveryDelivery::whereKey($delivery->id)
+                ->where('status', 'queued')
+                ->update(['status' => 'failed', 'failure_code' => 'mail_dispatch_failed']);
+            report($exception);
+        }
         if (app()->environment('testing') && config('services.verify_et.mock')) {
             $path = storage_path('app/e2e/last-recovery-code.json');
             if (! is_dir(dirname($path))) {
@@ -75,7 +89,7 @@ class OrderRecoveryService
         Log::info('store.order.otp.requested', [
             'recovery_id' => $recovery->id,
             'email_hash' => $emailHash,
-            'masked_email' => $this->maskEmail($email),
+            'masked_email' => $maskedEmail,
         ]);
     }
 
@@ -84,7 +98,7 @@ class OrderRecoveryService
         $email = $this->normalizeEmail($email);
         $emailHash = $this->emailHash($email);
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^\d{6}$/', $code)) {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^[0-9]{6}$/D', $code)) {
             return null;
         }
 
@@ -104,7 +118,11 @@ class OrderRecoveryService
                 return null;
             }
 
-            if (!hash_equals($recovery->token_hash, hash('sha256', "{$emailHash}.{$code}"))) {
+            // Keep in-flight challenges issued before deployment usable until they expire.
+            if (
+                !hash_equals($recovery->token_hash, $this->codeHash($recovery->uuid, $code)) &&
+                !hash_equals($recovery->token_hash, hash('sha256', "{$emailHash}.{$code}"))
+            ) {
                 RateLimiter::hit($key, 600);
 
                 return null;
@@ -160,5 +178,10 @@ class OrderRecoveryService
     private function normalizeEmail(string $email): string
     {
         return Str::lower(trim($email));
+    }
+
+    private function codeHash(string $uuid, string $code): string
+    {
+        return hash_hmac('sha256', "customer-order-otp:{$uuid}:{$code}", (string) config('app.key'));
     }
 }

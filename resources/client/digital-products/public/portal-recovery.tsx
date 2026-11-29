@@ -13,18 +13,19 @@ import {
   ShieldCheckIcon,
 } from 'lucide-react';
 import {apiClient} from '@common/http/query-client';
-import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
+import {parseApiError} from '@common/http/errors/parsed-api-error';
 import {useEffect, useState} from 'react';
-import {useNavigate} from 'react-router';
+import {useLocation, useNavigate} from 'react-router';
 import {PORTAL_EMAIL_KEY} from './portal-order-types';
 import {AuthLayoutV2} from '@common/auth/ui/auth-layout/auth-layout-v2';
 
 const RESEND_SECONDS = 30;
 
-type RecoveryError = 'email' | 'code' | 'request' | 'expired' | {api: string};
+type RecoveryError = 'email' | 'code' | 'request' | 'expired' | 'verify' | 'throttled';
 
-export function RecoveryRequest() {
+export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}) {
   const navigate = useNavigate();
+  const {pathname, search, hash} = useLocation();
   const {trans} = useTrans();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -54,8 +55,8 @@ export function RecoveryRequest() {
       setCode('');
       setSent(true);
       setSeconds(RESEND_SECONDS);
-    } catch {
-      setError('request');
+    } catch (reason) {
+      setError(parseApiError(reason).status === 429 ? 'throttled' : 'request');
     } finally {
       setSubmitting(false);
     }
@@ -79,12 +80,14 @@ export function RecoveryRequest() {
       } catch {
         // ignore storage failures
       }
-      navigate('/my-portal');
+      if (onVerified) {
+        await onVerified();
+      } else {
+        navigate(`${pathname}${search}${hash}`, {replace: true});
+      }
     } catch (reason) {
-      const apiMessage = getApiErrorMessage(reason);
-      setError(
-        apiMessage !== 'An error occurred.' ? {api: apiMessage} : 'expired',
-      );
+      const {status} = parseApiError(reason);
+      setError(status === 422 ? 'expired' : status === 429 ? 'throttled' : 'verify');
     } finally {
       setSubmitting(false);
     }
@@ -118,7 +121,7 @@ export function RecoveryRequest() {
               </h1>
               <p className="text-sm leading-6 text-muted-foreground">
                 {sent ? (
-                  <Trans message="If paid purchases match this email address, we sent a 6-digit sign-in code." />
+                  <Trans message="If paid purchases match this email address, you'll receive a 6-digit sign-in code. Use the most recent code." />
                 ) : (
                   <Trans message="Enter the email used at checkout to receive a 6-digit sign-in code." />
                 )}
@@ -149,14 +152,14 @@ export function RecoveryRequest() {
                   void verifyCode();
                 }}
               >
-                <Field.Root invalid={error === 'code' ? true : undefined}>
+                <Field.Root invalid={error === 'code' || error === 'expired'}>
                   <Field.Label htmlFor="purchase-code">
                     <Trans message="Sign-in code" />
                   </Field.Label>
                   <PurchaseCodeInput
                     code={code}
                     disabled={submitting}
-                    invalid={error === 'code'}
+                    invalid={error === 'code' || error === 'expired'}
                     onChange={value => {
                       setCode(value);
                       if (error && error !== 'email' && error !== 'request') {
@@ -185,7 +188,7 @@ export function RecoveryRequest() {
                 </Button>
               </form>
 
-              <p className="text-center text-sm text-muted-foreground" aria-live="polite">
+              <p className="text-center text-sm text-muted-foreground">
                 {seconds > 0 ? (
                   <>
                     <Trans message="Resend code in" />{' '}
@@ -280,7 +283,6 @@ function PurchaseCodeInput({
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
-        maxLength={6}
         value={code}
         onChange={event => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
         disabled={disabled}
@@ -338,7 +340,12 @@ function RecoveryProblem({error}: {error?: RecoveryError}) {
         {error === 'expired' && (
           <Trans message="That sign-in code is invalid or has expired." />
         )}
-        {typeof error === 'object' ? error.api : null}
+        {error === 'verify' && (
+          <Trans message="We could not verify your code. Please try again." />
+        )}
+        {error === 'throttled' && (
+          <Trans message="Too many attempts. Wait a moment and try again." />
+        )}
       </Alert.Description>
     </Alert>
   );

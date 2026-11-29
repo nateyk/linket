@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import {expect, test} from '@playwright/test';
 
 type BuyerFixture = {
@@ -108,10 +109,8 @@ test.describe('isolated buyer journey', () => {
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
 
-    await page.goto('/my-portal');
-    // Guest /my-portal loads the library; without a portal cookie it shows
-    // "Session unavailable" with a Link that sets forceRecovery state.
-    await page.getByRole('link', {name: /Request a new code/i}).click();
+    await page.goto('/my-protal');
+    await expect(page).toHaveURL(/\/my-portal$/);
     await expect(page.locator('#purchase-recovery-email')).toBeVisible({timeout: 15000});
     await page.locator('#purchase-recovery-email').fill(buyerEmail);
     await page.getByRole('button', {name: /Email me a sign-in code/i}).click();

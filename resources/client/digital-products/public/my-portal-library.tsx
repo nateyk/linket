@@ -13,9 +13,12 @@ import {
 } from 'lucide-react';
 import {auth} from '@common/auth/use-auth';
 import {apiClient} from '@common/http/query-client';
-import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
+import {
+  getApiErrorMessage,
+  parseApiError,
+} from '@common/http/errors/parsed-api-error';
 import {useCallback, useEffect, useState} from 'react';
-import {Link, useSearchParams} from 'react-router';
+import {Link, useLocation, useSearchParams} from 'react-router';
 import {
   DEMO_AUDIO_ORDERS,
   DEMO_DOWNLOAD_ORDERS,
@@ -38,6 +41,7 @@ import {PortalOverview} from './portal-overview';
 import {parsePortalSection, type PortalSection} from './portal-section';
 import {PortalSectionLayout} from './portal-section-layout';
 import {PortalReviewDialog} from './portal-review-dialog';
+import {RecoveryRequest} from './portal-recovery';
 import {
   PORTAL_EMAIL_KEY,
   type PortalOrder,
@@ -45,6 +49,11 @@ import {
 } from './portal-order-types';
 
 type EnrolledCourse = PortalCourse;
+
+function purchaseAccessProblem(reason: unknown) {
+  const {status} = parseApiError(reason);
+  return status === 401 || status === 403 ? 'verification' : 'unavailable';
+}
 
 export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -64,7 +73,9 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
   const [orders, setOrders] = useState<PortalOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [courseFailed, setCourseFailed] = useState(false);
-  const [purchasesError, setPurchasesError] = useState<string>();
+  const [purchasesProblem, setPurchasesProblem] = useState<
+    ReturnType<typeof purchaseAccessProblem>
+  >();
   const [busy, setBusy] = useState<string>();
   const [reviewOrderId, setReviewOrderId] = useState<string>();
   const portalEmail = (() => {
@@ -77,7 +88,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
   const load = useCallback(async () => {
     setLoading(true);
     setCourseFailed(false);
-    setPurchasesError(undefined);
+    setPurchasesProblem(undefined);
     try {
       if (mode === 'guest') {
         const response = await apiClient.get('/api/v1/public/my-portal/library');
@@ -104,22 +115,15 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
             setCourseFailed(false);
           }
         } else {
-          const apiMessage = getApiErrorMessage(purchasesResult.reason);
-          setPurchasesError(
-            apiMessage !== 'An error occurred.'
-              ? apiMessage
-              : 'Your portal session has expired.',
-          );
+          setOrders([]);
+          setPurchasesProblem(purchaseAccessProblem(purchasesResult.reason));
         }
       }
     } catch (reason) {
-      const apiMessage = getApiErrorMessage(reason);
       if (mode === 'guest') {
-        setPurchasesError(
-          apiMessage !== 'An error occurred.'
-            ? apiMessage
-            : 'Your portal session has expired.',
-        );
+        setOrders([]);
+        setCourses([]);
+        setPurchasesProblem(purchaseAccessProblem(reason));
       } else {
         setCourseFailed(true);
       }
@@ -224,7 +228,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
     !realDownloadOrders.length &&
     !realAudioOrders.length &&
     !courseFailed &&
-    !(purchasesError && mode === 'auth');
+    !purchasesProblem;
   const displayCourses = usingDemoLibrary ? DEMO_PORTAL_COURSES : courses;
   const filteredCourses = filterCourses(displayCourses, filter);
   const downloadOrders = usingDemoLibrary
@@ -253,6 +257,10 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
       <Trans message="Account settings" />
     );
 
+  if (mode === 'guest' && purchasesProblem === 'verification') {
+    return <RecoveryRequest onVerified={load} />;
+  }
+
   if (loading) {
     return (
       <PortalLibraryLayout>
@@ -276,26 +284,10 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
     );
   }
 
-  if (purchasesError && mode === 'guest' && !courses.length) {
+  if (mode === 'guest' && purchasesProblem === 'unavailable') {
     return (
       <MyPortalShell>
-        <Alert variant="warning" fillStyle="subtleFill">
-          <ShieldCheckIcon />
-          <Alert.Title>
-            <Trans message="Session unavailable" />
-          </Alert.Title>
-          <Alert.Description>
-            <p>{purchasesError}</p>
-            <Button
-              className="mt-3"
-              size="sm"
-              variant="outline"
-              render={<Link to="/my-portal" state={{forceRecovery: true}} />}
-            >
-              <Trans message="Request a new code" />
-            </Button>
-          </Alert.Description>
-        </Alert>
+        <PurchaseAccessAlert problem={purchasesProblem} retry={load} />
       </MyPortalShell>
     );
   }
@@ -315,6 +307,9 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
       />
       <PortalSectionLayout title={sectionTitle}>
         <div className="flex flex-col gap-6">
+          {purchasesProblem && activeSection !== 'courses' && activeSection !== 'settings' ? (
+            <PurchaseAccessAlert problem={purchasesProblem} retry={load} />
+          ) : null}
           {usingDemoLibrary && activeSection !== 'overview' ? (
             <Alert fillStyle="subtleFill">
               <PackageOpenIcon />
@@ -388,34 +383,12 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
             </section>
           ) : null}
 
-          {activeSection === 'downloads' ? (
+          {activeSection === 'downloads' && !purchasesProblem ? (
             <section className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
                 <Trans message="Every file you own, always up to date." />
               </p>
-              {purchasesError && mode === 'auth' ? (
-                <Alert variant="warning" fillStyle="subtleFill">
-                  <ShieldCheckIcon />
-                  <Alert.Title>
-                    <Trans message="Purchases locked" />
-                  </Alert.Title>
-                  <Alert.Description>
-                    <p>
-                      <Trans message="Verify the email you used at checkout to unlock downloads and receipts in this browser." />
-                    </p>
-                    <Button
-                      className="mt-3"
-                      size="sm"
-                      variant="outline"
-                      render={
-                        <Link to="/my-portal" state={{forceRecovery: true}} />
-                      }
-                    >
-                      <Trans message="Verify purchase email" />
-                    </Button>
-                  </Alert.Description>
-                </Alert>
-              ) : downloadOrders.length ? (
+              {downloadOrders.length ? (
                 <div className="flex flex-col gap-4">
                   {downloadOrders.map(order => (
                     <PortalEntitlementPack
@@ -435,7 +408,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
             </section>
           ) : null}
 
-          {activeSection === 'audio' ? (
+          {activeSection === 'audio' && !purchasesProblem ? (
             <section className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
                 <Trans message="Preview packs and tracks you purchased." />
@@ -470,7 +443,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
             </section>
           ) : null}
 
-          {activeSection === 'orders' ? (
+          {activeSection === 'orders' && !purchasesProblem ? (
             <section className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
                 <Trans message="Receipts for every purchase you've made." />
@@ -503,6 +476,58 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
         </div>
       </PortalSectionLayout>
     </PortalLibraryLayout>
+  );
+}
+
+function PurchaseAccessAlert({
+  problem,
+  retry,
+}: {
+  problem: ReturnType<typeof purchaseAccessProblem>;
+  retry: () => Promise<void>;
+}) {
+  const {pathname, search, hash} = useLocation();
+  const requiresVerification = problem === 'verification';
+
+  return (
+    <Alert variant="warning" fillStyle="subtleFill">
+      <ShieldCheckIcon />
+      <Alert.Title>
+        {requiresVerification ? (
+          <Trans message="Verify your purchase email" />
+        ) : (
+          <Trans message="Purchases unavailable" />
+        )}
+      </Alert.Title>
+      <Alert.Description>
+        {requiresVerification ? (
+          <>
+            <p>
+              <Trans message="Verify the email you used at checkout to see your purchases in this browser." />
+            </p>
+            <Button
+              className="mt-3"
+              size="sm"
+              variant="outline"
+              render={
+                <Link to={{pathname, search, hash}} state={{forceRecovery: true}} />
+              }
+            >
+              <Trans message="Verify purchase email" />
+            </Button>
+          </>
+        ) : (
+          <>
+            <p>
+              <Trans message="We could not load your purchases. Please try again." />
+            </p>
+            <Button className="mt-3" size="sm" variant="outline" onClick={() => void retry()}>
+              <Trans message="Try again" />
+            </Button>
+          </>
+        )}
+      </Alert.Description>
+    </Alert>
   );
 }
 

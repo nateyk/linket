@@ -27,10 +27,10 @@ class CustomerOrderPortalController extends Controller
 {
     public function requestCode(Request $request): array
     {
-        app(OrderRecoveryService::class)->request(
-            (string) $request->input('email', ''),
-            (string) $request->ip(),
-        );
+        $email = $request->input('email');
+        if (is_string($email)) {
+            app(OrderRecoveryService::class)->request($email, (string) $request->ip());
+        }
 
         return [
             'message' => __('If paid purchases match that email address, we will send a sign-in code shortly.'),
@@ -39,10 +39,11 @@ class CustomerOrderPortalController extends Controller
 
     public function verifyCode(Request $request)
     {
-        $result = app(OrderRecoveryService::class)->verifyCode(
-            (string) $request->input('email', ''),
-            (string) $request->input('code', ''),
-        );
+        $email = $request->input('email');
+        $code = $request->input('code');
+        $result = is_string($email) && (is_string($code) || is_int($code))
+            ? app(OrderRecoveryService::class)->verifyCode($email, (string) $code)
+            : null;
 
         abort_unless($result, 422, __('That sign-in code is invalid or has expired.'));
 
