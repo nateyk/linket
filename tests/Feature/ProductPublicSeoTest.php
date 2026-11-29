@@ -52,6 +52,21 @@ class ProductPublicSeoTest extends TestCase
         $this->assertSame('10.00', $schema['offers']['price']);
     }
 
+    public function test_creator_title_cannot_break_out_of_json_ld(): void
+    {
+        [$biolink, $product] = $this->visibleProduct();
+        $title = 'Guide </script><script data-seo-regression>alert(1)</script> & more';
+        $product->update(['title' => $title]);
+        ActiveWorkspace::clearCache();
+
+        $response = $this->get("/{$biolink->back_half}/products/{$product->id}?_escaped_fragment_=");
+
+        $response->assertOk();
+        $response->assertDontSee('<script data-seo-regression>', false);
+        $schema = $this->decodeJsonLd($response->getContent());
+        $this->assertSame($title, $schema['name']);
+    }
+
     public function test_crawler_meta_description_has_no_html_tags(): void
     {
         [$biolink, $product] = $this->visibleProduct('<p>Great <strong>guide</strong></p>');
