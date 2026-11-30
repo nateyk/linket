@@ -21,7 +21,7 @@ export function Component() {
     useState<UpsellBillingCycle>('yearly');
   return (
     <>
-      <StaticPageTitle>
+      <StaticPageTitle page="pricing">
         <Trans message="Pricing" />
       </StaticPageTitle>
 
