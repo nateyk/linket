@@ -21,7 +21,7 @@ const base = {
 };
 
 describe('creator homepage product screenshot showcase', () => {
-  it('frames real uploaded desktop and mobile previews without duplicate textual proof', () => {
+  it('renders desktop and mobile artwork without an extra browser or phone frame', () => {
     const html = renderToStaticMarkup(
       <FeatureWithScreenshot config={{
         ...base,
@@ -31,7 +31,10 @@ describe('creator homepage product screenshot showcase', () => {
         mobileImageAlt: 'Storefront mobile screenshot',
       }} />,
     );
-    expect(html).toContain('data-slot="creator-screenshot-frame"');
+    expect(html).toContain('data-slot="creator-storefront-artwork"');
+    expect(html).not.toContain('data-slot="creator-screenshot-frame"');
+    expect(html).not.toContain('border-[3px]');
+    expect(html).not.toContain('bg-background');
     expect(html).toContain('/images/desktop-store.png');
     expect(html).toContain('/images/mobile-store.png');
     expect(html).toContain('Storefront builder desktop screenshot');
@@ -54,11 +57,57 @@ describe('creator homepage product screenshot showcase', () => {
     expect(html).not.toContain('mobile-store.png');
   });
 
-  it('keeps existing standard screenshot rendering for older configurations', () => {
+  it('renders existing single-image configurations without an outer frame', () => {
     const html = renderToStaticMarkup(
       <FeatureWithScreenshot config={{...base, mediaVariant: 'standard'}} />,
     );
     expect(html).not.toContain('data-slot="creator-screenshot-frame"');
+    expect(html).toContain('data-slot="creator-storefront-artwork"');
     expect(html).toContain('/images/desktop-store.png');
+    expect(html).not.toContain('shadow-lg');
+  });
+
+  it('shows only the main phone and two configured card images without enclosing frames', () => {
+    const html = renderToStaticMarkup(
+      <FeatureWithScreenshot config={{
+        ...base,
+        mediaVariant: 'showcase',
+        imagePanel: true,
+        image: {src: '/images/phone.png', width: 786, height: 1618},
+        productImage: {src: '/images/product-card.png'},
+        salesImage: {src: '/images/sales-card.png'},
+        mobileImage: {src: '/images/unused-mobile.png'},
+      }} />,
+    );
+
+    expect(html).toContain('data-slot="creator-storefront-artwork"');
+    expect(html).toContain('/images/phone.png');
+    expect(html).toContain('/images/product-card.png');
+    expect(html).toContain('/images/sales-card.png');
+    expect(html).not.toContain('/images/unused-mobile.png');
+    expect(html).not.toContain('data-slot="creator-screenshot-frame"');
+    expect(html).not.toContain('shadow-lg');
+    expect(html).toContain('Example storefront and illustrative sales data');
+    expect(html).toContain('lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]');
+  });
+
+  it('uses the whole artwork area for a standalone mockup and hides empty card slots', () => {
+    const html = renderToStaticMarkup(
+      <FeatureWithScreenshot config={{...base, mediaVariant: 'showcase'}} />,
+    );
+
+    expect(html).toContain('/images/desktop-store.png');
+    expect(html).not.toContain('w-[46%]');
+    expect(html).not.toContain('Illustrative sales dashboard');
+    expect(html).not.toContain('Example storefront and illustrative sales data');
+  });
+
+  it('preserves the existing non-creator feature image layout', () => {
+    const html = renderToStaticMarkup(
+      <FeatureWithScreenshot config={{...base, presentation: undefined}} />,
+    );
+
+    expect(html).not.toContain('data-slot="creator-storefront-artwork"');
+    expect(html).toContain('rounded-xl border shadow-xl');
   });
 });
