@@ -48,6 +48,28 @@ class StorePreviewPrerenderTest extends TestCase
         $response->assertHeaderMissing('X-Robots-Tag');
     }
 
+    public function test_storefront_metadata_matches_between_browser_and_crawler(): void
+    {
+        $biolink = $this->previewBiolink();
+        ActiveWorkspace::clearCache();
+
+        $canonical = app(\App\Core\Seo\CanonicalUrl::class)->storefront([
+            'back_half' => $biolink->back_half,
+        ]);
+
+        foreach ([
+            $this->withBrowserAgent("/{$biolink->back_half}?utm_source=campaign"),
+            $this->withCrawlerAgent("/{$biolink->back_half}?utm_source=campaign"),
+        ] as $response) {
+            $html = $response->assertOk()->getContent();
+            $this->assertSame(1, substr_count($html, '<title>'));
+            $this->assertSame(1, substr_count($html, 'rel="canonical"'));
+            $this->assertStringContainsString('rel="canonical" href="'.$canonical.'"', $html);
+            $this->assertStringContainsString('property="og:url" content="'.$canonical.'"', $html);
+            $this->assertStringContainsString('name="twitter:title" content="Prerender Marker Store"', $html);
+        }
+    }
+
     public function test_headless_chrome_with_preview_param_gets_the_spa_shell(): void
     {
         $biolink = $this->previewBiolink();
