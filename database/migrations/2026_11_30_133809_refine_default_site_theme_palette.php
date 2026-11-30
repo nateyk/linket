@@ -74,42 +74,51 @@ return new class extends Migration
             ->lazyById();
 
         foreach ($themes as $theme) {
-            $isDark = (bool) $theme->is_dark;
-            if ($isDark ? !$theme->default_dark : !$theme->default_light) {
-                continue;
-            }
-
-            $values = json_decode($theme->values ?? '', true);
-            $palette = self::PALETTES[$isDark ? 'dark' : 'light'];
-            if (!is_array($values) || !$this->usesDefaultColors($values, $palette)) {
-                continue;
-            }
-
-            $updated = $values;
-            foreach ($palette as $token => [$old, $new]) {
-                if (($values[$token] ?? null) === $old) {
-                    $updated[$token] = $new;
-                }
-            }
-
-            if ($updated !== $values) {
-                DB::table('css_themes')->where('id', $theme->id)->where('values', $theme->values)->update([
-                    'values' => json_encode($updated, JSON_THROW_ON_ERROR),
-                    'updated_at' => now(),
-                ]);
-            }
+            $this->updateDefaultTheme($theme);
         }
     }
 
-    private function usesDefaultColors(array $values, array $palette): bool
+    private function updateDefaultTheme(object $theme): void
     {
-        foreach ($palette as $token => [$old, $new]) {
-            if (array_key_exists($token, $values) && !in_array($values[$token], [$old, $new], true)) {
-                return false;
-            }
+        $scheme = $theme->is_dark ? 'dark' : 'light';
+        $defaultFlag = 'default_'.$scheme;
+        if (!$theme->{$defaultFlag}) {
+            return;
         }
 
-        return true;
+        $values = json_decode($theme->values ?? '', true);
+        if (!is_array($values)) {
+            return;
+        }
+
+        $updated = $this->replaceStockColors($values, self::PALETTES[$scheme]);
+        if ($updated === $values) {
+            return;
+        }
+
+        DB::table('css_themes')->where('id', $theme->id)->where('values', $theme->values)->update([
+            'values' => json_encode($updated, JSON_THROW_ON_ERROR),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  array<string, array{string, string}>  $palette
+     * @return array<string, mixed>
+     */
+    private function replaceStockColors(array $values, array $palette): array
+    {
+        $updated = $values;
+        foreach (array_intersect_key($palette, $values) as $token => [$old, $new]) {
+            if (!in_array($values[$token], [$old, $new], true)) {
+                return $values;
+            }
+
+            $updated[$token] = $new;
+        }
+
+        return $updated;
     }
 
     public function down(): void
