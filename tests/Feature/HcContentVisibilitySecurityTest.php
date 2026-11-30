@@ -227,6 +227,27 @@ class HcContentVisibilitySecurityTest extends TestCase
         $this->assertNotContains($privateSection->id, $categoryIds);
     }
 
+    public function test_nonpublic_help_record_shells_are_not_indexable_or_cacheable(): void
+    {
+        $role = $this->privateRole();
+        [$root, $section] = $this->categoryTree(rootRoleId: $role->id);
+        $restricted = $this->article($section, 'Restricted '.Str::random(8));
+        [, $publicSection] = $this->categoryTree();
+        $draft = $this->article($publicSection, 'Draft '.Str::random(8), draft: true);
+
+        foreach ([
+            "/hc/articles/{$restricted->id}/{$restricted->slug}",
+            "/hc/articles/{$draft->id}/{$draft->slug}",
+            "/hc/categories/{$root->id}/restricted",
+            "/hc/categories/{$root->id}/{$section->id}/restricted-section",
+        ] as $path) {
+            $response = $this->get($path)->assertOk()
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+            $response->assertDontSee($restricted->title)->assertDontSee($draft->title);
+        }
+    }
+
     private function privateRole(): Role
     {
         return Role::query()->create([
