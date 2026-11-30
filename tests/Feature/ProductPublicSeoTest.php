@@ -52,6 +52,35 @@ class ProductPublicSeoTest extends TestCase
         $this->assertSame('10.00', $schema['offers']['price']);
     }
 
+    public function test_canonical_and_social_metadata_match_for_browser_and_crawler(): void
+    {
+        [$biolink, $product] = $this->visibleProduct();
+        ActiveWorkspace::clearCache();
+        $canonical = app(\App\Core\Seo\CanonicalUrl::class)->storefront([
+            'back_half' => $biolink->back_half,
+        ]).'/products/'.$product->id;
+
+        foreach (['?utm_source=campaign', '?_escaped_fragment_=&utm_source=campaign'] as $query) {
+            $html = $this->get("/{$biolink->back_half}/products/{$product->id}".$query)->assertOk()->getContent();
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+
+            $this->assertSame(1, $xpath->query('/html/head/title')->length);
+            $this->assertSame('Test Guide', trim($xpath->evaluate('string(/html/head/title)')));
+            $this->assertSame(1, $xpath->query('/html/head/link[@rel="canonical"]')->length);
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/meta[@property="og:url"]/@content)'));
+            $this->assertSame('Test Guide', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
+            $this->assertSame(1, $xpath->query('/html/head/meta[@name="description"]')->length);
+            $this->assertSame(1, $xpath->query('/html/head/meta[@name="twitter:card"]')->length);
+
+            $schema = json_decode($xpath->evaluate('string(/html/head/script[@type="application/ld+json"])'), true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame($canonical, $schema['url']);
+            $this->assertSame($canonical, $schema['offers']['url']);
+        }
+    }
+
     public function test_creator_title_cannot_break_out_of_json_ld(): void
     {
         [$biolink, $product] = $this->visibleProduct();

@@ -33,4 +33,14 @@ class CanonicalUrl
 
         return $base ? rtrim($base, '/').'/'.$path : $this->platform($path);
     }
+
+    public function product(array $store, int $productId): string
+    {
+        return $this->storefront($store).'/products/'.$productId;
+    }
+
+    public function service(array $store, string $slug): string
+    {
+        return $this->storefront($store).'/services/'.rawurlencode($slug);
+    }
 }
