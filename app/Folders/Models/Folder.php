@@ -54,7 +54,7 @@ class Folder extends Linkeable
     {
         return [
             'pageName' => $this->rotator ? 'link-page' : 'folder-page',
-            'linkeable' => $this->rotator
+            'data' => $this->rotator
                 ? new LinkResource($this->randomLink)
                 : new FolderResource($this),
         ];
@@ -127,7 +127,7 @@ class Folder extends Linkeable
         return $this->morphOne(QrCode::class, 'linkeable');
     }
 
-    public function pixels(): BelongsToMany
+    public function pixels(): MorphToMany
     {
         return $this->morphToMany(
             TrackingPixel::class,

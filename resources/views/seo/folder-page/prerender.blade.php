@@ -6,14 +6,14 @@
 
 @section('body')
     <h1>{{ $data['name'] }}</h1>
-    <p>{{ $data['description'] }}</p>
+    <p>{{ $data['description'] ?? '' }}</p>
 
     @isset ($data['image'])
         <img src="{{ $data['image'] }}" alt="" />
     @endisset
 
     <ul>
-        @foreach ($data['links'] as $link)
+        @foreach ($data['links'] ?? [] as $link)
             <li>
               <a href="{{ $link['short_url'] }}" target="_blank">
                 <div class="long-url">
@@ -35,7 +35,5 @@
         @endforeach
     </ul>
 
-    @foreach ($data['pixels'] ?? [] as $pixel)
-    @include("pixels.{$pixel['type']}", ['pixel' => $pixel])
-@endforeach
+    {{-- The browser obtains folder links via the existing authorized API. --}}
 @endsection

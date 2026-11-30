@@ -1,14 +1,6 @@
-<meta property="og:site_name" content="{{ settings('branding.site_name') }}" />
-<meta property="twitter:card" content="summary" />
-<meta property="og:type" content="website" />
-<title>{{ $linkeable->name }}</title>
-<meta property="og:title" content="{{ $linkeable->name }}" />
-
-@if ($linkeable->image)
-    <meta property="og:image" content="{{ $linkeable->image }}" />
-@endif
-
-@if($linkeable->description)
-  <meta property="og:description" content="{{ $linkeable->description }}" />
-  <meta name="description" content="{{ $linkeable->description }}" />
-@endif
+@include('seo.partials.public-meta', [
+    'title' => ($data['name'] ?? null) ?: settings('branding.site_name'),
+    'description' => ($data['description'] ?? null) ?: (($data['name'] ?? null) ?: settings('branding.site_name')) . ' - ' . settings('branding.site_name'),
+    'canonical' => app(\App\Core\Seo\CanonicalUrl::class)->storefront($data),
+    'image' => $data['image'] ?? null,
+])
