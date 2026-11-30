@@ -59,6 +59,7 @@ class ServicePublicSeoTest extends TestCase
             $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
             $xpath = new \DOMXPath($document);
 
+            $this->assertSame('UTF-8', strtoupper($xpath->evaluate('string(/html/head/meta[@charset]/@charset)')));
             $this->assertSame(1, $xpath->query('/html/head/title')->length);
             $this->assertSame('Brand identity sprint — Test Storefront', trim($xpath->evaluate('string(/html/head/title)')));
             $this->assertSame(1, $xpath->query('/html/head/link[@rel="canonical"]')->length);
