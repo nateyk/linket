@@ -2,9 +2,9 @@
 
 namespace App\Core;
 
+use App\Biolinks\Models\Biolink;
 use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\StorefrontSitemapEligibility;
-use App\Biolinks\Models\Biolink;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
 use App\HelpCenter\Policies\HcArticlePolicy;
@@ -19,13 +19,14 @@ class SitemapGenerator extends BaseSitemapGenerator
         $queries = [];
         if (app(HcArticlePolicy::class)->index(null)) {
             $queries = [
-            // Sitemaps are public even when an admin triggers generation.
-            HcArticle::query()->visibleToAudience(forGuest: true)->select(['id', 'title', 'updated_at']),
-            HcCategory::query()->filterByVisibleToRole(forGuest: true)->select(['id', 'name', 'updated_at']),
+                // Sitemaps are public even when an admin triggers generation.
+                HcArticle::query()->visibleToAudience(forGuest: true)->select(['id', 'title', 'updated_at']),
+                HcCategory::query()->filterByVisibleToRole(forGuest: true)->select(['id', 'name', 'updated_at']),
             ];
         }
 
         $queries[] = app(StorefrontSitemapEligibility::class)->query();
+
         return $queries;
     }
 
