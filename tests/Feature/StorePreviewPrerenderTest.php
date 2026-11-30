@@ -62,11 +62,18 @@ class StorePreviewPrerenderTest extends TestCase
             $this->withCrawlerAgent("/{$biolink->back_half}?utm_source=campaign"),
         ] as $response) {
             $html = $response->assertOk()->getContent();
-            $this->assertSame(1, substr_count($html, '<title>'));
-            $this->assertSame(1, substr_count($html, 'rel="canonical"'));
-            $this->assertStringContainsString('rel="canonical" href="'.$canonical.'"', $html);
-            $this->assertStringContainsString('property="og:url" content="'.$canonical.'"', $html);
-            $this->assertStringContainsString('name="twitter:title" content="Prerender Marker Store"', $html);
+            // The SPA also serializes SEO markup into bootstrap JavaScript.
+            // Count actual head elements, not markup inside script strings.
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+            $this->assertSame(1, $xpath->query('/html/head/title')->length);
+            $this->assertSame('Prerender Marker Store', trim($xpath->evaluate('string(/html/head/title)')));
+            $this->assertSame(1, $xpath->query('/html/head/link[@rel="canonical"]')->length);
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/meta[@property="og:url"]/@content)'));
+            $this->assertSame('Prerender Marker Store', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
+            $this->assertSame(1, $xpath->query('/html/head/meta[@name="description"]')->length);
         }
     }
 
