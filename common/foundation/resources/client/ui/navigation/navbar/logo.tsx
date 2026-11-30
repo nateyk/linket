@@ -6,12 +6,14 @@ import {cn} from '@ui/utils/cn';
 import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import {ReactNode} from 'react';
 import {Link} from 'react-router';
+import {brandingLogoUrl} from './branding-logo-url';
 
 function logoSrc(path?: string | null): string | undefined {
   if (!path) {
     return undefined;
   }
-  return getAssetUrl(path);
+  const src = brandingLogoUrl(path);
+  return src ? getAssetUrl(src) : undefined;
 }
 
 type Props = {
