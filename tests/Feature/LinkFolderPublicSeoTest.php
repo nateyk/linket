@@ -29,7 +29,7 @@ class LinkFolderPublicSeoTest extends TestCase
                 'image' => 'https://creator.example.test/cover.png',
             ];
             $html = view("seo.$page.seo-tags", ['data' => $data])->render();
-            $xpath = $this->head('<html><head>'.$html.'</head></html>');
+            $xpath = $this->parseSeoHead('<html><head>'.$html.'</head></html>');
             $canonical = 'https://creator.example.test/public-collection';
 
             $this->assertSame(1, $xpath->query('/html/head/title')->length);
@@ -46,7 +46,7 @@ class LinkFolderPublicSeoTest extends TestCase
     {
         foreach (['link-page', 'folder-page'] as $page) {
             $data = ['name' => 'Public collection', 'back_half' => 'collection'];
-            $xpath = $this->head('<html><head>'.view("seo.$page.seo-tags", ['data' => $data])->render().'</head></html>');
+            $xpath = $this->parseSeoHead('<html><head>'.view("seo.$page.seo-tags", ['data' => $data])->render().'</head></html>');
             $this->assertSame(app(CanonicalUrl::class)->storefront($data), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
             $this->assertSame('Public collection - '.settings('branding.site_name'), $xpath->evaluate('string(/html/head/meta[@name="description"]/@content)'));
             $this->assertSame('summary', $xpath->evaluate('string(/html/head/meta[@name="twitter:card"]/@content)'));
@@ -81,7 +81,7 @@ class LinkFolderPublicSeoTest extends TestCase
         $response->assertHeaderMissing('X-Robots-Tag');
         $response->assertSee('<h1>Public resources</h1>', false);
         $response->assertDontSee('Private child marker');
-        $xpath = $this->head($response->getContent());
+        $xpath = $this->parseSeoHead($response->getContent());
         $this->assertSame(app(CanonicalUrl::class)->storefront(['back_half' => $folder->back_half]), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
     }
 
@@ -99,7 +99,7 @@ class LinkFolderPublicSeoTest extends TestCase
         ]);
 
         $response = $this->crawler('/'.$link->back_half.'?utm_source=test')->assertOk();
-        $xpath = $this->head($response->getContent());
+        $xpath = $this->parseSeoHead($response->getContent());
         $this->assertSame('Public resource', $xpath->evaluate('string(/html/head/title)'));
         $this->assertSame(app(CanonicalUrl::class)->storefront(['back_half' => $link->back_half]), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
 
@@ -146,7 +146,7 @@ class LinkFolderPublicSeoTest extends TestCase
         }
     }
 
-    private function head(string $html): \DOMXPath
+    private function parseSeoHead(string $html): \DOMXPath
     {
         $document = new \DOMDocument();
         $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
