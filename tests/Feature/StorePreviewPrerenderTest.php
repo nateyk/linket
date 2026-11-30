@@ -126,6 +126,83 @@ class StorePreviewPrerenderTest extends TestCase
             ->assertDontSee(self::PREVIEW_MARKER, false);
     }
 
+    public function test_storefront_sitemap_contains_only_eligible_platform_stores(): void
+    {
+        $public = $this->previewBiolink();
+        $makeStore = function (array $attributes) use ($public): Biolink {
+            $store = $public->replicate();
+            $store->fill(['back_half' => Str::random(12), ...$attributes])->save();
+
+            return $store;
+        };
+        $private = $makeStore(['password' => 'protected']);
+        $expired = $makeStore(['expires_at' => now()->subDay()]);
+        $future = $makeStore(['activates_at' => now()->addDay()]);
+        $archived = $makeStore([]);
+        $archived->delete();
+        $custom = $makeStore(['domain_id' => 999999]);
+        $reserved = $makeStore(['back_half' => 'pricing']);
+        $quota = $makeStore(['clicks_count' => 2]);
+        $quota->rules()->create(['type' => 'exp_clicks', 'key' => '2', 'value' => '']);
+        $collision = $makeStore([]);
+        $makeStore(['back_half' => $collision->back_half, 'domain_id' => 0]);
+
+        $generator = new class extends \App\Core\SitemapGenerator {
+            public array $files = [];
+
+            public function generateStores(): void
+            {
+                $query = collect($this->getAppQueries())->first(fn ($query) => $query->getModel() instanceof Biolink);
+                $this->createSitemapForResource($query, 'stores');
+            }
+
+            protected function save(string $fileName)
+            {
+                $this->files[] = $this->currentXml."\n</urlset>";
+                $this->currentXml = null;
+                $this->currentLineCount = 0;
+                $this->currentResourceSitemapCount++;
+            }
+        };
+
+        $generator->generateStores();
+        $locations = [];
+        foreach ($generator->files as $file) {
+            $xml = simplexml_load_string($file);
+            $this->assertNotFalse($xml);
+            $xml->registerXPathNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+            $locations = array_merge($locations, array_map('strval', $xml->xpath('//s:loc')));
+        }
+
+        $urls = app(\App\Core\Seo\CanonicalUrl::class);
+        $this->assertContains($urls->platform($public->back_half), $locations);
+        foreach ([$private, $expired, $future, $archived, $custom, $reserved, $quota, $collision] as $excluded) {
+            $this->assertNotContains($urls->platform($excluded->back_half), $locations);
+        }
+    }
+
+    public function test_sitemap_owner_access_checks_use_eager_loaded_relationships(): void
+    {
+        $public = $this->previewBiolink();
+        $other = $this->previewBiolink();
+        $banned = $this->previewBiolink();
+        $owner = $banned->user()->firstOrFail();
+        $owner->createBan(['permanent' => true, 'created_by_id' => $owner->id]);
+
+        $eligibility = app(\App\Core\Seo\StorefrontSitemapEligibility::class);
+        $stores = $eligibility->query()->whereKey([$public->id, $other->id, $banned->id])->get()->keyBy('id');
+
+        foreach ($stores as $store) {
+            $this->assertTrue($store->relationLoaded('user'));
+            $this->assertTrue($store->user->relationLoaded('roles'));
+            $this->assertTrue($store->user->relationLoaded('subscriptions'));
+            $this->assertTrue($store->user->relationLoaded('bans'));
+        }
+
+        $this->assertTrue($eligibility->allows($stores[$public->id]));
+        $this->assertFalse($eligibility->allows($stores[$banned->id]));
+    }
+
     private function previewBiolink(): Biolink
     {
         $creator = $this->createCreator();

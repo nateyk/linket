@@ -70,6 +70,11 @@ class BaseSitemapGenerator
                 $modelName = ucfirst(Str::snake($records->first()::MODEL_TYPE));
                 $methodName = "add{$modelName}Line";
                 foreach ($records as $record) {
+                    if (!$this->isModelEligible($record)) {
+                        continue;
+                    }
+
+
                     // allow extending class to override line adding for specific model
                     if (method_exists($this, $methodName)) {
                         $this->$methodName(
@@ -210,6 +215,11 @@ class BaseSitemapGenerator
         $string .= '</sitemapindex>';
 
         File::put(public_path('storage/sitemaps/sitemap-index.xml'), $string);
+    }
+
+    protected function isModelEligible(Model $model): bool
+    {
+        return true;
     }
 
     protected function getModelUrl(Model $model): string
