@@ -3,12 +3,18 @@ import {Alert} from '@shadcn/alert/alert';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
+import {Empty} from '@shadcn/empty/empty';
 import {Field} from '@shadcn/forms/field';
 import {
   RadioGroup,
   RadioGroupItem,
 } from '@shadcn/forms/radio-group/radio-group';
 import {Progress} from '@shadcn/progress/progress';
+import {
+  ScrollArea,
+  ScrollAreaScrollBar,
+  ScrollAreaViewport,
+} from '@shadcn/scroll-area/scroll-area';
 import {
   Sheet,
   SheetContent,
@@ -29,6 +35,7 @@ import {apiClient} from '@common/http/query-client';
 import {isAxiosError} from 'axios';
 import {
   ArrowLeftIcon,
+  BookOpenIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -129,6 +136,7 @@ export function Component() {
   const [error, setError] = useState<string>();
   const [completing, setCompleting] = useState(false);
   const [progressError, setProgressError] = useState<string>();
+  const [activeTab, setActiveTab] = useState('overview');
 
   const [quiz, setQuiz] = useState<QuizData | null>(null);
   const [, setQuizLoading] = useState(false);
@@ -191,6 +199,11 @@ export function Component() {
     });
     return () => controller.abort();
   }, [load]);
+
+  // A new lesson always opens on its overview.
+  useEffect(() => {
+    setActiveTab('overview');
+  }, [lessonId]);
 
   // Fetch the quiz (if any) for the current lesson.
   useEffect(() => {
@@ -278,6 +291,13 @@ export function Component() {
     setResult(null);
     setProgressError(undefined);
   };
+
+  const showOverview = useCallback(() => {
+    setActiveTab('overview');
+    document
+      .getElementById('lesson-overview')
+      ?.scrollIntoView({block: 'nearest'});
+  }, []);
 
   if (trial) {
     return (
@@ -371,49 +391,6 @@ export function Component() {
   const progressCompleted = course?.progress?.completed ?? 0;
   const progressTotal = course?.progress?.total ?? 0;
 
-  const progressCard = course ? (
-    <Card.Root className="gap-3 p-4 shadow-none">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-medium">
-          <Trans message="Your progress" />
-        </span>
-        <span className="tabular-nums text-muted-foreground">
-          {progressCompleted}/{progressTotal}
-        </span>
-      </div>
-      <Progress.Root value={progressPercent} aria-label="Course progress">
-        <Progress.Track className="h-1.5">
-          <Progress.Indicator />
-        </Progress.Track>
-      </Progress.Root>
-    </Card.Root>
-  ) : null;
-
-  const curriculumCard = course ? (
-    <Card.Root className="gap-0 overflow-hidden py-0 shadow-none">
-      <Card.Content className="p-0">
-        <div className="max-h-[60vh] overflow-y-auto lg:max-h-[calc(100vh-14rem)]">
-          <CourseCurriculumList
-            courseId={Number(courseId)}
-            chapters={course.chapters ?? []}
-            completedLessonIds={completedLessonIds}
-            unlockedLessonIds={unlockedLessonIds}
-            activeLessonId={Number(lessonId)}
-            requireSequential={course.require_sequential_completion}
-            courseTitle={courseTitle}
-          />
-        </div>
-      </Card.Content>
-    </Card.Root>
-  ) : null;
-
-  const curriculumAside = course ? (
-    <aside className="flex flex-col gap-4" aria-label="Course contents">
-      {progressCard}
-      {curriculumCard}
-    </aside>
-  ) : null;
-
   const flatLessons = course
     ? course.chapters.flatMap((ch: any) =>
         (ch.lessons ?? []).map((l: any) => ({...l, chapterTitle: ch.title})),
@@ -430,6 +407,103 @@ export function Component() {
   const chapterTitle = flatLessons[lessonIndex]?.chapterTitle ?? null;
   const isLessonComplete = completedLessonIds.includes(Number(lessonId));
   const isStaleLesson = lesson.id !== Number(lessonId);
+
+  const informativeChapter =
+    chapterTitle &&
+    !/^course curriculum$/i.test(chapterTitle) &&
+    (!courseTitle ||
+      chapterTitle.trim().toLowerCase() !== courseTitle.trim().toLowerCase())
+      ? chapterTitle
+      : null;
+
+  const lessonPositionLabel =
+    lessonIndex >= 0 && flatLessons.length > 0 ? (
+      <Trans
+        message="Lesson :current of :total"
+        values={{current: lessonIndex + 1, total: flatLessons.length}}
+      />
+    ) : null;
+
+  const nextLessonHref = nextLesson
+    ? `/my-portal/courses/${courseId}/lessons/${nextLesson.id}`
+    : null;
+
+  const progressCard = course ? (
+    <Card.Root className="gap-3 p-4 shadow-none">
+      <Progress.Root value={progressPercent} aria-label="Course progress">
+        <Progress.Label className="text-sm font-medium">
+          <Trans message="Your progress" />
+        </Progress.Label>
+        <Progress.Value className="text-sm tabular-nums text-muted-foreground">
+          {(_formattedValue, value) => `${value}%`}
+        </Progress.Value>
+        <Progress.Track className="h-1.5">
+          <Progress.Indicator />
+        </Progress.Track>
+      </Progress.Root>
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          <Trans
+            message=":completed of :total completed"
+            values={{completed: progressCompleted, total: progressTotal}}
+          />
+        </span>
+        <span className="tabular-nums">
+          {progressCompleted}/{progressTotal}
+        </span>
+      </div>
+      {nextLesson ? (
+        <p className="truncate text-xs text-muted-foreground">
+          <Trans
+            message="Up next: :title"
+            values={{title: nextLesson.title}}
+          />
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          <Trans message="This is the last lesson." />
+        </p>
+      )}
+    </Card.Root>
+  ) : null;
+
+  const curriculumCard = course ? (
+    <Card.Root className="gap-0 overflow-hidden py-0 shadow-none">
+      <Card.Header className="border-b px-4 py-4">
+        <Card.Title className="flex items-center justify-between gap-2 text-sm">
+          <span>
+            <Trans message="Course curriculum" />
+          </span>
+          <span className="text-xs font-normal tabular-nums text-muted-foreground">
+            {progressCompleted}/{progressTotal}
+          </span>
+        </Card.Title>
+      </Card.Header>
+      <Card.Content className="p-0">
+        <ScrollArea className="max-h-[60vh] lg:max-h-[calc(100vh-14rem)]">
+          <ScrollAreaViewport>
+            <CourseCurriculumList
+              courseId={Number(courseId)}
+              chapters={course.chapters ?? []}
+              completedLessonIds={completedLessonIds}
+              unlockedLessonIds={unlockedLessonIds}
+              activeLessonId={Number(lessonId)}
+              requireSequential={course.require_sequential_completion}
+              courseTitle={courseTitle}
+            />
+          </ScrollAreaViewport>
+          <ScrollAreaScrollBar orientation="vertical" />
+        </ScrollArea>
+      </Card.Content>
+    </Card.Root>
+  ) : null;
+
+  const curriculumAside = course ? (
+    <aside className="flex flex-col gap-4" aria-label="Course contents">
+      {progressCard}
+      {curriculumCard}
+    </aside>
+  ) : null;
 
   const resourcesList =
     lesson.resources.length > 0 ? (
@@ -456,59 +530,114 @@ export function Component() {
         ))}
       </ul>
     ) : (
-      <p className="text-sm text-muted-foreground">
-        <Trans message="No attachments added yet." />
-      </p>
+      <Empty.Root className="p-6">
+        <Empty.Header>
+          <Empty.Media variant="icon">
+            <FileTextIcon aria-hidden="true" />
+          </Empty.Media>
+          <Empty.Title>
+            <Trans message="No attachments added yet." />
+          </Empty.Title>
+          <Empty.Description>
+            <Trans message="This lesson has no downloadable resources." />
+          </Empty.Description>
+        </Empty.Header>
+      </Empty.Root>
     );
 
-  const informativeChapter =
-    chapterTitle &&
-    !/^course curriculum$/i.test(chapterTitle) &&
-    (!courseTitle ||
-      chapterTitle.trim().toLowerCase() !== courseTitle.trim().toLowerCase())
-      ? chapterTitle
-      : null;
-
-  const lessonPositionLabel =
-    lessonIndex >= 0 && flatLessons.length > 0 ? (
-      <Trans
-        message="Lesson :current of :total"
-        values={{current: lessonIndex + 1, total: flatLessons.length}}
-      />
-    ) : null;
-
   const overviewEmpty = (
-    <p className="text-pretty leading-relaxed text-muted-foreground">
-      <Trans message="No summary added for this lesson yet." />
-      {lesson.resources.length > 0 ? (
-        <>
-          {' '}
-          <Trans message="Check the Resources tab for attachments." />
-        </>
-      ) : null}
-    </p>
+    <Empty.Root className="p-6">
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <BookOpenIcon aria-hidden="true" />
+        </Empty.Media>
+        <Empty.Title>
+          <Trans message="No summary added for this lesson yet." />
+        </Empty.Title>
+        <Empty.Description>
+          {lesson.resources.length > 0 ? (
+            <Trans message="Check the Resources tab for attachments." />
+          ) : (
+            <Trans message="Check back later, or continue to the next lesson." />
+          )}
+        </Empty.Description>
+      </Empty.Header>
+    </Empty.Root>
   );
 
   const overviewBody =
     lesson.content_type === 'video' ? (
       lesson.summary ? (
-        <div
-          className="prose prose-sm max-w-none text-pretty leading-relaxed text-muted-foreground"
-          dangerouslySetInnerHTML={{__html: lesson.summary}}
-        />
+        <div className="rounded-card border border-border bg-card p-5">
+          <div
+            className="prose prose-sm max-w-none text-pretty leading-relaxed text-muted-foreground"
+            dangerouslySetInnerHTML={{__html: lesson.summary}}
+          />
+        </div>
       ) : (
         overviewEmpty
       )
     ) : lesson.content ? (
-      <div
-        className="prose prose-sm max-w-none text-pretty leading-relaxed"
-        dangerouslySetInnerHTML={{__html: lesson.content}}
-      />
+      <div className="rounded-card border border-border bg-card p-5">
+        <div
+          className="prose prose-sm max-w-none text-pretty leading-relaxed"
+          dangerouslySetInnerHTML={{__html: lesson.content}}
+        />
+      </div>
     ) : (
-      <p className="text-pretty leading-relaxed text-muted-foreground">
-        <Trans message="No content added yet." />
-      </p>
+      overviewEmpty
     );
+
+  const lessonActions = (
+    <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        size="icon"
+        disabled={!prevLesson || completing}
+        aria-label="Previous lesson"
+        onClick={() => {
+          if (prevLesson) {
+            navigate(
+              `/my-portal/courses/${courseId}/lessons/${prevLesson.id}`,
+            );
+          }
+        }}
+      >
+        <ChevronLeftIcon />
+      </Button>
+      <Button
+        variant={isLessonComplete ? 'outline' : 'default'}
+        disabled={completing}
+        onClick={() => void complete()}
+      >
+        {completing ? (
+          <Spinner />
+        ) : (
+          <CheckIcon data-icon="inline-start" />
+        )}
+        {isLessonComplete ? (
+          <Trans message="Completed" />
+        ) : (
+          <Trans message="Mark complete" />
+        )}
+      </Button>
+      <Button
+        variant="outline"
+        size="icon"
+        disabled={!nextLesson || completing}
+        aria-label="Next lesson"
+        onClick={() => {
+          if (nextLesson) {
+            navigate(
+              `/my-portal/courses/${courseId}/lessons/${nextLesson.id}`,
+            );
+          }
+        }}
+      >
+        <ChevronRightIcon />
+      </Button>
+    </div>
+  );
 
   return (
     <MyPortalShell wide>
@@ -570,71 +699,54 @@ export function Component() {
               isStaleLesson && 'opacity-60',
             )}
           >
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {informativeChapter ?? lessonPositionLabel}
+                </p>
+                <Badge variant="outline">
+                  {lesson.content_type === 'video' ? (
+                    <Trans message="Video" />
+                  ) : (
+                    <Trans message="Reading" />
+                  )}
+                </Badge>
+                {isLessonComplete ? (
+                  <Badge variant="positive">
+                    <Trans message="Completed" />
+                  </Badge>
+                ) : null}
+              </div>
+              <h2 className="text-pretty text-xl font-semibold tracking-tight">
+                {lesson.title}
+              </h2>
+            </div>
+
             {lesson.content_type === 'video' ? (
               <LessonVideo
                 title={lesson.title}
                 videoUrl={lesson.video_url}
                 fileUrl={lesson.video?.url}
+                nextLessonHref={nextLessonHref}
+                nextLessonTitle={nextLesson?.title ?? null}
+                onShowOverview={showOverview}
               />
             ) : null}
 
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 flex-col gap-1">
+            <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-none sm:flex-row sm:items-center sm:justify-between lg:static lg:bottom-auto">
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
-                  {informativeChapter ?? lessonPositionLabel}
+                  <Trans message="Up next" />
                 </p>
-                <h2 className="text-pretty text-xl font-semibold tracking-tight">
-                  {lesson.title}
-                </h2>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  disabled={!prevLesson || completing}
-                  aria-label="Previous lesson"
-                  onClick={() => {
-                    if (prevLesson) {
-                      navigate(
-                        `/my-portal/courses/${courseId}/lessons/${prevLesson.id}`,
-                      );
-                    }
-                  }}
-                >
-                  <ChevronLeftIcon />
-                </Button>
-                <Button
-                  variant={isLessonComplete ? 'outline' : 'default'}
-                  disabled={completing}
-                  onClick={() => void complete()}
-                >
-                  {completing ? (
-                    <Spinner />
+                <p className="truncate text-sm font-medium">
+                  {nextLesson ? (
+                    nextLesson.title
                   ) : (
-                    <CheckIcon data-icon="inline-start" />
+                    <Trans message="This is the last lesson." />
                   )}
-                  {isLessonComplete ? (
-                    <Trans message="Completed" />
-                  ) : (
-                    <Trans message="Mark complete" />
-                  )}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  disabled={!nextLesson || completing}
-                  aria-label="Next lesson"
-                  onClick={() => {
-                    if (nextLesson) {
-                      navigate(
-                        `/my-portal/courses/${courseId}/lessons/${nextLesson.id}`,
-                      );
-                    }
-                  }}
-                >
-                  <ChevronRightIcon />
-                </Button>
+                </p>
               </div>
+              {lessonActions}
             </div>
 
             {progressError ? (
@@ -643,24 +755,34 @@ export function Component() {
               </Alert.Root>
             ) : null}
 
-            <Tabs.Root defaultValue="overview" className="w-full gap-4">
+            <Tabs.Root
+              value={activeTab}
+              onValueChange={setActiveTab}
+              className="w-full gap-4"
+            >
               <Tabs.List variant="line" className="w-full">
                 <Tabs.Tab value="overview">
                   <Trans message="Overview" />
                 </Tabs.Tab>
                 <Tabs.Tab value="resources">
-                  <Trans message="Resources" />
+                  <Trans
+                    message="Resources (:count)"
+                    values={{count: lesson.resources.length}}
+                  />
                 </Tabs.Tab>
                 {quiz ? (
                   <Tabs.Tab value="quiz">
                     <Trans message="Quiz" />
+                    {quiz.require_pass_to_progress ? (
+                      <Badge variant="outline">
+                        <Trans message="Required" />
+                      </Badge>
+                    ) : null}
                   </Tabs.Tab>
                 ) : null}
               </Tabs.List>
-              <Tabs.Panel value="overview">
-                <div className="rounded-card border border-border bg-card p-5">
-                  {overviewBody}
-                </div>
+              <Tabs.Panel value="overview" id="lesson-overview">
+                {overviewBody}
               </Tabs.Panel>
               <Tabs.Panel value="resources">{resourcesList}</Tabs.Panel>
               {quiz ? (
