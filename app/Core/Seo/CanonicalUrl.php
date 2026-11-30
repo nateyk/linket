@@ -17,4 +17,20 @@ class CanonicalUrl
 
         return $path === '' ? $base : $base.'/'.ltrim($path, '/');
     }
+
+    /**
+     * Use the store's assigned domain, or the configured default store
+     * origin. Unassigned stores can be visited through multiple connected
+     * domains; the incoming host must not select their canonical URL.
+     */
+    public function storefront(array $store): string
+    {
+        $path = rawurlencode((string) $store['back_half']);
+        $assignedHost = !empty($store['domain_id'])
+            ? ($store['domain']['host'] ?? null)
+            : null;
+        $base = $assignedHost ?: settings('custom_domains.default_host');
+
+        return $base ? rtrim($base, '/').'/'.$path : $this->platform($path);
+    }
 }

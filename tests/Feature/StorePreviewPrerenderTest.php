@@ -48,6 +48,35 @@ class StorePreviewPrerenderTest extends TestCase
         $response->assertHeaderMissing('X-Robots-Tag');
     }
 
+    public function test_storefront_metadata_matches_between_browser_and_crawler(): void
+    {
+        $biolink = $this->previewBiolink();
+        ActiveWorkspace::clearCache();
+
+        $canonical = app(\App\Core\Seo\CanonicalUrl::class)->storefront([
+            'back_half' => $biolink->back_half,
+        ]);
+
+        foreach ([
+            $this->withBrowserAgent("/{$biolink->back_half}?utm_source=campaign"),
+            $this->withCrawlerAgent("/{$biolink->back_half}?utm_source=campaign"),
+        ] as $response) {
+            $html = $response->assertOk()->getContent();
+            // The SPA also serializes SEO markup into bootstrap JavaScript.
+            // Count actual head elements, not markup inside script strings.
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+            $this->assertSame(1, $xpath->query('/html/head/title')->length);
+            $this->assertSame('Prerender Marker Store', trim($xpath->evaluate('string(/html/head/title)')));
+            $this->assertSame(1, $xpath->query('/html/head/link[@rel="canonical"]')->length);
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/meta[@property="og:url"]/@content)'));
+            $this->assertSame('Prerender Marker Store', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
+            $this->assertSame(1, $xpath->query('/html/head/meta[@name="description"]')->length);
+        }
+    }
+
     public function test_headless_chrome_with_preview_param_gets_the_spa_shell(): void
     {
         $biolink = $this->previewBiolink();
