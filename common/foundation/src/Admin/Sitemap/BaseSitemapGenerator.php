@@ -67,7 +67,8 @@ class BaseSitemapGenerator
         $model
             ->orderBy('id')
             ->chunk($this->queryChunkSize, function ($records) use ($name) {
-                $modelName = ucfirst(Str::snake($records->first()::MODEL_TYPE));
+                $modelClass = $records->first()::class;
+                $modelName = ucfirst(Str::snake(defined($modelClass.'::MODEL_TYPE') ? constant($modelClass.'::MODEL_TYPE') : class_basename($modelClass)));
                 $methodName = "add{$modelName}Line";
                 foreach ($records as $record) {
                     if (!$this->isModelEligible($record)) {
@@ -76,18 +77,8 @@ class BaseSitemapGenerator
 
 
                     // allow extending class to override line adding for specific model
-                    if (method_exists($this, $methodName)) {
-                        $this->$methodName(
-                            $this->getModelUrl($record),
-                            $this->getModelUpdatedAt($record),
-                            $name,
-                        );
-                    } else {
-                        $this->addNewLine(
-                            $this->getModelUrl($record),
-                            $this->getModelUpdatedAt($record),
-                            $name,
-                        );
+                    foreach ($this->getModelUrls($record) as $url) {
+                        $this->writeModelUrl($methodName, $url, $record, $name);
                     }
                 }
             });
@@ -102,6 +93,20 @@ class BaseSitemapGenerator
         $this->currentLineCount = 0;
 
         return $numberOfSitemapsGenerated;
+    }
+
+    private function writeModelUrl(string $method, string $url, Model $model, string $name): void
+    {
+        if (method_exists($this, $method)) {
+            $this->$method($url, $this->getModelUpdatedAt($model), $name);
+        } else {
+            $this->addNewLine($url, $this->getModelUpdatedAt($model), $name);
+        }
+    }
+
+    protected function getModelUrls(Model $model): iterable
+    {
+        yield $this->getModelUrl($model);
     }
 
     protected function addNewLine(string $url, ?string $updatedAt, string $name)
