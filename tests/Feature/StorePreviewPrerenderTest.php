@@ -181,6 +181,28 @@ class StorePreviewPrerenderTest extends TestCase
         }
     }
 
+    public function test_sitemap_owner_access_checks_use_eager_loaded_relationships(): void
+    {
+        $public = $this->previewBiolink();
+        $other = $this->previewBiolink();
+        $banned = $this->previewBiolink();
+        $owner = $banned->user()->firstOrFail();
+        $owner->createBan(['permanent' => true, 'created_by_id' => $owner->id]);
+
+        $eligibility = app(\App\Core\Seo\StorefrontSitemapEligibility::class);
+        $stores = $eligibility->query()->whereKey([$public->id, $other->id, $banned->id])->get()->keyBy('id');
+
+        foreach ($stores as $store) {
+            $this->assertTrue($store->relationLoaded('user'));
+            $this->assertTrue($store->user->relationLoaded('roles'));
+            $this->assertTrue($store->user->relationLoaded('subscriptions'));
+            $this->assertTrue($store->user->relationLoaded('bans'));
+        }
+
+        $this->assertTrue($eligibility->allows($stores[$public->id]));
+        $this->assertFalse($eligibility->allows($stores[$banned->id]));
+    }
+
     private function previewBiolink(): Biolink
     {
         $creator = $this->createCreator();
