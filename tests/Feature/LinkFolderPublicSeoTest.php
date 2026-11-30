@@ -64,12 +64,23 @@ class LinkFolderPublicSeoTest extends TestCase
             'workspace_id' => 0,
             'rotator' => false,
         ]);
+        Link::query()->create([
+            'name' => 'Private child marker',
+            'back_half' => Str::random(8),
+            'user_id' => $creator->id,
+            'workspace_id' => 0,
+            'folder_id' => $folder->id,
+            'long_url' => 'https://example.test/private-child',
+            'type' => 'frame',
+            'password' => 'secret',
+        ]);
         $this->assertSame('folder-page', $folder->getFrontendRenderData()['pageName']);
         $this->assertSame($folder->id, $folder->getFrontendRenderData()['data']->resolve()['id']);
 
         $response = $this->crawler('/'.$folder->back_half.'?utm_source=test')->assertOk();
         $response->assertHeaderMissing('X-Robots-Tag');
         $response->assertSee('<h1>Public resources</h1>', false);
+        $response->assertDontSee('Private child marker');
         $xpath = $this->head($response->getContent());
         $this->assertSame(app(CanonicalUrl::class)->storefront(['back_half' => $folder->back_half]), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
     }
