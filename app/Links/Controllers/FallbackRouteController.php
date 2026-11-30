@@ -2,6 +2,7 @@
 
 namespace App\Links\Controllers;
 
+use App\Core\Seo\HelpCenterMetadata;
 use App\Http\Controllers\LandingPageController;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
@@ -92,6 +93,11 @@ class FallbackRouteController extends Controller
             return null;
         }
 
+        $metadata = app(HelpCenterMetadata::class);
+        if (count($parts) === 1) {
+            return $this->helpCenterShell($metadata->landing());
+        }
+
         $type = $parts[1] ?? null;
         $count = count($parts);
         if ($type === 'articles' && $count >= 4 && $count <= 6) {
@@ -100,11 +106,9 @@ class FallbackRouteController extends Controller
                 return $this->clientSideResponse(['noIndex' => true]);
             }
             $model = HcArticle::query();
-            $public = HcArticle::query()->visibleToAudience(forGuest: true);
         } elseif ($type === 'categories' && in_array($count, [4, 5], true)) {
             $id = $count === 4 ? $parts[2] : $parts[3];
             $model = HcCategory::query();
-            $public = HcCategory::query()->filterByVisibleToRole(forGuest: true);
         } else {
             return null;
         }
@@ -113,9 +117,16 @@ class FallbackRouteController extends Controller
             return $this->clientSideResponse(['noIndex' => true])->setStatusCode(404);
         }
 
+        return $this->helpCenterShell($type === 'articles'
+            ? $metadata->article((int) $id)
+            : $metadata->category((int) $id));
+    }
+
+    private function helpCenterShell(?string $seoTags): \Illuminate\Http\Response
+    {
         return $this->clientSideResponse([
-            'noIndex' => !$public->whereKey($id)->exists()
-                || request('settingsPreview') === 'true',
+            'noIndex' => $seoTags === null,
+            'data' => $seoTags === null ? [] : ['seoTags' => $seoTags],
         ]);
     }
 
