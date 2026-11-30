@@ -14,6 +14,7 @@ export interface BaseBackendBootstrapData {
   auth_redirect_uri: string;
   guest_role: Role | null;
   default_meta_tags?: string;
+  static_public_meta_tags?: Partial<Record<'pricing' | 'contact', string>>;
   show_cookie_notice?: boolean;
   uploading_types: Record<keyof typeof UploadType, PartialUploadType>;
   workspaces?: Workspace[];
