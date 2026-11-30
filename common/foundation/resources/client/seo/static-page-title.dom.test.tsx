@@ -22,8 +22,8 @@ vi.mock('@ui/i18n/use-trans', () => ({
   useTrans: () => ({trans: ({message}: {message: string}) => message}),
 }));
 
-const pricing = '<title>Pricing - Linket</title><link rel="canonical" href="https://linket.test/pricing"><meta name="description" content="Compare creator plans"><meta property="og:url" content="https://linket.test/pricing">';
-const contact = '<title>Contact us - Linket</title><link rel="canonical" href="https://linket.test/contact"><meta name="description" content="Contact the team"><meta property="og:url" content="https://linket.test/contact">';
+const pricing = '<title>Pricing - Linket</title>\n<link rel="canonical" href="https://linket.test/pricing">\n<meta name="description" content="Compare creator plans">\n<meta property="og:url" content="https://linket.test/pricing">';
+const contact = '<title>Contact us - Linket</title>\n<link rel="canonical" href="https://linket.test/contact">\n<meta name="description" content="Contact the team">\n<meta property="og:url" content="https://linket.test/contact">';
 
 beforeEach(() => {
   state.data = {static_public_meta_tags: {pricing, contact}};
