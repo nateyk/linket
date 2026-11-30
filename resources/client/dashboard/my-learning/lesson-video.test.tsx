@@ -27,4 +27,15 @@ describe('LessonVideo module', () => {
     expect(source).not.toContain('Watch on YouTube');
     expect(source).not.toContain('youtu.be/');
   });
+
+  test('shows a shadcn Empty state with next actions when there is no video', () => {
+    expect(source).toContain('Empty.Root');
+    expect(source).toContain('Empty.Media');
+    expect(source).toContain('No video for this lesson yet');
+    expect(source).toContain('nextLessonHref');
+    expect(source).toContain('Continue to next lesson');
+    expect(source).toContain('Read lesson overview');
+    expect(source).toContain('Up next: :title');
+    expect(source).not.toContain('No video available for this lesson.');
+  });
 });
