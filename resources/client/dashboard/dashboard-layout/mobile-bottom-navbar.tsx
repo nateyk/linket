@@ -61,7 +61,7 @@ function NavbarButton({
     <ButtonBase
       className={clsx(
         'h-16 flex-1 items-center gap-1.5 p-2.5',
-        isActive && 'bg-sidebar-accent font-medium text-accent-foreground',
+        isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
       )}
       display="flex flex-col"
       {...props}

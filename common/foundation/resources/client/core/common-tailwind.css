@@ -9,7 +9,7 @@ html {
   --be-focus-opacity: 12%;
   --be-selected-opacity: 8%;
 
-  --be-chart-1: oklch(0.809 0.105 251.813);
+  --be-chart-1: var(--be-primary);
   --be-chart-2: oklch(0.623 0.214 259.815);
   --be-chart-3: oklch(0.546 0.245 262.881);
   --be-chart-4: oklch(0.488 0.243 264.376);
@@ -64,8 +64,13 @@ html.dark {
   --radius-card-xs: var(--be-radius-card-xs, var(--radius-xl));
 
   --color-sidebar: var(--be-sidebar);
-  --color-sidebar-accent: --alpha(
-    var(--be-foreground) / var(--be-hover-opacity)
+  --color-sidebar-accent: var(
+    --be-sidebar-accent,
+    --alpha(var(--be-foreground) / var(--be-hover-opacity))
+  );
+  --color-sidebar-accent-foreground: var(
+    --be-sidebar-accent-foreground,
+    var(--be-accent-foreground)
   );
 
   --opacity-selected: var(--be-selected-opacity);

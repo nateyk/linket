@@ -126,8 +126,8 @@ function DefaultInboxView({
       className={clsx(
         'flex min-h-9 min-w-0 items-center gap-2 rounded-button px-2.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring',
         active
-          ? 'bg-sidebar-accent font-medium text-accent-foreground'
-          : 'hover:bg-sidebar-accent hover:text-accent-foreground',
+          ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+          : 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
       )}
     >
       <span className="shrink-0" aria-hidden="true">{icon}</span>
@@ -194,8 +194,8 @@ function ViewListItem({view}: ViewListItemProps) {
       className={clsx(
         'flex min-h-9 min-w-0 items-center gap-2 rounded-button px-2.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-ring',
         isActive
-          ? 'bg-sidebar-accent font-medium text-accent-foreground'
-          : 'text-foreground hover:bg-sidebar-accent hover:text-accent-foreground',
+          ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+          : 'text-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
       )}
       to={`/agent/conversations?viewId=${view.key ?? view.id}`}
       aria-current={isActive ? 'page' : undefined}

@@ -1,8 +1,8 @@
 {
   "name": "Linket",
   "short_name": "Linket",
-  "theme_color": "#0047D4",
-  "background_color": "#F8FAFC",
+  "theme_color": "#2563EB",
+  "background_color": "#FAFAFA",
   "orientation": "portrait",
   "display": "standalone",
   "scope": "/",

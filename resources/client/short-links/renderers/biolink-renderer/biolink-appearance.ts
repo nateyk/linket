@@ -630,15 +630,15 @@ interface BiolinkAccentPair {
 function resolveAccentPair(surface: Color): BiolinkAccentPair {
   if (isLightSurface(surface)) {
     return {
-      accent: '#0047D4',
+      accent: '#2563EB',
       accentForeground: '#FFFFFF',
-      focus: '#0047D4',
+      focus: '#2563EB',
     };
   }
 
   return {
     accent: '#60A5FA',
-    accentForeground: '#0B162C',
+    accentForeground: '#0A0A0A',
     focus: '#60A5FA',
   };
 }

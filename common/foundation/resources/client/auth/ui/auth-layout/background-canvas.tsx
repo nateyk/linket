@@ -142,7 +142,7 @@ function resolveColor(root: HTMLElement, color: string) {
   if (!variable) return color;
   return getComputedStyle(root).getPropertyValue(variable[1]).trim() ||
     getComputedStyle(document.documentElement).getPropertyValue(variable[1]).trim() ||
-    '#0047D4';
+    getComputedStyle(root).color;
 }
 
 function luminance([r, g, b]: [number, number, number]) {
@@ -252,7 +252,7 @@ function mountBackground(
     Object.entries(options.palettes || {}).forEach(([name, colors]) => {
       const flat = new Float32Array(Math.max(1, Math.min(colors.length, 8)) * 3);
       colors.slice(0, 8).forEach((color, i) => {
-        flat.set(rgb(resolveColor(root, color), '#0047D4'), i * 3);
+        flat.set(rgb(resolveColor(root, color), '#737373'), i * 3);
       });
       if (!uniforms.has(name)) uniforms.set(name, location(name + '[0]'));
       gl.uniform3fv(uniforms.get(name)!, flat);

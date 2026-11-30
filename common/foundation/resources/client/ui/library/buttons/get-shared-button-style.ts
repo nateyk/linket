@@ -148,7 +148,7 @@ function contained({color, border, borderColor}: SharedButtonStyleProps) {
     case 'primary':
       return [
         `text-primary-foreground bg-primary ${border} border-primary`,
-        'hover:bg-primary/80 hover:border-primary/80',
+        'hover:bg-primary/95 hover:border-primary/95',
         disabled,
       ];
     case 'danger':

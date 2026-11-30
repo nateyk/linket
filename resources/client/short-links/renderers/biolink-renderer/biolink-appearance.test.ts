@@ -971,7 +971,7 @@ describe('painted-panel accent pair', () => {
     expect(variables['--biolink-surface']).toContain('#000');
     expect(variables['--biolink-accent']).toBe('#60A5FA');
     expect(variables['--biolink-focus']).toBe('#60A5FA');
-    expect(variables['--biolink-accent-foreground']).toBe('#0B162C');
+    expect(variables['--biolink-accent-foreground']).toBe('#0A0A0A');
 
     const accent = variables['--biolink-accent'] as string;
     expect(measuredContrast(accent, '#000000')).toBeGreaterThanOrEqual(
@@ -994,11 +994,11 @@ describe('painted-panel accent pair', () => {
       bgConfig: {backgroundColor: '#f5f5f5', color: '#000000'},
     });
     expect(variables['--biolink-surface']).toContain('#fff');
-    expect(variables['--biolink-accent']).toBe('#0047D4');
+    expect(variables['--biolink-accent']).toBe('#2563EB');
     expect(variables['--biolink-accent-foreground']).toBe(
       '#FFFFFF',
     );
-    expect(variables['--biolink-focus']).toBe('#0047D4');
+    expect(variables['--biolink-focus']).toBe('#2563EB');
     for (const key of [
       '--biolink-accent',
       '--biolink-accent-foreground',
