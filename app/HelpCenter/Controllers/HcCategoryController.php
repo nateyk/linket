@@ -4,6 +4,7 @@ use App\HelpCenter\Actions\HcCategoryLoader;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
 use App\HelpCenter\Requests\ModifyHcCategory;
+use App\Core\Seo\HelpCenterMetadata;
 use Common\Core\BaseController;
 use Common\Tags\Tag;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -20,6 +21,11 @@ class HcCategoryController extends BaseController
         $this->authorize('show', $category);
 
         $data = (new HcCategoryLoader())->loadData(request('loader'));
+
+        $seoTags = app(HelpCenterMetadata::class)->category($category->id);
+        if ($seoTags !== null) {
+            $data['seoTags'] = $seoTags;
+        }
 
         return $this->renderClientOrApi([
             'data' => $data,
