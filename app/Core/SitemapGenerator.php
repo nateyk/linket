@@ -3,6 +3,8 @@
 namespace App\Core;
 
 use App\Core\Seo\CanonicalUrl;
+use App\Core\Seo\StorefrontSitemapEligibility;
+use App\Biolinks\Models\Biolink;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
 use App\HelpCenter\Policies\HcArticlePolicy;
@@ -14,19 +16,30 @@ class SitemapGenerator extends BaseSitemapGenerator
 {
     protected function getAppQueries(): array
     {
-        if (!app(HcArticlePolicy::class)->index(null)) {
-            return [];
-        }
-
-        return [
+        $queries = [];
+        if (app(HcArticlePolicy::class)->index(null)) {
+            $queries = [
             // Sitemaps are public even when an admin triggers generation.
             HcArticle::query()->visibleToAudience(forGuest: true)->select(['id', 'title', 'updated_at']),
             HcCategory::query()->filterByVisibleToRole(forGuest: true)->select(['id', 'name', 'updated_at']),
-        ];
+            ];
+        }
+
+        $queries[] = app(StorefrontSitemapEligibility::class)->query();
+        return $queries;
+    }
+
+    protected function isModelEligible(Model $model): bool
+    {
+        return !($model instanceof Biolink) || app(StorefrontSitemapEligibility::class)->allows($model);
     }
 
     protected function getModelUrl(Model $model): string
     {
+        if ($model instanceof Biolink) {
+            return app(CanonicalUrl::class)->storefront(['back_half' => $model->back_half, 'domain_id' => $model->domain_id]);
+        }
+
         if ($model instanceof HcArticle) {
             return $this->publicUrl("hc/articles/{$model->id}/".(slugify($model->title) ?: 'article'));
         }
