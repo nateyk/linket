@@ -88,7 +88,7 @@ describe('my portal course access', () => {
     expect(lessonPage).toContain('/my-portal?section=courses');
     expect(lessonPage).toContain('lg:grid-cols-[minmax(0,1fr)_340px]');
     expect(lessonPage).toContain('<Trans message="Overview" />');
-    expect(lessonPage).toContain('<Trans message="Resources" />');
+    expect(lessonPage).toContain('message="Resources (:count)"');
     expect(lessonPage).not.toContain('<Trans message="Notes" />');
     expect(lessonPage).not.toContain('@app/account-settings');
     expect(sidebar).toContain(
