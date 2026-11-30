@@ -112,6 +112,35 @@ class LinkFolderPublicSeoTest extends TestCase
         $this->crawler('/'.$link->back_half)->assertStatus(301)->assertRedirect('https://example.test/resource');
     }
 
+    public function test_rendered_rotator_is_not_indexable(): void
+    {
+        $creator = $this->creator();
+        $folder = Folder::query()->create([
+            'name' => 'Rotating resources',
+            'back_half' => Str::random(8),
+            'user_id' => $creator->id,
+            'workspace_id' => 0,
+            'rotator' => true,
+        ]);
+        $link = Link::query()->create([
+            'name' => 'Rotating destination',
+            'back_half' => Str::random(8),
+            'user_id' => $creator->id,
+            'workspace_id' => 0,
+            'folder_id' => $folder->id,
+            'long_url' => 'https://example.test/rotating',
+            'type' => 'frame',
+        ]);
+
+        $data = $folder->getFrontendRenderData();
+        $this->assertSame('link-page', $data['pageName']);
+        $this->assertSame($link->id, $data['data']->resolve()['id']);
+
+        $this->crawler('/'.$folder->back_half)
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
     private function creator(): User
     {
         $token = Str::lower(Str::random(12));
