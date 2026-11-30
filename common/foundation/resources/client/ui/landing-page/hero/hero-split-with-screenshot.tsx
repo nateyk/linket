@@ -17,6 +17,8 @@ import {useContext} from 'react';
 export type HeroSplitWithScreenshotConfig = BaseHeroConfig & {
   name: 'hero-split-with-screenshot';
   supportingImages?: LandingPageImageConfig[];
+  deviceMockup?: boolean;
+  imageAlt?: string;
 };
 
 type Props = {
@@ -29,6 +31,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
     : null;
   const siteIsInDarkMode = useIsDarkMode();
   const creator = config.presentation === 'creator';
+  const deviceMockup = creator && config.deviceMockup === true;
   const isDarkMode = siteIsInDarkMode || config.forceDarkMode;
   return (
     <div
@@ -39,7 +42,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
       )}
     >
       {!creator && <GridDecoration />}
-      <ColorSplash />
+      {!deviceMockup && <ColorSplash />}
       {config.bgColors ? <BgColors config={config} /> : null}
       <div className={creator ? "mx-auto grid max-w-7xl items-center gap-10 px-5 py-14 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:py-24" : "mx-auto max-w-7xl px-6 pt-10 pb-24 sm:pb-32 lg:flex lg:px-8 lg:py-40"}>
         <div className="mx-auto max-w-2xl lg:mx-0 lg:shrink-0 lg:pt-8">
@@ -71,7 +74,26 @@ export function HeroSplitWithScreenshot({config}: Props) {
         {config.image ? (
           <div className={creator ? "mx-auto w-full min-w-0 max-w-full" : "mx-auto mt-16 flex max-w-2xl sm:mt-24 lg:mt-0 lg:mr-0 lg:ml-10 lg:max-w-none lg:flex-none xl:ml-32"}>
             <div className={creator ? "w-full min-w-0" : "max-w-3xl flex-none sm:max-w-5xl lg:max-w-none"}>
-              {creator && config.supportingImages?.[0]?.src && config.supportingImages?.[1]?.src ? (
+              {deviceMockup ? (
+                <div
+                  data-slot="creator-device-mockup"
+                  className="relative isolate mx-auto w-full"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[8%_4%] -z-10 rounded-full bg-primary/15 blur-3xl dark:bg-primary/20"
+                  />
+                  <img
+                    alt={config.imageAlt ?? 'Example Linket storefront on desktop and mobile'}
+                    src={config.image.src}
+                    width={config.image.width}
+                    height={config.image.height}
+                    fetchPriority="high"
+                    decoding="async"
+                    className="relative block h-auto w-full object-contain"
+                  />
+                </div>
+              ) : creator && config.supportingImages?.[0]?.src && config.supportingImages?.[1]?.src ? (
                 <CreatorHeroCollage
                   image={config.image}
                   supportingImages={config.supportingImages}

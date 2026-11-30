@@ -52,6 +52,7 @@ export function HeroSectionSettings({index}: {index: number}) {
   const heroName = useWatch({name: `${prefix}.name`});
   const presentation = useWatch({name: `${prefix}.presentation`});
   const creatorSplit = heroName === 'hero-split-with-screenshot' && presentation === 'creator';
+  const deviceMockup = useWatch({name: `${prefix}.deviceMockup`}) === true;
   const buttons = useFieldArray<AdminSettings>({
     name: `${prefix}.buttons`,
   });
@@ -182,11 +183,34 @@ export function HeroSectionSettings({index}: {index: number}) {
 
       <Field.Separator />
 
+      {creatorSplit ? (
+        <>
+          <HookForm.Field name={`${prefix}.deviceMockup`}>
+            <Field.Label>
+              <Switch />
+              <Trans message="Use combined device mockup" />
+            </Field.Label>
+            <Field.Error />
+          </HookForm.Field>
+          <p className="text-sm leading-6 text-muted-foreground">
+            <Trans message="Use one transparent PNG containing the desktop and phone mockups. The image is displayed without a frame or crop." />
+          </p>
+        </>
+      ) : null}
       <LandingPageImageSelector
         formPrefix={prefix}
-        label={<Trans message="Header image" />}
+        label={<Trans message={creatorSplit && deviceMockup ? 'Device mockup PNG' : 'Header image'} />}
       />
-      {creatorSplit ? (
+      {creatorSplit && deviceMockup ? (
+        <HookForm.Field name={`${prefix}.imageAlt`}>
+          <Field.Label>
+            <Trans message="Image alternative text" />
+          </Field.Label>
+          <Input placeholder="Example Linket storefront on desktop and mobile" />
+          <Field.Error />
+        </HookForm.Field>
+      ) : null}
+      {creatorSplit && !deviceMockup ? (
         <>
           <Field.Title>
             <Trans message="Supporting images" />
