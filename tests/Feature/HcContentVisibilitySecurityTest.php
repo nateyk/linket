@@ -310,7 +310,8 @@ class HcContentVisibilitySecurityTest extends TestCase
             }
         };
 
-        $this->assertSame([], $generator->eligibleQueries());
+        $this->assertCount(1, $generator->eligibleQueries());
+        $this->assertInstanceOf(\App\Biolinks\Models\Biolink::class, $generator->eligibleQueries()[0]->getModel());
         $this->assertSame(['', 'pricing', 'contact', 'blog'], $generator->eligiblePaths());
     }
 
