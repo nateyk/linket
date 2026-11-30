@@ -19,3 +19,14 @@
   object-fit: contain;
   background: #000;
 }
+
+/* media-chrome marks a control with a smushed `media*unavailable`
+   attribute when the browser or media cannot provide it (no caption
+   tracks, no picture-in-picture, no fullscreen). Hide those controls
+   instead of showing a dead button. The loading indicator and error
+   dialog inherit the primary token above, so no colour is named here. */
+.video-player-root media-captions-button[mediacaptionsunavailable],
+.video-player-root media-pip-button[mediapipunavailable],
+.video-player-root media-fullscreen-button[mediafullscreenunavailable] {
+  display: none;
+}
