@@ -249,6 +249,71 @@ class HcContentVisibilitySecurityTest extends TestCase
         }
     }
 
+    public function test_sitemap_platform_and_help_urls_match_public_canonicals(): void
+    {
+        [$root, $section] = $this->categoryTree();
+        $article = $this->article($section, 'Sitemap canonical '.Str::random(8));
+        $generator = new class extends SitemapGenerator {
+            public string $xml = '';
+
+            public function staticMap(): string
+            {
+                $this->makeStaticMap();
+                return $this->xml;
+            }
+
+            public function modelUrl(\Illuminate\Database\Eloquent\Model $model): string
+            {
+                return $this->getModelUrl($model);
+            }
+
+            public function updatedAt(\Illuminate\Database\Eloquent\Model $model): ?string
+            {
+                return $this->getModelUpdatedAt($model);
+            }
+
+            protected function save(string $fileName)
+            {
+                $this->xml = $this->currentXml."\n</urlset>";
+                $this->currentXml = null;
+                $this->currentLineCount = 0;
+            }
+        };
+        $urls = app(\App\Core\Seo\CanonicalUrl::class);
+        $xml = simplexml_load_string($generator->staticMap());
+        $this->assertNotFalse($xml);
+        $xml->registerXPathNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+        $locations = array_map('strval', $xml->xpath('//s:loc'));
+        $this->assertSame(array_map(fn ($path) => $urls->platform($path), ['', 'pricing', 'contact', 'blog', 'hc']), $locations);
+        $this->assertCount(0, $xml->xpath('//s:lastmod'));
+
+        $this->assertSame($urls->platform("hc/articles/{$article->id}/".slugify($article->title)), $generator->modelUrl($article));
+        $this->assertSame($urls->platform("hc/categories/{$root->id}/".slugify($root->name)), $generator->modelUrl($root));
+        $this->assertSame((string) $article->updated_at, $generator->updatedAt($article));
+        $this->assertNull($generator->updatedAt(new HcArticle()));
+    }
+
+    public function test_sitemap_omits_help_when_guest_access_is_disabled(): void
+    {
+        $this->mock(\App\HelpCenter\Policies\HcArticlePolicy::class, function ($mock) {
+            $mock->shouldReceive('index')->with(null)->andReturn(false);
+        });
+        $generator = new class extends SitemapGenerator {
+            public function eligibleQueries(): array
+            {
+                return $this->getAppQueries();
+            }
+
+            public function eligiblePaths(): array
+            {
+                return $this->getStaticUrls();
+            }
+        };
+
+        $this->assertSame([], $generator->eligibleQueries());
+        $this->assertSame(['', 'pricing', 'contact', 'blog'], $generator->eligiblePaths());
+    }
+
     private function privateRole(): Role
     {
         return Role::query()->create([
