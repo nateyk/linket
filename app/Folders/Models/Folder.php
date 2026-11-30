@@ -127,7 +127,7 @@ class Folder extends Linkeable
         return $this->morphOne(QrCode::class, 'linkeable');
     }
 
-    public function pixels(): BelongsToMany
+    public function pixels(): MorphToMany
     {
         return $this->morphToMany(
             TrackingPixel::class,
