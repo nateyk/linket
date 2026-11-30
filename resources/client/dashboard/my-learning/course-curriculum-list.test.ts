@@ -21,7 +21,7 @@ describe('course curriculum list', () => {
   });
 
   test('marks the active lesson and the next lesson', () => {
-    expect(source).toContain('aria-current="page"');
+    expect(source).toContain("aria-current={isActive ? 'page' : undefined}");
     expect(source).toContain('nextUpId');
     expect(source).toContain('Up next');
     expect(source).toContain('bg-secondary font-medium');
