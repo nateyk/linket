@@ -107,7 +107,7 @@ class HcContentVisibilitySecurityTest extends TestCase
 
         $this->stateful()->actingAs($user)
             ->getJson("/api/v1/hc/articles/{$article->id}")
-            ->assertOk();
+            ->assertOk()->assertJsonMissingPath('seoTags');
     }
 
     public function test_role_restricted_root_and_its_public_section_are_not_public(): void
@@ -244,7 +244,8 @@ class HcContentVisibilitySecurityTest extends TestCase
             $response = $this->get($path)->assertOk()
                 ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-            $response->assertDontSee($restricted->title)->assertDontSee($draft->title);
+            $response->assertDontSee($restricted->title)->assertDontSee($draft->title)
+                ->assertDontSee('rel="canonical"', false);
         }
     }
 
