@@ -1,8 +1,14 @@
 'use client';
 
 import {
+  MediaCaptionsButton,
   MediaController,
   MediaControlBar,
+  MediaErrorDialog,
+  MediaFullscreenButton,
+  MediaLoadingIndicator,
+  MediaPipButton,
+  MediaPlaybackRateButton,
   MediaTimeRange,
   MediaTimeDisplay,
   MediaVolumeRange,
@@ -87,4 +93,52 @@ export function VideoPlayerVolumeRange(
   props: ComponentProps<typeof MediaVolumeRange>,
 ) {
   return <MediaVolumeRange {...props} />;
+}
+
+export function VideoPlayerFullscreenButton(
+  props: ComponentProps<typeof MediaFullscreenButton>,
+) {
+  return <MediaFullscreenButton {...props} />;
+}
+
+// Cycles through the `rates` list on click (media-chrome default
+// behaviour); no settings menu is needed for this.
+export function VideoPlayerPlaybackRateButton(
+  props: ComponentProps<typeof MediaPlaybackRateButton>,
+) {
+  return <MediaPlaybackRateButton {...props} />;
+}
+
+export function VideoPlayerPipButton(
+  props: ComponentProps<typeof MediaPipButton>,
+) {
+  return <MediaPipButton {...props} />;
+}
+
+// Shows / hides captions when the media carries caption or subtitle
+// tracks. media-chrome marks the button `mediacaptionsunavailable`
+// when there are none; video-player.css hides it in that case, so
+// lessons without tracks do not show a dead button.
+export function VideoPlayerCaptionsButton(
+  props: ComponentProps<typeof MediaCaptionsButton>,
+) {
+  return <MediaCaptionsButton {...props} />;
+}
+
+// Shown while the media is loading / buffering. Render with
+// slot="centered-chrome" and noautohide inside VideoPlayer.
+export function VideoPlayerLoadingIndicator(
+  props: ComponentProps<typeof MediaLoadingIndicator>,
+) {
+  return <MediaLoadingIndicator {...props} />;
+}
+
+// Opens automatically when the media element fires an `error` event
+// and closes again on recovery. Render with slot="dialog" inside
+// VideoPlayer. Default media-chrome titles / messages are used so no
+// user-visible copy is hard-coded here.
+export function VideoPlayerErrorDialog(
+  props: ComponentProps<typeof MediaErrorDialog>,
+) {
+  return <MediaErrorDialog {...props} />;
 }
