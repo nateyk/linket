@@ -193,7 +193,7 @@ export function HeroSectionSettings({index}: {index: number}) {
             <Field.Error />
           </HookForm.Field>
           <p className="text-sm leading-6 text-muted-foreground">
-            <Trans message="Use one transparent PNG containing the desktop and phone mockups. The image is displayed without a frame or crop." />
+            <Trans message="Single images are displayed without a frame or crop. Enable this option to use only the combined device image even if supporting images are saved." />
           </p>
         </>
       ) : null}
@@ -216,7 +216,7 @@ export function HeroSectionSettings({index}: {index: number}) {
             <Trans message="Supporting images" />
           </Field.Title>
           <p className="text-sm text-muted-foreground">
-            <Trans message="Optional images behind the storefront preview. Upload both to enable the collage. You can replace them without changing the hero layout." />
+            <Trans message="Optional images behind the storefront preview. Both are required for the collage. Enable the combined device mockup option to display only the main image." />
           </p>
           <LandingPageImageSelector
             formPrefix={prefix}
