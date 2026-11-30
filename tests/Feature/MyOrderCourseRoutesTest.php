@@ -57,7 +57,7 @@ class MyOrderCourseRoutesTest extends TestCase
 
     public function test_known_public_spa_routes_remain_available(): void
     {
-        foreach (['/pricing', '/hc', '/hc/articles/1/example', '/help/search/guide'] as $path) {
+        foreach (['/pricing', '/hc', '/help/search/guide'] as $path) {
             $this->get($path)->assertOk();
         }
         $this->get('/pricing')->assertHeaderMissing('X-Robots-Tag');

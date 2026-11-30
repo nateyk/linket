@@ -3,6 +3,8 @@
 namespace App\Links\Controllers;
 
 use App\Http\Controllers\LandingPageController;
+use App\HelpCenter\Models\HcArticle;
+use App\HelpCenter\Models\HcCategory;
 use App\QrCodes\Controllers\QrCodesController;
 use App\Links\Actions\LinkeablePublicPolicy;
 use App\Analytics\Actions\LogTrackedEvent;
@@ -65,12 +67,56 @@ class FallbackRouteController extends Controller
 
         // Keep known React routes working on hard refresh. Unmatched public
         // URLs must not return a successful response for the SPA's 404 page.
-        if ($this->isKnownClientPath(trim($path, '/'))) {
+        $path = trim($path, '/');
+        if ($response = $this->helpCenterRecordResponse($path)) {
+            return $response;
+        }
+
+        if ($this->isKnownClientPath($path)) {
             return $this->clientSideResponse();
         }
 
         return $this->clientSideResponse(['noIndex' => true])
             ->setStatusCode(404);
+    }
+
+    /**
+     * Validate the record selected by the React route without loading article
+     * bodies or replacing the existing API authorization. Non-public records
+     * retain the client shell for authorized readers, but cannot be indexed.
+     */
+    private function helpCenterRecordResponse(string $path): ?\Illuminate\Http\Response
+    {
+        $parts = explode('/', $path);
+        if (!in_array($parts[0], ['hc', 'help'], true)) {
+            return null;
+        }
+
+        $type = $parts[1] ?? null;
+        $count = count($parts);
+        if ($type === 'articles' && $count >= 4 && $count <= 6) {
+            $id = $count === 4 ? $parts[2] : $parts[4];
+            if ($id === 'f7fy8bxf0e18' && request('settingsPreview') === 'true') {
+                return $this->clientSideResponse(['noIndex' => true]);
+            }
+            $model = HcArticle::query();
+            $public = HcArticle::query()->visibleToAudience(forGuest: true);
+        } elseif ($type === 'categories' && in_array($count, [4, 5], true)) {
+            $id = $count === 4 ? $parts[2] : $parts[3];
+            $model = HcCategory::query();
+            $public = HcCategory::query()->filterByVisibleToRole(forGuest: true);
+        } else {
+            return null;
+        }
+
+        if (!ctype_digit($id) || !$model->whereKey($id)->exists()) {
+            return $this->clientSideResponse(['noIndex' => true])->setStatusCode(404);
+        }
+
+        return $this->clientSideResponse([
+            'noIndex' => !$public->whereKey($id)->exists()
+                || request('settingsPreview') === 'true',
+        ]);
     }
 
     private function isKnownClientPath(string $path): bool
