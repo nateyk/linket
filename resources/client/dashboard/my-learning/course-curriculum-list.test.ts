@@ -19,4 +19,17 @@ describe('course curriculum list', () => {
     expect(source).toContain('tabular-nums');
     expect(source).toContain('ml-auto');
   });
+
+  test('marks the active lesson and the next lesson', () => {
+    expect(source).toContain('aria-current="page"');
+    expect(source).toContain('nextUpId');
+    expect(source).toContain('Up next');
+    expect(source).toContain('bg-secondary font-medium');
+  });
+
+  test('shows chapter progress and lesson positions', () => {
+    expect(source).toContain('completedCount');
+    expect(source).toContain('chapter.lessons.length');
+    expect(source).toContain('position');
+  });
 });
