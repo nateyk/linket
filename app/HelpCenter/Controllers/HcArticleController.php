@@ -9,6 +9,7 @@ use App\HelpCenter\Actions\PerformArticleBatchAction;
 use App\HelpCenter\Jobs\IncrementArticleViews;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Requests\ModifyHcArticle;
+use App\Core\Seo\HelpCenterMetadata;
 use Common\Core\BaseController;
 use Common\Database\Datasource\Datasource;
 use Common\Database\Datasource\DatasourceFilters;
@@ -129,6 +130,13 @@ class HcArticleController extends BaseController
                 ),
             );
             Session::put("articleViews.$articleId", $timestamp);
+        }
+
+        if ($data['loader'] === 'articlePage') {
+            $seoTags = app(HelpCenterMetadata::class)->article($articleId);
+            if ($seoTags !== null) {
+                $data['seoTags'] = $seoTags;
+            }
         }
 
         return $this->renderClientOrApi([
