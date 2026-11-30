@@ -54,7 +54,7 @@ class Folder extends Linkeable
     {
         return [
             'pageName' => $this->rotator ? 'link-page' : 'folder-page',
-            'linkeable' => $this->rotator
+            'data' => $this->rotator
                 ? new LinkResource($this->randomLink)
                 : new FolderResource($this),
         ];
