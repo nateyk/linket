@@ -28,24 +28,24 @@ afterEach(() => {
 test('portal header follows the active light or dark theme', () => {
   const {rerender} = render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
   const logo = () => screen.getByRole('link', {name: 'Linket'}).querySelector('img');
-  expect(logo()?.getAttribute('src')).toBe('images/logo-dark.svg?v=linket-brand-2026');
+  expect(logo()?.getAttribute('src')).toBe('images/logo-dark.svg?v=linket-blue-600');
 
   state.dark = true;
   rerender(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
-  expect(logo()?.getAttribute('src')).toBe('images/logo-light.svg?v=linket-brand-2026');
+  expect(logo()?.getAttribute('src')).toBe('images/logo-light.svg?v=linket-blue-600');
 });
 
 test('uses the available logo when the preferred theme logo is missing', () => {
   state.branding.logo_dark = '';
   const {rerender} = render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
   const logo = () => screen.getByRole('link', {name: 'Linket'}).querySelector('img');
-  expect(logo()?.getAttribute('src')).toBe('images/logo-light.svg?v=linket-brand-2026');
+  expect(logo()?.getAttribute('src')).toBe('images/logo-light.svg?v=linket-blue-600');
 
   state.dark = true;
   state.branding.logo_dark = 'images/logo-dark.svg';
   state.branding.logo_light = '';
   rerender(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
-  expect(logo()?.getAttribute('src')).toBe('images/logo-dark.svg?v=linket-brand-2026');
+  expect(logo()?.getAttribute('src')).toBe('images/logo-dark.svg?v=linket-blue-600');
 });
 
 test('shows the site name when no logo is configured', () => {

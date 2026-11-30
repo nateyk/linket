@@ -376,7 +376,7 @@ function WithdrawalStatCards({
         valueInCents={available}
         currency={currency}
         loading={loading}
-        tone="bg-primary/10 text-primary"
+        tone="bg-muted text-primary"
       />
       <WithdrawalMetricCard
         icon={LockKeyholeIcon}
@@ -932,8 +932,8 @@ function RequestWithdrawalModal({
           </Dialog.Header>
           <Dialog.Body>
             {activeDestinations.length === 0 ? (
-              <div className="flex flex-col gap-3 rounded-card border border-primary/20 bg-primary/5 p-4 text-sm">
-                <p className="font-semibold text-primary">
+              <div className="flex flex-col gap-3 rounded-card border border-border bg-muted p-4 text-sm">
+                <p className="font-semibold text-foreground">
                   <Trans message="No approved payout account" />
                 </p>
                 <p className="text-muted-foreground">

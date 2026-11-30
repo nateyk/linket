@@ -279,7 +279,7 @@ function StatCards({dateRange}: {dateRange: DateRangeValue}) {
       value: metricValue(summary?.net_sales_cents),
       icon: LandmarkIcon,
       format: 'currency',
-      tone: 'bg-primary/10 text-primary',
+      tone: 'bg-muted text-primary',
     },
     {
       key: 'orders',

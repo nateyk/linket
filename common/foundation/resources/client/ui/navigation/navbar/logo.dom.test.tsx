@@ -35,16 +35,16 @@ afterEach(() => {
 test('loads refreshed light and dark brand logos for the matching theme', () => {
   const {container, rerender} = render(<MemoryRouter><Logo /></MemoryRouter>);
   expect(screen.getByRole('link', {name: 'Linket'}).querySelector('img')?.getAttribute('src'))
-    .toBe('https://linket.test/images/logo-dark.svg?v=linket-brand-2026');
+    .toBe('https://linket.test/images/logo-dark.svg?v=linket-blue-600');
   expect(container.querySelector('source[media="(max-width: 768px)"]')?.getAttribute('srcset'))
-    .toBe('https://linket.test/images/mobile-logo-dark.svg?v=linket-brand-2026');
+    .toBe('https://linket.test/images/mobile-logo-dark.svg?v=linket-blue-600');
 
   state.dark = true;
   rerender(<MemoryRouter><Logo /></MemoryRouter>);
   expect(screen.getByRole('link', {name: 'Linket'}).querySelector('img')?.getAttribute('src'))
-    .toBe('https://linket.test/images/logo-light.svg?v=linket-brand-2026');
+    .toBe('https://linket.test/images/logo-light.svg?v=linket-blue-600');
   expect(container.querySelector('source[media="(max-width: 768px)"]')?.getAttribute('srcset'))
-    .toBe('https://linket.test/images/mobile-logo-light.svg?v=linket-brand-2026');
+    .toBe('https://linket.test/images/mobile-logo-light.svg?v=linket-blue-600');
 });
 
 test('keeps administrator-provided logo URLs unchanged', () => {

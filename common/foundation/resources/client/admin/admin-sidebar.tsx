@@ -212,12 +212,12 @@ export function AdminSidebarAuthUserItem({
       {isCompact ? (
         <Dropdown.Trigger
           aria-label="toggle authentication menu"
-          className="flex size-8 items-center justify-center rounded-button hover:bg-sidebar-accent hover:text-accent-foreground"
+          className="flex size-8 items-center justify-center rounded-button hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         >
           {avatar}
         </Dropdown.Trigger>
       ) : (
-        <Dropdown.Trigger className="flex h-9 w-full items-center rounded-button px-3 py-2 text-sm hover:bg-sidebar-accent hover:text-accent-foreground">
+        <Dropdown.Trigger className="flex h-9 w-full items-center rounded-button px-3 py-2 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
           {avatar}
           <span className="ms-2 block min-w-0 truncate">{user.name}</span>
           <ChevronUpIcon className="ms-auto block size-4" />

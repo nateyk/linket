@@ -27,6 +27,7 @@ import {StaticPageTitle} from '../../seo/static-page-title';
 import {useLogin} from '../requests/use-login';
 import {AuthLayoutV2} from './auth-layout/auth-layout-v2';
 import {SocialAuthSection} from './social-auth-section';
+import './login-fields.css';
 
 interface Props {
   onTwoFactorChallenge: () => void;
@@ -129,7 +130,7 @@ export function LoginPage({
                 type="email"
                 placeholder="you@example.com"
                 autoComplete="email"
-                className="h-10"
+                className="login-field h-10"
                 required
               />
               {form.formState.errors.email?.message ? (
@@ -149,7 +150,7 @@ export function LoginPage({
               <Field.Label htmlFor="login-password">
                 <Trans message="Password" />
               </Field.Label>
-              <InputGroup className="h-10">
+              <InputGroup className="login-field h-10">
                 <InputGroupInput
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}

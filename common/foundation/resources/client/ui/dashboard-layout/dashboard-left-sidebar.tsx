@@ -184,7 +184,7 @@ export function dashboardLeftSidebarItemClassName({
       ? 'size-8 items-center justify-center p-2'
       : 'h-9 w-full justify-start px-3 py-2 text-sm',
     isActive
-      ? 'bg-sidebar-accent font-medium text-accent-foreground'
-      : 'text-foreground hover:bg-sidebar-accent hover:text-accent-foreground',
+      ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+      : 'text-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
   );
 }
