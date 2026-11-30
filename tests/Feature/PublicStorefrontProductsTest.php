@@ -75,6 +75,68 @@ class PublicStorefrontProductsTest extends TestCase
         $this->assertCount(0, $standaloneAggregates);
     }
 
+    public function test_catalog_sitemap_only_contains_public_products_and_courses_on_eligible_stores(): void
+    {
+        [$store, $course] = $this->storefrontWithCourse();
+        $guide = $store->digitalProducts()->where('type', 'digital')->firstOrFail();
+        $private = $store->replicate();
+        $private->fill(['back_half' => Str::random(12), 'password' => 'protected'])->save();
+        $course->biolinks()->attach($private->id);
+        $second = $store->replicate();
+        $second->fill(['back_half' => Str::random(12)])->save();
+        $course->biolinks()->attach($second->id);
+
+        $draft = $guide->replicate();
+        $draft->fill(['status' => 'draft'])->save();
+        $draft->files()->attach($guide->files()->firstOrFail()->id);
+        $draft->biolinks()->attach($store->id);
+        $missingFile = $guide->replicate();
+        $missingFile->save();
+        $missingFile->biolinks()->attach($store->id);
+        $unpublished = $course->replicate();
+        $unpublished->save();
+        Course::query()->create(['digital_product_id' => $unpublished->id]);
+        $unpublished->biolinks()->attach($store->id);
+        $unattached = $guide->replicate();
+        $unattached->save();
+        $unattached->files()->attach($guide->files()->firstOrFail()->id);
+
+        $generator = new class extends \App\Core\SitemapGenerator {
+            public array $files = [];
+
+            public function generateCatalog(): void
+            {
+                $query = collect($this->getAppQueries())->first(fn ($query) => $query->getModel() instanceof DigitalProduct);
+                $this->createSitemapForResource($query, 'digital-products');
+            }
+
+            protected function save(string $fileName)
+            {
+                $this->files[] = $this->currentXml."\n</urlset>";
+                $this->currentXml = null;
+                $this->currentLineCount = 0;
+                $this->currentResourceSitemapCount++;
+            }
+        };
+        $generator->generateCatalog();
+        $locations = [];
+        foreach ($generator->files as $file) {
+            $xml = simplexml_load_string($file);
+            $this->assertNotFalse($xml);
+            $xml->registerXPathNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+            $locations = array_merge($locations, array_map('strval', $xml->xpath('//s:loc')));
+        }
+
+        $urls = app(\App\Core\Seo\CanonicalUrl::class);
+        $this->assertContains($urls->product(['back_half' => $store->back_half], $guide->id), $locations);
+        $this->assertContains($urls->product(['back_half' => $store->back_half], $course->id), $locations);
+        $this->assertContains($urls->product(['back_half' => $second->back_half], $course->id), $locations);
+        $this->assertNotContains($urls->product(['back_half' => $private->back_half], $course->id), $locations);
+        foreach ([$draft, $missingFile, $unpublished, $unattached] as $excluded) {
+            $this->assertNotContains($urls->product(['back_half' => $store->back_half], $excluded->id), $locations);
+        }
+    }
+
     /**
      * @return array{Biolink, DigitalProduct}
      */

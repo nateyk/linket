@@ -8,6 +8,7 @@ use App\Core\Seo\StorefrontSitemapEligibility;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
 use App\HelpCenter\Policies\HcArticlePolicy;
+use App\Storefront\Models\DigitalProduct;
 use Common\Admin\Sitemap\BaseSitemapGenerator;
 use Common\Pages\CustomPage;
 use Illuminate\Database\Eloquent\Model;
@@ -27,12 +28,32 @@ class SitemapGenerator extends BaseSitemapGenerator
 
         $queries[] = app(StorefrontSitemapEligibility::class)->query();
 
+        $queries[] = DigitalProduct::query()->publiclyListed()->with([
+            'biolinks' => fn ($relation) => $relation->whereIn($relation->getRelated()->qualifyColumn('id'), app(StorefrontSitemapEligibility::class)->query()->select('id'))->with(['user.roles', 'user.subscriptions', 'user.bans', 'rules']),
+        ]);
+
         return $queries;
     }
 
     protected function isModelEligible(Model $model): bool
     {
         return !($model instanceof Biolink) || app(StorefrontSitemapEligibility::class)->allows($model);
+    }
+
+    protected function getModelUrls(Model $model): iterable
+    {
+        if (!$model instanceof DigitalProduct) {
+            yield from parent::getModelUrls($model);
+            return;
+        }
+
+        $eligibility = app(StorefrontSitemapEligibility::class);
+        $urls = app(CanonicalUrl::class);
+        foreach ($model->biolinks as $store) {
+            if ($eligibility->allows($store)) {
+                yield $urls->product(['back_half' => $store->back_half, 'domain_id' => $store->domain_id], $model->id);
+            }
+        }
     }
 
     protected function getModelUrl(Model $model): string
