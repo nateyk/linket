@@ -15,6 +15,7 @@
     ])
 >
 <head>
+    <meta charset="UTF-8" data-keep="true" />
     <base href="{{ $htmlBaseUri }}" />
 
     @foreach ($bootstrapData->cssThemes as $theme)
