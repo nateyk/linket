@@ -48,6 +48,38 @@ class StorePreviewPrerenderTest extends TestCase
         $response->assertHeaderMissing('X-Robots-Tag');
     }
 
+    public function test_isolated_browser_qa_bypass_requires_disposable_environment(): void
+    {
+        $previous = getenv('LINKET_ISOLATED_E2E');
+        $connection = config('database.default');
+        $databaseKey = "database.connections.{$connection}.database";
+        $originalDatabase = config($databaseKey);
+        $originalUrl = config('app.url');
+        $originalRequest = app('request');
+
+        try {
+            putenv('LINKET_ISOLATED_E2E=1');
+            config(['app.url' => 'http://127.0.0.1:8081', $databaseKey => 'belink_test']);
+            app()->instance('request', \Illuminate\Http\Request::create('/?_escaped_fragment_=1'));
+
+            $this->assertFalse((new CrawlerDetector())->isCrawler());
+
+            config([$databaseKey => 'production']);
+            $this->assertTrue((new CrawlerDetector())->isCrawler());
+
+            config([$databaseKey => 'belink_test', 'app.url' => 'https://public.example.test']);
+            $this->assertTrue((new CrawlerDetector())->isCrawler());
+
+            config(['app.url' => 'http://127.0.0.1:8081']);
+            putenv('LINKET_ISOLATED_E2E=0');
+            $this->assertTrue((new CrawlerDetector())->isCrawler());
+        } finally {
+            config(['app.url' => $originalUrl, $databaseKey => $originalDatabase]);
+            app()->instance('request', $originalRequest);
+            putenv($previous === false ? 'LINKET_ISOLATED_E2E' : 'LINKET_ISOLATED_E2E='.$previous);
+        }
+    }
+
     public function test_storefront_metadata_matches_between_browser_and_crawler(): void
     {
         $biolink = $this->previewBiolink();
