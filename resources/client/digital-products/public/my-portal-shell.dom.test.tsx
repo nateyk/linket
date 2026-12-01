@@ -59,36 +59,34 @@ test('logo links to My Portal, not the public storefront', () => {
   render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
   const logoLink = screen.getByRole('link', {name: 'Linket'});
   expect(logoLink.getAttribute('href')).toBe('/my-portal');
-  expect(screen.getByText('My Portal')).not.toBeNull();
+  expect(logoLink.closest('header')).not.toBeNull();
+  expect(screen.queryByText('My Portal')).toBeNull();
 });
 
-test('header shows portal nav and a visible Support link', () => {
-  render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
-  expect(screen.getByRole('link', {name: 'My courses'}).getAttribute('href')).toBe(
-    '/my-portal?section=courses',
-  );
-  expect(screen.getByRole('link', {name: 'Downloads'}).getAttribute('href')).toBe(
-    '/my-portal?section=downloads',
-  );
-  expect(screen.getByRole('link', {name: 'Orders'}).getAttribute('href')).toBe(
-    '/my-portal?section=orders',
-  );
-  const support = screen.getByRole('link', {name: 'Support'});
-  expect(support.getAttribute('href')).toBe('/my-portal/tickets');
-  expect(support.className).not.toContain('hidden');
-  expect(support.closest('header')).not.toBeNull();
-});
-
-test('marks the current portal section as the active nav item', () => {
-  render(
-    <MemoryRouter initialEntries={['/my-portal?section=downloads']}>
+test('header contains only the logo link, with no nav and no Support link', () => {
+  const {container} = render(
+    <MemoryRouter>
       <MyPortalShell>Content</MyPortalShell>
     </MemoryRouter>,
   );
+  const header = container.querySelector('header');
+  expect(header).not.toBeNull();
+  expect(header?.querySelector('nav')).toBeNull();
+  expect(header?.querySelectorAll('a')).toHaveLength(1);
   expect(
-    screen.getByRole('link', {name: 'Downloads'}).getAttribute('aria-current'),
-  ).toBe('page');
-  expect(
-    screen.getByRole('link', {name: 'My courses'}).getAttribute('aria-current'),
+    screen.queryByRole('link', {name: 'Support'})?.closest('header'),
   ).toBeNull();
+});
+
+test('footer contains a visible Support link to the tickets page', () => {
+  const {container} = render(
+    <MemoryRouter>
+      <MyPortalShell>Content</MyPortalShell>
+    </MemoryRouter>,
+  );
+  expect(container.querySelector('footer')).not.toBeNull();
+  const support = screen.getByRole('link', {name: 'Support'});
+  expect(support.getAttribute('href')).toBe('/my-portal/tickets');
+  expect(support.className).not.toContain('hidden');
+  expect(support.closest('footer')).not.toBeNull();
 });
