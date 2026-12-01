@@ -3,8 +3,7 @@
 use App\CreatorAi\Auth\CreatorMcpOAuthConsentFlow;
 use App\CreatorAi\Auth\CreatorMcpPassportCodeIssuer;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
@@ -36,22 +35,23 @@ function codeGrantTestSetup($test): array
     $workspaceId = (int) (new CreateWorkspace)->createPersonalWorkspace($user)->getKey();
     $product = Product::query()->where('system_key', 'pro')->firstOrFail();
     $price = Price::query()->where('product_id', $product->id)->where('currency', 'ETB')->firstOrFail();
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $user->id, 'product_id' => $product->id, 'price_id' => $price->id,
-        'gateway_name' => 'verify_et', 'gateway_status' => 'active',
+        'gateway_name' => 'chapa', 'gateway_status' => 'active',
         'renews_at' => now()->addMonth(),
     ]);
-    $payment = ProSubscriptionPayment::query()->create([
-        'uuid' => (string) Str::uuid(), 'creator_id' => $user->id,
-        'product_id' => $product->id, 'price_id' => $price->id,
-        'amount_cents' => 50000, 'status' => 'paid', 'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(), 'subscription_period_end' => now()->addMonth(),
-    ]);
-    DirectPaymentVerification::query()->create([
-        'reference' => 'MCP-PKCE-'.Str::upper(Str::random(16)), 'payable_type' => ProSubscriptionPayment::class,
-        'payable_id' => $payment->id, 'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789', 'amount_cents' => 50000,
-        'currency' => 'ETB', 'status' => 'success', 'verified_at' => now()->subDay(),
+    PaymentTransaction::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'MCP-PKCE-'.Str::upper(Str::random(16)),
+        'amount' => 500,
+        'currency' => 'ETB',
+        'status' => 'paid',
+        'buyer_email' => $user->email,
+        'verified_at' => now()->subDay(),
     ]);
 
     $clientId = (string) Str::uuid();
@@ -645,7 +645,7 @@ test('signed creator bearer lists only Linket read tools and invokes sales in it
     )->assertOk()->assertJsonPath('result.isError', true);
 });
 
-test('MCP bearer immediately loses access after disconnect and Verify.et Pro expiry', function () {
+test('MCP bearer immediately loses access after disconnect and Pro expiry', function () {
     [$creator, $workspaceId, $clientId, $params, $code] = mcpExchangeTestCode($this);
     $token = mcpExchangeTokenResult($code, $clientId, $params)['access_token'];
     mcpRemoteRoutes(true, true);
@@ -654,12 +654,12 @@ test('MCP bearer immediately loses access after disconnect and Verify.et Pro exp
 
     $this->postJson('https://linket.example.test/mcp', $message, $headers)->assertOk();
     \Common\Billing\Subscription::query()
-        ->where('user_id', $creator->id)->where('gateway_name', 'verify_et')
+        ->where('user_id', $creator->id)->where('gateway_name', 'chapa')
         ->update(['gateway_status' => 'expired']);
     $this->postJson('https://linket.example.test/mcp', $message, $headers)->assertStatus(401);
 
     \Common\Billing\Subscription::query()
-        ->where('user_id', $creator->id)->where('gateway_name', 'verify_et')
+        ->where('user_id', $creator->id)->where('gateway_name', 'chapa')
         ->update(['gateway_status' => 'active']);
     $grantId = DB::table('creator_ai_mcp_oauth_token_bindings')->value('connection_id');
     app(\App\CreatorAi\Services\CreatorMcpConnectionRegistry::class)->revoke($creator, $grantId);

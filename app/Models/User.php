@@ -17,7 +17,8 @@ use App\LinkOverlays\Models\LinkOverlay;
 use App\LinkPages\Models\LinkPage;
 use App\Links\Models\Link;
 use App\QrCodes\Models\QrCode;
-use App\Storefront\Models\CreatorPaymentMethod;
+use App\Storefront\Models\DigitalProduct;
+use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Stores\Models\Store;
 use App\Team\Traits\CanBeAgent;
 use App\TrackingPixels\Models\TrackingPixel;
@@ -66,9 +67,14 @@ class User extends BaseUser
         return $this->hasMany(Store::class);
     }
 
-    public function creatorPaymentMethods(): HasMany
+    public function digitalProducts(): HasMany
     {
-        return $this->hasMany(CreatorPaymentMethod::class);
+        return $this->hasMany(DigitalProduct::class);
+    }
+
+    public function digitalProductPayoutMethods(): HasMany
+    {
+        return $this->hasMany(DigitalProductPayoutMethod::class, 'creator_id');
     }
 
     public function telegramConnection(): HasOne

@@ -15,6 +15,7 @@ export const adminWithdrawalsOptions = (
     date_to: params.date_to ?? '',
     withdrawal_method: params.withdrawal_method ?? '',
     transfer_status: params.transfer_status ?? '',
+    sort: params.sort ?? '',
   };
   return queryOptions({
     queryKey: [...adminWithdrawalsBaseKey, params],

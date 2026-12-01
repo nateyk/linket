@@ -5,9 +5,12 @@ namespace App\Storefront\Notifications;
 use App\Mail\ReactEmailMailable;
 use App\Mail\ReactEmailMessage;
 use App\Storefront\Models\StorefrontOrder;
+use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
+use NotificationChannels\Telegram\TelegramMessage;
 
 final class ChapaCreatorSaleNotification extends Notification implements ShouldQueue
 {
@@ -26,17 +29,56 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return TelegramNotificationChannels::append(
+            $notifiable,
+            ['mail'],
+            TelegramNotificationPreferences::VERIFIED_SALES,
+        );
     }
 
     public function viaQueues(): array
     {
-        return ['mail' => 'mail'];
+        return [
+            'mail' => 'mail',
+            'telegram' => 'default',
+        ];
     }
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
+        if ($channel === 'telegram' && ! TelegramNotificationChannels::isAvailableFor(
+            $notifiable,
+            TelegramNotificationPreferences::VERIFIED_SALES,
+        )) {
+            return false;
+        }
+
         return $this->order($notifiable) !== null;
+    }
+
+    public function toTelegram(object $notifiable): TelegramMessage
+    {
+        $order = $this->order($notifiable);
+        $message = TelegramMessage::create()->normal();
+
+        if (! $order) {
+            return $message
+                ->content(__('You made a sale on Linket'))
+                ->line(__('A verified sale was completed.'))
+                ->button(__('View orders'), url('/dashboard/direct-billing'));
+        }
+
+        return $message
+            ->content(__('You made a sale on Linket'))
+            ->line($order->product?->title ?? __('Digital product'))
+            ->line(__(':amount :currency verified', [
+                'amount' => number_format($order->gross_amount_cents / 100, 2),
+                'currency' => strtoupper((string) $order->currency),
+            ]))
+            ->button(
+                __('View order'),
+                url("/dashboard/direct-billing?order={$order->uuid}"),
+            );
     }
 
     public function toMail(object $notifiable): ReactEmailMailable

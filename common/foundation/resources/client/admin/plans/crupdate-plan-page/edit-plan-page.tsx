@@ -109,7 +109,6 @@ function PlanManagementDetails({
 }) {
   const subscribers = useQuery(planSubscribersOptions(productId));
   const audit = useQuery(planAuditOptions(productId));
-  const benefits = product.storefront_benefits;
   const price = product.prices?.find(item => item.currency.toUpperCase() === 'ETB');
 
   return (
@@ -129,7 +128,7 @@ function PlanManagementDetails({
           {product.description ? <p className="text-sm text-muted-foreground">{product.description}</p> : null}
           <p className="text-sm">
             {product.free ? (
-              <Trans message="Free forever · :limit lifetime verified sales" values={{limit: benefits?.free_verified_sales ?? 0}} />
+              <Trans message="Free forever" />
             ) : (
               <Trans message=":amount :currency per month" values={{amount: price?.amount ?? 0, currency: price?.currency ?? 'ETB'}} />
             )}

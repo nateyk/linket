@@ -68,7 +68,6 @@ class DigitalProductsController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(app(\App\Storefront\Services\AccountMonetizationStatus::class)->canSell($request->user()), 403);
         $data = $this->validated($request);
         $creator = $request->user();
         $entitlements = app(Entitlements::class);
@@ -93,7 +92,6 @@ class DigitalProductsController extends Controller
     public function update(Request $request, DigitalProduct $digitalProduct)
     {
         $this->assertOwner($digitalProduct, $request);
-        abort_unless(app(\App\Storefront\Services\AccountMonetizationStatus::class)->canSell($request->user()), 403);
         $data = $this->validated($request, $digitalProduct);
         $creator = $request->user();
         $entitlements = app(Entitlements::class);
@@ -115,7 +113,6 @@ class DigitalProductsController extends Controller
     public function saveDraft(Request $request, DigitalProduct $digitalProduct)
     {
         $this->assertOwner($digitalProduct, $request);
-        abort_unless(app(\App\Storefront\Services\AccountMonetizationStatus::class)->canSell($request->user()), 403);
         $data = $this->validatedDraft($request, $digitalProduct);
         $creator = $request->user();
         $entitlements = app(Entitlements::class);
@@ -137,7 +134,6 @@ class DigitalProductsController extends Controller
     public function submit(Request $request, DigitalProduct $digitalProduct)
     {
         $this->assertOwner($digitalProduct, $request);
-        abort_unless(app(\App\Storefront\Services\AccountMonetizationStatus::class)->canSell($request->user()), 403);
         abort_unless(
             in_array($digitalProduct->status, ['draft', 'rejected'], true),
             422,
@@ -213,7 +209,6 @@ class DigitalProductsController extends Controller
     public function duplicate(Request $request, DigitalProduct $digitalProduct): \Illuminate\Http\JsonResponse
     {
         $this->assertOwner($digitalProduct, $request);
-        abort_unless(app(\App\Storefront\Services\AccountMonetizationStatus::class)->canSell($request->user()), 403);
         $creator = $request->user();
         $entitlements = app(Entitlements::class);
         $this->enforceProductLimitForType(

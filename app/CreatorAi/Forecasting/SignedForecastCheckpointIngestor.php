@@ -13,7 +13,7 @@ use RuntimeException;
  * Internal-only signed checkpoint ingestion; NO controller, command, job or
  * public endpoint. Signers must be provisioned OUTSIDE this application and
  * scoped to their permitted workspaces. This is source authentication, not
- * external Verify.et attestation or a completeness guarantee.
+ * external Chapa attestation or a completeness guarantee.
  *
  * The event ledger is application-append-only. DB administrators can still
  * mutate it until immutable external storage and permissions are reviewed.
@@ -21,7 +21,7 @@ use RuntimeException;
 final class SignedForecastCheckpointIngestor
 {
     private const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
-    private const SOURCES = ['checkout_event_stream', 'verify_et_reconciliation'];
+    private const SOURCES = ['checkout_event_stream', 'chapa_reconciliation'];
     private const BACKFILL_REASONS = ['outage_recovery', 'late_verification', 'historical_import'];
     private const FIELDS = [
         'source_kind', 'workspace_id', 'source_event_id', 'sequence',
@@ -102,7 +102,7 @@ final class SignedForecastCheckpointIngestor
         // Requiring distinct, concurrently configured producer keys prevents
         // a single unconfigured or reused secret from impersonating both feeds.
         $checkoutSecret = $this->decodeSecret($signers['checkout_event_stream']['v1']['key'] ?? null);
-        $reconciliationSecret = $this->decodeSecret($signers['verify_et_reconciliation']['v1']['key'] ?? null);
+        $reconciliationSecret = $this->decodeSecret($signers['chapa_reconciliation']['v1']['key'] ?? null);
         if (hash_equals($checkoutSecret, $reconciliationSecret)) {
             throw new RuntimeException('Independent checkpoint signers cannot share an HMAC key.');
         }
@@ -124,7 +124,7 @@ final class SignedForecastCheckpointIngestor
         }
         $publicKeys = config('creator_ai.forecast_ingestion.public_keys', []);
         $checkoutPublicKey = $this->decodePublicKey($publicKeys['checkout_event_stream']['v1'] ?? null);
-        $reconciliationPublicKey = $this->decodePublicKey($publicKeys['verify_et_reconciliation']['v1'] ?? null);
+        $reconciliationPublicKey = $this->decodePublicKey($publicKeys['chapa_reconciliation']['v1'] ?? null);
         if (hash_equals($checkoutPublicKey, $reconciliationPublicKey)) {
             throw new RuntimeException('Independent checkpoint sources cannot reuse a public signing key.');
         }

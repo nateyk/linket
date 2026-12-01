@@ -6,7 +6,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Payments\Chapa\ChapaMerchantProfiles;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
+use Common\Billing\Subscription;
 use Common\Permissions\Models\Permission;
 use Common\Settings\Settings;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -66,12 +67,19 @@ final class ChapaEnvironmentSwitchTest extends TestCase
         return $admin;
     }
 
-    private function pendingPayment(User $creator): ProSubscriptionPayment
+    private function pendingPayment(User $creator): PaymentTransaction
     {
-        return ProSubscriptionPayment::query()->create([
-            'uuid' => (string) Str::uuid(), 'creator_id' => $creator->id,
-            'product_id' => 1,
-            'amount_cents' => 100, 'status' => 'pending_payment',
+        return PaymentTransaction::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'tx_ref' => 'chapa-sub-'.Str::lower(Str::random(12)),
+            'gateway' => 'chapa',
+            'purpose' => 'subscription',
+            'payable_type' => Subscription::class,
+            'payable_id' => 1,
+            'buyer_email' => $creator->email,
+            'amount' => '1.00',
+            'currency' => 'ETB',
+            'status' => 'pending',
         ]);
     }
 

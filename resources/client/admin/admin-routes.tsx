@@ -228,7 +228,7 @@ export const adminRoutes: RouteObject[] = [
       },
       {
         path: 'items/payouts',
-        lazy: () => import('@app/admin/digital-products/admin-digital-product-payouts-page'),
+        loader: () => redirect('/admin/withdrawals', 308),
       },
       {
         path: 'items/payment-methods',

@@ -1,10 +1,10 @@
 <?php
 
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductOrderRecovery;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use App\Storefront\Models\StorefrontPaymentDispute;
 use App\Storefront\OrderRecoveryService;
 use Common\Workspaces\Actions\CreateWorkspace;
@@ -45,19 +45,17 @@ it('runs buyer create, creator investigate, admin close over real routes without
         'creator_earnings_cents' => 4500,
         'status' => 'paid',
         'paid_at' => now(),
-        'payment_gateway' => 'verify_et',
+        'payment_gateway' => 'chapa',
     ]);
-    DirectPaymentVerification::query()->create([
-        'reference' => 'FT26'.Str::upper(Str::random(14)),
-        'payable_type' => StorefrontOrder::class,
-        'payable_id' => $order->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
+    StorefrontPaymentAttempt::query()->create([
+        'order_id' => $order->id,
+        'merchant_reference' => 'CHAPA-'.Str::upper(Str::random(14)),
+        'idempotency_key' => (string) Str::uuid(),
+        'chapa_reference' => 'mock_'.Str::random(8),
         'amount_cents' => 5000,
         'currency' => 'ETB',
-        'status' => 'success',
+        'status' => StorefrontPaymentAttempt::STATUS_SUCCESSFUL,
         'verified_at' => now(),
-        'provider_request_id' => 'mock_'.Str::random(8),
     ]);
 
     $sessionToken = Str::random(80);
@@ -152,5 +150,5 @@ it('runs buyer create, creator investigate, admin close over real routes without
 
     expect(StorefrontPaymentDispute::query()->where('uuid', $disputeId)->value('lifecycle_status'))->toBe('closed')
         ->and($order->fresh()->status)->toBe('paid')
-        ->and(DirectPaymentVerification::query()->where('payable_id', $order->id)->value('status'))->toBe('success');
+        ->and(StorefrontPaymentAttempt::query()->where('order_id', $order->id)->value('status'))->toBe(StorefrontPaymentAttempt::STATUS_SUCCESSFUL);
 });

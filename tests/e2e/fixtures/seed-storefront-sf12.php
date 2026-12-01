@@ -25,7 +25,6 @@ if (
     || ! app()->environment('testing')
     || $database !== 'belink_test'
     || ! in_array($host, ['127.0.0.1', 'localhost'], true)
-    || ! config('services.verify_et.mock')
 ) {
     fwrite(STDERR, "SF-12 synthetic seeding denied: requires disposable DB and loopback test app.\n");
     exit(1);

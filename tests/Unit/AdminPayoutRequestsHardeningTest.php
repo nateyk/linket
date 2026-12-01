@@ -11,6 +11,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
@@ -77,7 +78,12 @@ class AdminPayoutRequestsHardeningTest extends TestCase
 
         $controller = new AdminPayoutRequestsController();
 
-        $response = $controller->update($request, $payout);
-        $this->assertSame(422, $response->getStatusCode());
+        try {
+            $controller->update($request, $payout);
+            $this->fail('Expected ValidationException when transfer_reference is missing.');
+        } catch (ValidationException $e) {
+            $this->assertSame(422, $e->status);
+            $this->assertArrayHasKey('transfer_reference', $e->errors());
+        }
     }
 }

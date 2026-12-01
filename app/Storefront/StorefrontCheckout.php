@@ -16,20 +16,11 @@ class StorefrontCheckout
         DigitalProduct $product,
         Biolink|Store|null $biolink = null,
         array $buyer = [],
-        ?int $paymentMethodId = null,
     ): StorefrontOrder {
         $chapaManager = app(\App\Payments\Chapa\LinketChapaManager::class);
-        $chapaEnabled = $chapaManager->isEnabled();
-
-        $collector = \Common\Workspaces\Models\Workspace::query()
-            ->whereKey($product->workspace_id)
-            ->value('active_payment_collector') ?? 'unavailable';
 
         if ((int) $product->price_cents > 0) {
-            // Platform Chapa takes precedence for new paid orders, including
-            // requests carrying an obsolete creator receiving-account ID.
-            // Preserve creator-managed Chapa checkout when platform Chapa is off.
-            if ($chapaEnabled || $collector === 'chapa') {
+            if ($chapaManager->isEnabled()) {
                 return app(\App\Storefront\Services\ChapaStorefrontCheckout::class)->create($product, $biolink, $buyer);
             }
 
@@ -46,7 +37,6 @@ class StorefrontCheckout
         array $buyer,
     ): StorefrontOrder {
         $gross = $product->price_cents;
-        $allowance = app(\App\Storefront\Services\CreatorVerificationAllowance::class);
 
         Log::info('store.checkout.initiated', [
             'store_id' => $biolink?->id,
@@ -67,9 +57,7 @@ class StorefrontCheckout
             'collection_owner' => StorefrontOrder::COLLECTION_OWNER_FREE,
             'currency' => $product->currency,
             'gross_amount_cents' => $gross,
-            'monetization_policy' => $allowance->isPro($product->creator)
-                ? \App\Storefront\Services\CreatorVerificationAllowance::PRO_POLICY
-                : \App\Storefront\Services\CreatorVerificationAllowance::FREE_POLICY,
+            'monetization_policy' => null,
             'commission_bps' => 0,
             'platform_fee_percent' => 0.0,
             'platform_fee_cents' => 0,
@@ -95,12 +83,6 @@ class StorefrontCheckout
     /** @param array<string, mixed> $buyer */
     private function resolveBuyerUserId(array $buyer): ?int
     {
-        if (! empty($buyer['email'])) {
-            $matched = \App\Models\User::where('email', $buyer['email'])->first();
-
-            return $matched?->id ?? (auth()->check() ? auth()->id() : null);
-        }
-
         return auth()->check() ? auth()->id() : null;
     }
 

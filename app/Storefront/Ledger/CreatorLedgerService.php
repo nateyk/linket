@@ -258,7 +258,7 @@ class CreatorLedgerService
         $workspaceId = $order->product?->workspace_id;
         $context = ['creator_id' => $creatorId, 'workspace_id' => $workspaceId];
 
-        $balances = $this->getBalances(BalanceQuery::for($creatorId, $currency, $workspaceId));
+        $balances = $this->getBalances(BalanceQuery::for($creatorId, $currency, $workspaceId, lock: true));
         // Do not debit another order's held escrow to refund an order whose
         // own hold was already released. A pooled held balance alone cannot
         // establish the refunding order's settlement state.

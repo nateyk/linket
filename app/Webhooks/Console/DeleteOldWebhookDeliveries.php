@@ -2,10 +2,12 @@
 
 namespace App\Webhooks\Console;
 
+use App\Payments\Models\ChapaWebhookDelivery;
 use App\Webhooks\Models\WebhookDelivery;
 use App\Webhooks\Models\WebhookDeliveryAttempt;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 class DeleteOldWebhookDeliveries extends Command
 {
@@ -40,6 +42,18 @@ class DeleteOldWebhookDeliveries extends Command
                     ->whereIn('id', $deliveryIds)
                     ->delete();
             });
+
+        if (Schema::hasTable('chapa_webhook_deliveries')) {
+            ChapaWebhookDelivery::query()
+                ->select('id')
+                ->where('received_at', '<', $cutoff)
+                ->orderBy('id')
+                ->chunkById($chunkSize, function ($deliveries): void {
+                    ChapaWebhookDelivery::query()
+                        ->whereIn('id', $deliveries->pluck('id'))
+                        ->delete();
+                });
+        }
 
         $this->info(
             "Cleaned up webhook delivery logs older than {$days} days.",

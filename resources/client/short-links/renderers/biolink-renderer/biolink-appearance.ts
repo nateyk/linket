@@ -307,6 +307,8 @@ export function resolveBiolinkButtonAppearance(
     focus = face;
   }
 
+  focus = resolveButtonFocusColor(focus, background);
+
   const backgrounds =
     variant === 'glass'
       ? {
@@ -492,7 +494,7 @@ export function resolveBiolinkThemeVariables(
     ...radius,
     '--biolink-text': background.foreground,
     '--biolink-muted-text': mutedText,
-    '--biolink-surface': `color-mix(in srgb, ${surfaceBase} 78%, transparent)`,
+    '--biolink-surface': `color-mix(in srgb, ${surfaceBase} ${paintedSurfaceOpacity * 100}%, transparent)`,
     '--biolink-surface-strong': `color-mix(in srgb, ${surfaceBase} 88%, transparent)`,
     '--biolink-surface-muted': `color-mix(in srgb, ${surfaceBase} 58%, transparent)`,
     '--biolink-border': `color-mix(in srgb, ${background.foreground} 18%, transparent)`,
@@ -742,6 +744,45 @@ function strongestAgainstSeats(seats: Color[]): '#000000' | '#ffffff' {
     Math.min(...seats.map(seat => contrastRatio(candidate, seat)));
 
   return worstSeat(white) >= worstSeat(black) ? '#ffffff' : '#000000';
+}
+
+// The outline is offset from the CTA, so contrast is measured against the
+// surrounding page and translucent card, not the button fill.
+const paintedSurfaceOpacity = 0.78;
+const minFocusContrast = 3;
+
+function resolveButtonFocusColor(
+  preferred: string,
+  background: BiolinkBackgroundContext,
+): string {
+  const {surface, sample} = background;
+  if (!surface) {
+    return preferred;
+  }
+
+  const [red, green, blue] = surface.to('srgb').coords as [
+    number,
+    number,
+    number,
+  ];
+  const panelSeats = [0, 1].map(backing =>
+    new Color('srgb', [
+      red * paintedSurfaceOpacity + backing * (1 - paintedSurfaceOpacity),
+      green * paintedSurfaceOpacity + backing * (1 - paintedSurfaceOpacity),
+      blue * paintedSurfaceOpacity + backing * (1 - paintedSurfaceOpacity),
+    ]),
+  );
+  const seats = sample ? [...panelSeats, sample] : panelSeats;
+  const candidate = parseColor(preferred);
+  if (
+    candidate &&
+    candidate.alpha === 1 &&
+    seats.every(seat => contrastRatio(candidate, seat) >= minFocusContrast)
+  ) {
+    return preferred;
+  }
+
+  return strongestAgainstSeats(seats);
 }
 
 function passesAgainstSeats(color: string, seats: Color[]): boolean {

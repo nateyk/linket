@@ -75,7 +75,6 @@ type Summary = {
   creator_earnings_cents?: number;
   platform_fee_cents?: number;
   pending_count: number;
-  manual_review_count: number;
   rejected_count: number;
   status_counts: Record<string, number>;
   currency: string;
@@ -126,10 +125,6 @@ type OrderDetail = Order & {
       revoked_at?: string | null;
     }>;
   };
-  manual_review?: {
-    reason_code?: string | null;
-    submitted_at?: string | null;
-  } | null;
 };
 
 type OrderSort = 'newest' | 'oldest' | 'amount_desc' | 'amount_asc' | 'buyer_asc' | 'buyer_desc';
@@ -1176,33 +1171,6 @@ function OrderDetailContent({order}: {order: OrderDetail}) {
           </ul>
         )}
       </section>
-
-      {order.manual_review && (
-        <Alert.Root variant="warning" fillStyle="subtleFill">
-          <AlertTriangleIcon aria-hidden="true" />
-          <Alert.Title>
-            <Trans message="Payment needs support review" />
-          </Alert.Title>
-          <Alert.Description>
-            <p>
-              <Trans message="Linket support must resolve this payment. You cannot mark this order paid or release buyer downloads." />
-            </p>
-            <a href="/help" className="mt-2 inline-flex min-h-8 items-center">
-              <Trans message="Open Help Center" />
-            </a>
-            {order.manual_review.reason_code && (
-              <details className="mt-2 text-xs text-muted-foreground">
-                <summary className="cursor-pointer py-1">
-                  <Trans message="Technical reason" />
-                </summary>
-                <code className="block break-all pt-1">
-                  {order.manual_review.reason_code}
-                </code>
-              </details>
-            )}
-          </Alert.Description>
-        </Alert.Root>
-      )}
     </div>
   );
 }
@@ -1443,7 +1411,7 @@ function OrderStatusBadge({status}: {status: string}) {
   return (
     <Badge
       variant={statusBadgeVariant(status)}
-      className={`h-[22px] gap-1.5 rounded-full px-2 text-[11.5px] font-medium ${status === 'manual_review' ? 'bg-warning/10 text-warning' : ''}`}
+      className="h-[22px] gap-1.5 rounded-full px-2 text-[11.5px] font-medium"
     >
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       <PaymentStatusLabel status={status} />
@@ -1686,15 +1654,12 @@ function statusBadgeVariant(
     case 'completed':
     case 'fulfilled':
     case 'success':
-    case 'manual_approved':
       return 'positive';
     case 'failed_verification':
     case 'mismatch':
     case 'failed':
     case 'expired':
       return 'destructive';
-    case 'manual_review':
-      return 'outline';
     default:
       return 'secondary';
   }
@@ -1702,8 +1667,6 @@ function statusBadgeVariant(
 
 function deliveryStatusLabel(status: string | undefined, orderStatus?: string): ReactNode {
   switch (orderStatus) {
-    case 'manual_review':
-      return <Trans message="On hold — payment review" />;
     case 'pending_payment':
       return <Trans message="Awaiting payment" />;
     case 'verifying':

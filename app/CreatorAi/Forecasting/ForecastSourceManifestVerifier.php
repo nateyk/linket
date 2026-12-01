@@ -107,7 +107,7 @@ final class ForecastSourceManifestVerifier
     private function hasValidManifestIdentity(array $manifest): bool
     {
         return $manifest['schema_version'] === 1
-            && in_array($manifest['source_kind'], ['checkout_event_stream', 'verify_et_reconciliation'], true)
+            && in_array($manifest['source_kind'], ['checkout_event_stream', 'chapa_reconciliation'], true)
             && is_int($manifest['workspace_id'])
             && $manifest['workspace_id'] >= 1;
     }

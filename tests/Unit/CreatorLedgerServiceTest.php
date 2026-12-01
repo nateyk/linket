@@ -24,14 +24,14 @@ class CreatorLedgerServiceTest extends TestCase
         $service = new CreatorLedgerService($postingServiceMock);
 
         $creatorChapaOrder = new StorefrontOrder([
-            'collection_owner' => StorefrontOrder::COLLECTION_OWNER_CREATOR_CHAPA,
+            'collection_owner' => 'creator_chapa',
             'status' => 'paid',
         ]);
 
         $this->assertNull($service->recordPlatformSale($creatorChapaOrder));
 
         $verifyEtOrder = new StorefrontOrder([
-            'collection_owner' => StorefrontOrder::COLLECTION_OWNER_VERIFY_ET_CREATOR,
+            'collection_owner' => 'verify_et_creator',
             'status' => 'paid',
         ]);
 

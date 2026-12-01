@@ -6,8 +6,6 @@ use Common\Database\Seeders\RolesTableSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use App\Storefront\Models\DigitalProduct;
 use Common\Files\FileEntry;
-use App\Storefront\Models\CreatorPaymentMethod;
-use App\Storefront\Models\DirectPaymentMethod;
 use Illuminate\Support\Str;
 
 uses(DatabaseTransactions::class);
@@ -54,7 +52,7 @@ test('a new creator can register, customize their storefront and open it as a gu
     $this->getJson('/api/v1/storefront/products?per_page=100')
         ->assertOk()
         ->assertJsonPath('data', []);
-    $this->getJson('/api/v1/storefront/payment-methods')
+    $this->getJson('/api/v1/items/payout-methods')
         ->assertOk()
         ->assertJsonPath('data', []);
 
@@ -82,7 +80,6 @@ test('a new creator can register, customize their storefront and open it as a gu
 });
 
 test('a storefront order without a payment reference cannot be opened without proof', function () {
-    config()->set('services.verify_et.enabled', false);
     $creator = User::factory()->create();
     $workspace = (new \Common\Workspaces\Actions\CreateWorkspace())->createPersonalWorkspace($creator);
     $store = Store::factory()->create(['workspace_id' => $workspace->id, 'user_id' => $creator->id]);
@@ -108,7 +105,8 @@ test('a storefront order without a payment reference cannot be opened without pr
 });
 
 test('a buyer can browse a paid product but cannot pay while verification is unavailable', function () {
-    config()->set('services.verify_et.enabled', false);
+    config()->set('services.chapa.secret', '');
+    settings()->save(['billing.chapa.enable' => false]);
     $creator = User::factory()->create();
     $workspace = (new \Common\Workspaces\Actions\CreateWorkspace())->createPersonalWorkspace($creator);
     $store = Store::factory()->create(['workspace_id' => $workspace->id, 'user_id' => $creator->id]);
@@ -144,7 +142,8 @@ test('a buyer can browse a paid product but cannot pay while verification is una
 });
 
 test('an authenticated creator sees approved storefront and paid sale progress in product APIs', function () {
-    config()->set('services.verify_et.enabled', false);
+    config()->set('services.chapa.secret', '');
+    settings()->save(['billing.chapa.enable' => false]);
     $creator = User::factory()->create();
     $workspace = (new \Common\Workspaces\Actions\CreateWorkspace())->createPersonalWorkspace($creator);
     $store = Store::factory()->create(['workspace_id' => $workspace->id, 'user_id' => $creator->id]);
@@ -190,7 +189,8 @@ test('an authenticated creator sees approved storefront and paid sale progress i
 });
 
 test('creator uploads a product for approval and a buyer receives the approved download', function () {
-    config()->set('services.verify_et.enabled', false);
+    config()->set('services.chapa.secret', '');
+    settings()->save(['billing.chapa.enable' => false]);
     $this->seed(RolesTableSeeder::class);
     settings()->save(['product.adding_requires_review' => true]);
     settings()->save(['registration.disable' => false, 'require_email_confirmation' => false]);
@@ -207,24 +207,6 @@ test('creator uploads a product for approval and a buyer receives the approved d
     $this->withSession(['_token' => 'test-token'])->withHeader('Referer', config('app.url'))->withHeader('X-CSRF-TOKEN', 'test-token')->actingAs($creator);
     $this->getJson('/api/v1/stores?per_page=100')->assertOk()->assertJsonFragment(['id' => $store->id]);
     $this->getJson('/api/v1/storefront/products?per_page=100')->assertOk()->assertJsonPath('data', []);
-    $this->getJson('/api/v1/storefront/payment-methods')->assertOk()->assertJsonPath('data', []);
-
-    DirectPaymentMethod::query()->where('code', 'cbe')->update([
-        'creator_setup_enabled' => true,
-        'checkout_enabled' => true,
-        'automated_verification_supported' => true,
-        'recipient_matching_supported' => true,
-        'operationally_suspended' => false,
-    ]);
-    $methodId = $this->postJson('/api/v1/storefront/payment-methods', [
-        'provider' => 'cbe',
-        'account_number' => '1000123456789',
-        'account_name' => 'Journey Creator',
-        'proof' => \Illuminate\Http\UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf'),
-    ])->assertCreated()->json('data.id');
-    $paymentMethod = CreatorPaymentMethod::query()->findOrFail($methodId);
-    $this->getJson('/api/v1/storefront/payment-methods')->assertOk()
-        ->assertJsonFragment(['id' => $methodId, 'checkout_eligible' => false]);
 
     $content = "%PDF-1.4\nSynthetic journey download\n";
     $upload = $this->post('/api/v1/file-entries', ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('journey.pdf', $content), 'workspaceId' => $workspace->id, 'uploadType' => 'digitalProductFiles'])->assertOk();
@@ -262,39 +244,12 @@ test('creator uploads a product for approval and a buyer receives the approved d
             'permissionable_id' => $admin->id,
             'permission_id' => \Common\Permissions\Models\Permission::query()->where('name', 'admin')->value('id'),
         ]);
-        $this->postJson("/api/v1/admin/storefront/payment-methods/{$methodId}/approve")->assertOk();
-        $this->postJson("/api/v1/admin/storefront/payment-methods/{$methodId}/provider-registration")->assertOk();
-        $this->postJson('/auth/logout')->assertSuccessful();
-        $this->app['auth']->forgetGuards();
-        $this->postJson('/auth/login', [
-            'email' => 'full-journey-creator@example.test',
-            'password' => 'JourneyPassword123!',
-        ])->assertOk();
-        $this->app['auth']->forgetGuards();
-        \Common\Workspaces\ActiveWorkspace::clearCache();
-        $this->postJson("/api/v1/storefront/payment-methods/{$methodId}/activate")->assertOk();
-        $this->getJson('/api/v1/storefront/payment-methods')->assertOk()
-            ->assertJsonFragment(['id' => $methodId, 'checkout_eligible' => false]);
-        config()->set('services.verify_et.enabled', true);
-        $this->getJson('/api/v1/storefront/payment-methods')->assertOk()
-            ->assertJsonFragment(['id' => $methodId, 'checkout_eligible' => false, 'account_ready' => true]);
-        config()->set('services.verify_et.enabled', false);
-        $this->postJson('/auth/logout')->assertSuccessful();
-        $this->app['auth']->forgetGuards();
-        $this->postJson('/auth/login', [
-            'email' => 'journey-admin@example.test',
-            'password' => 'JourneyAdminPassword123!',
-        ])->assertOk();
-        $this->app['auth']->forgetGuards();
         $this->postJson("/api/v1/admin/items/{$id}/approve")->assertOk();
         $this->getJson("/api/v1/public/biolinks/{$store->id}/digital-products/{$id}")->assertOk();
         $base = "/api/v1/public/biolinks/{$store->id}/digital-products/{$id}";
         $this->postJson("{$base}/checkout", ['buyer_name' => 'Buyer', 'buyer_email' => 'journey@example.test'])->assertStatus(503);
         $this->assertDatabaseMissing('storefront_orders', ['digital_product_id' => $id, 'status' => 'paid']);
 
-        // Even with historical receiving accounts enabled, checkout must use Chapa.
-        config()->set('services.verify_et.enabled', true);
-        config()->set('services.verify_et.api_key', 'synthetic-test-key');
         config()->set('services.chapa.secret', 'CHASECK_TEST-creator-journey');
         \Illuminate\Support\Facades\Queue::fake();
         \Illuminate\Support\Facades\Http::preventStrayRequests();
@@ -316,12 +271,10 @@ test('creator uploads a product for approval and a buyer receives the approved d
             ->assertJsonMissingPath('data.receiving_accounts');
         $checkout = $this->postJson("{$base}/checkout", [
             'buyer_name' => 'Direct buyer', 'buyer_email' => 'direct-journey@example.test',
-            'creator_payment_method_id' => $methodId,
-        ])->assertOk()->assertJsonPath('checkout_url', 'https://checkout.chapa.global/JOURNEY42')
-            ->assertJsonPath('reference_endpoint', null);
+            'creator_payment_method_id' => 99999,
+        ])->assertOk()->assertJsonPath('checkout_url', 'https://checkout.chapa.global/JOURNEY42');
         $order = \App\Storefront\Models\StorefrontOrder::query()->where('uuid', $checkout->json('order_id'))->firstOrFail();
         expect($order->collection_owner)->toBe(\App\Storefront\Models\StorefrontOrder::COLLECTION_OWNER_PLATFORM_CHAPA)
-            ->and($order->creator_payment_method_id)->toBeNull()
             ->and($order->status)->toBe('pending_payment');
         $orderUrl = "{$base}/orders/{$order->uuid}";
         $this->getJson($orderUrl.'?tx_ref=invalid-reference')->assertForbidden();
@@ -348,6 +301,5 @@ test('creator uploads a product for approval and a buyer receives the approved d
             ->assertJsonPath('data.0.sales_count', 1);
     } finally {
         $file->getDisk()->delete($file->getStoragePath());
-        \Illuminate\Support\Facades\Storage::disk('local')->delete($paymentMethod->proof_path);
     }
 });

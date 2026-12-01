@@ -47,7 +47,7 @@ class ChapaRenewalReminder extends Notification implements ShouldQueue
             __('Hello, :name', ['name' => $notifiable->name]),
             [
                 __('Your :plan subscription renews in :days day(s).', [
-                    'plan' => $this->subscription->product->name,
+                    'plan' => $this->subscription->product?->name ?? 'Pro',
                     'days' => $this->daysBefore,
                 ]),
                 __('Renew through Chapa to keep your benefits active.'),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Storefront\Controllers;
 
+use App\Storefront\ChapaPayoutService;
 use App\Storefront\Models\DigitalProductWithdrawalMethod;
 use App\Storefront\Models\PayoutRequest;
 use App\Storefront\Models\StorefrontPayoutIntent;
@@ -33,14 +34,17 @@ class AdminPayoutRequestsController extends Controller
             'status' => ['nullable', 'in:requested,processing,paid,rejected,cancelled'],
             'withdrawal_method' => ['nullable', 'string', 'max:190'],
             'transfer_status' => ['nullable', 'in:not_started,submitted,provider_pending,requires_action,successful,failed'],
+            'sort' => ['nullable', 'string', 'max:40'],
             'perPage' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $withdrawalMethods = DigitalProductWithdrawalMethod::all();
+        $withdrawalMethods = $this->filterableWithdrawalMethods();
+
+        [$sortColumn, $sortDirection] = $this->resolveSort((string) request('sort', ''));
 
         $payouts = PayoutRequest::query()
             ->with(['creator', 'withdrawalMethod', 'latestPayoutIntent'])
-            ->latest('id');
+            ->orderBy($sortColumn, $sortDirection);
 
         if (request()->filled('search')) {
             $searchTerm = '%'.addcslashes((string) request('search'), '%_\\').'%';
@@ -74,7 +78,7 @@ class AdminPayoutRequestsController extends Controller
         }
 
         if (request()->filled('withdrawal_method')) {
-            $payouts->where('withdrawal_method_name', request('withdrawal_method'));
+            $this->applyWithdrawalMethodFilter($payouts, (string) request('withdrawal_method'));
         }
 
         if (request()->filled('transfer_status')) {
@@ -84,7 +88,7 @@ class AdminPayoutRequestsController extends Controller
         $counters = $this->withdrawalCounters($payouts);
 
         $paginated = $payouts->paginate((int) request('perPage', 50));
-        $paginated->appends(request()->only(['search', 'date_from', 'date_to', 'creator', 'status', 'withdrawal_method', 'transfer_status']));
+        $paginated->appends(request()->only(['search', 'date_from', 'date_to', 'creator', 'status', 'withdrawal_method', 'transfer_status', 'sort']));
 
         return AdminPayoutRequestResource::collection($paginated)->additional([
             'meta' => [
@@ -92,6 +96,74 @@ class AdminPayoutRequestsController extends Controller
                 'withdrawal_methods' => $withdrawalMethods,
             ],
         ]);
+    }
+
+    /**
+     * @return array{0: string, 1: 'asc'|'desc'}
+     */
+    private function resolveSort(string $sort): array
+    {
+        if ($sort === '') {
+            return ['id', 'desc'];
+        }
+
+        [$column, $direction] = array_pad(explode(':', $sort, 2), 2, 'desc');
+        $allowedColumns = ['id', 'amount_cents', 'created_at'];
+
+        $safeColumn = in_array($column, $allowedColumns, true) ? $column : 'id';
+        $safeDirection = strtolower($direction) === 'asc' ? 'asc' : 'desc';
+
+        return [$safeColumn, $safeDirection];
+    }
+
+    /**
+     * @return array<int, array{id: string, code: string, name: string}>
+     */
+    private function filterableWithdrawalMethods(): array
+    {
+        $options = [];
+        foreach (ChapaPayoutService::PAYOUT_BANK_OPTIONS as $code => $option) {
+            $options[] = [
+                'id' => $code,
+                'code' => $code,
+                'name' => $option['name'],
+            ];
+        }
+
+        foreach (DigitalProductWithdrawalMethod::query()->where('code', 'other')->get() as $custom) {
+            $options[] = [
+                'id' => 'method_'.$custom->id,
+                'code' => $custom->name,
+                'name' => $custom->name,
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param Builder<PayoutRequest> $query
+     */
+    private function applyWithdrawalMethodFilter(Builder $query, string $filter): void
+    {
+        $bankOption = ChapaPayoutService::PAYOUT_BANK_OPTIONS[$filter] ?? null;
+
+        if ($bankOption !== null) {
+            $query->where(function (Builder $q) use ($filter, $bankOption): void {
+                $q->where('bank_code_snapshot', $filter)
+                    ->orWhere(function (Builder $legacy) use ($bankOption): void {
+                        $legacy->whereNull('bank_code_snapshot')
+                            ->where('withdrawal_method_name', $bankOption['name']);
+                    });
+            });
+
+            return;
+        }
+
+        $query->where(function (Builder $q) use ($filter): void {
+            $q->where('withdrawal_method_name', $filter)
+                ->orWhere('bank_code_snapshot', $filter);
+        });
     }
 
     /**
@@ -165,6 +237,8 @@ class AdminPayoutRequestsController extends Controller
             }
 
             $payoutRequest = app(PayoutRequestService::class)->transition($payoutRequest, $action, $request->user()->id, $data);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

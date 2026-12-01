@@ -1,10 +1,10 @@
 <?php
 
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductOrderRecovery;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use App\Storefront\Models\StorefrontPaymentDispute;
 use App\Storefront\Models\StorefrontPaymentDisputeEvent;
 use App\Storefront\Notifications\PaymentDisputeStatusChangedNotification;
@@ -124,7 +124,7 @@ it('keeps payment and verification untouched when a queued notification fails af
 
     expect($notification->shouldSend(User::factory()->make(), 'mail'))->toBeTrue()
         ->and($order->fresh()->status)->toBe('failed_verification')
-        ->and(DirectPaymentVerification::query()->where('payable_id', $order->id)->value('status'))->toBe('mismatch')
+        ->and(StorefrontPaymentAttempt::query()->where('order_id', $order->id)->value('status'))->toBe(StorefrontPaymentAttempt::STATUS_FAILED)
         ->and(Schema::hasTable('digital_product_payment_refunds')
             ? DB::table('digital_product_payment_refunds')->count()
             : 0)->toBe(0);
@@ -198,19 +198,19 @@ function paymentDisputeQueueCreateOrder(string $buyerEmail, string $verification
         'creator_earnings_cents' => 7200,
         'status' => $verificationStatus === 'success' ? 'paid' : 'failed_verification',
         'paid_at' => $verificationStatus === 'success' ? now() : null,
-        'payment_gateway' => 'verify_et',
+        'payment_gateway' => 'chapa',
     ]);
-    DirectPaymentVerification::query()->create([
-        'reference' => 'FT26'.Str::upper(Str::random(14)),
-        'payable_type' => StorefrontOrder::class,
-        'payable_id' => $order->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
+    StorefrontPaymentAttempt::query()->create([
+        'order_id' => $order->id,
+        'merchant_reference' => 'CHAPA-'.Str::upper(Str::random(14)),
+        'idempotency_key' => (string) Str::uuid(),
+        'chapa_reference' => 'mock_'.Str::random(8),
         'amount_cents' => 8000,
         'currency' => 'ETB',
-        'status' => $verificationStatus,
+        'status' => $verificationStatus === 'success'
+            ? StorefrontPaymentAttempt::STATUS_SUCCESSFUL
+            : StorefrontPaymentAttempt::STATUS_FAILED,
         'verified_at' => $verificationStatus === 'success' ? now() : null,
-        'provider_request_id' => 'mock_'.Str::random(8),
     ]);
 
     return [$order, paymentDisputeQueuePortalCookie($buyerEmail)];

@@ -175,10 +175,7 @@ export const appRouter = createBrowserRouter(
               },
               {
                 path: 'payouts',
-                lazy: () =>
-                  import('@app/account-settings/payout-settings-page'),
-                loader: () =>
-                  queryClient.ensureQueryData(listWorkspacesOptions()),
+                loader: () => redirect('/account-settings/receiving-accounts', 308),
               },
               {
                 path: 'api-keys',

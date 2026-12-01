@@ -98,9 +98,6 @@ class AppServiceProvider extends ServiceProvider
         $this->app->booted(function (): void {
             if (app()->bound('clockwork')) {
                 app('clockwork')->shouldCollect()->except([
-                    '/api/v1/storefront/payment-methods(?:/.*)?',
-                    '/api/v1/public/direct-orders/[^/]+(?:/.*)?',
-                    '/api/v1/billing/direct(?:/.*)?',
                     '/api/v1/public/(?:stores|biolinks)/[^/]+/digital-products/[^/]+/checkout',
                     '/api/v1/(?:storefront/products|digital-products)/[^/]+/checkout',
                 ]);
@@ -293,10 +290,6 @@ class AppServiceProvider extends ServiceProvider
             \App\Telegram\Commands\PruneTelegramRecords::class,
             ArchiveExpiredLinkeables::class,
             DisableExpiredLeapLinks::class,
-            \App\Payments\Commands\ReconcilePendingVerifications::class,
-            \App\Payments\Commands\ProcessDirectSubscriptionRenewals::class,
-            \App\Storefront\Commands\GenerateCommissionInvoices::class,
-            \App\Storefront\Commands\EnforceCommissionRestrictions::class,
             \App\Storefront\Commands\ReconcileMarketplaceFinancesCommand::class,
             \App\Storefront\Commands\AuditIndependentMarketplaceFinancesCommand::class,
             \App\Storefront\Commands\AuditChapaV1TestModeCommand::class,

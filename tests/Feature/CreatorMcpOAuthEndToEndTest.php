@@ -1,6 +1,6 @@
 <?php
 
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DownloadEntitlement;
 use App\Storefront\Models\StorefrontOrder;
@@ -29,11 +29,10 @@ test('two creators complete HTTP consent PKCE refresh and isolated MCP reporting
         $order = StorefrontOrder::query()->create([
             'uuid' => (string) Str::uuid(), 'creator_id' => $creator->id, 'digital_product_id' => $product->id,
             'currency' => 'ETB', 'gross_amount_cents' => $amount, 'creator_earnings_cents' => $amount,
-            'commission_bps' => 0, 'platform_fee_cents' => 0, 'payment_gateway' => 'verify_et', 'status' => 'paid',
+            'commission_bps' => 0, 'platform_fee_cents' => 0, 'payment_gateway' => 'chapa', 'status' => 'paid',
             'created_at' => '2026-10-18 10:00:00', 'paid_at' => '2026-10-18 10:00:00',
             'buyer_name' => 'SYNTHETIC PRIVATE BUYER', 'buyer_email' => 'private-buyer@example.test',
-            'payment_reference' => 'SYNTHETIC-PAYMENT-CREDENTIAL-'.$creator->id, 'payment_account_snapshot' => '1000999888777666',
-            'payment_access_token_hash' => hash('sha256', 'synthetic-paid-download-credential'),
+            'chapa_tx_ref' => 'SYNTHETIC-PAYMENT-CREDENTIAL-'.$creator->id,
         ]);
         $file = FileEntry::query()->create([
             'name' => 'private-guide.pdf', 'file_name' => Str::random(16).'.pdf',
@@ -156,7 +155,7 @@ test('MCP and refresh recheck live consent entitlement membership client and bea
     match ($revocation) {
         'consent' => $this->actingAs($creator, 'web')->deleteJson('/api/v1/creator-ai/mcp-connections/'.DB::table('creator_ai_mcp_connections')->where('creator_id', $creator->id)->value('id'))->assertNoContent(),
         'pro' => Subscription::query()->where('user_id', $creator->id)->update(['renews_at' => now()->subSecond(), 'ends_at' => now()->subSecond()]),
-        'payment' => ProSubscriptionPayment::query()->where('creator_id', $creator->id)->update(['subscription_period_end' => now()->subSecond()]),
+        'payment' => PaymentTransaction::query()->where('payable_type', Subscription::class)->whereIn('payable_id', Subscription::query()->where('user_id', $creator->id)->select('id'))->update(['status' => 'failed']),
         'membership' => Workspace::query()->whereKey($workspace)->update(['owner_id' => $other->id]),
         'client' => DB::table('oauth_clients')->where('id', $parameters['client_id'])->update(['revoked' => true]),
         'bearer' => DB::table('oauth_access_tokens')->where('user_id', $creator->id)->update(['revoked' => true]),

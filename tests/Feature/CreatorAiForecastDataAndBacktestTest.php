@@ -5,10 +5,10 @@ use App\CreatorAi\Forecasting\ForecastObservationCheckpointAudit;
 use App\CreatorAi\Forecasting\RollingRevenueBacktest;
 use App\CreatorAi\Forecasting\VerifiedRevenueDailySeries;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use Carbon\CarbonImmutable;
 use Common\Workspaces\Models\Workspace;
 use Common\Billing\Models\Price;
@@ -40,38 +40,36 @@ function forecastSourcePro(User $creator): void
 {
     $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
     $price = Price::query()->where('product_id', $plan->id)->where('currency', 'ETB')->firstOrFail();
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $creator->id, 'product_id' => $plan->id, 'price_id' => $price->id,
-        'gateway_name' => 'verify_et', 'gateway_status' => 'active', 'renews_at' => now()->addMonth(),
+        'gateway_name' => 'chapa', 'gateway_status' => 'active', 'renews_at' => now()->addMonth(),
     ]);
-    $payment = ProSubscriptionPayment::query()->create([
-        'uuid' => (string) Str::uuid(), 'creator_id' => $creator->id,
-        'product_id' => $plan->id, 'price_id' => $price->id, 'amount_cents' => 50000,
-        'status' => 'paid', 'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(), 'subscription_period_end' => now()->addMonth(),
-    ]);
-    DirectPaymentVerification::query()->create([
-        'reference' => 'FORECAST-'.Str::upper(Str::random(16)),
-        'payable_type' => ProSubscriptionPayment::class, 'payable_id' => $payment->id,
-        'bank_code' => 'cbe', 'settlement_account' => '1000123456789',
-        'amount_cents' => 50000, 'currency' => 'ETB',
-        'status' => 'success', 'verified_at' => now()->subDay(),
+    PaymentTransaction::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'FORECAST-'.Str::upper(Str::random(16)),
+        'amount' => 500,
+        'currency' => 'ETB',
+        'status' => 'paid',
+        'buyer_email' => $creator->email,
+        'verified_at' => now()->subDay(),
     ]);
 }
 
-function forecastSourceProof(StorefrontOrder $order, array $overrides = []): DirectPaymentVerification
+function forecastSourceProof(StorefrontOrder $order, array $overrides = []): StorefrontPaymentAttempt
 {
-    return DirectPaymentVerification::query()->create([
-        'reference' => 'FCST-'.Str::upper(Str::random(18)),
-        'payable_type' => StorefrontOrder::class,
-        'payable_id' => $order->getKey(),
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
+    return StorefrontPaymentAttempt::query()->create([
+        'order_id' => $order->getKey(),
+        'merchant_reference' => 'FCST-'.Str::upper(Str::random(12)),
+        'idempotency_key' => (string) Str::uuid(),
+        'chapa_reference' => Str::upper(Str::random(24)),
         'amount_cents' => (int) $order->gross_amount_cents,
         'currency' => (string) $order->currency,
-        'status' => 'success',
+        'status' => StorefrontPaymentAttempt::STATUS_SUCCESSFUL,
         'verified_at' => now()->subDay(),
-        'canonical_transaction_identity' => Str::upper(Str::random(24)),
         ...$overrides,
     ]);
 }
@@ -81,9 +79,9 @@ function forecastSourceOrder(User $creator, DigitalProduct $product, string $sta
     $order = StorefrontOrder::query()->create([
         'uuid' => (string) Str::uuid(), 'creator_id' => $creator->id, 'digital_product_id' => $product->id,
         'buyer_name' => 'PRIVATE FORECAST BUYER', 'buyer_email' => 'private-forecast@example.test',
-        'payment_reference' => 'PRIVATE-FORECAST-REFERENCE-'.Str::random(12), 'currency' => $currency,
+        'chapa_tx_ref' => 'PRIVATE-FORECAST-REFERENCE-'.Str::random(12), 'currency' => $currency,
         'gross_amount_cents' => $cents, 'creator_earnings_cents' => $cents,
-        'commission_bps' => 0, 'platform_fee_cents' => 0, 'payment_gateway' => 'verify_et',
+        'commission_bps' => 0, 'platform_fee_cents' => 0, 'payment_gateway' => 'chapa',
         'status' => $status, 'paid_at' => '2026-10-12 10:00:00',
     ]);
     if ($withProof && in_array($status, ['paid', 'fulfilled'], true)) {
@@ -120,7 +118,7 @@ test('scoped daily adapter zero fills UTC calendar but excludes unverified, fore
         ->not->toContain('PRIVATE-FORECAST-REFERENCE');
 });
 
-test('forecast history ignores paid labels without exact Verify.et confirmation and deduplicates multiple attempts', function () {
+test('forecast history ignores paid labels without exact Chapa confirmation and deduplicates multiple attempts', function () {
     config()->set('creator_ai.enabled', true);
     config()->set('creator_ai.features.forecast', true);
     [$creator, $workspace, $product] = forecastSourceFixture();
@@ -135,13 +133,13 @@ test('forecast history ignores paid labels without exact Verify.et confirmation 
     forecastSourceProof($badAmount, ['amount_cents' => 299999]);
 
     $missingIdentity = forecastSourceOrder($creator, $product, 'paid', 400000, 'ETB', false);
-    forecastSourceProof($missingIdentity, ['canonical_transaction_identity' => null]);
+    forecastSourceProof($missingIdentity, ['chapa_reference' => null]);
 
     $missingVerifiedAt = forecastSourceOrder($creator, $product, 'paid', 500000, 'ETB', false);
     forecastSourceProof($missingVerifiedAt, ['verified_at' => null]);
 
     $legacy = forecastSourceOrder($creator, $product, 'paid', 600000);
-    $legacy->update(['payment_gateway' => 'chapa']);
+    $legacy->update(['payment_gateway' => 'manual']);
 
     $rows = app(VerifiedRevenueDailySeries::class)->forCreator(
         $creator, $workspace,
@@ -276,7 +274,7 @@ test('forecast checkpoint audit fails closed on missing sources and refuses to t
     expect($partial['reason'])->toBe('checkpoint_source_missing');
 
     \Illuminate\Support\Facades\DB::table('creator_ai_forecast_coverage_checkpoints')
-        ->insert(forecastCheckpointFixture($workspaceId, '2026-10-12', 'verify_et_reconciliation'));
+        ->insert(forecastCheckpointFixture($workspaceId, '2026-10-12', 'chapa_reconciliation'));
 
     $reconciled = $audit->assess($creator, $workspaceId, $daily);
     expect($reconciled['independent_observation_coverage_verified'])->toBeFalse()
@@ -299,14 +297,14 @@ test('forecast audit detects conflicting amounts, suspicious cursor reuse and in
     $table = \Illuminate\Support\Facades\DB::table('creator_ai_forecast_coverage_checkpoints');
 
     $table->insert(forecastCheckpointFixture($workspaceId, '2026-10-12', 'checkout_event_stream', 1, 10000));
-    $table->insert(forecastCheckpointFixture($workspaceId, '2026-10-12', 'verify_et_reconciliation', 1, 9999));
+    $table->insert(forecastCheckpointFixture($workspaceId, '2026-10-12', 'chapa_reconciliation', 1, 9999));
 
     $audit = app(ForecastObservationCheckpointAudit::class);
     expect($audit->assess($creator, $workspaceId, $daily)['reason'])
         ->toBe('checkpoint_aggregate_mismatch');
 
     $table->where('workspace_id', $workspaceId)
-        ->where('source_kind', 'verify_et_reconciliation')
+        ->where('source_kind', 'chapa_reconciliation')
         ->update(['verified_gross_cents' => 10000, 'source_cursor_sha256' =>
             hash('sha256', $workspaceId.'|2026-10-12|checkout_event_stream')]);
 
@@ -314,15 +312,15 @@ test('forecast audit detects conflicting amounts, suspicious cursor reuse and in
         ->toBe('checkpoint_source_cursor_collision');
 
     $table->where('workspace_id', $workspaceId)
-        ->where('source_kind', 'verify_et_reconciliation')
-        ->update(['source_cursor_sha256' => hash('sha256', 'distinct-synthetic-verify-et-checkpoint'),
+        ->where('source_kind', 'chapa_reconciliation')
+        ->update(['source_cursor_sha256' => hash('sha256', 'distinct-synthetic-chapa-checkpoint'),
             'sealed_at' => null]);
 
     expect($audit->assess($creator, $workspaceId, $daily)['reason'])
         ->toBe('checkpoint_not_sealed');
 
     $table->where('workspace_id', $workspaceId)
-        ->where('source_kind', 'verify_et_reconciliation')
+        ->where('source_kind', 'chapa_reconciliation')
         ->update([
             'sealed_at' => '2026-10-15 02:00:00',
             'captured_at' => '2026-10-15 01:00:00',
@@ -344,7 +342,7 @@ test('checkpoint lookups are workspace-scoped and require live verified Pro and 
     $daily = [['date' => '2026-10-12', 'verified_sales_count' => 0, 'verified_revenue_cents' => 0]];
     \Illuminate\Support\Facades\DB::table('creator_ai_forecast_coverage_checkpoints')->insert([
         forecastCheckpointFixture($foreignWorkspace, '2026-10-12', 'checkout_event_stream'),
-        forecastCheckpointFixture($foreignWorkspace, '2026-10-12', 'verify_et_reconciliation'),
+        forecastCheckpointFixture($foreignWorkspace, '2026-10-12', 'chapa_reconciliation'),
     ]);
 
     $audit = app(ForecastObservationCheckpointAudit::class);
@@ -413,23 +411,23 @@ test('creator local verification inventory hashes only own workspace storefront 
 
     $ownOrder = forecastSourceOrder($creator, $product, 'pending', 12000, 'ETB', false);
     $ownProof = forecastSourceProof($ownOrder, [
-        'provider_request_id' => 'local-synthetic-req-001',
-        'status' => 'pending',
+        'chapa_reference' => 'local-synthetic-req-001',
+        'status' => StorefrontPaymentAttempt::STATUS_PENDING,
         'verified_at' => null,
     ]);
 
     $otherOrder = forecastSourceOrder($other, $foreignProduct, 'pending', 12000, 'ETB', false);
     forecastSourceProof($otherOrder, [
-        'provider_request_id' => 'foreign-req-001',
-        'status' => 'pending',
+        'chapa_reference' => 'foreign-req-001',
+        'status' => StorefrontPaymentAttempt::STATUS_PENDING,
         'verified_at' => null,
     ]);
 
     $from = CarbonImmutable::now('UTC')->subDays(3)->startOfDay();
     $to = CarbonImmutable::now('UTC')->subDay()->startOfDay();
     $ownProof->forceFill(['created_at' => $from->addDay()])->save();
-    \App\Payments\Models\DirectPaymentVerification::query()
-        ->where('provider_request_id', 'foreign-req-001')
+    StorefrontPaymentAttempt::query()
+        ->where('chapa_reference', 'foreign-req-001')
         ->update(['created_at' => $from->addDay()]);
 
     $inventory = app(\App\CreatorAi\Forecasting\CreatorForecastLocalRequestInventory::class);

@@ -4,12 +4,10 @@ namespace App\Storefront\Controllers;
 
 use App\Models\User;
 use App\Payments\Models\PaymentTransaction;
-use App\Storefront\Models\CreatorPaymentMethod;
 use App\Storefront\Models\DigitalProduct;
-use App\Storefront\Models\DirectPaymentMethod;
+use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentDispute;
-use App\Storefront\Services\CreatorVerificationAllowance;
 use App\Stores\Models\Store;
 use Common\Billing\Subscription;
 use Common\Core\BaseController;
@@ -29,11 +27,13 @@ final class AdminCreatorManagementController extends BaseController
         $suspended = (clone $creatorsQuery)->whereNotNull('banned_at')->count();
         $active = $totalCreators - $suspended;
 
-        $allowance = app(CreatorVerificationAllowance::class);
-        $proCreators = (clone $creatorsQuery)->get()->filter(fn (User $user): bool => $allowance->isPro($user))->count();
+        $proCreators = (clone $creatorsQuery)
+            ->whereHas('subscriptions', fn (Builder $subscription) => $subscription
+                ->whereHas('product', fn (Builder $product) => $product->where('free', false))
+                ->where(fn (Builder $activeSub) => $activeSub->whereNull('ends_at')->orWhere('ends_at', '>', now())))
+            ->count();
         $freeCreators = max(0, $totalCreators - $proCreators);
 
-        $verifiedSales = (int) DB::table('creator_verification_allowances')->where('status', 'consumed')->count();
         $creatorIds = (clone $creatorsQuery)->select('users.id');
 
         return [
@@ -43,16 +43,16 @@ final class AdminCreatorManagementController extends BaseController
                 'suspended_accounts' => $suspended,
                 'free_plan_creators' => $freeCreators,
                 'pro_plan_creators' => $proCreators,
-                'verified_sales_consumed' => $verifiedSales,
                 'expiring_subscriptions' => $this->subscriptionQuery($creatorIds, 'expiring')->count(),
                 'expired_subscriptions' => $this->subscriptionQuery($creatorIds, 'expired')->count(),
                 'pending_renewal_subscriptions' => $this->subscriptionQuery($creatorIds, 'pending_renewal')->count(),
-                'pending_receiving_reviews' => CreatorPaymentMethod::query()->where('status', 'pending')->count(),
-                'creators_needing_attention' => (clone $creatorsQuery)->whereHas('creatorPaymentMethods', function (Builder $accounts): void {
-                    $accounts->where('status', 'pending')
-                        ->orWhere('is_suspended', true)
-                        ->orWhere(fn (Builder $approved) => $approved->where('status', 'approved')->where('provider_registration_status', '!=', 'registered')->where('is_suspended', false));
-                })->count(),
+                'pending_receiving_reviews' => DigitalProductPayoutMethod::query()
+                    ->where('status', DigitalProductPayoutMethod::STATUS_PENDING)
+                    ->count(),
+                'creators_needing_attention' => (clone $creatorsQuery)
+                    ->whereHas('digitalProductPayoutMethods', fn (Builder $accounts) => $accounts
+                        ->where('status', DigitalProductPayoutMethod::STATUS_PENDING))
+                    ->count(),
             ],
         ];
     }
@@ -75,7 +75,10 @@ final class AdminCreatorManagementController extends BaseController
         $query = $this->creatorsQuery()
             ->with(['subscriptions.product', 'subscriptions.price'])
             ->withCount([
-                'creatorPaymentMethods as pending_receiving_accounts_count' => fn (Builder $accounts) => $accounts->where('status', 'pending'),
+                'stores',
+                'digitalProducts',
+                'digitalProductPayoutMethods as pending_receiving_accounts_count' => fn (Builder $accounts) => $accounts
+                    ->where('status', DigitalProductPayoutMethod::STATUS_PENDING),
             ]);
 
         if (($search = trim((string) ($data['search'] ?? ''))) !== '') {
@@ -107,11 +110,8 @@ final class AdminCreatorManagementController extends BaseController
         }
 
         if ($request->boolean('attention')) {
-            $query->whereHas('creatorPaymentMethods', function (Builder $accounts): void {
-                $accounts->where('status', 'pending')
-                    ->orWhere('is_suspended', true)
-                    ->orWhere(fn (Builder $approved) => $approved->where('status', 'approved')->where('provider_registration_status', '!=', 'registered')->where('is_suspended', false));
-            });
+            $query->whereHas('digitalProductPayoutMethods', fn (Builder $accounts) => $accounts
+                ->where('status', DigitalProductPayoutMethod::STATUS_PENDING));
         }
 
         $sort = $data['sort'] ?? '-created_at';
@@ -134,10 +134,9 @@ final class AdminCreatorManagementController extends BaseController
 
         $user->load(['subscriptions.product', 'bans' => fn ($query) => $query->latest('id')->limit(20)]);
 
-        $allowance = app(CreatorVerificationAllowance::class);
-        $verification = $allowance->summary($user);
         $plan = app(\App\Entitlements\Entitlements::class)->planFor($user);
         $subscription = $user->subscriptions->first();
+        $isPro = $plan !== null && !$plan->free && !$plan->is_default;
 
         $stores = Store::query()->where('user_id', $user->id)->latest('id')->limit(50)
             ->get(['id', 'name', 'back_half', 'created_at']);
@@ -145,27 +144,22 @@ final class AdminCreatorManagementController extends BaseController
         $products = DigitalProduct::query()->where('user_id', $user->id)->latest('id')->limit(50)
             ->get(['id', 'title', 'status', 'price_cents', 'currency', 'created_at']);
 
-        $catalog = DirectPaymentMethod::query()->get()->keyBy('code');
-        $paymentMethods = CreatorPaymentMethod::query()->where('user_id', $user->id)->latest('id')->get()
-            ->map(function (CreatorPaymentMethod $method) use ($catalog): array {
-                $providerCatalog = $catalog->get($method->provider);
-
+        $payoutAccounts = DigitalProductPayoutMethod::query()->where('creator_id', $user->id)->latest('id')->get()
+            ->map(function (DigitalProductPayoutMethod $account): array {
                 return [
-                    'id' => $method->id,
-                    'provider' => $method->provider,
-                    'provider_display_name' => $providerCatalog?->display_name ?? strtoupper($method->provider),
-                    'account_name' => $method->account_name_raw,
-                    'account_masked' => '•••• '.substr((string) $method->account_number, -4),
-                    'status' => $method->status,
-                    'is_active' => $method->is_active,
-                    'is_suspended' => $method->is_suspended,
-                    'linket_approved' => $method->status === 'approved',
-                    'verify_et_registered' => $method->provider_registration_status === 'registered',
-                    'has_proof' => (bool) $method->proof_path,
-                    'submitted_at' => $method->created_at?->toIso8601String(),
-                    'reviewed_at' => $method->verified_at?->toIso8601String(),
-                    'lifecycle_state' => $method->lifecycleState(),
-                    'checkout_eligible' => false,
+                    'id' => $account->id,
+                    'provider' => $account->bank_code ?: $account->type,
+                    'provider_display_name' => $account->bank_name ?: $account->display_label,
+                    'account_name' => $account->account_holder,
+                    'account_masked' => $account->maskedAccountNumber(),
+                    'status' => $account->status,
+                    'is_active' => $account->is_active,
+                    'is_suspended' => false,
+                    'linket_approved' => $account->status === DigitalProductPayoutMethod::STATUS_ACTIVE && $account->approved_at !== null,
+                    'submitted_at' => $account->created_at?->toIso8601String(),
+                    'reviewed_at' => $account->approved_at?->toIso8601String(),
+                    'lifecycle_state' => $account->status,
+                    'checkout_eligible' => true,
                 ];
             });
 
@@ -207,7 +201,7 @@ final class AdminCreatorManagementController extends BaseController
                 'plan' => [
                     'name' => $plan?->name,
                     'system_key' => $plan?->system_key,
-                    'is_pro' => $verification['is_pro'],
+                    'is_pro' => $isPro,
                     'free' => (bool) ($plan?->free ?? true),
                 ],
                 'subscription' => $subscription ? [
@@ -222,14 +216,13 @@ final class AdminCreatorManagementController extends BaseController
                         'interval' => $subscription->price->interval,
                     ] : null,
                 ] : null,
-                'verified_sales' => $verification,
                 'paid_orders_count' => StorefrontOrder::query()->where('creator_id', $user->id)->whereIn('status', ['paid', 'fulfilled'])->count(),
-                'pending_orders_count' => StorefrontOrder::query()->where('creator_id', $user->id)->whereIn('status', ['pending_payment', 'verifying', 'manual_review'])->count(),
+                'pending_orders_count' => StorefrontOrder::query()->where('creator_id', $user->id)->whereIn('status', ['pending_payment', 'verifying'])->count(),
                 'sales_total' => StorefrontOrder::query()->where('creator_id', $user->id)->count(),
                 'stores' => $stores,
                 'products' => $products,
-                'receiving_accounts' => $paymentMethods,
-                'receiving_accounts_admin_url' => '/admin/financial/withdrawal-methods',
+                'receiving_accounts' => $payoutAccounts,
+                'receiving_accounts_admin_url' => '/admin/payout-accounts',
                 'sales' => $sales,
                 'disputes' => $disputes,
                 'support_conversations_count' => $conversations,
@@ -243,7 +236,7 @@ final class AdminCreatorManagementController extends BaseController
                 ]),
                 'links' => [
                     'edit_user' => '/admin/users/'.$user->id,
-                    'receiving_accounts' => '/admin/financial/withdrawal-methods',
+                    'receiving_accounts' => '/admin/payout-accounts',
                 ],
             ],
         ];
@@ -251,10 +244,12 @@ final class AdminCreatorManagementController extends BaseController
 
     private function listResource(User $user): array
     {
-        $allowance = app(CreatorVerificationAllowance::class);
-        $plan = app(\App\Entitlements\Entitlements::class)->planFor($user);
-        $usage = $allowance->summary($user);
-        $subscription = $user->subscriptions->first();
+        $activeSub = $user->subscriptions->first(function (Subscription $sub): bool {
+            return $sub->ends_at === null || $sub->ends_at->isFuture();
+        });
+        $plan = $activeSub?->product;
+        $isPro = $plan !== null && !$plan->free && !$plan->is_default;
+        $pendingCount = (int) ($user->pending_receiving_accounts_count ?? 0);
 
         return [
             'id' => $user->id,
@@ -265,16 +260,14 @@ final class AdminCreatorManagementController extends BaseController
             'banned_at' => $user->banned_at?->toIso8601String(),
             'is_suspended' => (bool) $user->banned_at,
             'plan_name' => $plan?->name,
-            'is_pro' => $usage['is_pro'],
-            'subscription_lifecycle' => $this->subscriptionLifecycle($subscription),
-            'subscription_renews_at' => $subscription?->renews_at?->toIso8601String(),
-            'subscription_ends_at' => $subscription?->ends_at?->toIso8601String(),
-            'verified_sales_consumed' => $usage['consumed'],
-            'verified_sales_remaining' => $usage['remaining'],
-            'stores_count' => Store::query()->where('user_id', $user->id)->count(),
-            'products_count' => DigitalProduct::query()->where('user_id', $user->id)->count(),
-            'pending_receiving_accounts_count' => (int) ($user->pending_receiving_accounts_count ?? 0),
-            'needs_attention' => $this->creatorNeedsAttention($user),
+            'is_pro' => $isPro,
+            'subscription_lifecycle' => $this->subscriptionLifecycle($user->subscriptions->first()),
+            'subscription_renews_at' => $user->subscriptions->first()?->renews_at?->toIso8601String(),
+            'subscription_ends_at' => $user->subscriptions->first()?->ends_at?->toIso8601String(),
+            'stores_count' => (int) ($user->stores_count ?? 0),
+            'products_count' => (int) ($user->digital_products_count ?? 0),
+            'pending_receiving_accounts_count' => $pendingCount,
+            'needs_attention' => $pendingCount > 0,
         ];
     }
 
@@ -286,7 +279,7 @@ final class AdminCreatorManagementController extends BaseController
         $data = $request->validate([
             'status' => [
                 'nullable',
-                'in:pending_payment,verifying,paid,fulfilled,failed_verification,manual_review,expired,cancelled,refunded',
+                'in:pending_payment,verifying,paid,fulfilled,failed_verification,expired,cancelled,refunded',
             ],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -350,25 +343,7 @@ final class AdminCreatorManagementController extends BaseController
     {
         return Store::query()->where('user_id', $user->id)->exists()
             || DigitalProduct::query()->where('user_id', $user->id)->exists()
-            || CreatorPaymentMethod::query()->where('user_id', $user->id)->exists();
-    }
-
-    private function creatorNeedsAttention(User $user): bool
-    {
-        if ((int) ($user->pending_receiving_accounts_count ?? 0) > 0) {
-            return true;
-        }
-
-        return CreatorPaymentMethod::query()
-            ->where('user_id', $user->id)
-            ->where(function (Builder $accounts): void {
-                $accounts->where('is_suspended', true)
-                    ->orWhere(fn (Builder $approved) => $approved
-                        ->where('status', 'approved')
-                        ->where('provider_registration_status', '!=', 'registered')
-                        ->where('is_suspended', false));
-            })
-            ->exists();
+            || DigitalProductPayoutMethod::query()->where('creator_id', $user->id)->exists();
     }
 
     /** @return Builder<StorefrontOrder> */
@@ -401,7 +376,6 @@ final class AdminCreatorManagementController extends BaseController
             'currency' => $order->currency,
             'paid_at' => $order->paid_at?->toIso8601String(),
             'created_at' => $order->created_at?->toIso8601String(),
-            'counts_toward_verified_allowance' => in_array($order->status, ['paid', 'fulfilled'], true),
         ];
     }
 
@@ -411,7 +385,7 @@ final class AdminCreatorManagementController extends BaseController
         return User::query()->where(function (Builder $builder): void {
             $builder->whereHas('stores')
                 ->orWhereIn('id', DigitalProduct::query()->select('user_id'))
-                ->orWhereIn('id', CreatorPaymentMethod::query()->select('user_id'));
+                ->orWhereIn('id', DigitalProductPayoutMethod::query()->select('creator_id'));
         });
     }
 }

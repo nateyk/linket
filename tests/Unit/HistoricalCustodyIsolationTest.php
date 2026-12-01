@@ -21,7 +21,7 @@ class HistoricalCustodyIsolationTest extends TestCase
         $order = new StorefrontOrder([
             'id' => 999,
             'creator_id' => 42,
-            'collection_owner' => StorefrontOrder::COLLECTION_OWNER_CREATOR_CHAPA,
+            'collection_owner' => 'creator_chapa',
             'payment_gateway' => 'chapa',
             'status' => 'paid',
             'currency' => 'ETB',
@@ -43,7 +43,7 @@ class HistoricalCustodyIsolationTest extends TestCase
         $order = new StorefrontOrder([
             'id' => 888,
             'creator_id' => 42,
-            'collection_owner' => StorefrontOrder::COLLECTION_OWNER_VERIFY_ET_CREATOR,
+            'collection_owner' => 'verify_et_creator',
             'payment_gateway' => 'verify_et',
             'status' => 'paid',
             'currency' => 'ETB',

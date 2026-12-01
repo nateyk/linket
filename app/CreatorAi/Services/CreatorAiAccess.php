@@ -3,8 +3,7 @@
 namespace App\CreatorAi\Services;
 
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Subscription;
 use Common\Workspaces\Models\Workspace;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,7 +43,7 @@ final class CreatorAiAccess
     }
 
     /**
-     * Reuse the same current, Verify.et-backed Pro proof for generation
+     * Reuse the same current, Chapa-backed Pro proof for generation
      * accounting. A dashboard feature flag must not change the creator's
      * actual billing tier or the shared per-creator quota.
      */
@@ -60,11 +59,9 @@ final class CreatorAiAccess
 
     private function hasCurrentVerifiedPro(User $creator): bool
     {
-        // Only the Linket Pro plan activated by Verify.et qualifies. Chapa
-        // remains historical and must not grant a new MCP connection.
         $subscription = Subscription::query()
             ->where('user_id', $creator->id)
-            ->where('gateway_name', 'verify_et')
+            ->where('gateway_name', 'chapa')
             ->where('gateway_status', 'active')
             ->whereHas('product', static fn (Builder $query): Builder => $query
                 ->where('system_key', 'pro')
@@ -84,21 +81,19 @@ final class CreatorAiAccess
         }
 
         // A subscription status string by itself is not payment evidence.
-        // Require a paid, unexpired Pro term linked to a successful Verify.et
-        // verification. These rows are written by the existing payment flow.
-        $verifiedPaymentIds = DirectPaymentVerification::query()
-            ->where('payable_type', ProSubscriptionPayment::class)
-            ->where('status', 'success')
-            ->where('currency', 'ETB')
-            ->select('payable_id');
-
-        return ProSubscriptionPayment::query()
-            ->where('creator_id', $creator->id)
-            ->where('product_id', $subscription->product_id)
+        // Require a settled Chapa subscription transaction linked to the subscription or user.
+        return PaymentTransaction::query()
+            ->where('gateway', 'chapa')
+            ->where('purpose', 'subscription')
             ->where('status', 'paid')
-            ->whereNotNull('paid_at')
-            ->where('subscription_period_end', '>', now())
-            ->whereIn('id', $verifiedPaymentIds)
+            ->whereNotNull('verified_at')
+            ->where(static fn (Builder $query): Builder => $query
+                ->where(static fn (Builder $sub): Builder => $sub
+                    ->where('payable_type', Subscription::class)
+                    ->where('payable_id', $subscription->id))
+                ->orWhere(static fn (Builder $sub): Builder => $sub
+                    ->where('payable_type', User::class)
+                    ->where('payable_id', $creator->id)))
             ->exists();
     }
 }

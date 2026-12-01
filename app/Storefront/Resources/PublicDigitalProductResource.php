@@ -3,8 +3,6 @@
 namespace App\Storefront\Resources;
 
 use App\Storefront\Models\DigitalProduct;
-use App\Storefront\Models\CreatorChapaGateway;
-use Common\Workspaces\Models\Workspace;
 use App\Storefront\ProductSampleUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -21,14 +19,8 @@ class PublicDigitalProductResource extends JsonResource
 
         $chapaEnabled = app(\App\Payments\Chapa\LinketChapaManager::class)->isEnabled();
         $availability = app(\App\Storefront\Services\CheckoutAvailability::class);
-        $creatorChapa = ! $chapaEnabled
-            && app(\App\Storefront\Services\CreatorVerificationAllowance::class)->isPro($this->creator)
-            && Workspace::query()->whereKey($this->workspace_id)
-                ->where('active_payment_collector', 'chapa')->exists()
-            && CreatorChapaGateway::query()->where('workspace_id', $this->workspace_id)
-                ->where('user_id', $this->user_id)->exists();
 
-        $blocker = $this->resolveCheckoutBlocker($availability, $chapaEnabled || $creatorChapa);
+        $blocker = $this->resolveCheckoutBlocker($availability, $chapaEnabled);
 
         return [
             'id' => $this->id,
@@ -37,9 +29,9 @@ class PublicDigitalProductResource extends JsonResource
             'learning_outcomes' => $this->learning_outcomes,
             'price_cents' => $this->price_cents,
             'currency' => $this->currency,
-            'can_buy' => app(\App\Storefront\Services\AccountMonetizationStatus::class)->canSell($this->creator) && ! $blocker,
+            'can_buy' => ! $blocker,
             'checkout_blocker' => $blocker,
-            'payment_mode' => $this->price_cents === 0 ? 'free' : ($chapaEnabled || $creatorChapa ? 'direct' : 'unavailable'),
+            'payment_mode' => $this->price_cents === 0 ? 'free' : ($chapaEnabled ? 'chapa' : 'unavailable'),
             'type' => $this->type ?? 'digital',
             'is_course' => $isCourse,
             'course_id' => $courseId,
@@ -91,7 +83,7 @@ class PublicDigitalProductResource extends JsonResource
             return 'unsupported_currency';
         }
 
-        return $chapaAvailable ? null : 'verification_unavailable';
+        return $chapaAvailable ? null : 'checkout_unavailable';
     }
 
     /**

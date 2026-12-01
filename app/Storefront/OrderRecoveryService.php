@@ -75,7 +75,12 @@ class OrderRecoveryService
                 ->update(['status' => 'failed', 'failure_code' => 'mail_dispatch_failed']);
             report($exception);
         }
-        if (app()->environment('testing') && config('services.verify_et.mock')) {
+        if (
+            app()->environment('testing') && (
+                filter_var(env('E2E_CAPTURE_RECOVERY_CODE', false), FILTER_VALIDATE_BOOL) ||
+                filter_var(env('LINKET_ISOLATED_E2E', false), FILTER_VALIDATE_BOOL)
+            )
+        ) {
             $path = storage_path('app/e2e/last-recovery-code.json');
             if (! is_dir(dirname($path))) {
                 mkdir(dirname($path), 0775, true);

@@ -827,9 +827,6 @@ function CreatorSalesTable({
             <Select.Item value="verifying">
               <Trans message="Verifying" />
             </Select.Item>
-            <Select.Item value="manual_review">
-              <Trans message="Manual review" />
-            </Select.Item>
             <Select.Item value="expired">
               <Trans message="Expired" />
             </Select.Item>

@@ -3,8 +3,7 @@
 use App\CreatorAi\Services\CreatorAiAccess;
 use App\CreatorAi\Services\SalesSummaryService;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use Carbon\CarbonImmutable;
@@ -55,15 +54,14 @@ function aiReportsOrder(User $creator, DigitalProduct $product, array $attribute
         'digital_product_id' => $product->id,
         'buyer_name' => 'SECRET BUYER NAME',
         'buyer_email' => 'secret-buyer@example.test',
-        'payment_reference' => 'PRIVATE-AI-REF-'.Str::upper(Str::random(16)),
-        'payment_account_snapshot' => '100045678912345',
+        'chapa_tx_ref' => 'PRIVATE-AI-REF-'.Str::upper(Str::random(16)),
         'currency' => 'ETB',
         'gross_amount_cents' => 10000,
         'creator_earnings_cents' => 10000,
         'commission_bps' => 0,
         'platform_fee_cents' => 0,
         'status' => 'paid',
-        'payment_gateway' => 'verify_et',
+        'payment_gateway' => 'chapa',
         'created_at' => '2026-10-18 08:00:00',
         'paid_at' => '2026-10-19 09:00:00',
         ...$attributes,
@@ -79,7 +77,7 @@ function aiReportsActAs($test, User $creator): void
         ->actingAs($creator);
 }
 
-/** Create synthetic verified Pro evidence without calling Verify.et. */
+/** Create synthetic verified Chapa Pro evidence without calling Chapa. */
 function aiReportsPro(User $creator, bool $verified = true, bool $expired = false): void
 {
     settings()->save(['billing.enable' => true]);
@@ -103,11 +101,11 @@ function aiReportsPro(User $creator, bool $verified = true, bool $expired = fals
         ]);
     $endsAt = $expired ? now()->subDay() : now()->addMonth();
 
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $creator->id,
         'product_id' => $plan->id,
         'price_id' => $price->id,
-        'gateway_name' => 'verify_et',
+        'gateway_name' => 'chapa',
         'gateway_status' => 'active',
         'renews_at' => $endsAt,
     ]);
@@ -116,27 +114,17 @@ function aiReportsPro(User $creator, bool $verified = true, bool $expired = fals
         return;
     }
 
-    $payment = ProSubscriptionPayment::query()->create([
+    PaymentTransaction::query()->create([
         'uuid' => (string) Str::uuid(),
-        'creator_id' => $creator->id,
-        'product_id' => $plan->id,
-        'price_id' => $price->id,
-        'amount_cents' => 50000,
-        'status' => 'paid',
-        'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(),
-        'subscription_period_end' => $endsAt,
-    ]);
-
-    DirectPaymentVerification::query()->create([
-        'reference' => 'AI-PRO-'.Str::upper(Str::random(16)),
-        'payable_type' => ProSubscriptionPayment::class,
-        'payable_id' => $payment->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
-        'amount_cents' => 50000,
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'AI-PRO-'.Str::upper(Str::random(16)),
+        'amount' => 500,
         'currency' => 'ETB',
-        'status' => 'success',
+        'status' => 'paid',
+        'buyer_email' => $creator->email,
         'verified_at' => now()->subDay(),
     ]);
 }

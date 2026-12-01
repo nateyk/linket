@@ -38,7 +38,6 @@ class ProductResource extends JsonResource
              * @var array{
              *     platform_fee_percent?: int|null,
              *     commission_bps?: int|null,
-             *     free_verified_sales?: int,
              *     max_products?: int|null,
              *     max_free_products?: int|null,
              *     max_paid_products?: int|null,

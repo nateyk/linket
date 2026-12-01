@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Conversations\Models\Conversation;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductOrderRecovery;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use App\Storefront\Models\StorefrontPaymentDispute;
 use App\Storefront\Notifications\PaymentDisputeStatusChangedNotification;
 use App\Storefront\OrderRecoveryService;
@@ -66,8 +66,8 @@ class PaymentDisputeTest extends TestCase
         // Dispute must not mutate payment outcome or invent a paid state change.
         $this->assertSame('paid', $order->fresh()->status);
         $this->assertSame(
-            'success',
-            DirectPaymentVerification::query()->where('payable_id', $order->id)->value('status'),
+            StorefrontPaymentAttempt::STATUS_SUCCESSFUL,
+            StorefrontPaymentAttempt::query()->where('order_id', $order->id)->value('status'),
         );
     }
 
@@ -142,7 +142,7 @@ class PaymentDisputeTest extends TestCase
             ->getJson("/api/v1/storefront/direct-orders/{$order->uuid}/disputes")
             ->assertOk()
             ->assertJsonPath('disputes.0.id', $disputeId)
-            ->assertJsonPath('disputes.0.payment_evidence.status', 'success')
+            ->assertJsonPath('disputes.0.payment_evidence.status', StorefrontPaymentAttempt::STATUS_SUCCESSFUL)
             ->assertJsonMissingPath('disputes.0.payment_evidence.provider_result')
             ->assertJsonMissingPath('disputes.0.payment_evidence.provider_input');
     }
@@ -193,7 +193,7 @@ class PaymentDisputeTest extends TestCase
             ->assertJsonPath('dispute.id', $disputeId)
             ->assertJsonPath('dispute.reason', 'duplicate_payment')
             ->assertJsonPath('order.id', $order->uuid)
-            ->assertJsonPath('payment_evidence.status', 'success')
+            ->assertJsonPath('payment_evidence.status', StorefrontPaymentAttempt::STATUS_SUCCESSFUL)
             ->assertJsonStructure([
                 'audit' => [
                     '*' => ['type', 'created_at'],
@@ -378,8 +378,8 @@ class PaymentDisputeTest extends TestCase
 
         $this->assertSame('failed_verification', $order->fresh()->status);
         $this->assertSame(
-            'mismatch',
-            DirectPaymentVerification::query()->where('payable_id', $order->id)->value('status'),
+            StorefrontPaymentAttempt::STATUS_FAILED,
+            StorefrontPaymentAttempt::query()->where('order_id', $order->id)->value('status'),
         );
         $this->assertDatabaseCount('digital_product_payment_refunds', 0);
     }
@@ -435,21 +435,21 @@ class PaymentDisputeTest extends TestCase
             'creator_earnings_cents' => 9000,
             'status' => 'paid',
             'paid_at' => now(),
-            'payment_gateway' => 'verify_et',
+            'payment_gateway' => 'chapa',
         ]);
 
-        DirectPaymentVerification::query()->create([
-            'reference' => 'FT26'.Str::upper(Str::random(14)),
-            'payable_type' => StorefrontOrder::class,
-            'payable_id' => $order->id,
-            'bank_code' => 'cbe',
-            'settlement_account' => '1000123456789',
+        StorefrontPaymentAttempt::query()->create([
+            'order_id' => $order->id,
+            'merchant_reference' => 'CHAPA-'.Str::upper(Str::random(14)),
+            'idempotency_key' => (string) Str::uuid(),
+            'chapa_reference' => 'mock_'.Str::random(8),
             'amount_cents' => 10000,
             'currency' => 'ETB',
-            'status' => $verificationStatus,
+            'status' => $verificationStatus === 'success'
+                ? StorefrontPaymentAttempt::STATUS_SUCCESSFUL
+                : StorefrontPaymentAttempt::STATUS_FAILED,
             'verified_at' => $verificationStatus === 'success' ? now() : null,
-            'provider_request_id' => 'mock_'.Str::random(8),
-            'provider_result' => ['raw' => 'secret-provider-payload'],
+            'verification_data' => ['raw' => 'secret-provider-payload'],
         ]);
 
         return $order;

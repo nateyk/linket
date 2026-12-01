@@ -70,15 +70,22 @@ export const adminWithdrawalsColumns: ColumnDef<Payout>[] = [
   },
   {
     id: 'method',
-    size: 180,
+    size: 210,
     header: () => <Trans message="Method" />,
     cell: ({row}) => (
-      <span className="text-muted-foreground">
-        {row.original.withdrawal_method_name ??
-          row.original.payout_method_label ?? (
-            <Trans message="Not specified" />
-          )}
-      </span>
+      <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+        <span className="truncate">
+          {row.original.payout_method_label ??
+            row.original.withdrawal_method_name ?? (
+              <Trans message="Not specified" />
+            )}
+        </span>
+        {row.original.bank_code_snapshot && (
+          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase">
+            {row.original.bank_code_snapshot}
+          </span>
+        )}
+      </div>
     ),
   },
   {

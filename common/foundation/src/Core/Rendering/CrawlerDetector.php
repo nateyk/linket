@@ -14,9 +14,9 @@ class CrawlerDetector
             return $this->isCrawler;
         }
 
-        // Isolated buyer E2E (db_test + mocked Verify.et) must receive the SPA,
-        // not the SEO prerender stub. Playwright's client hints still look like a bot.
-        if (app()->environment('testing') && config('services.verify_et.mock')) {
+        // Isolated browser QA must receive the SPA rather than the SEO prerender.
+        // Playwright's client hints can still look like a crawler.
+        if ($this->isIsolatedBrowserQa()) {
             return $this->isCrawler = false;
         }
 
@@ -25,5 +25,18 @@ class CrawlerDetector
             (request()->query->has('_escaped_fragment_') ||
                 request()->server->get('X-BUFFERBOT') ||
                 (new CrawlerDetect())->isCrawler());
+    }
+
+    private function isIsolatedBrowserQa(): bool
+    {
+        if (!app()->environment('testing') || getenv('LINKET_ISOLATED_E2E') !== '1') {
+            return false;
+        }
+
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+        $connection = config('database.default');
+
+        return in_array($host, ['127.0.0.1', 'localhost'], true) &&
+            config("database.connections.{$connection}.database") === 'belink_test';
     }
 }

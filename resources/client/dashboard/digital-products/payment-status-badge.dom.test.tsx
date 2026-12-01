@@ -15,7 +15,6 @@ describe('payment status label', () => {
     ['completed', 'Paid'],
     ['fulfilled', 'Paid'],
     ['failed_verification', 'Rejected'],
-    ['manual_review', 'Review'],
     ['expired', 'Expired'],
   ])('renders %s', (status, label) => {
     render(<PaymentStatusLabel status={status} />);

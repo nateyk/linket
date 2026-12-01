@@ -2,6 +2,8 @@
 
 namespace App\Telegram\Support;
 
+use Illuminate\Support\Facades\Schema;
+
 final class TelegramNotificationChannels
 {
     /**
@@ -29,6 +31,8 @@ final class TelegramNotificationChannels
         ?string $preferenceKey = null,
     ): bool {
         if (
+            ! Schema::hasTable('telegram_integration_settings') ||
+            ! Schema::hasTable('telegram_connections') ||
             ! \App\Telegram\Support\TelegramSettings::isOperational() ||
             ! method_exists($notifiable, 'routeNotificationForTelegram')
         ) {

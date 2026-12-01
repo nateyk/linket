@@ -33,7 +33,6 @@ class FreeCheckoutPortalJourneyTest extends TestCase
         // Only an isolated test DB, fake mail and fake HTTP are used here.
         Http::fake();
         Queue::fake();
-        config()->set('services.verify_et.mock', false);
 
         [$store, $product] = $this->createPublicFreeProduct();
         $buyerEmail = 'qa-buyer-'.Str::lower(Str::random(12)).'@example.test';

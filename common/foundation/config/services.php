@@ -67,21 +67,6 @@ return [
         'live_mode_switch_allowed' => (bool) env('CHAPA_LIVE_MODE_SWITCH_ALLOWED', false),
     ],
 
-    'verify_et' => [
-        'base_url' => env('VERIFY_ET_BASE_URL', 'https://verify.et'),
-        'api_key' => env('VERIFY_ET_API_KEY'),
-        'webhook_secret' => env('VERIFY_ET_WEBHOOK_SECRET'),
-        'webhook_previous_secret' => env('VERIFY_ET_WEBHOOK_PREVIOUS_SECRET'),
-        'webhook_previous_secret_rotated_at' => env('VERIFY_ET_WEBHOOK_PREVIOUS_SECRET_ROTATED_AT'),
-        'webhook_previous_secret_expires_at' => env('VERIFY_ET_WEBHOOK_PREVIOUS_SECRET_EXPIRES_AT'),
-        'corporate_account' => env('VERIFY_ET_CORPORATE_ACCOUNT'),
-        'corporate_bank_code' => env('VERIFY_ET_CORPORATE_BANK_CODE', 'cbe'),
-        'alert_email' => env('VERIFY_ET_ALERT_EMAIL'),
-        'enabled' => env('VERIFY_ET_ENABLED', false),
-        // Local/isolated E2E only. Never enable against a non-test database.
-        'mock' => env('VERIFY_ET_MOCK', false),
-    ],
-
     /**
      * Socialite login credentials
      */

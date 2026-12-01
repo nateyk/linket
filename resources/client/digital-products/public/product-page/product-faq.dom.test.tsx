@@ -25,7 +25,7 @@ describe('SF-09 FAQ follows the actual product payment mode', () => {
   it('retains receipt, access and refund information for paid products', () => {
     render(
       <ProductFaq
-        product={{...product, price_cents: 24000, payment_mode: 'direct'}}
+        product={{...product, price_cents: 24000, payment_mode: 'chapa'}}
       />,
     );
     expect(screen.getByText('What is the refund policy?')).toBeTruthy();

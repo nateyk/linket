@@ -100,7 +100,7 @@ class FinancialLedgerInvariantsTest extends TestCase
         $service = new CreatorLedgerService($postingMock);
 
         $order = new StorefrontOrder([
-            'collection_owner' => StorefrontOrder::COLLECTION_OWNER_CREATOR_CHAPA,
+            'collection_owner' => 'creator_chapa',
             'currency' => 'ETB',
             'gross_amount_cents' => 50000,
             'creator_earnings_cents' => 50000,

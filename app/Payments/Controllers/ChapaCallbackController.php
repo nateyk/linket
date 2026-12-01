@@ -7,6 +7,7 @@ use App\Payments\ChapaPaymentFulfillment;
 use App\Payments\Models\PaymentTransaction;
 use App\Payments\PaymentVerificationException;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class ChapaCallbackController extends Controller
@@ -14,7 +15,9 @@ class ChapaCallbackController extends Controller
     public function handle(string $txRef)
     {
         $transaction = PaymentTransaction::query()->where('tx_ref', $txRef)->firstOrFail();
-        if ($transaction->status === 'paid') return response()->noContent();
+        if ($transaction->status === 'paid' || !Cache::add('chapa:callback:'.$transaction->id, true, 10)) {
+            return response()->noContent();
+        }
 
         try {
             app(ChapaPaymentFulfillment::class)->fulfill(

@@ -102,11 +102,13 @@ class MarketplaceReconciliationService
         }
 
         $count = 0;
-        foreach ($query->get() as $order) {
-            if ($action($order) !== null) {
-                $count++;
+        $query->chunkById(100, function ($orders) use ($action, &$count): void {
+            foreach ($orders as $order) {
+                if ($action($order) !== null) {
+                    $count++;
+                }
             }
-        }
+        });
 
         return $count;
     }
@@ -117,7 +119,10 @@ class MarketplaceReconciliationService
     public function reconcilePendingPaymentAttempts(int $staleMinutes = 15): int
     {
         $attempts = StorefrontPaymentAttempt::query()->where(function (Builder $query): void {
-            $query->where('status', StorefrontPaymentAttempt::STATUS_PENDING)
+            $query->whereIn('status', [
+                StorefrontPaymentAttempt::STATUS_INITIALIZING,
+                StorefrontPaymentAttempt::STATUS_PENDING,
+            ])
                 ->orWhere(function (Builder $query): void {
                     // Older verification code wrote provider PENDING responses as failures.
                     $query->where('status', StorefrontPaymentAttempt::STATUS_FAILED)
@@ -156,11 +161,14 @@ class MarketplaceReconciliationService
         $threshold = Carbon::now()->subMinutes($staleMinutes);
         $count = 0;
 
-        foreach ($query->where('created_at', '<=', $threshold)->get() as $record) {
-            if ($processor($record)) {
-                $count++;
-            }
-        }
+        $query->where('created_at', '<=', $threshold)
+            ->chunkById(100, function ($records) use ($processor, &$count): void {
+                foreach ($records as $record) {
+                    if ($processor($record)) {
+                        $count++;
+                    }
+                }
+            });
 
         return $count;
     }

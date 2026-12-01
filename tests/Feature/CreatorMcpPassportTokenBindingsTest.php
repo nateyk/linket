@@ -3,8 +3,7 @@
 use App\CreatorAi\Auth\CreatorMcpPassportTokenBindings;
 use App\CreatorAi\Services\CreatorMcpConnectionRegistry;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
@@ -28,28 +27,26 @@ function boundTokenPro(User $creator): void
 {
     $product = Product::query()->where('system_key', 'pro')->firstOrFail();
     $price = Price::query()->where('product_id', $product->id)->where('currency', 'ETB')->firstOrFail();
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $creator->id,
         'product_id' => $product->id,
         'price_id' => $price->id,
-        'gateway_name' => 'verify_et',
+        'gateway_name' => 'chapa',
         'gateway_status' => 'active',
         'renews_at' => now()->addMonth(),
     ]);
-    $payment = ProSubscriptionPayment::query()->create([
-        'uuid' => (string) Str::uuid(), 'creator_id' => $creator->id,
-        'product_id' => $product->id, 'price_id' => $price->id,
-        'amount_cents' => 50000, 'status' => 'paid',
-        'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(),
-        'subscription_period_end' => now()->addMonth(),
-    ]);
-    DirectPaymentVerification::query()->create([
-        'reference' => 'MCP-TOKEN-'.Str::upper(Str::random(15)),
-        'payable_type' => ProSubscriptionPayment::class, 'payable_id' => $payment->id,
-        'bank_code' => 'cbe', 'settlement_account' => '1000123456789',
-        'amount_cents' => 50000, 'currency' => 'ETB',
-        'status' => 'success', 'verified_at' => now()->subDay(),
+    PaymentTransaction::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'MCP-TOKEN-'.Str::upper(Str::random(15)),
+        'amount' => 500,
+        'currency' => 'ETB',
+        'status' => 'paid',
+        'buyer_email' => $creator->email,
+        'verified_at' => now()->subDay(),
     ]);
 }
 
@@ -211,6 +208,6 @@ test('expired Pro, revoked client and OAuth feature switch immediately deny a pr
     boundTokenDenied(fn () => $bindings->authorizeBoundAccessToken($creator, $tokenId, $clientId, 'https://linket.example.test/mcp'));
     DB::table('oauth_clients')->where('id', $clientId)->update(['revoked' => false]);
 
-    Subscription::query()->where('user_id', $creator->id)->where('gateway_name', 'verify_et')->update(['gateway_status' => 'expired']);
+    Subscription::query()->where('user_id', $creator->id)->where('gateway_name', 'chapa')->update(['gateway_status' => 'expired']);
     boundTokenDenied(fn () => $bindings->authorizeBoundAccessToken($creator, $tokenId, $clientId, 'https://linket.example.test/mcp'));
 });

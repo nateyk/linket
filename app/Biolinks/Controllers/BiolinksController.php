@@ -104,10 +104,6 @@ class BiolinksController extends Controller
 
         Gate::authorize('update', $biolink);
 
-        if ($request->exists('back_half') && $request->input('back_half') !== $biolink->back_half) {
-            abort_unless(app(\App\Storefront\Services\AccountMonetizationStatus::class)->canSell($request->user()), 403);
-        }
-
         $biolink = (new CrupdateBiolink())->execute(
             $request->validated(),
             $biolink,

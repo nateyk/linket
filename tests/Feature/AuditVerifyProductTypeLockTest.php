@@ -188,7 +188,7 @@ class AuditVerifyProductTypeLockTest extends TestCase
         $product->files()->attach($file->id);
 
         $this->stateful()->actingAs($this->creator)->putJson(
-            "/api/v1/digital-products/{$product->id}",
+            "/api/v1/items/{$product->id}",
             [
                 'title' => 'Audit Type Draft',
                 'price_cents' => 1000,

@@ -1,8 +1,7 @@
 <?php
 
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Subscription;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\Auth;
@@ -30,9 +29,8 @@ afterEach(function () {
         DB::table('oauth_access_tokens')->where('user_id', $creatorId)->delete();
         DB::table('oauth_auth_codes')->where('user_id', $creatorId)->delete();
         DB::table('oauth_clients')->whereIn('id', $this->mcpFixtureClients)->delete();
-        $payments = ProSubscriptionPayment::query()->where('creator_id', $creatorId)->pluck('id');
-        DirectPaymentVerification::query()->where('payable_type', ProSubscriptionPayment::class)->whereIn('payable_id', $payments)->delete();
-        ProSubscriptionPayment::query()->where('creator_id', $creatorId)->delete();
+        $subscriptionIds = Subscription::query()->where('user_id', $creatorId)->pluck('id');
+        PaymentTransaction::query()->where('payable_type', Subscription::class)->whereIn('payable_id', $subscriptionIds)->delete();
         Subscription::query()->where('user_id', $creatorId)->delete();
         DB::table('workspace_user')->where('user_id', $creatorId)->delete();
         DB::table('workspaces')->where('owner_id', $creatorId)->delete();

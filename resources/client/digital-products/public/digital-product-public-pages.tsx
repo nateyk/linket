@@ -81,7 +81,7 @@ export type PublicDigitalProduct = {
   learning_outcomes?: string[] | null;
   price_cents: number;
   can_buy?: boolean;
-  payment_mode?: 'direct' | 'free' | 'unavailable';
+  payment_mode?: 'chapa' | 'free' | 'unavailable';
   currency: string;
   type?: string;
   is_course?: boolean;
@@ -786,8 +786,8 @@ function BuyerDetailsDialog({
             <Dialog.Description className="text-[var(--biolink-muted-text)]">
               {product.payment_mode === 'free' ? (
                 <Trans message="No payment details are needed for this free product." />
-              ) : product.payment_mode === 'direct' ? (
-                <Trans message="You'll pay the creator directly using their bank or wallet details." />
+              ) : product.payment_mode === 'chapa' ? (
+                <Trans message="You'll complete your payment securely via Chapa." />
               ) : (
                 <Trans message="Checkout is temporarily unavailable." />
               )}
@@ -933,8 +933,8 @@ function BuyerDetailsDialog({
                 message={
                   submitting
                     ? 'Starting checkout...'
-                    : product.payment_mode === 'direct'
-                      ? 'Show payment details'
+                    : product.payment_mode === 'chapa'
+                      ? 'Continue to Chapa'
                       : product.payment_mode === 'free'
                         ? 'Continue for free'
                         : 'Checkout unavailable'

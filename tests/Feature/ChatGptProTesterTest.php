@@ -3,7 +3,7 @@
 use App\CreatorAi\Services\CreatorAiAccess;
 use App\CreatorAi\Support\ChatGptProTester;
 use App\Models\User;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
@@ -26,10 +26,10 @@ test('a missing test account setting creates no user', function () {
 
 test('an email that already belongs to someone else is left unchanged', function () {
     setChatGptTesterEnv();
-    User::factory()->create(['email' => 'chatgpt-tester@example.test']);
+    $existing = User::factory()->create(['email' => 'chatgpt-tester@example.test']);
 
     expect(app(ChatGptProTester::class)->seed())->toBe('existing_account');
-    expect(ProSubscriptionPayment::query()->where('creator_id', User::query()->where('email', 'chatgpt-tester@example.test')->value('id'))->exists())->toBeFalse();
+    expect(Subscription::query()->where('user_id', $existing->id)->exists())->toBeFalse();
 });
 
 test('the configured account becomes a current verified Pro creator', function () {
@@ -43,8 +43,8 @@ test('the configured account becomes a current verified Pro creator', function (
         ->and(Workspace::query()->where('owner_id', $user->id)->where('is_personal', true)->exists())->toBeTrue();
 
     expect(app(ChatGptProTester::class)->seed())->toBe('seeded');
-    expect(Subscription::query()->where('user_id', $user->id)->where('gateway_name', 'verify_et')->count())->toBe(1);
-    expect(ProSubscriptionPayment::query()->where('creator_id', $user->id)->count())->toBe(1);
+    expect(Subscription::query()->where('user_id', $user->id)->where('gateway_name', 'chapa')->count())->toBe(1);
+    expect(PaymentTransaction::query()->where('tx_ref', ChatGptProTester::REFERENCE)->count())->toBe(1);
 });
 
 function setChatGptTesterEnv(): void

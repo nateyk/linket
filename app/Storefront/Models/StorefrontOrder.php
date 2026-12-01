@@ -8,8 +8,6 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 class StorefrontOrder extends StorefrontModel
 {
@@ -18,34 +16,25 @@ class StorefrontOrder extends StorefrontModel
     public const STATUS_COMPLETED = 'paid';
     public const STATUS_FAILED = 'failed_verification';
     public const STATUS_CANCELLED = 'expired';
-    public const STATUS_MANUAL_REVIEW = 'manual_review';
 
     public const DELIVERY_AWAITING_PAYMENT = 'awaiting_payment';
     public const DELIVERY_DELIVERING = 'delivering';
     public const DELIVERY_DELIVERED = 'delivered';
     public const DELIVERY_FAILED = 'failed';
 
-    public const MAX_VERIFICATION_ATTEMPTS = 5;
-
     public const COLLECTION_OWNER_PLATFORM_CHAPA = 'platform_chapa';
-    public const COLLECTION_OWNER_CREATOR_CHAPA = 'creator_chapa';
-    public const COLLECTION_OWNER_VERIFY_ET_CREATOR = 'verify_et_creator';
     public const COLLECTION_OWNER_FREE = 'free';
 
     protected $guarded = [];
-    protected $hidden = ['payment_account_snapshot', 'payment_access_token_hash'];
     protected $casts = [
         'gross_amount_cents' => 'integer',
         'commission_bps' => 'integer',
         'commission_plan_id' => 'integer',
-        'payment_account_snapshot' => 'encrypted',
-        'payment_expires_at' => 'datetime',
         'platform_fee_percent' => 'float',
         'platform_fee_cents' => 'integer',
         'creator_earnings_cents' => 'integer',
         'paid_at' => 'datetime',
         'receipt_sent_at' => 'datetime',
-        'verification_attempts' => 'integer',
         'delivered_at' => 'datetime',
     ];
 
@@ -94,24 +83,6 @@ class StorefrontOrder extends StorefrontModel
         return ($this->collection_owner ?? '') === self::COLLECTION_OWNER_PLATFORM_CHAPA;
     }
 
-    public function isCreatorCollected(): bool
-    {
-        return in_array($this->collection_owner ?? '', [
-            self::COLLECTION_OWNER_CREATOR_CHAPA,
-            self::COLLECTION_OWNER_VERIFY_ET_CREATOR,
-        ], true);
-    }
-
-    public function maxAttemptsExceeded(): bool
-    {
-        return (int) ($this->verification_attempts ?? 0) >= self::MAX_VERIFICATION_ATTEMPTS;
-    }
-
-    public function attemptsRemaining(): int
-    {
-        return max(0, self::MAX_VERIFICATION_ATTEMPTS - (int) ($this->verification_attempts ?? 0));
-    }
-
     public function statusLabel(): string
     {
         return match ($this->status) {
@@ -149,9 +120,6 @@ class StorefrontOrder extends StorefrontModel
     public function earningsLedger(): HasMany { return $this->hasMany(DigitalProductEarningsLedger::class); }
     public function refunds(): HasMany { return $this->hasMany(DigitalProductPaymentRefund::class); }
     public function review(): HasOne { return $this->hasOne(ProductReview::class); }
-    public function creatorPaymentMethod(): BelongsTo { return $this->belongsTo(CreatorPaymentMethod::class); }
-    public function directPaymentVerifications(): MorphMany { return $this->morphMany(\App\Payments\Models\DirectPaymentVerification::class, 'payable'); }
-    public function latestDirectPaymentVerification(): MorphOne { return $this->morphOne(\App\Payments\Models\DirectPaymentVerification::class, 'payable')->latestOfMany(); }
     public function paymentAttempts(): HasMany { return $this->hasMany(StorefrontPaymentAttempt::class, 'order_id'); }
     public function latestPaymentAttempt(): HasOne { return $this->hasOne(StorefrontPaymentAttempt::class, 'order_id')->latestOfMany(); }
     public function journalEntries(): HasMany { return $this->hasMany(StorefrontJournalEntry::class, 'source_id')->where('source_type', 'order'); }

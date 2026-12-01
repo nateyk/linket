@@ -53,7 +53,7 @@ describe('SF-09 — product pricing and truthful free-access state', () => {
     renderPricingCard({
       ...baseProduct,
       price_cents: 45000,
-      payment_mode: 'direct',
+      payment_mode: 'chapa',
     });
     expect(screen.getByRole('button', {name: 'Buy now'})).toBeTruthy();
     expect(screen.getByText('One-time payment, no subscription')).toBeTruthy();
@@ -69,7 +69,7 @@ describe('SF-09 — product pricing and truthful free-access state', () => {
   });
 
   it('does not infer free checkout from the numerical price without a free payment mode', () => {
-    renderPricingCard({...baseProduct, price_cents: 0, payment_mode: 'direct'});
+    renderPricingCard({...baseProduct, price_cents: 0, payment_mode: 'chapa'});
     expect(screen.getByRole('button', {name: 'Buy now'})).toBeTruthy();
     expect(screen.queryByText('Free access, no payment required')).toBeNull();
   });

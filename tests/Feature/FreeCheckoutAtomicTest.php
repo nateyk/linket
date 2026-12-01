@@ -149,6 +149,7 @@ class FreeCheckoutAtomicTest extends TestCase
         );
 
         $student = $this->createCreator();
+        $this->actingAs($student);
         $order = app(StorefrontCheckout::class)->create($product->fresh()->load('creator'), null, [
             'name' => $student->name,
             'email' => $student->email,
@@ -156,5 +157,16 @@ class FreeCheckoutAtomicTest extends TestCase
 
         $this->assertSame('paid', $order->fresh()->status);
         $this->assertTrue(app(\App\Courses\Services\EnrollmentService::class)->isEnrolled($course, $student->id));
+
+        auth()->logout();
+        $guestOrder = app(StorefrontCheckout::class)->create($product->fresh()->load('creator'), null, [
+            'name' => 'Guest Student',
+            'email' => 'guest-course-student@example.test',
+        ]);
+        $this->assertSame('paid', $guestOrder->fresh()->status);
+        $this->assertTrue(app(\App\Courses\Services\EnrollmentService::class)->isEnrolledByPortal(
+            $course,
+            hash('sha256', 'guest-course-student@example.test'),
+        ));
     }
 }

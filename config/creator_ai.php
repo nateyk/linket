@@ -46,7 +46,7 @@ return [
     // Internal source ingestion is isolated from forecast publication. BOTH
     // distinct source signing keys and explicit workspace allowlists must be
     // configured by an operator; no live credentials are bundled or defaulted.
-    // These HMACs authenticate configured producers, not Verify.et itself or
+    // These HMACs authenticate configured producers, not Chapa itself or
     // completeness of any upstream event stream.
     'forecast_ingestion' => [
         'enabled' => env('CREATOR_AI_FORECAST_INGESTION_ENABLED', false),
@@ -56,7 +56,7 @@ return [
             'checkout_event_stream' => [
                 'v1' => env('CREATOR_AI_FORECAST_CHECKOUT_ED25519_PUBLIC_V1'),
             ],
-            'verify_et_reconciliation' => [
+            'chapa_reconciliation' => [
                 'v1' => env('CREATOR_AI_FORECAST_RECONCILIATION_ED25519_PUBLIC_V1'),
             ],
         ],
@@ -69,7 +69,7 @@ return [
                     ))),
                 ],
             ],
-            'verify_et_reconciliation' => [
+            'chapa_reconciliation' => [
                 'v1' => [
                     'key' => env('CREATOR_AI_FORECAST_RECONCILIATION_HMAC_V1'),
                     'workspace_ids' => array_values(array_filter(array_map(
