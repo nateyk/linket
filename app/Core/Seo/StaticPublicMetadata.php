@@ -2,6 +2,8 @@
 
 namespace App\Core\Seo;
 
+use RalphJSmit\Laravel\SEO\Support\SEOData;
+
 class StaticPublicMetadata
 {
     private const PAGES = [
@@ -25,11 +27,17 @@ class StaticPublicMetadata
 
         [$title, $description] = self::PAGES[$path];
 
-        return view('seo.partials.public-meta', [
-            'title' => $title.' - '.settings('branding.site_name'),
-            'description' => $description,
-            'canonical' => $this->urls->platform($path),
-        ])->render();
+        $siteName = settings('branding.site_name');
+        $canonical = $this->urls->platform($path);
+
+        return seo(new SEOData(
+            title: $title.' - '.$siteName,
+            description: $description,
+            url: $canonical,
+            canonical_url: $canonical,
+            enableTitleSuffix: false,
+            site_name: $siteName,
+        ))->render();
     }
 
     /** @return array<string, string> */
