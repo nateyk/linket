@@ -82,7 +82,7 @@ export function MyPortalShell({
             to="/my-portal/tickets"
             aria-current={isSupportActive ? 'page' : undefined}
             className={cn(
-              'ms-auto inline-flex shrink-0 items-center gap-1.5 text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'ms-auto inline-flex shrink-0 items-center gap-1.5 text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:order-3 sm:ms-0',
               isSupportActive
                 ? 'font-medium text-foreground'
                 : 'text-muted-foreground',
@@ -93,7 +93,7 @@ export function MyPortalShell({
           </Link>
           <nav
             aria-label="My Portal"
-            className="order-3 flex w-full items-center gap-1 overflow-x-auto sm:order-none sm:w-auto sm:flex-1"
+            className="order-3 flex w-full items-center gap-1 overflow-x-auto sm:order-2 sm:w-auto sm:flex-1"
           >
             {navItems.map(item => (
               <Link
