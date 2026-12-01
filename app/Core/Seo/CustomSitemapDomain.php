@@ -46,11 +46,20 @@ class CustomSitemapDomain
 
     private function isEligible(CustomDomain $domain, Request $request): bool
     {
-        if ($domain->trashed() || $domain->global || !$domain->user_id) {
+        if (!$this->hasPrivateOwner($domain)) {
             return false;
         }
 
         return strcasecmp($domain->host, $request->getSchemeAndHttpHost()) === 0
             && preg_match('~^https?://[a-z0-9.-]+$~iD', $domain->host) === 1;
+    }
+
+    private function hasPrivateOwner(CustomDomain $domain): bool
+    {
+        if ($domain->trashed()) {
+            return false;
+        }
+
+        return !$domain->global && (bool) $domain->user_id;
     }
 }
