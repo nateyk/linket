@@ -36,11 +36,15 @@ import {
   PlusIcon,
 } from 'lucide-react';
 import {useState} from 'react';
-import {useNavigate} from 'react-router';
+import {useLocation, useNavigate} from 'react-router';
 
 export function Component() {
   const {routeType} = useDatatableRouteType();
   const navigate = useNavigate();
+  const {state} = useLocation();
+  const [createOpen, setCreateOpen] = useState(
+    () => routeType === 'dashboard' && state?.openStoreCreation === true,
+  );
 
   const {queryState, setQueryState} = useTableQueryState({});
   const query = useSuspenseQuery(listStoresOptions(routeType, queryState as any));
@@ -70,7 +74,7 @@ export function Component() {
             </Tooltip.Content>
           </Tooltip.Root>
         </DashboardLayout.SectionTitle>
-        <CreateBiolinkDialog>
+        <CreateBiolinkDialog open={createOpen} onOpenChange={setCreateOpen}>
           <Dialog.Trigger render={<Button variant="default" color="primary" />}>
             <PlusIcon data-icon="inline-start" />
             <Trans message="New profile" />
