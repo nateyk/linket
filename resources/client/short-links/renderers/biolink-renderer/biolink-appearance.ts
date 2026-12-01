@@ -760,10 +760,17 @@ function resolveButtonFocusColor(
     return preferred;
   }
 
+  const [red, green, blue] = surface.to('srgb').coords as [
+    number,
+    number,
+    number,
+  ];
   const panelSeats = [0, 1].map(backing =>
-    new Color('srgb', (surface.coords as number[]).map(channel =>
-      channel * paintedSurfaceOpacity + backing * (1 - paintedSurfaceOpacity),
-    )),
+    new Color('srgb', [
+      red * paintedSurfaceOpacity + backing * (1 - paintedSurfaceOpacity),
+      green * paintedSurfaceOpacity + backing * (1 - paintedSurfaceOpacity),
+      blue * paintedSurfaceOpacity + backing * (1 - paintedSurfaceOpacity),
+    ]),
   );
   const seats = sample ? [...panelSeats, sample] : panelSeats;
   const candidate = parseColor(preferred);
