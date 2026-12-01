@@ -99,6 +99,10 @@ class AdminDigitalProductDetailTest extends TestCase
 
         $this->stateful()->actingAs($admin)
             ->getJson('/api/v1/admin/items/withdrawal-methods')
+            ->assertNotFound();
+
+        $this->stateful()->actingAs($admin)
+            ->getJson('/api/v1/admin/financial/withdrawal-methods')
             ->assertOk();
     }
 
