@@ -68,9 +68,25 @@ class SitemapDiscoveryRefreshTest extends TestCase
             'robots.txt' => 'robots',
             'sitemap.xml' => 'index',
             'sitemap-static-urls-sitemap.xml' => 'shard',
+            'storage/sitemaps/sitemap-index.xml' => 'legacy',
+            'storage/sitemaps/static-urls-sitemap.xml' => 'legacy',
         ] as $path => $method) {
             $route = $routes->match(Request::create($urls->platform($path)));
             $this->assertSame(SitemapDiscoveryController::class.'@'.$method, $route->getActionName());
+        }
+    }
+
+    public function test_platform_legacy_xml_routes_keep_existing_sitemap_links_working(): void
+    {
+        $this->generator()->generate();
+        $urls = app(CanonicalUrl::class);
+        $controller = app(SitemapDiscoveryController::class);
+
+        foreach (['sitemap-index', 'static-urls-sitemap'] as $name) {
+            $request = Request::create($urls->platform("storage/sitemaps/$name.xml"));
+            $response = $controller->legacy($request, $name);
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertSame(public_path("storage/sitemaps/$name.xml"), $response->getFile()->getPathname());
         }
     }
 
