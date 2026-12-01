@@ -54,3 +54,41 @@ test('shows the site name when no logo is configured', () => {
   render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
   expect(screen.getByRole('link', {name: 'Linket'}).querySelector('img')).toBeNull();
 });
+
+test('logo links to My Portal, not the public storefront', () => {
+  render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
+  const logoLink = screen.getByRole('link', {name: 'Linket'});
+  expect(logoLink.getAttribute('href')).toBe('/my-portal');
+  expect(screen.getByText('My Portal')).not.toBeNull();
+});
+
+test('header shows portal nav and a visible Support link', () => {
+  render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
+  expect(screen.getByRole('link', {name: 'My courses'}).getAttribute('href')).toBe(
+    '/my-portal?section=courses',
+  );
+  expect(screen.getByRole('link', {name: 'Downloads'}).getAttribute('href')).toBe(
+    '/my-portal?section=downloads',
+  );
+  expect(screen.getByRole('link', {name: 'Orders'}).getAttribute('href')).toBe(
+    '/my-portal?section=orders',
+  );
+  const support = screen.getByRole('link', {name: 'Support'});
+  expect(support.getAttribute('href')).toBe('/my-portal/tickets');
+  expect(support.className).not.toContain('hidden');
+  expect(support.closest('header')).not.toBeNull();
+});
+
+test('marks the current portal section as the active nav item', () => {
+  render(
+    <MemoryRouter initialEntries={['/my-portal?section=downloads']}>
+      <MyPortalShell>Content</MyPortalShell>
+    </MemoryRouter>,
+  );
+  expect(
+    screen.getByRole('link', {name: 'Downloads'}).getAttribute('aria-current'),
+  ).toBe('page');
+  expect(
+    screen.getByRole('link', {name: 'My courses'}).getAttribute('aria-current'),
+  ).toBeNull();
+});
