@@ -53,7 +53,7 @@ export function LessonVideo({
           poster={posterUrl ?? undefined}
           preload="metadata"
         />
-        <VideoPlayerLoadingIndicator slot="centered-chrome" noautohide />
+        <VideoPlayerLoadingIndicator slot="centered-chrome" noAutohide />
         <VideoPlayerErrorDialog slot="dialog" />
         <VideoPlayerControlBar>
           <VideoPlayerPlayButton />
@@ -64,7 +64,7 @@ export function LessonVideo({
           <VideoPlayerMuteButton />
           <VideoPlayerVolumeRange />
           <VideoPlayerCaptionsButton />
-          <VideoPlayerPlaybackRateButton rates="0.5 0.75 1 1.25 1.5 2" />
+          <VideoPlayerPlaybackRateButton rates={[0.5, 0.75, 1, 1.25, 1.5, 2]} />
           <VideoPlayerPipButton />
           <VideoPlayerFullscreenButton />
         </VideoPlayerControlBar>
