@@ -17,7 +17,7 @@
 @endif
 
 <script type="application/ld+json">
-{!! json_encode(array_filter([
+{!! \Common\Core\Prerender\SafeJsonLd::encode(array_filter([
     '@context' => 'https://schema.org',
     '@type' => 'BlogPosting',
     'headline' => $article['title'],
@@ -43,5 +43,5 @@
     ],
     'wordCount' => $article['reading_time_minutes'] ? $article['reading_time_minutes'] * 200 : null,
     'commentCount' => $article['comments_count'] ?? 0,
-]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) !!}
+])) !!}
 </script>
