@@ -150,7 +150,7 @@ trait MarketplaceTestDatabaseTrait
             $table->string('chapa_refund_reference', 190)->nullable();
             $table->string('status', 32)->default('completed');
             $table->text('reason');
-            $table->timestamp('refunded_at');
+            $table->timestamp('refunded_at')->nullable();
             $table->timestamps();
         });
 

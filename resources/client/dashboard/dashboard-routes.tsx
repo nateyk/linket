@@ -535,7 +535,7 @@ export const dashboardRoutes: RouteObject[] = [
       },
       {
         path: 'legacy-payouts',
-        lazy: () => import('@app/dashboard/digital-products/sales-payouts-page'),
+        loader: () => redirect('/dashboard/withdrawals', 308),
       },
       {
         path: 'commerce',

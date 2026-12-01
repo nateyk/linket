@@ -93,7 +93,7 @@ describe('AdminWithdrawalReviewPage', () => {
     expect(screen.getByText('Abebe Bikila Snapshot')).toBeTruthy();
     expect(screen.getByText('(telebirr)')).toBeTruthy();
     expect(screen.getByText('+251911223344')).toBeTruthy();
-    expect(screen.getByText('Telebirr')).toBeTruthy();
+    expect(screen.getByText('Telebirr (•••• 4321)')).toBeTruthy();
     expect(screen.getByText('Activity timeline')).toBeTruthy();
     expect(screen.getByText('Creator requested withdrawal')).toBeTruthy();
   });
@@ -259,7 +259,7 @@ describe('AdminWithdrawalReviewPage', () => {
       data: {data: {
         ...basePayout,
         status: 'processing',
-        withdrawalMethod: {name: 'Telebirr', code: 'telebirr'},
+        withdrawal_method: {name: 'Telebirr', code: 'telebirr'},
         latest_payout_intent: {
           id: 99,
           merchant_reference: 'lk-po-uncertain',
@@ -282,7 +282,7 @@ describe('AdminWithdrawalReviewPage', () => {
       data: {data: {
         ...basePayout,
         status: 'paid',
-        withdrawalMethod: {name: 'Telebirr', code: 'telebirr'},
+        withdrawal_method: {name: 'Telebirr', code: 'telebirr'},
         latest_payout_intent: {
           id: 100,
           merchant_reference: 'lk-po-settled',
@@ -303,7 +303,7 @@ describe('AdminWithdrawalReviewPage', () => {
       data: {data: {
         ...basePayout,
         status: 'processing',
-        withdrawalMethod: {name: 'Custom manual transfer', code: 'other'},
+        withdrawal_method: {name: 'Custom manual transfer', code: 'other'},
       }},
     });
 
@@ -319,7 +319,7 @@ describe('AdminWithdrawalReviewPage', () => {
         data: {
           ...basePayout,
           status: 'processing',
-          withdrawalMethod: {name: 'Custom manual transfer', code: 'other'},
+          withdrawal_method: {name: 'Custom manual transfer', code: 'other'},
         },
       },
     });

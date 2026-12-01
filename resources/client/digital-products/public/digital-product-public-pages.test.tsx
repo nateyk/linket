@@ -67,7 +67,7 @@ describe('buyer payment dialog', () => {
       'formatPrice(product.price_cents, product.currency)',
     );
     // The submit action admits that payment happens on the provider's page.
-    expect(page).toContain("'Show payment details'");
+    expect(page).toContain("'Continue to Chapa'");
     expect(page).toContain('Checkout is temporarily unavailable.');
     // The dialog names the counterparty: store identity travels with the
     // product recap, and the provider is named (Chapa powers checkout).

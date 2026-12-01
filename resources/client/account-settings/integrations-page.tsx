@@ -26,10 +26,7 @@ type PreferenceKey =
   | 'service_inquiries'
   | 'product_moderation'
   | 'payment_disputes'
-  | 'pro_billing'
-  | 'receiving_accounts'
-  | 'free_sales_quota'
-  | 'payment_review';
+  | 'pro_billing';
 
 type TelegramState = {
   enabled: boolean;
@@ -65,16 +62,6 @@ const preferenceRows: {key: PreferenceKey; label: string; description: string}[]
     key: 'payment_disputes',
     label: 'Payment disputes',
     description: 'Receive creator-side dispute status changes.',
-  },
-  {
-    key: 'receiving_accounts',
-    label: 'Receiving accounts',
-    description: 'Know when Linket reviews, registers, suspends or restores a receiving account.',
-  },
-  {
-    key: 'payment_review',
-    label: 'Payment review',
-    description: 'Know when a submitted buyer payment requires review in Linket.',
   },
   {
     key: 'pro_billing',

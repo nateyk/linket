@@ -189,10 +189,10 @@ export function Component() {
           <Button
             variant="outline"
             nativeButton={false}
-            render={<Link to="/admin/items/payouts" />}
+            render={<Link to="/admin/withdrawals" />}
           >
             <LandmarkIcon />
-            <Trans message="Payout requests" />
+            <Trans message="Withdrawals" />
           </Button>
         </div>
       </DashboardLayout.SectionHeader>

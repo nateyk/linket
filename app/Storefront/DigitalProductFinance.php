@@ -23,9 +23,7 @@ class DigitalProductFinance
 
     public function creditOrder(StorefrontOrder $order): ?DigitalProductEarningsLedger
     {
-        // FIN-01: Historical seller-collected orders (creator_chapa, verify_et_creator)
-        // were collected into creator-owned accounts and must never create platform liabilities.
-        if ($order->isCreatorCollected() || ((int) $order->gross_amount_cents > 0 && !$order->isPlatformCollected())) {
+        if ((int) $order->gross_amount_cents > 0 && !$order->isPlatformCollected()) {
             return null;
         }
 

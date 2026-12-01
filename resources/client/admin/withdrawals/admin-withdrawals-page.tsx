@@ -35,7 +35,7 @@ type WithdrawalCounter = {
   total: number;
   amounts_by_currency: Record<string, number>;
 };
-type WithdrawalMethod = {id: number | string; name: string};
+type WithdrawalMethod = {id: number | string; code?: string; name: string};
 
 const statuses = [
   {key: 'requested', label: 'Requested', detail: 'Awaiting admin review', icon: Clock3Icon},
@@ -167,7 +167,9 @@ export function Component() {
                   >
                     <option value=""><Trans message="All methods" /></option>
                     {methods.map(method => (
-                      <option key={method.id} value={method.name}>{method.name}</option>
+                      <option key={method.id} value={method.code ?? method.name}>
+                        {method.name}
+                      </option>
                     ))}
                   </select>
                 </label>

@@ -75,7 +75,7 @@ class PaymentDisputeController extends BaseController
         abort_unless((int) $storefrontOrder->creator_id === (int) $request->user()->id, 403);
 
         $disputes = StorefrontPaymentDispute::query()
-            ->with(['conversation.status', 'order.latestDirectPaymentVerification'])
+            ->with(['conversation.status', 'order.latestPaymentAttempt'])
             ->where('storefront_order_id', $storefrontOrder->id)
             ->where('creator_id', $request->user()->id)
             ->latest('id')
@@ -129,7 +129,7 @@ class PaymentDisputeController extends BaseController
 
         $disputes = StorefrontPaymentDispute::query()
             ->when($creatorId, fn ($query) => $query->where('creator_id', $creatorId))
-            ->with(['conversation.status', 'order.latestDirectPaymentVerification'])
+            ->with(['conversation.status', 'order.latestPaymentAttempt'])
             ->latest('id')
             ->limit(50)
             ->get()
@@ -158,7 +158,7 @@ class PaymentDisputeController extends BaseController
             ->with([
                 'conversation.status',
                 'conversation.items',
-                'order.latestDirectPaymentVerification',
+                'order.latestPaymentAttempt',
                 'events',
             ])
             ->where('uuid', $dispute)

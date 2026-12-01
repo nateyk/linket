@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Storefront\Models\CreatorPaymentMethod;
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Stores\Models\Store;
 use Common\Permissions\Models\Permission;
 use Common\Workspaces\Actions\CreateWorkspace;
@@ -64,16 +64,18 @@ class AdminCreatorManagementTest extends TestCase
             'currency' => 'ETB',
             'type' => 'digital',
         ]);
-        CreatorPaymentMethod::query()->create([
+        DigitalProductPayoutMethod::query()->create([
             'workspace_id' => $workspace->id,
-            'user_id' => $creator->id,
-            'provider' => 'cbe',
-            'account_number' => '1000123456789',
-            'account_fingerprint' => hash_hmac('sha256', 'cbe:1000123456789', (string) config('app.key')),
-            'account_name_raw' => 'Owner',
-            'account_name_normalized' => 'owner',
-            'status' => 'pending',
-            'provider_registration_status' => 'pending',
+            'creator_id' => $creator->id,
+            'type' => 'bank_account',
+            'bank_code' => 'cbe',
+            'bank_name' => 'Commercial Bank of Ethiopia',
+            'account_holder' => 'Owner',
+            'destination' => '1000123456789',
+            'account_number_last_four' => '6789',
+            'display_label' => 'Commercial Bank of Ethiopia (•••• 6789)',
+            'status' => DigitalProductPayoutMethod::STATUS_PENDING,
+            'is_active' => true,
         ]);
         $admin = $this->createAdmin();
 
@@ -83,9 +85,9 @@ class AdminCreatorManagementTest extends TestCase
             ->assertJsonPath('data.products.0.title', 'Sample Product')
             ->assertJsonPath('data.receiving_accounts.0.provider', 'cbe')
             ->assertJsonPath('data.receiving_accounts.0.account_masked', '•••• 6789')
-            ->assertJsonPath('data.receiving_accounts.0.checkout_eligible', false)
-            ->assertJsonPath('data.links.receiving_accounts', '/admin/financial/withdrawal-methods')
-            ->assertJsonStructure(['data' => ['verified_sales', 'subscription_payments', 'audit', 'pending_orders_count', 'sales_total']]);
+            ->assertJsonPath('data.receiving_accounts.0.checkout_eligible', true)
+            ->assertJsonPath('data.links.receiving_accounts', '/admin/payout-accounts')
+            ->assertJsonStructure(['data' => ['subscription_payments', 'audit', 'pending_orders_count', 'sales_total']]);
 
         $this->stateful()->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/storefront/creators?attention=1')
             ->assertOk()
@@ -122,15 +124,15 @@ class AdminCreatorManagementTest extends TestCase
 
         \Common\Billing\Subscription::query()->create([
             'user_id' => $expiring->id, 'product_id' => $plan->id, 'price_id' => $price->id,
-            'gateway_name' => 'verify_et', 'gateway_status' => 'active', 'renews_at' => now()->addDays(3),
+            'gateway_name' => 'chapa', 'gateway_status' => 'active', 'renews_at' => now()->addDays(3),
         ]);
         \Common\Billing\Subscription::query()->create([
             'user_id' => $expired->id, 'product_id' => $plan->id, 'price_id' => $price->id,
-            'gateway_name' => 'verify_et', 'gateway_status' => 'expired', 'ends_at' => now()->subDay(), 'renews_at' => null,
+            'gateway_name' => 'chapa', 'gateway_status' => 'expired', 'ends_at' => now()->subDay(), 'renews_at' => null,
         ]);
         \Common\Billing\Subscription::query()->create([
             'user_id' => $pendingRenewal->id, 'product_id' => $plan->id, 'price_id' => $price->id,
-            'gateway_name' => 'verify_et', 'gateway_status' => 'past_due', 'renews_at' => now()->subDay(),
+            'gateway_name' => 'chapa', 'gateway_status' => 'past_due', 'renews_at' => now()->subDay(),
         ]);
 
         $admin = $this->createAdmin();

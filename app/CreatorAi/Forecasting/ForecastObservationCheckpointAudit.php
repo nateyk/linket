@@ -19,7 +19,7 @@ final class ForecastObservationCheckpointAudit
 {
     private const SOURCES = [
         'checkout_event_stream',
-        'verify_et_reconciliation',
+        'chapa_reconciliation',
     ];
 
     public function __construct(private readonly CreatorAiAccess $access) {}

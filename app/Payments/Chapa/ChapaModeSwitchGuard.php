@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Payments\Chapa;
 
 use App\Payments\Models\PaymentTransaction;
-use App\Payments\Models\ProSubscriptionPayment;
 use App\Storefront\Models\PayoutRequest;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentAttempt;
@@ -22,9 +21,7 @@ final class ChapaModeSwitchGuard
                 ->whereIn('status', ['created', 'initializing', 'pending'])->count(),
             'storefront_orders' => StorefrontOrder::query()
                 ->where('collection_owner', 'platform_chapa')
-                ->whereIn('status', ['pending_payment', 'verifying', 'manual_review'])->count(),
-            'subscription_payments' => ProSubscriptionPayment::query()
-                ->whereIn('status', ['pending_payment', 'processing', 'verifying'])->count(),
+                ->whereIn('status', ['pending_payment', 'verifying'])->count(),
             'chapa_transactions' => PaymentTransaction::query()
                 ->where('gateway', 'chapa')->whereIn('status', ['pending', 'processing'])->count(),
             'creator_withdrawals' => PayoutRequest::query()

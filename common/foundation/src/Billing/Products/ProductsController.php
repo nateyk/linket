@@ -2,6 +2,7 @@
 
 namespace Common\Billing\Products;
 
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Gateways\Actions\SyncProductOnEnabledGateways;
 use Common\Billing\Models\Product;
 use Common\Core\Demo\BlockedOnDemoSite;
@@ -141,9 +142,17 @@ class ProductsController extends Controller
             __('The default plan cannot be deleted.'),
         );
 
+        $hasPendingProductPayments = \Common\Billing\Subscription::query()
+            ->where('pending_product_id', $product->id)
+            ->exists()
+            || PaymentTransaction::query()
+                ->where('status', 'pending')
+                ->whereIn('purpose', ['subscription', 'subscription_initial', 'subscription_renewal'])
+                ->get(['id', 'verification_data'])
+                ->contains(fn (PaymentTransaction $transaction): bool => (int) ($transaction->verification_data['product_id'] ?? 0) === (int) $product->id);
+
         abort_if(
-            $product->subscriptions()->exists()
-                || \App\Payments\Models\ProSubscriptionPayment::query()->where('product_id', $product->id)->where('status', 'pending_payment')->exists(),
+            $product->subscriptions()->exists() || $hasPendingProductPayments,
             422,
             __(
                 "Could not delete ':product', because it has active subscriptions.",

@@ -37,9 +37,6 @@ const connected = {
     product_moderation: true,
     payment_disputes: true,
     pro_billing: true,
-    receiving_accounts: true,
-    free_sales_quota: true,
-    payment_review: true,
   },
 };
 
@@ -95,7 +92,7 @@ it('shows the connected Telegram integration and notification preferences', asyn
   expect(screen.getByLabelText('Payment disputes').getAttribute('aria-checked')).toBe('true');
   expect(screen.getByLabelText('Pro billing reminders').getAttribute('aria-checked')).toBe('true');
   expect(screen.queryByLabelText('Free sales allowance')).toBeNull();
-  expect(screen.getByLabelText('Payment review').getAttribute('aria-checked')).toBe('true');
+  expect(screen.queryByLabelText('Payment review')).toBeNull();
 
 });
 
@@ -108,22 +105,22 @@ it('saves an event preference without disconnecting Telegram', async () => {
       '/api/v1/integrations/telegram',
       expect.objectContaining({
         notifications_enabled: true,
-        preferences: expect.objectContaining({verified_sales: false, free_sales_quota: true}),
+        preferences: expect.objectContaining({verified_sales: false, payment_disputes: true}),
       }),
     ),
   );
   expect(api.delete).not.toHaveBeenCalled();
 });
 
-it('lets creators mute payment-review Telegram alerts without disconnecting', async () => {
+it('lets creators mute payment-dispute Telegram alerts without disconnecting', async () => {
   render(<Component />);
-  fireEvent.click(await screen.findByLabelText('Payment review'));
+  fireEvent.click(await screen.findByLabelText('Payment disputes'));
 
   await waitFor(() => expect(api.patch).toHaveBeenCalledWith(
     '/api/v1/integrations/telegram',
     expect.objectContaining({
       notifications_enabled: true,
-      preferences: expect.objectContaining({payment_review: false}),
+      preferences: expect.objectContaining({payment_disputes: false}),
     }),
   ));
   expect(api.delete).not.toHaveBeenCalled();

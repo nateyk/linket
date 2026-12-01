@@ -25,17 +25,17 @@ Route::post('billing/stripe/webhook', [
 Route::post('billing/chapa/webhook', [
     ChapaWebhookController::class,
     'handle',
-]);
+])->middleware('throttle:120,1');
 
 Route::post('integrations/telegram/webhook', [TelegramWebhookController::class, 'handle']);
 Route::match(['get', 'post'], 'billing/chapa/callback/{txRef}', [
     ChapaCallbackController::class,
     'handle',
-]);
+])->middleware('throttle:60,1');
 Route::match(['get', 'post'], 'storefront/chapa/return/{txRef}', [
     ChapaStorefrontReturnController::class,
     'handle',
-]);
+])->middleware('throttle:60,1');
 
 Route::get('storefront/downloads/{token}', [DownloadController::class, 'show'])->name('storefront.download');
 Route::get('storefront/orders/{order}/success', [StorefrontCheckoutController::class, 'success'])->name('storefront.order.success');

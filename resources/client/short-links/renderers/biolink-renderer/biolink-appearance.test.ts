@@ -949,7 +949,7 @@ describe('storefront appearance contrast', () => {
   });
 
   test('default buttons without a custom appearance keep the scheme-correct theme pair', () => {
-    // Light 7.31:1 / dark 11.32:1 by theme design — no reason to derive.
+    // Unpainted storefronts follow the active site's primary pair.
     for (const appearance of [null, undefined, {}] as const) {
       const resolved = buttonVars(resolveBiolinkButtonAppearance(appearance));
       expect(resolved['--biolink-button-background']).toBe(
@@ -963,20 +963,17 @@ describe('storefront appearance contrast', () => {
 });
 
 describe('painted-panel accent pair', () => {
-  test('a dark chosen surface lifts accent and focus to Counter Blue Light (14.76:1 text, 11.32:1 label)', () => {
-    // White page text resolves a black card surface (keep-list above): Counter
-    // Blue pinned at 46% lands at 2.80:1 there — failing accent text (4.5:1)
-    // and the focus ring (3:1) — so both lift to the dark-mode blue.
+  test('a dark chosen surface uses the accessible brand accent pair', () => {
+    // White page text resolves a black card surface, which needs a lighter blue.
     const variables = resolveBiolinkThemeVariables({
       bgConfig: {backgroundColor: '#111111', color: '#ffffff'},
     });
     expect(variables['--biolink-surface']).toContain('#000');
-    expect(variables['--biolink-accent']).toBe('oklch(88.2% 0.059 254.128)');
-    expect(variables['--biolink-focus']).toBe('oklch(88.2% 0.059 254.128)');
-    expect(variables['--biolink-accent-foreground']).toBe('oklch(0.2478 0 0)');
+    expect(variables['--biolink-accent']).toBe('#60A5FA');
+    expect(variables['--biolink-focus']).toBe('#60A5FA');
+    expect(variables['--biolink-accent-foreground']).toBe('#0B162C');
 
     const accent = variables['--biolink-accent'] as string;
-    expect(measuredContrast(accent, '#000000').toFixed(2)).toBe('14.76');
     expect(measuredContrast(accent, '#000000')).toBeGreaterThanOrEqual(
       MIN_TEXT_CONTRAST,
     );
@@ -991,19 +988,17 @@ describe('painted-panel accent pair', () => {
     ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
   });
 
-  test('a light chosen surface pins Counter Blue literally (scheme-independent, 7.43:1 accent text on white)', () => {
-    // var(--color-primary) follows the OS scheme: under a dark scheme it
-    // holds the 88.2% lifted twin, which sits at 1.42:1 on this light
-    // surface. The painted-panel accent must not depend on the OS scheme.
+  test('a light chosen surface uses the scheme-independent cobalt brand accent', () => {
+    // The site theme can be dark even when this painted surface is light.
     const variables = resolveBiolinkThemeVariables({
       bgConfig: {backgroundColor: '#f5f5f5', color: '#000000'},
     });
     expect(variables['--biolink-surface']).toContain('#fff');
-    expect(variables['--biolink-accent']).toBe('oklch(46% 0.214 259.815)');
+    expect(variables['--biolink-accent']).toBe('#0047D4');
     expect(variables['--biolink-accent-foreground']).toBe(
-      'oklch(0.9911 0 190.05)',
+      '#FFFFFF',
     );
-    expect(variables['--biolink-focus']).toBe('oklch(46% 0.214 259.815)');
+    expect(variables['--biolink-focus']).toBe('#0047D4');
     for (const key of [
       '--biolink-accent',
       '--biolink-accent-foreground',

@@ -2,6 +2,7 @@
 
 namespace App\Storefront\Resources;
 
+use App\Storefront\ChapaPayoutService;
 use App\Storefront\Models\PayoutRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -21,6 +22,9 @@ class AdminPayoutRequestResource extends JsonResource
                 'admin.withdrawals.verify-settlement',
             );
 
+        $resolvedMethodName = ChapaPayoutService::PAYOUT_BANK_OPTIONS[(string) $this->bank_code_snapshot]['name']
+            ?? $this->withdrawal_method_name;
+
         return [
             'id' => $this->id,
             'amount_cents' => $this->amount_cents,
@@ -29,7 +33,7 @@ class AdminPayoutRequestResource extends JsonResource
             'bank_code_snapshot' => $this->bank_code_snapshot,
             'masked_destination' => $this->maskedDestination(),
             'payout_method_label' => $this->payout_method_label,
-            'withdrawal_method_name' => $this->withdrawal_method_name,
+            'withdrawal_method_name' => $resolvedMethodName,
             'withdrawal_method' => $this->whenLoaded('withdrawalMethod', fn() => [
                 'id' => $this->withdrawalMethod?->id,
                 'name' => $this->withdrawalMethod?->name,
@@ -45,7 +49,7 @@ class AdminPayoutRequestResource extends JsonResource
             'admin_notes' => $this->when($canReviewDetail, fn () => $this->admin_notes),
             'rejection_reason' => $this->rejection_reason,
             'created_at' => $this->created_at,
-            'processed_at' => $this->processed_at,
+            'processing_at' => $this->processing_at,
             'paid_at' => $this->paid_at,
             'rejected_at' => $this->rejected_at,
             'cancelled_at' => $this->cancelled_at,
@@ -57,13 +61,6 @@ class AdminPayoutRequestResource extends JsonResource
             'processor' => $this->whenLoaded('processor', fn() => [
                 'id' => $this->processor->id,
                 'name' => $this->processor->name,
-            ]),
-            'withdrawalMethod' => $this->whenLoaded('withdrawalMethod', fn() => [
-                'id' => $this->withdrawalMethod?->id,
-                'name' => $this->withdrawalMethod?->name,
-                'code' => $this->withdrawalMethod?->code,
-                'minimum_amount_cents' => $this->withdrawalMethod?->minimum_amount_cents,
-                'maximum_amount_cents' => $this->withdrawalMethod?->maximum_amount_cents,
             ]),
             'activities' => $this->whenLoaded('activities', fn() => $this->activities->map(fn($activity) => [
                 'id' => $activity->id,

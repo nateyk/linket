@@ -25,7 +25,7 @@ vi.mock('@ui/i18n/formatted-relative-time', () => ({FormattedRelativeTime: ({dat
 vi.mock('@ui/i18n/format-money', () => ({getSiteCurrency: () => 'ETB', formatMoney: (value: number) => String(value)}));
 vi.mock('@ui/i18n/selected-locale', () => ({useSelectedLocale: () => ({localeCode: 'en'})}));
 vi.mock('@ui/forms/input-field/date/date-range-picker/dialog/date-range-presets', () => ({DateRangePresets: [null, null, {getRangeValue: () => ({start: {toString: () => '2026-10-01', toAbsoluteString: () => '2026-10-01T00:00:00Z', timeZone: 'UTC'}, end: {toString: () => '2026-10-31', toAbsoluteString: () => '2026-10-31T23:59:59Z'}})}]}));
-vi.mock('@shadcn/chart/chart', () => ({Chart: {Container: ({children}: any) => <div>{children}</div>, LoadingIndicator: () => <span>Loading chart</span>, Tooltip: () => null, TooltipContent: () => null}}));
+vi.mock('@shadcn/chart/chart', () => ({Chart: {Container: ({children, ...props}: any) => <div data-slot="chart" {...props}>{children}</div>, LoadingIndicator: () => <span>Loading chart</span>, Tooltip: ({content}: any) => content ? <div data-slot="chart-tooltip">{content}</div> : null, TooltipContent: ({itemName, labelFormatter, valueFormatter}: any) => <div data-slot="chart-tooltip-content">{itemName}{labelFormatter ? labelFormatter('2026-10-10', []) : null}{valueFormatter ? valueFormatter(4200) : null}</div>}}));
 vi.mock('recharts', () => ({Area: () => null, AreaChart: ({children}: any) => <div>{children}</div>, CartesianGrid: () => null, XAxis: () => null, YAxis: () => null}));
 
 beforeEach(() => {
@@ -137,9 +137,14 @@ it('renders API-provided verified revenue and recent verification statuses', asy
   expect(screen.getByRole('link', {name: 'View all'})).toBeTruthy();
   expect(screen.getAllByText('#paid').length).toBeGreaterThan(0);
   expect(screen.queryByText('No completed sales in this period')).toBeNull();
+  expect(document.querySelector('[data-slot="chart"]')).toBeTruthy();
+  expect(document.getElementById('fillSalesTrend')).toBeTruthy();
+  const tooltip = document.querySelector('[data-slot="chart-tooltip-content"]');
+  expect(tooltip?.textContent).toContain('Gross revenue');
+  expect(tooltip?.textContent).toContain('Oct 10, 2026');
 });
 
-it('presents a minimal responsive recent-orders list', async () => {
+it('presents a side-scrollable recent-orders table across viewports', async () => {
   fixture.sales.data.data = [
     {
       uuid: 'order-1234567890', status: 'paid', gross_amount_cents: 2600,
@@ -154,21 +159,24 @@ it('presents a minimal responsive recent-orders list', async () => {
   ];
   showDashboard();
 
-  const list = await screen.findByRole('list', {name: 'Recent orders'});
-  expect(list.querySelectorAll('[data-slot="recent-order-row"]')).toHaveLength(2);
-  const table = screen.getByRole('table', {name: 'Recent orders'});
+  const table = await screen.findByRole('table', {name: 'Recent orders'});
+  const scrollRegion = screen.getByRole('region', {name: 'Scrollable recent orders table'});
+  expect(scrollRegion.contains(table)).toBe(true);
+  expect(scrollRegion.className).toContain('overflow-x-auto');
+  expect(scrollRegion.tabIndex).toBe(0);
+  expect(screen.queryByRole('list', {name: 'Recent orders'})).toBeNull();
   expect(table.querySelectorAll('thead th')).toHaveLength(4);
   for (const heading of ['Order', 'Customer', 'Status', 'Total']) {
     expect(table.textContent).toContain(heading);
   }
-  expect(list.textContent).toContain('Creator guide');
-  expect(list.textContent).toContain('First buyer');
-  expect(list.textContent).toContain('first@example.test');
-  expect(list.textContent).toContain('Guest buyer');
-  expect(list.textContent).toContain('#order-12');
-  expect(list.textContent).toContain('Review');
-  expect(list.textContent).toContain('Paid');
-  expect(list.textContent).toContain('2600 ETB cents');
+  expect(table.textContent).toContain('Creator guide');
+  expect(table.textContent).toContain('First buyer');
+  expect(table.textContent).toContain('first@example.test');
+  expect(table.textContent).toContain('Guest buyer');
+  expect(table.textContent).toContain('#order-12');
+  expect(table.textContent).toContain('Review');
+  expect(table.textContent).toContain('Paid');
+  expect(table.textContent).toContain('2600 ETB cents');
   expect(screen.queryByRole('toolbar', {name: 'Filter recent orders'})).toBeNull();
 
   const action = screen.getByRole('link', {name: 'View all'});
@@ -183,12 +191,12 @@ it('keeps recent-order rows linked to the orders page', async () => {
   ];
   showDashboard();
 
-  const list = await screen.findByRole('list', {name: 'Recent orders'});
-  const rows = list.querySelectorAll('a[data-slot="recent-order-row"]');
+  const table = await screen.findByRole('table', {name: 'Recent orders'});
+  const rows = table.querySelectorAll('a[data-slot="recent-order-row"]');
   expect(rows).toHaveLength(2);
   expect(rows[0]?.getAttribute('href')).toBe('/dashboard/orders');
-  expect(list.textContent).toContain('First guide');
-  expect(list.textContent).toContain('Second guide');
+  expect(table.textContent).toContain('First guide');
+  expect(table.textContent).toContain('Second guide');
   expect(screen.getByRole('link', {name: 'View all'})).toBeTruthy();
 });
 

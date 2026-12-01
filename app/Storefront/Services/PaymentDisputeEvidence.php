@@ -2,8 +2,8 @@
 
 namespace App\Storefront\Services;
 
-use App\Payments\Models\DirectPaymentVerification;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use App\Storefront\Models\StorefrontPaymentDispute;
 
 final class PaymentDisputeEvidence
@@ -11,23 +11,22 @@ final class PaymentDisputeEvidence
     /** @return array<string, mixed>|null */
     public function forOrder(StorefrontOrder $order): ?array
     {
-        /** @var DirectPaymentVerification|null $verification */
-        $verification = $order->latestDirectPaymentVerification;
-        if (! $verification) {
+        /** @var StorefrontPaymentAttempt|null $attempt */
+        $attempt = $order->latestPaymentAttempt;
+        if (! $attempt) {
             return null;
         }
 
         return [
-            'status' => $verification->status,
-            'bank_code' => $verification->bank_code,
-            'amount_cents' => $verification->amount_cents,
-            'currency' => $verification->currency,
-            'provider_request_id' => $verification->provider_request_id,
-            'provider_processing_status' => $verification->provider_processing_status,
-            'latest_error_code' => $verification->latest_error_code,
-            'verified_at' => $verification->verified_at?->toIso8601String(),
-            'created_at' => $verification->created_at?->toIso8601String(),
-            'updated_at' => $verification->updated_at?->toIso8601String(),
+            'status' => $attempt->status,
+            'gateway' => $order->payment_gateway ?? 'chapa',
+            'merchant_reference' => $attempt->merchant_reference,
+            'chapa_reference' => $attempt->chapa_reference,
+            'amount_cents' => $attempt->amount_cents,
+            'currency' => $attempt->currency,
+            'verified_at' => $attempt->verified_at?->toIso8601String(),
+            'created_at' => $attempt->created_at?->toIso8601String(),
+            'updated_at' => $attempt->updated_at?->toIso8601String(),
         ];
     }
 

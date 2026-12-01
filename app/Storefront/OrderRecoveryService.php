@@ -61,7 +61,7 @@ class OrderRecoveryService
         ]);
 
         SendDigitalProductOrderRecoveryLink::dispatch($recovery->id, $code, $delivery->id)->afterCommit();
-        if (app()->environment('testing') && config('services.verify_et.mock')) {
+        if (app()->environment('testing') && env('E2E_CAPTURE_RECOVERY_CODE', false)) {
             $path = storage_path('app/e2e/last-recovery-code.json');
             if (! is_dir(dirname($path))) {
                 mkdir(dirname($path), 0775, true);

@@ -8,6 +8,7 @@ use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentAttempt;
 use App\Storefront\Services\StorefrontPaymentVerificationService;
 use App\Storefront\StorefrontWebhookHandler;
+use App\Storefront\Support\EtbMajorAmount;
 use Carbon\Carbon;
 use Common\Billing\Invoices\Invoice;
 use Common\Billing\Models\Price;
@@ -33,7 +34,7 @@ class ChapaPaymentFulfillment
             $this->syncPlatformOrder($order);
             return;
         }
-        if (!$this->acceptsLegacyChapaFulfillment($order)) {
+        if ($order->payment_gateway !== 'chapa') {
             return;
         }
 
@@ -91,12 +92,9 @@ class ChapaPaymentFulfillment
 
             if ($transaction->status === 'paid') return;
 
-            if ($transaction->payable instanceof StorefrontOrder && !$this->acceptsLegacyChapaFulfillment($transaction->payable)) {
-                throw new PaymentVerificationException('new_policy_requires_verify_et', false);
-            }
-
             $data = app(ChapaGateway::class)->verifiedData($verification);
-            $amount = number_format((float) (Arr::get($data, 'amount') ?? 0), 2, '.', '');
+            $verifiedCents = EtbMajorAmount::cents(Arr::get($data, 'amount'));
+            $expectedCents = EtbMajorAmount::cents($transaction->amount);
             $currency = strtoupper((string) Arr::get($data, 'currency'));
             if (!app(ChapaGateway::class)->isSuccessful($data)) {
                 $status = strtolower((string) Arr::get($data, 'status'));
@@ -112,7 +110,7 @@ class ChapaPaymentFulfillment
             ) {
                 throw new PaymentVerificationException('transaction_reference_mismatch', true);
             }
-            if ($amount !== number_format((float) $transaction->amount, 2, '.', '')) {
+            if ($verifiedCents === null || $expectedCents === null || $verifiedCents !== $expectedCents) {
                 throw new PaymentVerificationException('amount_mismatch', true);
             }
             if ($currency !== $transaction->currency) {
@@ -153,16 +151,14 @@ class ChapaPaymentFulfillment
             ]);
     }
 
-    private function acceptsLegacyChapaFulfillment(StorefrontOrder $order): bool
-    {
-        return $order->monetization_policy === null
-            && ($order->payment_gateway === 'chapa' || ($order->payment_gateway === null && filled($order->chapa_tx_ref)));
-    }
-
     private function fulfillStorefrontOrder(PaymentTransaction $transaction, array $data): void
     {
         /** @var StorefrontOrder $order */
         $order = $transaction->payable()->lockForUpdate()->firstOrFail();
+        if (($order->payment_gateway !== null && $order->payment_gateway !== 'chapa') || $order->monetization_policy !== null) {
+            throw new PaymentVerificationException('order_not_chapa', false);
+        }
+
         app(StorefrontWebhookHandler::class)->fulfill($order, Arr::get($data, 'email'), [
             'payment_gateway' => 'chapa',
             'chapa_tx_ref' => $transaction->tx_ref,
@@ -203,7 +199,7 @@ class ChapaPaymentFulfillment
             'uuid' => (string) Str::uuid(),
             'subscription_id' => $subscription->id,
             'status' => Invoice::STATUS_PAID,
-            'amount_paid' => (int) round(((float) $price->amount) * 100),
+            'amount_paid' => EtbMajorAmount::cents($price->amount) ?? 0,
             'currency' => 'etb',
         ]);
 

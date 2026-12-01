@@ -20,7 +20,7 @@ class EnrollmentService
         }
 
         $course = $product->course;
-        $userId = $order->buyer_user_id ?? $this->resolveUserIdByEmail($order->buyer_email);
+        $userId = $order->buyer_user_id;
 
         if ($order->status !== 'paid' && (int) $order->gross_amount_cents !== 0) {
             return null;
@@ -133,12 +133,5 @@ class EnrollmentService
             ->where('portal_email_hash', $portalEmailHash)
             ->where('status', 'active')
             ->exists();
-    }
-
-    private function resolveUserIdByEmail(?string $email): ?int
-    {
-        if (!$email) return null;
-        $user = \App\Models\User::where('email', $email)->first();
-        return $user?->id;
     }
 }

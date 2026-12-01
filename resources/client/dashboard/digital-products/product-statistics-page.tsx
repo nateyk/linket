@@ -14,8 +14,8 @@ export function Component() {
           <Trans message="Statistics" />
         </DashboardLayout.SectionTitle>
       </DashboardLayout.SectionHeader>
-      <DashboardLayout.SectionContent className="overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 py-4">
+      <DashboardLayout.SectionContent>
+        <div className="flex w-full min-w-0 flex-col gap-5">
           <StatisticsPanel
             productId={productId ?? ''}
             queryKey={['creatorProductStatistics']}

@@ -15,6 +15,7 @@ use App\Storefront\Services\MarketplaceReconciliationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 
@@ -115,8 +116,17 @@ class AdminMarketplaceFinanceController extends Controller
         Gate::authorize('admin.access');
 
         $dryRun = (bool) $request->boolean('dry_run');
-        $reconciliationService = app(MarketplaceReconciliationService::class);
-        $report = $reconciliationService->reconcile($dryRun);
+        $lock = Cache::lock('admin:marketplace:reconcile', 120);
+        if (!$lock->get()) {
+            abort(409, 'Reconciliation is already running.');
+        }
+
+        try {
+            $reconciliationService = app(MarketplaceReconciliationService::class);
+            $report = $reconciliationService->reconcile($dryRun);
+        } finally {
+            $lock->release();
+        }
 
         Log::info('admin.marketplace.reconciled', [
             'admin_id' => $request->user()->id,

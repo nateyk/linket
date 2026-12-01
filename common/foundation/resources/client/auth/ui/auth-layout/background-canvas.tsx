@@ -142,7 +142,7 @@ function resolveColor(root: HTMLElement, color: string) {
   if (!variable) return color;
   return getComputedStyle(root).getPropertyValue(variable[1]).trim() ||
     getComputedStyle(document.documentElement).getPropertyValue(variable[1]).trim() ||
-    '#0049cc';
+    '#0047D4';
 }
 
 function luminance([r, g, b]: [number, number, number]) {
@@ -243,7 +243,7 @@ function mountBackground(
 
   function updatePalette() {
     const css = getComputedStyle(document.documentElement);
-    const base = rgb(css.getPropertyValue('--background').trim() || '#fff', '#fff');
+    const base = rgb(css.getPropertyValue('--be-background').trim() || '#fff', '#fff');
     setVec3('uSurface', base);
     setFloat('uDark', luminance(base) < 0.5 ? 1 : 0);
     Object.entries(options.colors || {}).forEach(([name, color]) =>
@@ -252,7 +252,7 @@ function mountBackground(
     Object.entries(options.palettes || {}).forEach(([name, colors]) => {
       const flat = new Float32Array(Math.max(1, Math.min(colors.length, 8)) * 3);
       colors.slice(0, 8).forEach((color, i) => {
-        flat.set(rgb(resolveColor(root, color), '#0049cc'), i * 3);
+        flat.set(rgb(resolveColor(root, color), '#0047D4'), i * 3);
       });
       if (!uniforms.has(name)) uniforms.set(name, location(name + '[0]'));
       gl.uniform3fv(uniforms.get(name)!, flat);

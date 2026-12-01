@@ -4,8 +4,7 @@ use App\CreatorAi\Services\CreatorAiUsageService;
 use App\CreatorAi\Services\CreatorMcpConnectionRegistry;
 use App\CreatorAi\Services\CreatorMcpToolGateway;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use Common\Billing\Models\Price;
@@ -52,36 +51,26 @@ function mcpToolGatewayVerifiedPro(User $creator): void
     $price = Price::query()->where('product_id', $plan->id)
         ->where('currency', 'ETB')->firstOrFail();
 
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $creator->id,
         'product_id' => $plan->id,
         'price_id' => $price->id,
-        'gateway_name' => 'verify_et',
+        'gateway_name' => 'chapa',
         'gateway_status' => 'active',
         'renews_at' => now()->addMonth(),
     ]);
 
-    $payment = ProSubscriptionPayment::query()->create([
+    PaymentTransaction::query()->create([
         'uuid' => (string) Str::uuid(),
-        'creator_id' => $creator->id,
-        'product_id' => $plan->id,
-        'price_id' => $price->id,
-        'amount_cents' => 50000,
-        'status' => 'paid',
-        'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(),
-        'subscription_period_end' => now()->addMonth(),
-    ]);
-
-    DirectPaymentVerification::query()->create([
-        'reference' => 'MCP-GATE-'.Str::upper(Str::random(16)),
-        'payable_type' => ProSubscriptionPayment::class,
-        'payable_id' => $payment->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
-        'amount_cents' => 50000,
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'MCP-GATE-'.Str::upper(Str::random(16)),
+        'amount' => 500,
         'currency' => 'ETB',
-        'status' => 'success',
+        'status' => 'paid',
+        'buyer_email' => $creator->email,
         'verified_at' => now()->subDay(),
     ]);
 }
@@ -94,14 +83,13 @@ function mcpToolGatewaySale(User $creator, DigitalProduct $product, string $stat
         'digital_product_id' => $product->id,
         'buyer_name' => 'PRIVATE MCP BUYER NAME',
         'buyer_email' => 'private-mcp-buyer@example.test',
-        'payment_reference' => 'SECRET-MCP-REFERENCE-'.Str::random(12),
-        'payment_account_snapshot' => '100045678912345',
+        'chapa_tx_ref' => 'SECRET-MCP-REFERENCE-'.Str::random(12),
         'currency' => 'ETB',
         'gross_amount_cents' => 24000,
         'creator_earnings_cents' => 24000,
         'commission_bps' => 0,
         'platform_fee_cents' => 0,
-        'payment_gateway' => 'verify_et',
+        'payment_gateway' => 'chapa',
         'status' => $status,
         'created_at' => '2026-10-18 10:00:00',
         'paid_at' => $status === 'paid' ? '2026-10-18 10:00:00' : null,
@@ -199,7 +187,7 @@ test('MCP gateway rejects revoked, foreign, wrong-client and downgraded grants o
 
     $new = $registry->recordConsent($creator, $workspaceId, 'verified-client-a');
     Subscription::query()->where('user_id', $creator->id)
-        ->where('gateway_name', 'verify_et')
+        ->where('gateway_name', 'chapa')
         ->update(['gateway_status' => 'expired']);
 
     try {

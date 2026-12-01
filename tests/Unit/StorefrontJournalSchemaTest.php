@@ -12,8 +12,7 @@ class StorefrontJournalSchemaTest extends TestCase
     public function testStorefrontOrderHasCollectionOwnerConstants(): void
     {
         $this->assertSame('platform_chapa', StorefrontOrder::COLLECTION_OWNER_PLATFORM_CHAPA);
-        $this->assertSame('creator_chapa', StorefrontOrder::COLLECTION_OWNER_CREATOR_CHAPA);
-        $this->assertSame('verify_et_creator', StorefrontOrder::COLLECTION_OWNER_VERIFY_ET_CREATOR);
+        $this->assertSame('free', StorefrontOrder::COLLECTION_OWNER_FREE);
     }
 
     public function testJournalModelsExistAndHaveExpectedCasts(): void

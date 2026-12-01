@@ -56,6 +56,7 @@ export const SubscriptionDatatableFilters: BackendFilter[] = [
         {...props}
         placeholder={<Trans message="Select gateway" />}
         items={[
+          {label: <Trans message="Chapa" />, value: 'chapa'},
           {label: <Trans message="Stripe" />, value: 'stripe'},
           {label: <Trans message="PayPal" />, value: 'paypal'},
           {label: <Trans message="None" />, value: 'none'},

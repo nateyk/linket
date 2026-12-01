@@ -7,14 +7,14 @@ import {Starfield} from './auth-starfield';
 // Keep the Linket brand blue as the anchor; let cyan and teal gently
 // emerge toward the far side of the hero instead of introducing rainbow hues.
 const AUTH_STARFIELD_HAZE = [
-  'var(--primary)',
+  'var(--be-primary)',
   '#006BE4',
   '#0097CC',
   '#00B585',
 ] as const;
 
 const AUTH_STARFIELD_STARS = [
-  'var(--primary)',
+  'var(--be-primary)',
   '#0092F6',
   '#00CBE9',
   '#00A7AA',
@@ -63,7 +63,7 @@ export function AuthLayoutV2({
         >
           <Starfield
             className="pointer-events-none absolute inset-0"
-            color="var(--foreground)"
+            color="var(--be-foreground)"
             hazeColors={AUTH_STARFIELD_HAZE}
             starColors={AUTH_STARFIELD_STARS}
             density={1.35}

@@ -23,7 +23,7 @@ function signedCheckpointFixture(): array
                 sodium_crypto_sign_seed_keypair(str_repeat('c', 32))
             )),
         ],
-        'verify_et_reconciliation' => [
+        'chapa_reconciliation' => [
             'v1' => 'base64:'.base64_encode(sodium_crypto_sign_publickey(
                 sodium_crypto_sign_seed_keypair(str_repeat('d', 32))
             )),
@@ -36,7 +36,7 @@ function signedCheckpointFixture(): array
                 'workspace_ids' => [$workspaceId],
             ],
         ],
-        'verify_et_reconciliation' => [
+        'chapa_reconciliation' => [
             'v1' => [
                 'key' => 'base64:'.base64_encode(str_repeat('b', 32)),
                 'workspace_ids' => [$workspaceId],
@@ -126,7 +126,7 @@ test('ingestion rejects unsigned, forged, unexpected-field and cross-source enve
     expect(fn () => $ingestor->ingest($withBuyer))->toThrow(InvalidArgumentException::class);
 
     $crossSource = $valid;
-    $crossSource['source_kind'] = 'verify_et_reconciliation';
+    $crossSource['source_kind'] = 'chapa_reconciliation';
     expect(fn () => $ingestor->ingest($crossSource))->toThrow(RuntimeException::class);
 
     $unsigned = $valid;
@@ -148,7 +148,7 @@ test('ingestion requires separately provisioned scoped source keys and a default
     expect(fn () => $ingestor->ingest($valid))->toThrow(RuntimeException::class);
 
     config()->set('creator_ai.forecast_ingestion.signers.checkout_event_stream.v1.workspace_ids', [$workspace]);
-    config()->set('creator_ai.forecast_ingestion.signers.verify_et_reconciliation.v1.key',
+    config()->set('creator_ai.forecast_ingestion.signers.chapa_reconciliation.v1.key',
         'base64:'.base64_encode(str_repeat('a', 32)));
     expect(fn () => $ingestor->ingest($valid))->toThrow(RuntimeException::class);
 
@@ -273,7 +273,7 @@ test('invalid observed days, early watermarks and future signing times are rejec
 test('both authenticated source streams remain independent and never attest publisher coverage', function () {
     [$workspace, $ingestor] = signedCheckpointFixture();
     $checkout = signedForecastCheckpoint($workspace);
-    $reconciler = signedForecastCheckpoint($workspace, 'verify_et_reconciliation');
+    $reconciler = signedForecastCheckpoint($workspace, 'chapa_reconciliation');
 
     expect($ingestor->ingest($checkout)['status'])->toBe('recorded')
         ->and($ingestor->ingest($reconciler)['status'])->toBe('recorded');
@@ -284,7 +284,7 @@ test('both authenticated source streams remain independent and never attest publ
         ->and($summaries[0]->source_cursor_sha256)->not->toBe($summaries[1]->source_cursor_sha256);
 
     // These signatures are from test-only shared secrets. Neither proves
-    // completeness or upstream Verify.et's actual event-delivery history.
+    // completeness or upstream Chapa's actual event-delivery history.
     expect((bool) config('creator_ai.features.forecast', false))->toBeFalse();
 });
 
@@ -348,7 +348,7 @@ test('a valid HMAC cannot substitute for a separately signed source proof', func
 test('checkpoint signing public keys must be independent for each source', function () {
     [$workspace, $ingestor] = signedCheckpointFixture();
     $event = signedForecastCheckpoint($workspace);
-    config()->set('creator_ai.forecast_ingestion.public_keys.verify_et_reconciliation.v1',
+    config()->set('creator_ai.forecast_ingestion.public_keys.chapa_reconciliation.v1',
         config('creator_ai.forecast_ingestion.public_keys.checkout_event_stream.v1'));
 
     expect(fn () => $ingestor->ingest($event))->toThrow(RuntimeException::class);

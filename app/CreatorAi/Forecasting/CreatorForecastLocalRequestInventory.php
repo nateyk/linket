@@ -4,16 +4,16 @@ namespace App\CreatorAi\Forecasting;
 
 use App\CreatorAi\Services\CreatorAiAccess;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
 
 /**
  * Workspace-authorized local inventory for comparing Linket-submitted
- * Verify.et request IDs to provider account history.
+ * Chapa references to provider account history.
  *
  * This is a DIAGNOSTIC of a selected creator/workspace's storefront orders,
  * never a provider account-wide completeness assertion. It does not include
@@ -55,15 +55,14 @@ final class CreatorForecastLocalRequestInventory
             ->whereIn('digital_product_id', $productIds)
             ->select('id');
 
-        $requestIds = DirectPaymentVerification::query()
-            ->where('payable_type', StorefrontOrder::class)
-            ->whereIn('payable_id', $orderIds)
-            ->whereNotNull('provider_request_id')
+        $requestIds = StorefrontPaymentAttempt::query()
+            ->whereIn('order_id', $orderIds)
+            ->whereNotNull('chapa_reference')
             ->where('created_at', '>=', $start)
             ->where('created_at', '<', $end->addDay())
             ->orderBy('id')
             ->limit(10001)
-            ->pluck('provider_request_id');
+            ->pluck('chapa_reference');
 
         if ($requestIds->count() > 10000) {
             throw new RuntimeException('Local verification inventory exceeds the safe snapshot limit.');

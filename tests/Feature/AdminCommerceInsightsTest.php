@@ -4,8 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Payments\Models\PaymentTransaction;
-use App\Payments\Models\ProSubscriptionPayment;
-use App\Payments\Models\DirectPaymentVerification;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductPaymentRefund;
 use App\Storefront\Models\PayoutRequest;
@@ -19,46 +17,6 @@ use Tests\TestCase;
 class AdminCommerceInsightsTest extends TestCase
 {
     use DatabaseTransactions;
-
-    public function testHistoricalDirectVerificationRecordsNeverInflateChapaCommerce(): void
-    {
-        $admin = $this->createUser(admin: true);
-        $before = $this->commerce($admin);
-        $creator = $this->createUser();
-        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
-        $product = DigitalProduct::query()->create(['workspace_id' => $workspace->id, 'user_id' => $creator->id, 'title' => 'Guide', 'price_cents' => 10000, 'currency' => 'ETB', 'status' => 'approved']);
-        $buyer = 'insights-'.Str::lower(Str::random(8)).'@example.test';
-        foreach ([['paid', 'success'], ['paid', 'manual_review'], ['verifying', 'success']] as [$orderStatus, $verificationStatus]) {
-            $order = StorefrontOrder::query()->create(['uuid' => (string) Str::uuid(), 'digital_product_id' => $product->id, 'creator_id' => $creator->id, 'buyer_email' => $buyer, 'currency' => 'ETB', 'gross_amount_cents' => 10000, 'commission_bps' => 0, 'platform_fee_percent' => 0, 'platform_fee_cents' => 0, 'creator_earnings_cents' => 10000, 'status' => $orderStatus, 'payment_gateway' => 'verify_et', 'paid_at' => now()]);
-            foreach (range(1, 2) as $attempt) {
-                DirectPaymentVerification::query()->create(['reference' => (string) Str::uuid(), 'payable_type' => StorefrontOrder::class, 'payable_id' => $order->id, 'bank_code' => 'cbe', 'settlement_account' => '123456789', 'amount_cents' => 10000, 'currency' => 'ETB', 'status' => $verificationStatus]);
-            }
-        }
-        $outsideOrder = StorefrontOrder::query()->create(['uuid' => (string) Str::uuid(), 'digital_product_id' => $product->id, 'creator_id' => $creator->id, 'buyer_email' => 'outside@example.test', 'currency' => 'ETB', 'gross_amount_cents' => 25000, 'commission_bps' => 0, 'platform_fee_percent' => 0, 'platform_fee_cents' => 0, 'creator_earnings_cents' => 25000, 'status' => 'paid', 'payment_gateway' => 'verify_et', 'paid_at' => now()->subDays(2)]);
-        DirectPaymentVerification::query()->create(['reference' => (string) Str::uuid(), 'payable_type' => StorefrontOrder::class, 'payable_id' => $outsideOrder->id, 'bank_code' => 'cbe', 'settlement_account' => '123456789', 'amount_cents' => 25000, 'currency' => 'ETB', 'status' => 'success']);
-        $after = $this->commerce($admin);
-        $this->assertSame($before['sales']['paid_orders'], $after['sales']['paid_orders']);
-        $this->assertSame($before['sales']['gross_sales_cents'], $after['sales']['gross_sales_cents']);
-        $this->assertNull(collect($after['top_products'])->firstWhere('id', $product->id));
-    }
-
-    public function testOldDirectProPaymentsDoNotInflateChapaRevenue(): void
-    {
-        $admin = $this->createUser(admin: true);
-        $before = $this->commerce($admin);
-        $creator = $this->createUser();
-        $product = \Common\Billing\Models\Product::query()->firstOrFail();
-        ProSubscriptionPayment::query()->create([
-            'uuid' => (string) Str::uuid(), 'creator_id' => $creator->id,
-            'product_id' => $product->id, 'amount_cents' => 50000,
-            'status' => 'paid', 'paid_at' => now(),
-        ]);
-
-        $after = $this->commerce($admin);
-        $this->assertSame($before['subscriptions']['revenue_cents'], $after['subscriptions']['revenue_cents']);
-        $this->assertArrayNotHasKey('direct_revenue_cents', $after['subscriptions']);
-        $this->assertArrayNotHasKey('direct_sales', $after);
-    }
 
     public function testAdminInsightsReconcilePersistedSalesRefundAndPayoutSnapshots(): void
     {
@@ -109,13 +67,6 @@ class AdminCommerceInsightsTest extends TestCase
             'payment_gateway' => 'chapa',
             'paid_at' => now()->subMinutes(45),
         ]);
-        foreach ([$order, StorefrontOrder::query()->where('buyer_name', 'Launch Buyer')->whereKeyNot($order->id)->firstOrFail()] as $verifiedOrder) {
-            DirectPaymentVerification::query()->create([
-                'reference' => (string) Str::uuid(), 'payable_type' => StorefrontOrder::class,
-                'payable_id' => $verifiedOrder->id, 'bank_code' => 'cbe', 'settlement_account' => '123456789',
-                'amount_cents' => $verifiedOrder->gross_amount_cents, 'currency' => $currency, 'status' => 'success',
-            ]);
-        }
         $transaction = PaymentTransaction::query()->create([
             'uuid' => (string) Str::uuid(),
             'gateway' => 'chapa',

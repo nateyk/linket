@@ -251,7 +251,8 @@ class EntitlementSystemTest extends TestCase
             'status' => 'approved',
         ]);
 
-        config()->set('services.verify_et.enabled', false);
+        config()->set('services.chapa.secret', null);
+        settings()->save(['billing.chapa.enable' => false]);
         $mockGateway = $this->getMockBuilder(ChapaGateway::class)
             ->disableOriginalConstructor()
             ->getMock();
@@ -260,7 +261,7 @@ class EntitlementSystemTest extends TestCase
 
         try {
             app(StorefrontCheckout::class)->create($product, null, ['name' => 'Buyer', 'email' => 'buyer@test.com']);
-            $this->fail('Paid checkout started while Verify.et was unavailable.');
+            $this->fail('Paid checkout started while Chapa was unavailable.');
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
             $this->assertSame(503, $exception->getStatusCode());
         }
@@ -289,7 +290,8 @@ class EntitlementSystemTest extends TestCase
             'status' => 'approved',
         ]);
 
-        config()->set('services.verify_et.enabled', false);
+        config()->set('services.chapa.secret', null);
+        settings()->save(['billing.chapa.enable' => false]);
         $mockGateway = $this->getMockBuilder(ChapaGateway::class)
             ->disableOriginalConstructor()
             ->getMock();
@@ -302,7 +304,7 @@ class EntitlementSystemTest extends TestCase
                 null,
                 ['name' => 'Buyer', 'email' => 'buyer@test.com'],
             );
-            $this->fail('Paid checkout started while Verify.et was unavailable.');
+            $this->fail('Paid checkout started while Chapa was unavailable.');
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
             $this->assertSame(503, $exception->getStatusCode());
         }

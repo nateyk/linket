@@ -63,7 +63,6 @@ use App\Storefront\Controllers\DigitalProductsController;
 use App\Storefront\Controllers\PayoutRequestsController;
 use App\Storefront\Controllers\StorefrontSalesController;
 use App\Storefront\Controllers\StorefrontCheckoutController;
-use App\Storefront\Controllers\CreatorPaymentMethodsController;
 use App\Storefront\Controllers\CreatorOrdersController;
 use App\Payments\Controllers\ChapaBillingHistoryController;
 use App\Payments\Controllers\AdminPlanManagementController;
@@ -277,16 +276,6 @@ Route::group(['prefix' => 'v1'], function () {
         Route::post('storefront/products/{digitalProduct}/unarchive', [DigitalProductsController::class, 'unarchive']);
         Route::apiResource('storefront/products', DigitalProductsController::class)
             ->names('storefront.products');
-        Route::get('storefront/chapa-gateway', [\App\Storefront\Controllers\CreatorChapaGatewayController::class, 'show'])->middleware('auth:sanctum');
-        Route::put('storefront/chapa-gateway', [\App\Storefront\Controllers\CreatorChapaGatewayController::class, 'update'])->middleware('auth:sanctum');
-        Route::put('storefront/payment-collector', [\App\Storefront\Controllers\CreatorChapaGatewayController::class, 'updateCollector'])->middleware('auth:sanctum');
-        Route::get('storefront/payment-methods', [CreatorPaymentMethodsController::class, 'index'])->middleware('auth:sanctum');
-        Route::get('storefront/payment-methods/{method}/details', [CreatorPaymentMethodsController::class, 'details'])->middleware(['auth:sanctum', 'throttle:20,1']);
-        Route::post('storefront/payment-methods', [CreatorPaymentMethodsController::class, 'store'])->middleware('auth:sanctum');
-        Route::post('storefront/payment-methods/{method}/deactivate', [CreatorPaymentMethodsController::class, 'deactivate'])->middleware('auth:sanctum');
-        Route::post('storefront/payment-methods/{method}/resubmit', [CreatorPaymentMethodsController::class, 'resubmit'])->middleware('auth:sanctum');
-        Route::post('storefront/payment-methods/{method}/activate', [CreatorPaymentMethodsController::class, 'activate'])->middleware('auth:sanctum');
-        Route::post('storefront/payment-methods/{method}/alias', [CreatorPaymentMethodsController::class, 'requestAlias'])->middleware('auth:sanctum');
         Route::get('storefront/direct-orders', [CreatorOrdersController::class, 'index'])->middleware('auth:sanctum');
         Route::get('storefront/direct-orders/{order}', [CreatorOrdersController::class, 'show'])->middleware('auth:sanctum');
         Route::get('storefront/direct-orders/{order}/disputes', [PaymentDisputeController::class, 'creatorIndex'])->middleware('auth:sanctum');
@@ -298,8 +287,6 @@ Route::group(['prefix' => 'v1'], function () {
         Route::get('admin/storefront/creators', [\App\Storefront\Controllers\AdminCreatorManagementController::class, 'index'])->middleware('auth:sanctum');
         Route::get('admin/storefront/creators/{user}/sales', [\App\Storefront\Controllers\AdminCreatorManagementController::class, 'sales'])->middleware('auth:sanctum');
         Route::get('admin/storefront/creators/{user}', [\App\Storefront\Controllers\AdminCreatorManagementController::class, 'show'])->middleware('auth:sanctum');
-        Route::get('admin/storefront/payment-methods', [CreatorPaymentMethodsController::class, 'adminIndex'])->middleware('auth:sanctum');
-        Route::get('admin/storefront/payment-methods/{method}', [CreatorPaymentMethodsController::class, 'adminShow'])->middleware('auth:sanctum');
         // Distinct TEST/LIVE Chapa v1 merchant profiles. Activation pauses checkout.
         Route::get('admin/billing/chapa/environments', [\App\Payments\Controllers\AdminChapaEnvironmentsController::class, 'index'])->middleware('auth:sanctum');
         Route::put('admin/billing/chapa/environments/{mode}', [\App\Payments\Controllers\AdminChapaEnvironmentsController::class, 'save'])->middleware(['auth:sanctum', 'throttle:10,1']);
@@ -308,15 +295,6 @@ Route::group(['prefix' => 'v1'], function () {
         Route::post('admin/billing/chapa/pause', [\App\Payments\Controllers\AdminChapaEnvironmentsController::class, 'pause'])->middleware(['auth:sanctum', 'throttle:10,1']);
         Route::get('admin/billing/subscription-gateway', [\App\Payments\Controllers\AdminSubscriptionGatewayController::class, 'show'])->middleware('auth:sanctum');
         Route::put('admin/billing/subscription-gateway', [\App\Payments\Controllers\AdminSubscriptionGatewayController::class, 'update'])->middleware(['auth:sanctum', 'throttle:10,1']);
-        Route::get('admin/storefront/payment-method-catalog', [CreatorPaymentMethodsController::class, 'catalog'])->middleware('auth:sanctum');
-        Route::patch('admin/storefront/payment-method-catalog/{paymentMethod}', [CreatorPaymentMethodsController::class, 'updateCatalog'])->middleware('auth:sanctum');
-        Route::post('admin/storefront/payment-methods/{method}/approve', [CreatorPaymentMethodsController::class, 'approve'])->middleware('auth:sanctum');
-        Route::post('admin/storefront/payment-methods/{method}/provider-registration', [CreatorPaymentMethodsController::class, 'recordProviderRegistration'])->middleware('auth:sanctum');
-        Route::post('admin/storefront/payment-methods/{method}/suspend', [CreatorPaymentMethodsController::class, 'suspend'])->middleware('auth:sanctum');
-        Route::post('admin/storefront/payment-methods/{method}/restore', [CreatorPaymentMethodsController::class, 'restore'])->middleware('auth:sanctum');
-        Route::post('admin/storefront/payment-methods/{method}/reject', [CreatorPaymentMethodsController::class, 'reject'])->middleware('auth:sanctum');
-        Route::post('admin/storefront/payment-methods/{method}/approve-alias', [CreatorPaymentMethodsController::class, 'approveAlias'])->middleware('auth:sanctum');
-        Route::get('admin/storefront/payment-methods/{method}/proof', [CreatorPaymentMethodsController::class, 'proof'])->middleware('auth:sanctum');
         Route::post('storefront/products/{digitalProduct}/submit', [DigitalProductsController::class, 'submit']);
         Route::get('storefront/payout-requests', [PayoutRequestsController::class, 'index']);
         Route::post('storefront/payout-requests', [PayoutRequestsController::class, 'store']);
@@ -324,8 +302,6 @@ Route::group(['prefix' => 'v1'], function () {
         Route::get('admin/storefront/products', [AdminDigitalProductsController::class, 'index']);
         Route::post('admin/storefront/products/{digitalProduct}/approve', [AdminDigitalProductsController::class, 'approve']);
         Route::post('admin/storefront/products/{digitalProduct}/reject', [AdminDigitalProductsController::class, 'reject']);
-        Route::get('admin/storefront/payout-requests', [PayoutRequestsController::class, 'adminIndex']);
-        Route::post('admin/storefront/payout-requests/{payoutRequest}/mark-paid', [PayoutRequestsController::class, 'markPaid']);
 
         // DIGITAL PRODUCTS (preferred public interface; storefront aliases remain for compatibility)
         Route::get('items/sales', [StorefrontSalesController::class, 'index']);
@@ -357,15 +333,6 @@ Route::group(['prefix' => 'v1'], function () {
         Route::post('admin/items/{digitalProduct}/re-review', [AdminDigitalProductsController::class, 'reReview']);
         Route::post('admin/items/bulk-approve', [AdminDigitalProductsController::class, 'bulkApprove']);
         Route::post('admin/items/bulk-reject', [AdminDigitalProductsController::class, 'bulkReject']);
-        Route::get('admin/items/payout-requests', [PayoutRequestsController::class, 'adminIndex']);
-        Route::post('admin/items/payout-requests/{payoutRequest}/processing', [PayoutRequestsController::class, 'startProcessing']);
-        Route::post('admin/items/payout-requests/{payoutRequest}/reject', [PayoutRequestsController::class, 'reject']);
-        Route::post('admin/items/payout-requests/{payoutRequest}/reveal-destination', [PayoutRequestsController::class, 'revealDestination']);
-        Route::post('admin/items/payout-requests/{payoutRequest}/submit-chapa', [PayoutRequestsController::class, 'submitChapaPayout']);
-        Route::post('admin/items/payout-requests/{payoutRequest}/mark-paid', [PayoutRequestsController::class, 'markPaid']);
-        Route::get('admin/items/withdrawal-methods', [DigitalProductWithdrawalMethodsController::class, 'adminIndex']);
-        Route::post('admin/items/withdrawal-methods', [DigitalProductWithdrawalMethodsController::class, 'store']);
-        Route::put('admin/items/withdrawal-methods/{withdrawalMethod}', [DigitalProductWithdrawalMethodsController::class, 'update']);
         Route::get('admin/payment-transactions', [AdminPaymentTransactionsController::class, 'index']);
         Route::get('admin/items/order-recovery-deliveries', [AdminDigitalProductOrderRecoveryDeliveriesController::class, 'index']);
         Route::get('admin/items/{digitalProduct}/reviews', [AdminProductReviewsController::class, 'index']);
@@ -461,20 +428,6 @@ Route::group(['prefix' => 'v1'], function () {
             VerifyCsrfToken::class,
             VerifyApiAccessMiddleware::class,
         ]);
-    // Verify.et buyer reference/instructions routes were retired. New purchases use
-    // the Chapa hosted checkout and the separate customer purchase portal.
-    // These hard 404s also prevent Laravel's SPA fallback from returning HTTP 200
-    // for old buyer URLs. No legacy payment handler or queue can be invoked.
-    $retiredPaymentMiddleware = [
-        EnsureFrontendRequestsAreStateful::class,
-        VerifyCsrfToken::class,
-        VerifyApiAccessMiddleware::class,
-    ];
-    Route::match(['get', 'post'], 'public/direct-orders/{order}', static fn () => abort(404))
-        ->withoutMiddleware($retiredPaymentMiddleware);
-    Route::match(['get', 'post'], 'public/direct-orders/{order}/{action}', static fn () => abort(404))
-        ->where('action', 'payment-instructions|recheck|cancel|reference|select-account')
-        ->withoutMiddleware($retiredPaymentMiddleware);
     Route::get('public/stores/{biolink}/digital-products/{digitalProduct}/orders/{order}', [PublicDigitalProductsController::class, 'order'])->middleware('throttle:60,1');
     Route::get('public/stores/{biolink}/digital-products/{digitalProduct}/reviews', [ProductReviewsController::class, 'index']);
     Route::get('public/stores/{biolink}/digital-products/{digitalProduct}/reviews/{order}', [ProductReviewsController::class, 'show']);

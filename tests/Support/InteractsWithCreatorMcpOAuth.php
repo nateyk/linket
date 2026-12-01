@@ -3,8 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
@@ -50,21 +49,22 @@ trait InteractsWithCreatorMcpOAuth
         $workspace = (new CreateWorkspace)->createPersonalWorkspace($creator);
         $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
         $price = Price::query()->where('product_id', $plan->id)->where('currency', 'ETB')->firstOrFail();
-        Subscription::query()->create([
+        $subscription = Subscription::query()->create([
             'user_id' => $creator->id, 'product_id' => $plan->id, 'price_id' => $price->id,
-            'gateway_name' => 'verify_et', 'gateway_status' => 'active', 'renews_at' => now()->addMonth(),
+            'gateway_name' => 'chapa', 'gateway_status' => 'active', 'renews_at' => now()->addMonth(),
         ]);
-        $payment = ProSubscriptionPayment::query()->create([
-            'uuid' => (string) Str::uuid(), 'creator_id' => $creator->id,
-            'product_id' => $plan->id, 'price_id' => $price->id, 'amount_cents' => 50000,
-            'status' => 'paid', 'paid_at' => now()->subDay(),
-            'subscription_period_start' => now()->subDay(), 'subscription_period_end' => now()->addMonth(),
-        ]);
-        DirectPaymentVerification::query()->create([
-            'reference' => 'MCP-E2E-'.Str::upper(Str::random(16)),
-            'payable_type' => ProSubscriptionPayment::class, 'payable_id' => $payment->id,
-            'bank_code' => 'cbe', 'settlement_account' => '1000123456789',
-            'amount_cents' => 50000, 'currency' => 'ETB', 'status' => 'success', 'verified_at' => now()->subDay(),
+        PaymentTransaction::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'gateway' => 'chapa',
+            'payable_type' => Subscription::class,
+            'payable_id' => $subscription->id,
+            'purpose' => 'subscription',
+            'tx_ref' => 'MCP-E2E-'.Str::upper(Str::random(16)),
+            'amount' => 500,
+            'currency' => 'ETB',
+            'status' => 'paid',
+            'buyer_email' => $creator->email,
+            'verified_at' => now()->subDay(),
         ]);
         $clientId = (string) Str::uuid();
         $this->mcpFixtureClients[] = $clientId;

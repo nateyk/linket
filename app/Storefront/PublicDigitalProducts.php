@@ -24,7 +24,7 @@ class PublicDigitalProducts
     public function assertBiolink(Biolink|Store $biolink): Biolink|Store
     {
         $biolink->loadMissing(['user', 'domain', 'rules', 'pixels', 'appearance']);
-        app(LinkeablePublicPolicy::class)->isAccessible($biolink);
+        abort_unless(app(LinkeablePublicPolicy::class)->isAccessible($biolink), 404);
 
         return $biolink;
     }

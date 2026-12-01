@@ -35,19 +35,26 @@ test('shared navigation connects steps and distinguishes current from complete',
 
   const nav = screen.getByRole('navigation', {name: 'Creator steps'});
   expect(nav.getAttribute('data-slot')).toBe('creator-steps');
+  expect(nav.className).toContain('hidden');
+  expect(nav.className).toContain('xl:block');
   expect(within(nav).getAllByRole('listitem')).toHaveLength(4);
-  expect(nav.querySelector('ol')?.className).toContain('grid-cols-4');
-  expect(nav.querySelector('ol')?.className).toContain('xl:grid-cols-1');
-  expect(nav.querySelectorAll('[data-slot="creator-step-connector"]')).toHaveLength(3);
+  expect(nav.querySelector('ol')?.className).toContain('grid-cols-1');
+  expect(nav.querySelectorAll('[data-slot="creator-step-connector"]')).toHaveLength(0);
   expect(nav.querySelectorAll('[data-slot="separator"]')).toHaveLength(3);
   expect(within(nav).getByText('Step 2 of 4')).toBeTruthy();
+
+  const mobileProgress = document.querySelector('[data-slot="creator-steps-mobile"]');
+  expect(mobileProgress?.className).toContain('xl:hidden');
+  const progressbar = screen.getByRole('progressbar', {name: 'Creator steps'});
+  expect(nav.contains(progressbar)).toBe(false);
+  expect(progressbar.getAttribute('aria-valuenow')).toBe('50');
+  expect(progressbar.querySelector('[data-slot="progress-indicator"]')?.className).toContain('bg-primary');
 
   const active = within(nav).getByRole('button', {name: 'Media, step 2 of 4'});
   expect(active.getAttribute('aria-current')).toBe('step');
   expect(active.getAttribute('data-step-complete')).toBe('true');
   expect(active.getAttribute('aria-controls')).toBe('service-media');
   expect(active.getAttribute('aria-description')).toBe('Complete');
-  expect(active.className).toContain('bg-primary/5');
   expect(active.querySelector('[data-slot="creator-step-indicator"]')?.className).toContain('bg-primary');
 
   const previous = within(nav).getByRole('button', {name: 'Details, step 1 of 4'});
@@ -57,7 +64,7 @@ test('shared navigation connects steps and distinguishes current from complete',
   const upcoming = within(nav).getByRole('button', {name: 'Packages, step 3 of 4'});
   expect(upcoming.getAttribute('data-step-complete')).toBe('false');
   expect(upcoming.querySelector('[data-slot="creator-step-indicator"]')?.className).toContain('bg-card');
-  expect(nav.querySelector('[data-slot="creator-step-description"]')?.className).toContain('xl:block');
+  expect(nav.querySelector('[data-slot="creator-step-description"]')?.className).toContain('block');
 });
 
 test('step navigation remains regular keyboard-operated buttons, not tabs', async () => {
@@ -80,5 +87,5 @@ test('step navigation remains regular keyboard-operated buttons, not tabs', asyn
   await user.keyboard('{Enter}');
   expect(onSelect).toHaveBeenCalledWith('settings');
   expect(screen.queryByRole('tablist')).toBeNull();
-  expect(nav.querySelector('ol')?.className).toContain('grid-cols-5');
+  expect(screen.getByRole('progressbar', {name: 'Product steps'}).getAttribute('aria-valuenow')).toBe('25');
 });

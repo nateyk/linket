@@ -7,7 +7,7 @@ use App\Conversations\Customer\Actions\CreateTicketAsCustomer;
 use App\Conversations\Models\Conversation;
 use App\Conversations\Models\ConversationStatus;
 use App\Models\User;
-use App\Storefront\Models\CreatorPaymentMethod;
+use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Storefront\Models\DigitalProduct;
 use App\Stores\Models\Store;
 use Common\Auth\Actions\CreateUser;
@@ -141,7 +141,7 @@ class CustomerTicketsController extends BaseController
                         $creatorId = (int) $value;
                         $isCreator = Store::query()->where('user_id', $creatorId)->exists()
                             || DigitalProduct::query()->where('user_id', $creatorId)->exists()
-                            || CreatorPaymentMethod::query()->where('user_id', $creatorId)->exists();
+                            || DigitalProductPayoutMethod::query()->where('creator_id', $creatorId)->exists();
                         if (! $isCreator) {
                             $fail(__('Invalid support owner.'));
                         }

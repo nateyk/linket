@@ -4,8 +4,7 @@ namespace App\CreatorAi\Support;
 
 use App\CreatorAi\Services\CreatorAiAccess;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
@@ -49,9 +48,9 @@ final class ChatGptProTester
 
         return DB::transaction(function () use ($email, $password, $product, $price): string {
             $existing = User::query()->where('email', $email)->first();
-            $marker = DirectPaymentVerification::query()->where('reference', self::REFERENCE)->first();
+            $marker = PaymentTransaction::query()->where('tx_ref', self::REFERENCE)->first();
             $markedCreatorId = $marker
-                ? (int) ProSubscriptionPayment::query()->whereKey($marker->payable_id)->value('creator_id')
+                ? (int) Subscription::query()->whereKey($marker->payable_id)->value('user_id')
                 : 0;
 
             if ($existing && $markedCreatorId !== (int) $existing->id) {
@@ -73,7 +72,7 @@ final class ChatGptProTester
             $subscription = Subscription::query()->firstOrNew([
                 'user_id' => $user->id,
                 'product_id' => $product->id,
-                'gateway_name' => 'verify_et',
+                'gateway_name' => 'chapa',
             ]);
             $subscription->price_id = $price->id;
             $subscription->gateway_status = 'active';
@@ -81,36 +80,21 @@ final class ChatGptProTester
             $subscription->ends_at = null;
             $subscription->save();
 
-            $payment = $marker
-                ? ProSubscriptionPayment::query()->whereKey($marker->payable_id)->first()
-                : null;
-            if (! $payment) {
-                $payment = new ProSubscriptionPayment();
-                $payment->uuid = (string) Str::uuid();
-            }
-            $payment->creator_id = $user->id;
-            $payment->product_id = $product->id;
-            $payment->price_id = $price->id;
-            $payment->amount_cents = 50000;
-            $payment->status = 'paid';
-            $payment->paid_at = now()->subDay();
-            $payment->subscription_period_start = now()->subDay();
-            $payment->subscription_period_end = now()->addYear();
-            $payment->save();
-
-            DirectPaymentVerification::query()->updateOrCreate(
-                ['reference' => self::REFERENCE],
-                [
-                    'payable_type' => ProSubscriptionPayment::class,
-                    'payable_id' => $payment->id,
-                    'bank_code' => 'cbe',
-                    'settlement_account' => '0000000000',
-                    'amount_cents' => 50000,
-                    'currency' => 'ETB',
-                    'status' => 'success',
-                    'verified_at' => now()->subDay(),
-                ],
-            );
+            $transaction = $marker ?? new PaymentTransaction([
+                'uuid' => (string) Str::uuid(),
+                'tx_ref' => self::REFERENCE,
+            ]);
+            $transaction->forceFill([
+                'gateway' => 'chapa',
+                'payable_type' => Subscription::class,
+                'payable_id' => $subscription->id,
+                'purpose' => 'subscription',
+                'amount' => 500,
+                'currency' => 'ETB',
+                'status' => 'paid',
+                'buyer_email' => $email,
+                'verified_at' => now()->subDay(),
+            ])->save();
 
             return app(CreatorAiAccess::class)->verifiedPro($user->fresh()) ? 'seeded' : 'unverified';
         });

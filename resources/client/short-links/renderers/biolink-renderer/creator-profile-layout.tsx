@@ -21,6 +21,7 @@ import {
 import {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
 import {BiolinkWidget} from '@app/gen/schemas/biolink-widget';
 import {AdHost} from '@common/admin/ads/ad-host';
+import {brandingLogoUrl} from '@common/ui/navigation/navbar/branding-logo-url';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {Badge} from '@shadcn/badge/badge';
 import {LinkButton} from '@shadcn/button/button';
@@ -1042,7 +1043,7 @@ function CreatorBranding({
     >
       <img
         className="h-4.5 w-auto"
-        src={src}
+        src={brandingLogoUrl(src)}
         alt={trans(message(':site logo', {values: {site: branding.site_name}}))}
       />
     </Link>

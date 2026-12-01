@@ -9,7 +9,6 @@ use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\Commission\CommissionPolicy;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
-use App\Storefront\Services\AccountMonetizationStatus;
 use App\Storefront\Services\ChapaStorefrontCheckout;
 use App\Storefront\Services\StorefrontPaymentReferenceGenerator;
 use Common\Billing\Models\Product;
@@ -91,12 +90,11 @@ class ChapaStorefrontCheckoutCommissionTest extends TestCase
             planResolver: fn (User $u) => $plan,
         );
 
-        $checkout = (new ChapaStorefrontCheckout(
+        $checkout = new ChapaStorefrontCheckout(
             chapaManager: $manager,
             referenceGenerator: new StorefrontPaymentReferenceGenerator(fn (): bool => false),
             commissionPolicy: $commissionPolicy,
-            monetizationStatus: new AccountMonetizationStatus(),
-        ))->withProChecker(fn (User $u): bool => true);
+        );
 
         $creator = new User(['id' => 10, 'name' => 'Pro Creator']);
         $product = new DigitalProduct([
@@ -141,12 +139,11 @@ class ChapaStorefrontCheckoutCommissionTest extends TestCase
             planResolver: fn (User $u) => null,
         );
 
-        $checkout = (new ChapaStorefrontCheckout(
+        $checkout = new ChapaStorefrontCheckout(
             chapaManager: $manager,
             referenceGenerator: new StorefrontPaymentReferenceGenerator(fn (): bool => false),
             commissionPolicy: $commissionPolicy,
-            monetizationStatus: new AccountMonetizationStatus(),
-        ))->withProChecker(fn (User $u): bool => false);
+        );
 
         $creator = new User(['id' => 20, 'name' => 'Free Creator']);
         $product = new DigitalProduct([

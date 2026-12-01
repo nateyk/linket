@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Payments\VerifyEt\VerifyEtSettings;
 use App\Stores\Models\Store;
-use App\Storefront\Models\CreatorPaymentMethod;
 use App\Storefront\Models\DigitalProduct;
-use App\Storefront\Models\DirectPaymentMethod;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentAttempt;
 use Common\Files\FileEntry;
@@ -29,10 +26,9 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $this->withHeader('Referer', 'http://localhost');
     }
 
-    public function testPublicProductResourceAllowsPurchaseWithoutVerifyEtAccountsWhenChapaIsEnabled(): void
+    public function testPublicProductResourceAllowsPurchaseWhenChapaIsEnabled(): void
     {
         config(['services.chapa.secret' => 'platform-sec-test']);
-        config(['services.verify_et.enabled' => false]);
 
         $creator = User::factory()->create();
         $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
@@ -44,7 +40,7 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.can_buy', true)
-            ->assertJsonPath('data.payment_mode', 'direct')
+            ->assertJsonPath('data.payment_mode', 'chapa')
             ->assertJsonPath('data.checkout_blocker', null)
             ->assertJsonMissingPath('data.verification_quota_exhausted')
             ->assertJsonMissingPath('data.receiving_accounts');
@@ -53,7 +49,6 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
     public function testPublicCheckoutCreatesPlatformChapaOrderAndInitiatesSession(): void
     {
         config(['services.chapa.secret' => 'platform-sec-test']);
-        config(['services.verify_et.enabled' => false]);
         config(['store.default_benefits.commission_bps' => 1000]);
         $this->mockPlatformChapaClient('https://checkout.chapa.global/mock-session-42', 'CHP-REF-42');
 
@@ -92,7 +87,6 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
     public function testDirectCheckoutEndpointAlsoRoutesToPlatformChapa(): void
     {
         config(['services.chapa.secret' => 'platform-sec-test']);
-        config(['services.verify_et.enabled' => false]);
         $this->mockPlatformChapaClient('https://checkout.chapa.global/direct-session-77', 'CHP-REF-77');
 
         $creator = User::factory()->create();
@@ -114,10 +108,10 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $this->assertSame(StorefrontOrder::COLLECTION_OWNER_PLATFORM_CHAPA, $order->collection_owner);
     }
 
-    public function testCheckoutBlockedWhenChapaUnavailableEvenIfOldProviderIsConfigured(): void
+    public function testCheckoutBlockedWhenChapaUnavailable(): void
     {
         config(['services.chapa.secret' => '']);
-        config(['services.verify_et.enabled' => true]);
+        settings()->save(['billing.chapa.enable' => false]);
 
         $creator = User::factory()->create();
         $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
@@ -129,7 +123,7 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.can_buy', false)
             ->assertJsonPath('data.payment_mode', 'unavailable')
-            ->assertJsonPath('data.checkout_blocker', 'verification_unavailable');
+            ->assertJsonPath('data.checkout_blocker', 'checkout_unavailable');
 
         $this->postJson("/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}/checkout", [
             'buyer_name' => 'Blocked Buyer',
@@ -143,7 +137,6 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
     public function testExplicitLegacyReceivingAccountCannotOverridePlatformChapa(): void
     {
         config(['services.chapa.secret' => 'platform-sec-test']);
-        config(['services.verify_et.enabled' => true]);
         $this->mockPlatformChapaClient('https://checkout.chapa.global/centralized-legacy-override', 'CHP-REF-LEGACY');
 
         $creator = User::factory()->create();
@@ -152,35 +145,10 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $product = $this->createApprovedProduct($creator, $workspace, 1500);
         $product->biolinks()->attach($store->id);
 
-        DirectPaymentMethod::query()->updateOrCreate(
-            ['code' => 'telebirr'],
-            [
-                'display_name' => 'Telebirr',
-                'checkout_enabled' => true,
-                'automated_verification_supported' => true,
-                'recipient_matching_supported' => true,
-                'operationally_suspended' => false,
-            ]
-        );
-
-        $paymentMethod = CreatorPaymentMethod::query()->create([
-            'user_id' => $creator->id,
-            'workspace_id' => $workspace->id,
-            'provider' => 'telebirr',
-            'account_number' => '0911223344',
-            'account_fingerprint' => hash_hmac('sha256', 'telebirr:0911223344', (string) config('app.key')),
-            'account_name_raw' => 'Creator Telebirr',
-            'account_name_normalized' => 'creator telebirr',
-            'status' => 'approved',
-            'provider_registration_status' => 'registered',
-            'is_active' => true,
-            'is_suspended' => false,
-        ]);
-
         $response = $this->postJson("/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}/checkout", [
             'buyer_name' => 'Direct Buyer',
             'buyer_email' => 'direct@example.test',
-            'creator_payment_method_id' => $paymentMethod->id,
+            'creator_payment_method_id' => 99999,
         ]);
 
         $response->assertOk()
@@ -192,7 +160,6 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $this->assertNotNull($order);
         $this->assertSame('chapa', $order->payment_gateway);
         $this->assertSame(StorefrontOrder::COLLECTION_OWNER_PLATFORM_CHAPA, $order->collection_owner);
-        $this->assertNull($order->creator_payment_method_id);
         $this->getJson("/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}")
             ->assertOk()
             ->assertJsonMissingPath('data.receiving_accounts');

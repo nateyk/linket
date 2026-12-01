@@ -75,7 +75,7 @@ class PayoutRequestService
                 'digital_product_payout_method_id' => $account->id,
                 'withdrawal_method_id' => $method->id,
                 'payout_method_label' => $account->display_label,
-                'withdrawal_method_name' => $method->name,
+                'withdrawal_method_name' => ChapaPayoutService::PAYOUT_BANK_OPTIONS[$account->bank_code]['name'] ?? $method->name,
                 'payout_destination' => $account->destination,
                 'account_holder_snapshot' => $account->account_holder,
                 'bank_code_snapshot' => $account->bank_code,
@@ -148,7 +148,9 @@ class PayoutRequestService
                 ]);
             }
 
-            if (in_array($target, ['rejected', 'cancelled'], true) && $payout->payoutIntents()->exists()) {
+            if (in_array($target, ['rejected', 'cancelled'], true) && $payout->payoutIntents()
+                ->where('status', '!=', StorefrontPayoutIntent::STATUS_PREPARED)
+                ->exists()) {
                 throw ValidationException::withMessages([
                     'status' => __('A transfer already exists. Verify its final status before releasing reserved funds.'),
                 ]);

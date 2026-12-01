@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\CreatorServices\Notifications\NewServiceInquiryNotification;
 use App\Models\User;
-use App\Storefront\Notifications\VerifiedSaleNotification;
+use App\Storefront\Notifications\ChapaCreatorSaleNotification;
 use App\Telegram\Models\TelegramLinkToken;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Http;
@@ -127,8 +127,8 @@ class TelegramNotificationIntegrationTest extends TestCase
         $this->assertSame(1, \DB::table('telegram_webhook_updates')->count());
         $this->assertSame(1, \DB::table('telegram_connections')->count());
 
-        $channels = (new VerifiedSaleNotification(1))->via($user->fresh());
-        $this->assertSame(['telegram'], $channels);
+        $channels = (new ChapaCreatorSaleNotification(1))->via($user->fresh());
+        $this->assertSame(['mail', 'telegram'], $channels);
     }
 
     public function test_webhook_rejects_wrong_secret_before_storing_update(): void
@@ -182,9 +182,9 @@ class TelegramNotificationIntegrationTest extends TestCase
     {
         $user = User::factory()->create(['email_verified_at' => now()]);
 
-        $channels = (new VerifiedSaleNotification(1))->via($user);
+        $channels = (new ChapaCreatorSaleNotification(1))->via($user);
 
-        $this->assertSame([], $channels);
+        $this->assertSame(['mail'], $channels);
     }
 
     public function test_creator_settings_expose_default_notification_preferences_without_secrets(): void
@@ -260,9 +260,9 @@ class TelegramNotificationIntegrationTest extends TestCase
             'notifications_enabled' => false,
         ]);
 
-        $channels = (new VerifiedSaleNotification(1))->via($user->fresh());
+        $channels = (new ChapaCreatorSaleNotification(1))->via($user->fresh());
 
-        $this->assertSame([], $channels);
+        $this->assertSame(['mail'], $channels);
     }
 
     public function test_event_preferences_mute_only_the_selected_telegram_event(): void
@@ -285,8 +285,8 @@ class TelegramNotificationIntegrationTest extends TestCase
         ]);
 
         $this->assertSame(
-            [],
-            (new VerifiedSaleNotification(1))->via($user->fresh()),
+            ['mail'],
+            (new ChapaCreatorSaleNotification(1))->via($user->fresh()),
         );
         $this->assertSame(
             ['mail', 'database', 'telegram'],

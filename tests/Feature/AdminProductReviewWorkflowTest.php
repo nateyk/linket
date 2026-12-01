@@ -135,7 +135,7 @@ class AdminProductReviewWorkflowTest extends TestCase
             'commission_bps' => 1000,
             'platform_fee_cents' => 100,
             'creator_earnings_cents' => 900,
-            'payment_gateway' => 'verify_et',
+            'payment_gateway' => 'chapa',
             'paid_at' => now(),
         ]);
         $entitlement = DownloadEntitlement::query()->create([

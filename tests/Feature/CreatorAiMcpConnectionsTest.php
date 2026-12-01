@@ -2,8 +2,7 @@
 
 use App\CreatorAi\Services\CreatorMcpConnectionRegistry;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
@@ -29,36 +28,26 @@ function aiMcpConnectionsPro(User $user): void
     $product = Product::query()->where('system_key', 'pro')->firstOrFail();
     $price = Price::query()->where('product_id', $product->id)->where('currency', 'ETB')->firstOrFail();
 
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $user->id,
         'product_id' => $product->id,
         'price_id' => $price->id,
-        'gateway_name' => 'verify_et',
+        'gateway_name' => 'chapa',
         'gateway_status' => 'active',
         'renews_at' => now()->addMonth(),
     ]);
 
-    $payment = ProSubscriptionPayment::query()->create([
+    PaymentTransaction::query()->create([
         'uuid' => (string) Str::uuid(),
-        'creator_id' => $user->id,
-        'product_id' => $product->id,
-        'price_id' => $price->id,
-        'amount_cents' => 50000,
-        'status' => 'paid',
-        'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(),
-        'subscription_period_end' => now()->addMonth(),
-    ]);
-
-    DirectPaymentVerification::query()->create([
-        'reference' => 'MCP-CONSENT-'.Str::upper(Str::random(16)),
-        'payable_type' => ProSubscriptionPayment::class,
-        'payable_id' => $payment->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
-        'amount_cents' => 50000,
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'MCP-CONSENT-'.Str::upper(Str::random(16)),
+        'amount' => 500,
         'currency' => 'ETB',
-        'status' => 'success',
+        'status' => 'paid',
+        'buyer_email' => $user->email,
         'verified_at' => now()->subDay(),
     ]);
 }
@@ -210,7 +199,7 @@ test('expired grants and elapsed Pro access are rejected at each MCP invocation'
 
     $connection2 = $registry->recordConsent($creator, $workspaceId, 'chatgpt-new-client-456');
     Subscription::query()->where('user_id', $creator->id)
-        ->where('gateway_name', 'verify_et')->update(['gateway_status' => 'expired']);
+        ->where('gateway_name', 'chapa')->update(['gateway_status' => 'expired']);
 
     try {
         $registry->authorize($creator, $connection2['id'], 'chatgpt-new-client-456');

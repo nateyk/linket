@@ -16,13 +16,13 @@ class DirectRenewalScheduleTest extends TestCase
             ->implode("\n");
 
         $this->assertStringContainsString('billing:process-chapa-renewals', $commands);
-        $this->assertStringContainsString('billing:process-direct-renewals', $commands);
+        $this->assertStringNotContainsString('billing:process-direct-renewals', $commands);
 
-        $direct = $events->first(
-            fn ($event) => str_contains((string) ($event->command ?? ''), 'billing:process-direct-renewals'),
+        $chapa = $events->first(
+            fn ($event) => str_contains((string) ($event->command ?? ''), 'billing:process-chapa-renewals'),
         );
 
-        $this->assertNotNull($direct);
-        $this->assertSame('0 * * * *', $direct->expression);
+        $this->assertNotNull($chapa);
+        $this->assertSame('0 * * * *', $chapa->expression);
     }
 }

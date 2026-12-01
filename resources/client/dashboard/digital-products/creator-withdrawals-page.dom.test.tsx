@@ -337,10 +337,13 @@ describe('CreatorWithdrawalsPage', () => {
     });
   });
 
-  it('allows cancelling a request in requested status', async () => {
+  it('allows cancelling a request in requested status from the details dialog', async () => {
     renderPage();
 
-    const cancelBtn = await screen.findByRole('button', {name: /Cancel/i});
+    const viewButtons = await screen.findAllByRole('button', {name: /View details/i});
+    fireEvent.click(viewButtons[0]);
+
+    const cancelBtn = await screen.findByRole('button', {name: /Cancel request/i});
     fireEvent.click(cancelBtn);
 
     await waitFor(() => {
@@ -491,12 +494,12 @@ describe('CreatorWithdrawalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('In progress with bank')).toBeTruthy();
+    expect(await screen.findByText('In progress')).toBeTruthy();
     expect(screen.getByText('Queued with provider')).toBeTruthy();
   });
 
   it.each([
-    {providerStatus: 'processing', label: 'In progress with bank', description: 'Your transfer has been dispatched to your beneficiary bank and is currently processing.'},
+    {providerStatus: 'processing', label: 'In progress', description: 'Your transfer has been dispatched to your beneficiary bank and is currently processing.'},
     {providerStatus: 'pending', label: 'Queued with provider', description: 'Your withdrawal has been approved and queued with our payout provider for settlement.'},
   ])('shows $providerStatus from the nested intent in the history and details', async ({providerStatus, label, description}) => {
     const payout = {
@@ -523,5 +526,59 @@ describe('CreatorWithdrawalsPage', () => {
     expect(screen.getAllByText('telebirr')).toHaveLength(2);
     expect(screen.getAllByText('•••• 1234')).toHaveLength(2);
     expect(mockApiClient.post).not.toHaveBeenCalled();
+  });
+
+  it('uses an Orders-style scrollable table with sticky w-12 actions and filters', async () => {
+    renderPage();
+
+    const table = await screen.findByRole('table', {name: 'Withdrawal history'});
+    const scrollRegion = screen.getByRole('region', {name: 'Scrollable withdrawal history table'});
+    expect(scrollRegion.contains(table)).toBe(true);
+    expect(scrollRegion.className).toContain('overflow-x-auto');
+    const actionCell = screen.getAllByRole('button', {name: 'View details'})[0].closest('td');
+    expect(actionCell?.className).toContain('sticky');
+    expect(actionCell?.className).toContain('w-12');
+
+    const searchInput = screen.getByRole('textbox', {name: 'Search withdrawals'});
+    fireEvent.change(searchInput, {target: {value: 'Telebirr'}});
+    expect(screen.getByText('#101')).toBeTruthy();
+    expect(screen.queryByText('#100')).toBeNull();
+
+    fireEvent.change(searchInput, {target: {value: 'nonexistent'}});
+    expect(screen.getByText('No withdrawals match your filters')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', {name: 'Clear filters'}));
+    expect(screen.getByText('#100')).toBeTruthy();
+    expect(screen.getByText('#101')).toBeTruthy();
+  });
+
+  it('keeps the scrollable table with pinned eye action on mobile viewports', async () => {
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === '(max-width: 768px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    });
+
+    try {
+      renderPage();
+
+      const table = await screen.findByRole('table', {name: 'Withdrawal history'});
+      const scrollRegion = screen.getByRole('region', {name: 'Scrollable withdrawal history table'});
+      expect(scrollRegion.contains(table)).toBe(true);
+      expect(scrollRegion.className).toContain('overflow-x-auto');
+      expect(screen.queryByRole('list', {name: 'Withdrawal history'})).toBeNull();
+      expect(screen.getAllByRole('button', {name: 'View details'})[0].closest('td')?.className).toContain('sticky');
+      expect(screen.getAllByRole('button', {name: 'View details'})[0].closest('td')?.className).toContain('w-12');
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 });

@@ -83,9 +83,28 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  document.documentElement.style.removeProperty('--be-background');
+  document.documentElement.style.removeProperty('--be-primary');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   frameCallbacks.clear();
+});
+
+test('starfield reads the active site background and primary tokens', () => {
+  document.documentElement.style.setProperty('--be-background', '#0B162C');
+  document.documentElement.style.setProperty('--be-primary', '#60A5FA');
+  const gl = mockGL();
+  render(<Starfield />);
+  drawNextFrame();
+
+  const surface = gl.uniform3fv.mock.calls.find(call => call[0]?.name === 'uSurface')?.[1] as number[];
+  expect(surface[0]).toBeCloseTo(11 / 255);
+  expect(surface[1]).toBeCloseTo(22 / 255);
+  expect(surface[2]).toBeCloseTo(44 / 255);
+  const palette = gl.uniform3fv.mock.calls.find(call => call[0]?.name === 'uStarColors[0]')?.[1] as Float32Array;
+  expect(palette[0]).toBeCloseTo(96 / 255);
+  expect(palette[1]).toBeCloseTo(165 / 255);
+  expect(palette[2]).toBeCloseTo(250 / 255);
 });
 
 function drawNextFrame() {

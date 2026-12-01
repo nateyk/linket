@@ -43,32 +43,33 @@ describe('SF-09 — product pricing and truthful free-access state', () => {
     expect(screen.getByText('Free access, no payment required')).toBeTruthy();
     expect(screen.queryByText('One-time payment, no subscription')).toBeNull();
     expect(
-      screen.queryByText(
-        'Secure payment with protected access after confirmation.',
-      ),
+      screen.queryByText('Complete the free checkout to access your purchase.'),
     ).toBeNull();
     await userEvent.click(screen.getByRole('button', {name: 'Get for free'}));
     expect(onBuy).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves paid checkout labels, fulfillment notes and the existing action', () => {
+  it('preserves paid checkout labels and concise fulfillment facts without nested note boxes', () => {
     renderPricingCard({
       ...baseProduct,
       price_cents: 45000,
-      payment_mode: 'direct',
+      payment_mode: 'chapa',
     });
     expect(screen.getByRole('button', {name: 'Buy now'})).toBeTruthy();
     expect(screen.getByText('One-time payment, no subscription')).toBeTruthy();
     expect(
-      screen.getByText(
+      screen.getByText('Receipt and download links by email'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(
         'Secure payment with protected access after confirmation.',
       ),
-    ).toBeTruthy();
+    ).toBeNull();
     expect(screen.queryByText('Get for free')).toBeNull();
   });
 
   it('does not infer free checkout from the numerical price without a free payment mode', () => {
-    renderPricingCard({...baseProduct, price_cents: 0, payment_mode: 'direct'});
+    renderPricingCard({...baseProduct, price_cents: 0, payment_mode: 'chapa'});
     expect(screen.getByRole('button', {name: 'Buy now'})).toBeTruthy();
     expect(screen.queryByText('Free access, no payment required')).toBeNull();
   });

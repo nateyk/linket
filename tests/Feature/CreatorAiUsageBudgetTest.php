@@ -4,8 +4,7 @@ use App\CreatorAi\Services\CreatorAiSettings;
 use App\CreatorAi\Services\CreatorAiUsageService;
 use App\CreatorAi\Services\SalesSummaryService;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
@@ -55,36 +54,26 @@ function aiUsageVerifiedPro(User $creator): void
     $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
     $price = Price::query()->where('product_id', $plan->id)->firstOrFail();
 
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $creator->id,
         'product_id' => $plan->id,
         'price_id' => $price->id,
-        'gateway_name' => 'verify_et',
+        'gateway_name' => 'chapa',
         'gateway_status' => 'active',
         'renews_at' => now()->addMonth(),
     ]);
 
-    $payment = ProSubscriptionPayment::query()->create([
+    PaymentTransaction::query()->create([
         'uuid' => (string) Str::uuid(),
-        'creator_id' => $creator->id,
-        'product_id' => $plan->id,
-        'price_id' => $price->id,
-        'amount_cents' => 50000,
-        'status' => 'paid',
-        'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(),
-        'subscription_period_end' => now()->addMonth(),
-    ]);
-
-    DirectPaymentVerification::query()->create([
-        'reference' => 'AI-USAGE-PRO-'.Str::upper(Str::random(12)),
-        'payable_type' => ProSubscriptionPayment::class,
-        'payable_id' => $payment->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
-        'amount_cents' => 50000,
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'AI-USAGE-PRO-'.Str::upper(Str::random(12)),
+        'amount' => 500,
         'currency' => 'ETB',
-        'status' => 'success',
+        'status' => 'paid',
+        'buyer_email' => $creator->email,
         'verified_at' => now()->subDay(),
     ]);
 }

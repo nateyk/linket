@@ -16,7 +16,7 @@ final class AuditIndependentMarketplaceFinancesCommand extends Command
                             {--evidence= : Path to an offline, complete provider settlement export in JSON}
                             {--json : Print the redacted report as JSON}';
 
-    protected $description = 'Read-only Chapa and historical Verify.et reconciliation; never sends transfers or changes payments.';
+    protected $description = 'Read-only Chapa marketplace financial reconciliation; never sends transfers or changes payments.';
 
     public function handle(MarketplaceIndependentAudit $audit): int
     {

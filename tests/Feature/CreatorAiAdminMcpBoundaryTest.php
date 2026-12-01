@@ -4,8 +4,7 @@ use App\CreatorAi\Services\CreatorAiSettings;
 use App\CreatorAi\Services\CreatorAiUsageService;
 use App\CreatorAi\Services\CreatorMcpReportFacade;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use Carbon\CarbonImmutable;
@@ -64,36 +63,26 @@ function creatorAiMcpTestPro(User $creator): void
     $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
     $price = Price::query()->where('product_id', $plan->id)->where('currency', 'ETB')->firstOrFail();
 
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $creator->id,
         'product_id' => $plan->id,
         'price_id' => $price->id,
-        'gateway_name' => 'verify_et',
+        'gateway_name' => 'chapa',
         'gateway_status' => 'active',
         'renews_at' => now()->addMonth(),
     ]);
 
-    $payment = ProSubscriptionPayment::query()->create([
+    PaymentTransaction::query()->create([
         'uuid' => (string) Str::uuid(),
-        'creator_id' => $creator->id,
-        'product_id' => $plan->id,
-        'price_id' => $price->id,
-        'amount_cents' => 50000,
-        'status' => 'paid',
-        'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(),
-        'subscription_period_end' => now()->addMonth(),
-    ]);
-
-    DirectPaymentVerification::query()->create([
-        'reference' => 'AI-MCP-PRO-'.Str::upper(Str::random(14)),
-        'payable_type' => ProSubscriptionPayment::class,
-        'payable_id' => $payment->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
-        'amount_cents' => 50000,
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'AI-MCP-PRO-'.Str::upper(Str::random(14)),
+        'amount' => 500,
         'currency' => 'ETB',
-        'status' => 'success',
+        'status' => 'paid',
+        'buyer_email' => $creator->email,
         'verified_at' => now()->subDay(),
     ]);
 }
@@ -208,13 +197,13 @@ test('MCP reporting facade returns only safe verified sales, trends, order and p
         'digital_product_id' => $product->id,
         'buyer_name' => 'SECRET MCP BUYER',
         'buyer_email' => 'hidden-mcp@example.test',
-        'payment_reference' => 'HIDDEN-MCP-REF-'.Str::random(12),
+        'chapa_tx_ref' => 'HIDDEN-MCP-REF-'.Str::random(12),
         'currency' => 'ETB',
         'gross_amount_cents' => 24000,
         'creator_earnings_cents' => 24000,
         'commission_bps' => 0,
         'platform_fee_cents' => 0,
-        'payment_gateway' => 'verify_et',
+        'payment_gateway' => 'chapa',
         'status' => 'paid',
         'paid_at' => '2026-10-18 10:00:00',
     ]);
@@ -228,7 +217,7 @@ test('MCP reporting facade returns only safe verified sales, trends, order and p
         'creator_earnings_cents' => 9000000,
         'commission_bps' => 0,
         'platform_fee_cents' => 0,
-        'payment_gateway' => 'verify_et',
+        'payment_gateway' => 'chapa',
         'status' => 'paid',
         'paid_at' => '2026-10-18 10:00:00',
     ]);

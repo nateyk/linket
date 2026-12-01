@@ -4,6 +4,7 @@ namespace App\CreatorAi\Forecasting;
 
 use App\CreatorAi\Services\ScopedReportingService;
 use App\Models\User;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use Carbon\CarbonImmutable;
 use Common\Workspaces\Models\Workspace;
 use InvalidArgumentException;
@@ -39,16 +40,15 @@ final class VerifiedRevenueDailySeries
         }
 
         $rows = $verified
-            // A paid status alone is not provider evidence. Keep legacy/manual
-            // orders and mismatched or incomplete Verify.et attempts out of
-            // forecasting, without changing the other reporting products.
-            ->where('payment_gateway', 'verify_et')
-            ->whereHas('directPaymentVerifications', static fn ($query) => $query
-                ->where('status', 'success')
+            // A paid status alone is not provider evidence. Require a
+            // settled Chapa payment attempt matching the order amount.
+            ->where('payment_gateway', 'chapa')
+            ->whereHas('paymentAttempts', static fn ($query) => $query
+                ->where('status', StorefrontPaymentAttempt::STATUS_SUCCESSFUL)
                 ->where('currency', 'ETB')
                 ->whereNotNull('verified_at')
-                ->whereNotNull('canonical_transaction_identity')
-                ->whereColumn('direct_payment_verifications.amount_cents', 'storefront_orders.gross_amount_cents'))
+                ->whereNotNull('chapa_reference')
+                ->whereColumn('storefront_payment_attempts.amount_cents', 'storefront_orders.gross_amount_cents'))
             ->selectRaw('DATE(paid_at) as day, COUNT(*) as verified_sales_count, SUM(gross_amount_cents) as verified_revenue_cents')
             ->groupByRaw('DATE(paid_at)')
             ->orderByRaw('DATE(paid_at) ASC')

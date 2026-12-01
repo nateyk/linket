@@ -13,8 +13,6 @@ export function PaymentStatusLabel({status}: {status: string}) {
       return <Trans message="Paid" />;
     case 'failed_verification':
       return <Trans message="Rejected" />;
-    case 'manual_review':
-      return <Trans message="Review" />;
     case 'expired':
       return <Trans message="Expired" />;
     default:

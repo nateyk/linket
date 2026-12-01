@@ -2,6 +2,7 @@
 
 namespace App\Storefront;
 
+use App\Models\User;
 use App\Payments\Chapa\LinketChapaManager;
 use App\Payments\Models\PaymentTransaction;
 use App\Storefront\Ledger\CreatorLedgerService;
@@ -87,7 +88,7 @@ class DigitalProductRefundService
      */
     public function refundPlatformOrder(PlatformOrderRefundRequest $request): DigitalProductPaymentRefund
     {
-        return DB::transaction(function () use ($request): DigitalProductPaymentRefund {
+        $prepared = DB::transaction(function () use ($request): array {
             /** @var StorefrontOrder $order */
             $order = StorefrontOrder::query()
                 ->with(['product', 'refunds', 'latestPaymentAttempt'])
@@ -98,19 +99,16 @@ class DigitalProductRefundService
 
             $existing = $this->findExistingOrderRefund($order, $request->externalReference);
             if ($existing !== null) {
-                return $existing;
+                return ['refund' => $existing, 'order' => $order, 'reversals' => null, 'done' => $existing->status === DigitalProductPaymentRefund::STATUS_COMPLETED];
             }
 
-            $alreadyRefunded = (int) $order->refunds->sum('amount_cents');
+            $alreadyRefunded = (int) $order->refunds
+                ->whereIn('status', [DigitalProductPaymentRefund::STATUS_COMPLETED, DigitalProductPaymentRefund::STATUS_PENDING])
+                ->sum('amount_cents');
             $this->validateRefundAmount($request->amountCents, (int) $order->gross_amount_cents, $alreadyRefunded);
 
             $reversals = $this->calculateReversals($order, $request->amountCents, $alreadyRefunded);
             $externalRef = $request->externalReference ?: ('ref_' . Str::random(14));
-            $providerRef = null;
-
-            if ($request->callProvider && $order->isPlatformCollected()) {
-                $providerRef = $this->executeProviderRefund($order, $request->amountCents, $externalRef, $request->reason);
-            }
 
             $refund = DigitalProductPaymentRefund::create([
                 'payment_transaction_id' => null,
@@ -121,32 +119,88 @@ class DigitalProductRefundService
                 'platform_fee_reversal_cents' => $reversals['fee'],
                 'currency' => $order->currency ?: 'ETB',
                 'external_reference' => $externalRef,
-                'chapa_refund_reference' => $providerRef,
+                'chapa_refund_reference' => null,
                 'reason' => $request->reason,
+                'status' => DigitalProductPaymentRefund::STATUS_PENDING,
+                'refunded_at' => null,
+            ]);
+
+            return ['refund' => $refund, 'order' => $order, 'reversals' => $reversals, 'done' => false];
+        }, 3);
+
+        /** @var DigitalProductPaymentRefund $refund */
+        $refund = $prepared['refund'];
+        if ($prepared['done']) {
+            return $refund;
+        }
+
+        /** @var StorefrontOrder $order */
+        $order = $prepared['order'];
+        $needsProviderCall = $request->callProvider
+            && $order->isPlatformCollected()
+            && $refund->status === DigitalProductPaymentRefund::STATUS_PENDING;
+
+        $providerRef = $refund->chapa_refund_reference;
+        if ($needsProviderCall) {
+            try {
+                $providerRef = $this->executeProviderRefund(
+                    $order,
+                    (int) $refund->amount_cents,
+                    (string) $refund->external_reference,
+                    (string) $refund->reason,
+                    "refund:{$refund->id}:{$refund->external_reference}",
+                );
+            } catch (RuntimeException $e) {
+                if (str_starts_with($e->getMessage(), 'Chapa refund rejected:')) {
+                    $refund->update(['status' => DigitalProductPaymentRefund::STATUS_FAILED]);
+                }
+                throw $e;
+            }
+        }
+
+        return DB::transaction(function () use ($refund, $order, $providerRef): DigitalProductPaymentRefund {
+            // Lock creator before order & journal lines to match PayoutRequestService::create() lock order.
+            User::query()->whereKey($order->creator_id)->lockForUpdate()->first();
+
+            /** @var StorefrontOrder $lockedOrder */
+            $lockedOrder = StorefrontOrder::query()
+                ->with(['product', 'refunds'])
+                ->lockForUpdate()
+                ->findOrFail($order->id);
+
+            $lockedRefund = DigitalProductPaymentRefund::query()->lockForUpdate()->findOrFail($refund->id);
+            if ($lockedRefund->status === DigitalProductPaymentRefund::STATUS_COMPLETED) {
+                return $lockedRefund;
+            }
+
+            $lockedRefund->update([
                 'status' => DigitalProductPaymentRefund::STATUS_COMPLETED,
+                'chapa_refund_reference' => $providerRef,
                 'refunded_at' => now(),
             ]);
 
-            $this->recordLegacyFinanceEntry($order, $refund, $reversals['creator']);
-
-            if ($order->isPlatformCollected()) {
+            if ($lockedOrder->isPlatformCollected()) {
+                $this->recordLegacyFinanceEntry($lockedOrder, $lockedRefund, (int) $lockedRefund->creator_earnings_reversal_cents);
                 $this->postLedgerRefund(
-                    $order,
+                    $lockedOrder,
                     new RefundBreakdown(
-                        grossCents: $request->amountCents,
-                        creatorCents: $reversals['creator'],
-                        feeCents: $reversals['fee'],
-                        refundId: $refund->id,
+                        grossCents: (int) $lockedRefund->amount_cents,
+                        creatorCents: (int) $lockedRefund->creator_earnings_reversal_cents,
+                        feeCents: (int) $lockedRefund->platform_fee_reversal_cents,
+                        refundId: $lockedRefund->id,
                     ),
                 );
             }
 
-            if ($reversals['is_full']) {
-                $order->update(['status' => 'refunded']);
-                $this->revokeCustomerAccess($order);
+            $completedRefunded = (int) $lockedOrder->refunds()
+                ->where('status', DigitalProductPaymentRefund::STATUS_COMPLETED)
+                ->sum('amount_cents');
+            if ($completedRefunded >= (int) $lockedOrder->gross_amount_cents) {
+                $lockedOrder->update(['status' => 'refunded']);
+                $this->revokeCustomerAccess($lockedOrder);
             }
 
-            return $refund;
+            return $lockedRefund->fresh();
         }, 3);
     }
 
@@ -203,7 +257,13 @@ class DigitalProductRefundService
         ];
     }
 
-    private function executeProviderRefund(StorefrontOrder $order, int $amountCents, string $reference, string $reason): ?string
+    private function executeProviderRefund(
+        StorefrontOrder $order,
+        int $amountCents,
+        string $reference,
+        string $reason,
+        ?string $idempotencyKey = null,
+    ): ?string
     {
         $paymentRef = $order->latestPaymentAttempt?->chapa_reference ?: $order->chapa_tx_ref;
         if (!$paymentRef) {
@@ -216,7 +276,7 @@ class DigitalProductRefundService
             'merchant_reference' => $reference,
             'amount' => $amountCents,
             'reason' => mb_substr($reason, 0, 400),
-        ], (string) Str::uuid());
+        ], $idempotencyKey ?: $reference);
 
         if (!$response->operationSucceeded()) {
             throw new RuntimeException('Chapa refund rejected: ' . ($response->message() ?? 'Unknown provider error.'));

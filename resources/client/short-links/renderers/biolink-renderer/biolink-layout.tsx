@@ -17,6 +17,7 @@ import {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-confi
 import {BiolinkLink} from '@app/gen/schemas/biolink-link';
 import {BiolinkWidget} from '@app/gen/schemas/biolink-widget';
 import {AdHost} from '@common/admin/ads/ad-host';
+import {brandingLogoUrl} from '@common/ui/navigation/navbar/branding-logo-url';
 import {loadFonts} from '@ui/fonts/font-picker/load-fonts';
 import {message} from '@ui/i18n/message';
 import {useTrans} from '@ui/i18n/use-trans';
@@ -298,7 +299,7 @@ function Branding({appearance}: {appearance?: BiolinkAppearanceConfig | null}) {
       <Link to="/" className="flex items-center justify-center gap-1.5">
         <img
           className="h-6 w-auto"
-          src={src}
+          src={brandingLogoUrl(src)}
           alt={trans(
             message(':site logo', {values: {site: branding.site_name}}),
           )}

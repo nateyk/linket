@@ -19,6 +19,9 @@ class StorefrontCheckoutController extends Controller
 
     public function store(Request $request, DigitalProduct $digitalProduct)
     {
+        $digitalProduct->loadMissing('creator');
+        abort_if($digitalProduct->creator?->isBanned(), 404);
+
         if ($digitalProduct->isCourse()) {
             $digitalProduct->loadMissing('course');
             abort_unless($digitalProduct->isApproved() && $digitalProduct->course && $digitalProduct->course->published_at !== null, 404);
@@ -29,20 +32,15 @@ class StorefrontCheckoutController extends Controller
             'buyer_name' => ['required', 'string', 'min:2', 'max:120'],
             'buyer_email' => ['required', 'email:rfc', 'max:254'],
             'buyer_phone' => ['nullable', 'string', 'max:32'],
-            'creator_payment_method_id' => ['nullable', 'integer'],
         ]);
         $order = app(StorefrontCheckout::class)->create($digitalProduct->load(['creator', 'files']), null, [
             'name' => $buyer['buyer_name'],
             'email' => $buyer['buyer_email'],
             'phone' => $buyer['buyer_phone'] ?? null,
-        ], isset($buyer['creator_payment_method_id']) ? (int) $buyer['creator_payment_method_id'] : null);
+        ]);
         return response()->json([
             'order_id' => $order->uuid,
             'checkout_url' => $order->chapaCheckoutUrl,
-            'instructions_endpoint' => null,
-            'access_token' => $order->paymentAccessToken,
-            'status_endpoint' => null,
-            'reference_endpoint' => null,
             'status' => $order->status,
         ])->header('Cache-Control', 'no-store, private');
     }

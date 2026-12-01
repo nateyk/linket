@@ -5,8 +5,6 @@ use App\Biolinks\Console\DisableExpiredLeapLinks;
 use App\Links\Console\ArchiveExpiredLinkeables;
 use App\Demo\Console\ResetDemoSite;
 use Illuminate\Support\Facades\Schedule;
-use App\Storefront\Commands\GenerateCommissionInvoices;
-use App\Storefront\Commands\EnforceCommissionRestrictions;
 use App\Storefront\Commands\ReconcileMarketplaceFinancesCommand;
 
 Schedule::command(ArchiveExpiredLinkeables::class)
@@ -26,8 +24,6 @@ if (config('queue.default') !== 'sync') {
 }
 
 Schedule::command(ReconcileMarketplaceFinancesCommand::class)->everyTenMinutes()->withoutOverlapping()->onOneServer();
-Schedule::command(GenerateCommissionInvoices::class)->monthlyOn(1, '00:01')->timezone('Africa/Nairobi')->withoutOverlapping()->onOneServer();
-Schedule::command(EnforceCommissionRestrictions::class)->hourly()->withoutOverlapping()->onOneServer();
 
 
 Schedule::command(\App\Telegram\Commands\PruneTelegramRecords::class)

@@ -6,8 +6,8 @@ use Common\Permissions\Traits\SyncsPermissions;
 use Common\Billing\Gateways\Actions\SyncProductOnEnabledGateways;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
+use App\Payments\Models\PaymentTransaction;
 use App\Payments\Models\PlanChangeAudit;
-use App\Payments\Models\ProSubscriptionPayment;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -53,15 +53,13 @@ class CrupdateProduct
                 is_array($originalProduct?->storefront_benefits) ? $originalProduct->storefront_benefits : [],
                 is_array($data['storefront_benefits'] ?? null) ? $data['storefront_benefits'] : [],
             );
-            if ($systemKey === 'free' || $systemKey === 'pro') {
-                $benefits['commission_bps'] = 0;
-                $benefits['platform_fee_percent'] = 0;
-            }
-            if ($systemKey === 'free') {
-                $benefits['free_verified_sales'] ??= (int) config('storefront.free_verified_sales_default', 10);
-            }
-            if ($systemKey === 'pro') {
-                $benefits['free_verified_sales'] = 0;
+            unset($benefits['free_verified_sales']);
+            if (is_array($data['storefront_benefits'] ?? null)) {
+                if (array_key_exists('commission_bps', $data['storefront_benefits']) && !array_key_exists('platform_fee_percent', $data['storefront_benefits'])) {
+                    $benefits['platform_fee_percent'] = round(((int) $benefits['commission_bps']) / 100, 4);
+                } elseif (array_key_exists('platform_fee_percent', $data['storefront_benefits']) && !array_key_exists('commission_bps', $data['storefront_benefits'])) {
+                    $benefits['commission_bps'] = (int) round(((float) $benefits['platform_fee_percent']) * 100);
+                }
             }
 
             $newData = [
@@ -113,7 +111,7 @@ class CrupdateProduct
                 }
 
                 $hasSubscriptions = $price->subscriptions()->exists();
-                $hasPendingPayments = ProSubscriptionPayment::query()->where('price_id', $price->id)->where('status', 'pending_payment')->exists();
+                $hasPendingPayments = $this->hasPendingSubscriptionPaymentForPrice((int) $price->id);
                 if (!$hasSubscriptions && !$hasPendingPayments) {
                     $price->delete();
                 }
@@ -133,7 +131,7 @@ class CrupdateProduct
             if ($isExistingPrice) {
                 $currentPrice = Price::query()->where('product_id', $product->id)->findOrFail($price['id']);
                 $hasSubscriptions = $currentPrice->subscriptions()->exists();
-                $hasPendingPayments = ProSubscriptionPayment::query()->where('price_id', $currentPrice->id)->where('status', 'pending_payment')->exists();
+                $hasPendingPayments = $this->hasPendingSubscriptionPaymentForPrice((int) $currentPrice->id);
                 $changed = (float) $currentPrice->amount !== (float) $pricePayload['amount']
                     || strtoupper((string) $currentPrice->currency) !== strtoupper($pricePayload['currency'])
                     || $currentPrice->interval !== $pricePayload['interval']
@@ -217,5 +215,21 @@ class CrupdateProduct
                 'default' => (bool) $price->default,
             ])->all(),
         ];
+    }
+
+    private function hasPendingSubscriptionPaymentForPrice(int $priceId): bool
+    {
+        if (\Common\Billing\Subscription::query()
+            ->where('gateway_status', 'pending')
+            ->where(fn ($query) => $query->where('price_id', $priceId)->orWhere('pending_price_id', $priceId))
+            ->exists()) {
+            return true;
+        }
+
+        return PaymentTransaction::query()
+            ->where('status', 'pending')
+            ->whereIn('purpose', ['subscription', 'subscription_initial', 'subscription_renewal'])
+            ->get(['id', 'verification_data'])
+            ->contains(fn (PaymentTransaction $transaction): bool => (int) ($transaction->verification_data['price_id'] ?? 0) === $priceId);
     }
 }

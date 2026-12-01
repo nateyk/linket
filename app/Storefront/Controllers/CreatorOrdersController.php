@@ -19,7 +19,6 @@ final class CreatorOrdersController extends Controller
         'paid',
         'fulfilled',
         'failed_verification',
-        'manual_review',
         'expired',
     ];
 
@@ -29,7 +28,7 @@ final class CreatorOrdersController extends Controller
     {
         $filters = $request->validate([
             'status' => ['nullable', 'in:'.implode(',', self::ORDER_STATUSES)],
-            'gateway' => ['nullable', 'in:chapa,verify_et,all'],
+            'gateway' => ['nullable', 'in:chapa,all'],
             'search' => ['nullable', 'string', 'max:100'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -39,8 +38,6 @@ final class CreatorOrdersController extends Controller
         ]);
 
         $base = $this->creatorOrdersQuery($request);
-        // Filter the dashboard and its totals together so legacy Verify.et
-        // cases never inflate the Chapa revenue or pending-payment widgets.
         if (! empty($filters['gateway']) && $filters['gateway'] !== 'all') {
             $base->where('payment_gateway', $filters['gateway']);
         }
@@ -69,8 +66,7 @@ final class CreatorOrdersController extends Controller
         if (!empty($filters['search'])) {
             $term = '%'.addcslashes($filters['search'], '%_\\').'%';
             $query->where(fn (Builder $q) => $q
-                ->where('payment_reference', 'like', $term)
-                ->orWhere('chapa_tx_ref', 'like', $term)
+                ->where('chapa_tx_ref', 'like', $term)
                 ->orWhere('uuid', 'like', $term)
                 ->orWhere('buyer_name', 'like', $term)
                 ->orWhere('buyer_email', 'like', $term)
@@ -108,7 +104,6 @@ final class CreatorOrdersController extends Controller
             'totals' => $totals,
             'summary' => $summary,
             'sales_trend' => $salesTrend,
-            'verification_allowance' => app(\App\Storefront\Services\CreatorVerificationAllowance::class)->summary($request->user()),
         ];
     }
 
@@ -144,9 +139,7 @@ final class CreatorOrdersController extends Controller
                         'revoked_at' => $entitlement->revoked_at?->toIso8601String(),
                     ])->values(),
                 ],
-                'manual_review' => $order->status === 'manual_review' ? [
-                    'reason_code' => 'payment_under_review',
-                ] : null,
+                'manual_review' => null,
             ],
         ];
     }
@@ -252,8 +245,7 @@ final class CreatorOrdersController extends Controller
             'status' => $order->status,
             'buyer_name' => $order->buyer_name,
             'buyer_email' => $order->buyer_email,
-            'transaction_reference' => $order->payment_reference ?: $order->chapa_tx_ref,
-            'payment_reference' => $order->payment_reference,
+            'transaction_reference' => $order->chapa_tx_ref,
             'chapa_tx_ref' => $order->chapa_tx_ref,
             'gross_amount_cents' => (int) $order->gross_amount_cents,
             'currency' => $order->currency,

@@ -42,15 +42,13 @@ describe('product pricing card', () => {
     expect(source).not.toMatch(/refund|money-back|money back|guarantee/i);
   });
 
-  test('the price stands alone and the trust note stays prose', () => {
+  test('keeps the card minimal without nested trust pills, floating type badges, or icon circles', () => {
     const source = readSource();
 
-    // The trust note is prose, not metadata.
-    expect(source).toContain('p-3 text-base text-[var(--biolink-muted-text)]');
-    expect(source).not.toContain('p-3 text-xs');
-    // The one-time fact lives in the includes list. An uppercase label
-    // above the price would be a second copy of the same sentence.
-    expect(source).not.toContain('text-xs font-medium tracking-wide');
+    // Concise factual rows stay in a compact text-sm list.
+    expect(source).toContain('text-sm text-[var(--biolink-muted-text)]');
+    expect(source).not.toContain('rounded-card-xs');
+    expect(source).not.toContain('size-10 shrink-0 place-items-center');
     expect(source).not.toContain('uppercase');
     expect(source).toContain('One-time payment, no subscription');
   });

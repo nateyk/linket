@@ -7,7 +7,7 @@
  * My Portal still requires server-side buyer-email verification for recovery.
  */
 export function isSuccessfulFreeCheckoutResponse(
-  paymentMode: 'direct' | 'free' | 'unavailable' | undefined,
+  paymentMode: 'chapa' | 'direct' | 'free' | 'unavailable' | undefined,
   payload: unknown,
 ): boolean {
   if (paymentMode !== 'free' || typeof payload !== 'object' || payload === null) {

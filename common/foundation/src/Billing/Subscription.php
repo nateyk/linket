@@ -173,8 +173,7 @@ class Subscription extends BaseModel
 
     public function cancel(bool $atPeriodEnd = true): self
     {
-        // Retired Verify.et subscriptions keep local cancel/resume behavior.
-        if (!in_array($this->gateway_name, ['none', 'verify_et'], true)) {
+        if ($this->gateway_name !== 'none') {
             $gateway = $this->gateway();
             if (!$gateway) {
                 throw new LogicException('Subscription gateway is unavailable.');
@@ -243,10 +242,7 @@ class Subscription extends BaseModel
             $trialEnd = 'now';
         }
 
-        // To resume the subscription we need to set the plan parameter on the Stripe
-        // subscription object. This will force Stripe to resume this subscription
-        // where we left off. Then, we'll set the proper trial ending timestamp.
-        if (!in_array($this->gateway_name, ['none', 'verify_et'], true)) {
+        if ($this->gateway_name !== 'none') {
             $gateway = $this->gateway();
             if (!$gateway) {
                 throw new LogicException('Subscription gateway is unavailable.');

@@ -623,45 +623,23 @@ interface BiolinkAccentPair {
 }
 
 /**
- * The accent pair for a *painted* panel, read off the surface this file
- * already derived for it ({@link chooseHighestContrastSurface}) — the same
- * luminance test {@link isLightSurface} applies everywhere else, never a
- * second darkness check.
- *
- * Counter Blue is pinned at 46% lightness so it clears AA on the theme's own
- * grounds, but that pin leaves it at 2.80:1 on the near-black surface a
- * light-on-dark painted panel resolves to — failing both accent text (4.5:1)
- * and the focus ring (3:1), and injecting a second, darker blue that reads as
- * a different accent. Dark surfaces therefore get **Counter Blue Light**
- * (`oklch(88.2% 0.059 254.128)`), the lifted twin DESIGN.md ships as the
- * dark-mode primary, with its label flipped to Soft Ink: 14.76:1 as accent
- * text and focus ring on black, 11.32:1 for the label on the accent fill.
- * No CSS var names that blue independently of the OS scheme — `--color-primary`
- * follows `--be-primary`, which only holds the lifted value in the dark
- * scheme — so the literal is the scheme-independent choice here.
- *
- * A light surface gets the same scheme-independent treatment, mirrored:
- * `var(--color-primary)` only holds Counter Blue while the OS scheme is
- * light — a dark OS scheme flips it to the 88.2% lifted twin, which lands
- * at 1.42:1 on that very light surface. The literal `oklch(46% 0.214
- * 259.815)` (DESIGN.md Counter Blue = `#0049cc`, 7.43:1 on white) with its
- * label `oklch(0.9911 0 190.05)` (7.25:1 on the fill) renders identically
- * in both schemes, exactly matching what an unpainted store shows under
- * the light scheme these painted panels emulate.
+ * Painted panels can have a different surface from the active site theme, so
+ * the scheme-dependent primary token cannot guarantee contrast here. Use the
+ * corresponding default brand pair for the actual black or white panel surface.
  */
 function resolveAccentPair(surface: Color): BiolinkAccentPair {
   if (isLightSurface(surface)) {
     return {
-      accent: 'oklch(46% 0.214 259.815)',
-      accentForeground: 'oklch(0.9911 0 190.05)',
-      focus: 'oklch(46% 0.214 259.815)',
+      accent: '#0047D4',
+      accentForeground: '#FFFFFF',
+      focus: '#0047D4',
     };
   }
 
   return {
-    accent: 'oklch(88.2% 0.059 254.128)',
-    accentForeground: 'oklch(0.2478 0 0)',
-    focus: 'oklch(88.2% 0.059 254.128)',
+    accent: '#60A5FA',
+    accentForeground: '#0B162C',
+    focus: '#60A5FA',
   };
 }
 

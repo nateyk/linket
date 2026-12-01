@@ -7,30 +7,38 @@ import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Dialog} from '@shadcn/dialog/dialog';
 import {Empty} from '@shadcn/empty/empty';
+import {Input} from '@shadcn/forms/input/input';
+import {Select} from '@shadcn/forms/select/select';
 import {Popover} from '@shadcn/popover/popover';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Table} from '@shadcn/table/table';
-import {Trans} from '@ui/i18n/trans';
+import {Tooltip} from '@shadcn/tooltip/tooltip';
+import {BackendPagination} from '@shadcn/table/utils/table-pagination';
 import {FormattedCurrency} from '@ui/i18n/formatted-currency';
 import {FormattedDate} from '@ui/i18n/formatted-date';
-import {BackendPagination} from '@shadcn/table/utils/table-pagination';
+import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
+import {cn} from '@ui/utils/cn';
 import {Link} from 'react-router';
 import {
-  HandCoinsIcon,
+  BanIcon,
   CheckCircleIcon,
   CircleAlertIcon,
   CircleHelpIcon,
   Clock3Icon,
   EyeIcon,
+  HandCoinsIcon,
   InboxIcon,
   LandmarkIcon,
   LockKeyholeIcon,
   RefreshCwIcon,
+  SearchIcon,
+  SmartphoneIcon,
   TriangleAlertIcon,
-  BanIcon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 
 export type Summary = {
   gross_sales_cents: number;
@@ -163,6 +171,7 @@ export function Component() {
     setError(undefined);
     try {
       await apiClient.post(`/api/v1/items/payout-requests/${payout.id}/cancel`);
+      setDetailsPayout(null);
       await loadData();
     } catch (reason) {
       setError(getApiErrorMessage(reason));
@@ -218,14 +227,13 @@ export function Component() {
               currency={currency}
             />
           )}
-          <WithdrawalHistoryTable
-            payouts={payouts}
-            loading={loading}
-            pagination={payoutsPagination}
-            onPageChange={setPage}
-            onViewDetails={setDetailsPayout}
-            onCancel={payout => void handleCancel(payout)}
-          />
+      <WithdrawalHistoryTable
+        payouts={payouts}
+        loading={loading}
+        pagination={payoutsPagination}
+        onPageChange={setPage}
+        onViewDetails={setDetailsPayout}
+      />
         </div>
       </DashboardLayout.SectionContent>
       <RequestWithdrawalModal
@@ -240,7 +248,11 @@ export function Component() {
           await loadData();
         }}
       />
-      <WithdrawalDetailsDialog payout={detailsPayout} onClose={() => setDetailsPayout(null)} />
+      <WithdrawalDetailsDialog
+        payout={detailsPayout}
+        onClose={() => setDetailsPayout(null)}
+        onCancel={handleCancel}
+      />
     </DashboardLayout.MainSection>
   );
 }
@@ -364,6 +376,7 @@ function WithdrawalStatCards({
         valueInCents={available}
         currency={currency}
         loading={loading}
+        tone="bg-primary/10 text-primary"
       />
       <WithdrawalMetricCard
         icon={LockKeyholeIcon}
@@ -371,6 +384,7 @@ function WithdrawalStatCards({
         valueInCents={summary?.held_earnings_cents ?? 0}
         currency={currency}
         loading={loading}
+        tone="bg-muted text-muted-foreground"
       />
       <WithdrawalMetricCard
         icon={Clock3Icon}
@@ -378,6 +392,7 @@ function WithdrawalStatCards({
         valueInCents={summary?.reserved_payout_cents ?? 0}
         currency={currency}
         loading={loading}
+        tone="bg-warning/10 text-warning"
       />
       <WithdrawalMetricCard
         icon={CheckCircleIcon}
@@ -385,6 +400,7 @@ function WithdrawalStatCards({
         valueInCents={summary?.paid_out_cents ?? 0}
         currency={currency}
         loading={loading}
+        tone="bg-positive/10 text-positive"
       />
     </section>
   );
@@ -396,21 +412,28 @@ function WithdrawalMetricCard({
   valueInCents,
   currency,
   loading,
+  tone,
 }: {
   icon: LucideIcon;
   label: string;
   valueInCents: number;
   currency: string;
   loading: boolean;
+  tone: string;
 }) {
   return (
-    <Card size="sm" className="min-h-32 gap-3">
+    <Card size="sm" className="min-h-32 min-w-0 gap-3">
       <Card.Header>
         <Card.Title className="truncate text-sm font-normal text-muted-foreground">
           <Trans message={label} />
         </Card.Title>
         <Card.Action>
-          <span className="flex size-9 items-center justify-center rounded-card-sm bg-muted text-muted-foreground [&>svg]:size-4">
+          <span
+            className={cn(
+              'flex size-9 items-center justify-center rounded-card-sm [&>svg]:size-4',
+              tone,
+            )}
+          >
             <Icon aria-hidden="true" />
           </span>
         </Card.Action>
@@ -419,7 +442,7 @@ function WithdrawalMetricCard({
         {loading ? (
           <Skeleton className="h-8 w-28" />
         ) : (
-          <p className="truncate text-2xl font-bold tracking-tight">
+          <p className="truncate text-2xl font-bold tracking-tight tabular-nums">
             <FormattedCurrency value={valueInCents / 100} currency={currency} />
           </p>
         )}
@@ -428,23 +451,88 @@ function WithdrawalMetricCard({
   );
 }
 
+const WALLET_CODES = new Set(['telebirr', 'cbebirr', 'mpesa', 'yaya']);
+
+function isWalletDestination(payout: Payout): boolean {
+  const code = payout.bank_code_snapshot?.toLowerCase();
+  if (code && WALLET_CODES.has(code)) {
+    return true;
+  }
+  const label = (payout.payout_method_label || payout.withdrawal_method_name || '').toLowerCase();
+  return label.includes('telebirr') || label.includes('mpesa') || label.includes('cbebirr') || label.includes('yaya');
+}
+
+function DestinationMark({payout}: {payout: Payout}) {
+  const Icon = isWalletDestination(payout) ? SmartphoneIcon : LandmarkIcon;
+  return (
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-card-sm bg-muted text-muted-foreground">
+      <Icon className="size-4" aria-hidden="true" />
+    </span>
+  );
+}
+
+function WithdrawalStatusFilterOptions() {
+  return [
+    {value: 'all', label: <Trans message="All statuses" />},
+    {value: 'requested', label: <Trans message="Requested" />},
+    {value: 'processing', label: <Trans message="Processing Settlement" />},
+    {value: 'paid', label: <Trans message="Paid" />},
+    {value: 'rejected', label: <Trans message="Rejected" />},
+    {value: 'cancelled', label: <Trans message="Cancelled" />},
+  ] as const;
+}
+
 function WithdrawalHistoryTable({
   payouts,
   loading,
   pagination,
   onPageChange,
   onViewDetails,
-  onCancel,
 }: {
   payouts: Payout[];
   loading: boolean;
   pagination?: PaginatedResource;
   onPageChange: (page: number) => void;
   onViewDetails: (payout: Payout) => void;
-  onCancel: (payout: Payout) => void;
 }) {
+  const {trans} = useTrans();
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const statusOptions = useMemo(() => WithdrawalStatusFilterOptions(), []);
+
+  const filteredPayouts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return payouts.filter(payout => {
+      if (statusFilter !== 'all') {
+        if (statusFilter === 'processing') {
+          if (payout.status !== 'processing' && payout.status !== 'provider_pending') {
+            return false;
+          }
+        } else if (payout.status !== statusFilter) {
+          return false;
+        }
+      }
+      if (!query) return true;
+      const haystack = [
+        `#${payout.id}`,
+        String(payout.id),
+        payout.payout_method_label,
+        payout.withdrawal_method_name,
+        payout.masked_destination,
+        payout.account_holder_snapshot,
+        payout.bank_code_snapshot,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [payouts, search, statusFilter]);
+
+  const isFiltered = search.trim() !== '' || statusFilter !== 'all';
+
   return (
-    <Card size="sm" className="min-w-0">
+    <Card size="sm" className="min-w-0 gap-4 rounded-card-sm">
       <Card.Header>
         <Card.Title>
           <Trans message="Withdrawal history" />
@@ -453,93 +541,253 @@ function WithdrawalHistoryTable({
           <Trans message="Review all requested and settled disbursements" />
         </Card.Description>
       </Card.Header>
-      <Card.Content className="p-0">
-        <Table>
-          <Table.Header>
-            <Table.Row>
-              <Table.Head><Trans message="Request" /></Table.Head>
-              <Table.Head><Trans message="Amount" /></Table.Head>
-              <Table.Head><Trans message="Destination" /></Table.Head>
-              <Table.Head><Trans message="Date requested" /></Table.Head>
-              <Table.Head><Trans message="Status" /></Table.Head>
-              <Table.Head><Trans message="Date settled" /></Table.Head>
-              <Table.Head className="text-right"><Trans message="Actions" /></Table.Head>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {loading && <LoadingRows colSpan={7} />}
-            {!loading && payouts.length === 0 && (
-              <Table.Row>
-                <Table.Cell colSpan={7} className="p-0">
-                  <TableEmptyState
-                    icon={InboxIcon}
-                    message="You do not have any withdrawals"
-                    description="When you have withdrawal requests, you will be able to see them here."
-                  />
-                </Table.Cell>
-              </Table.Row>
+      <Card.Content className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full min-w-0 sm:w-64">
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              bindToHookForm={false}
+              className="h-9 ps-9"
+              aria-label={trans({message: 'Search withdrawals'})}
+              placeholder={trans({message: 'Search withdrawals'})}
+              value={search}
+              onChange={event => setSearch(event.target.value)}
+            />
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Select.Root
+              value={statusFilter}
+              onValueChange={value => setStatusFilter(String(value ?? 'all'))}
+            >
+              <Select.Trigger
+                aria-label={trans({message: 'Withdrawal status'})}
+                className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none"
+              >
+                <Select.Value placeholder={<Trans message="All statuses" />}>
+                  {statusOptions.find(option => option.value === statusFilter)?.label ?? (
+                    <Trans message="All statuses" />
+                  )}
+                </Select.Value>
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {statusOptions.map(option => (
+                    <Select.Item key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Item>
+                  ))}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
+            {isFiltered && (
+              <Button
+                variant="ghost"
+                size="sm"
+                color="default"
+                className="shrink-0"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('all');
+                }}
+              >
+                <XIcon data-icon="inline-start" aria-hidden="true" />
+                <Trans message="Clear" />
+              </Button>
             )}
-            {!loading && payouts.map(p => (
-              <Table.Row key={p.id}>
-                <Table.Cell className="font-mono text-xs">#{p.id}</Table.Cell>
-                <Table.Cell className="font-medium">
-                  <FormattedCurrency value={p.amount_cents / 100} currency={p.currency} />
-                </Table.Cell>
-                <Table.Cell className="text-xs">
-                  <div className="flex min-w-0 flex-col">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-medium text-foreground">
-                        {p.payout_method_label || p.withdrawal_method_name || p.masked_destination || '—'}
+          </div>
+        </div>
+
+        {loading ? (
+          <WithdrawalTableLoading />
+        ) : payouts.length === 0 ? (
+          <div className="rounded-card-sm border border-border">
+            <TableEmptyState
+              icon={InboxIcon}
+              message="You do not have any withdrawals"
+              description="When you have withdrawal requests, you will be able to see them here."
+            />
+          </div>
+        ) : filteredPayouts.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-card-sm border border-border px-4 py-8 text-center">
+            <TableEmptyState
+              icon={InboxIcon}
+              message="No withdrawals match your filters"
+              description="Try clearing the search query or selecting a different status."
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('all');
+              }}
+            >
+              <Trans message="Clear filters" />
+            </Button>
+          </div>
+        ) : (
+          <div
+            role="region"
+            aria-label={trans({message: 'Scrollable withdrawal history table'})}
+            tabIndex={0}
+            className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-card-sm border border-border focus-visible:outline-2 focus-visible:outline-foreground"
+          >
+            <Table.Root
+              aria-label={trans({message: 'Withdrawal history'})}
+              className="w-full border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_td]:border-b [&_td]:border-border/60 [&_tbody_tr:last-child_td]:border-b-0"
+            >
+              <Table.Header>
+                <Table.Row className="bg-muted/30 hover:bg-muted/30">
+                  <Table.Head className="h-10 min-w-64 px-3 text-xs font-medium text-muted-foreground">
+                    <Trans message="Destination" />
+                  </Table.Head>
+                  <Table.Head className="h-10 min-w-28 px-3 text-end text-xs font-medium text-muted-foreground">
+                    <Trans message="Amount" />
+                  </Table.Head>
+                  <Table.Head className="h-10 min-w-32 px-3 text-xs font-medium text-muted-foreground">
+                    <Trans message="Date" />
+                  </Table.Head>
+                  <Table.Head className="h-10 min-w-36 px-3 text-xs font-medium text-muted-foreground">
+                    <Trans message="Status" />
+                  </Table.Head>
+                  <Table.Head className="sticky end-0 z-10 h-10 w-12 bg-card px-2 text-end text-xs font-medium text-muted-foreground">
+                    <span className="sr-only">
+                      <Trans message="Actions" />
+                    </span>
+                  </Table.Head>
+                </Table.Row>
+              </Table.Header>
+              <Table.Body>
+                {filteredPayouts.map(p => (
+                  <Table.Row key={p.id} className="group hover:bg-muted/40">
+                    <Table.Cell className="min-w-64 px-3 py-2.5 whitespace-normal">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <DestinationMark payout={p} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate font-medium text-foreground">
+                              {p.payout_method_label || p.withdrawal_method_name || p.masked_destination || '—'}
+                            </span>
+                            {p.bank_code_snapshot && (
+                              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
+                                {p.bank_code_snapshot}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="font-mono tabular-nums">#{p.id}</span>
+                            {p.account_holder_snapshot && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="truncate">{p.account_holder_snapshot}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </Table.Cell>
+                    <Table.Cell className="min-w-28 px-3 py-2.5 text-end font-medium tabular-nums whitespace-nowrap">
+                      <FormattedCurrency value={p.amount_cents / 100} currency={p.currency} />
+                    </Table.Cell>
+                    <Table.Cell className="min-w-32 px-3 py-2.5 whitespace-nowrap">
+                      <span className="block text-sm text-muted-foreground">
+                        <FormattedDate preset="short" date={p.created_at} />
                       </span>
-                      {p.bank_code_snapshot && (
-                        <span className="rounded bg-muted px-1 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
-                          {p.bank_code_snapshot}
+                      {p.paid_at && (
+                        <span className="block text-xs text-muted-foreground">
+                          <Trans message="Settled" /> <FormattedDate preset="short" date={p.paid_at} />
                         </span>
                       )}
-                    </div>
-                    {p.account_holder_snapshot && (
-                      <span className="truncate text-[11px] text-muted-foreground">
-                        {p.account_holder_snapshot}
-                      </span>
-                    )}
-                  </div>
-                </Table.Cell>
-                <Table.Cell className="text-xs">
-                  <FormattedDate date={p.created_at} />
-                </Table.Cell>
-                <Table.Cell>
-                  <PayoutStatusBadge
-                    status={p.status}
-                    providerStatus={p.provider_status ?? p.latest_payout_intent?.provider_status}
-                  />
-                </Table.Cell>
-                <Table.Cell className="text-xs text-muted-foreground">
-                  {p.paid_at ? <FormattedDate date={p.paid_at} /> : '—'}
-                </Table.Cell>
-                <Table.Cell className="text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <Button size="xs" variant="ghost" onClick={() => onViewDetails(p)}>
-                      <EyeIcon className="size-3.5" />
-                      <span className="sr-only"><Trans message="View details" /></span>
-                    </Button>
-                    {p.status === 'requested' && (
-                      <Button size="xs" variant="outline" color="danger" onClick={() => onCancel(p)}>
-                        <Trans message="Cancel" />
-                      </Button>
-                    )}
-                  </div>
-                </Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table>
+                    </Table.Cell>
+                    <Table.Cell className="min-w-36 px-3 py-2.5 whitespace-nowrap">
+                      <PayoutStatusBadge
+                        status={p.status}
+                        providerStatus={p.provider_status ?? p.latest_payout_intent?.provider_status}
+                      />
+                    </Table.Cell>
+                    <Table.Cell className="sticky end-0 z-10 w-12 bg-card p-0 text-end">
+                      <div className="flex h-full w-full items-center justify-end px-2 py-1.5 transition-colors group-hover:bg-muted/40">
+                        <ViewWithdrawalButton
+                          label={trans({message: 'View details'})}
+                          onClick={() => onViewDetails(p)}
+                        />
+                      </div>
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Root>
+          </div>
+        )}
       </Card.Content>
       {pagination && (pagination.links?.next != null || pagination.links?.prev != null) && (
-        <Card.Footer className="justify-end border-t pt-3">
+        <Card.Footer className="min-w-0 justify-end border-t pt-3">
           <BackendPagination response={pagination} onPageChange={onPageChange} />
         </Card.Footer>
       )}
     </Card>
+  );
+}
+
+function ViewWithdrawalButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip.Provider>
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          render={
+            <Button
+              variant="ghost"
+              color="default"
+              size="icon"
+              aria-label={label}
+              onClick={onClick}
+            >
+              <EyeIcon />
+            </Button>
+          }
+        />
+        <Tooltip.Content>
+          <Trans message="View details" />
+        </Tooltip.Content>
+      </Tooltip.Root>
+    </Tooltip.Provider>
+  );
+}
+
+function WithdrawalTableLoading() {
+  return (
+    <div
+      className="divide-y divide-border/70 rounded-card-sm border border-border"
+      aria-busy="true"
+    >
+      {Array.from({length: 5}, (_, index) => (
+        <div
+          key={index}
+          className="grid grid-cols-[1fr_auto] items-center gap-4 px-3.5 py-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto]"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Skeleton className="size-9 shrink-0 rounded-card-sm" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+          </div>
+          <Skeleton className="hidden h-4 w-20 justify-self-end md:block" />
+          <Skeleton className="hidden h-4 w-24 md:block" />
+          <Skeleton className="hidden h-5 w-20 rounded-full md:block" />
+          <Skeleton className="size-8 rounded-card-sm" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -557,7 +805,7 @@ function PayoutStatusBadge({
       return (
         <Badge variant="warning">
           <RefreshCwIcon className="motion-safe:animate-spin" aria-hidden="true" />
-          <Trans message="In progress with bank" />
+          <Trans message="In progress" />
         </Badge>
       );
     }
@@ -591,20 +839,6 @@ function PayoutStatusBadge({
       <Icon aria-hidden="true" />
       <Trans message={statusLabels[status] ?? status} />
     </Badge>
-  );
-}
-
-function LoadingRows({colSpan}: {colSpan: number}) {
-  return (
-    <>
-      {Array.from({length: 4}, (_, index) => (
-        <Table.Row key={index}>
-          <Table.Cell colSpan={colSpan}>
-            <Skeleton className="h-6 w-full" />
-          </Table.Cell>
-        </Table.Row>
-      ))}
-    </>
   );
 }
 
@@ -814,9 +1048,11 @@ function RequestWithdrawalModal({
 function WithdrawalDetailsDialog({
   payout,
   onClose,
+  onCancel,
 }: {
   payout: Payout | null;
   onClose: () => void;
+  onCancel: (payout: Payout) => Promise<void>;
 }) {
   if (!payout) return null;
 
@@ -900,7 +1136,12 @@ function WithdrawalDetailsDialog({
               </div>
             )}
           </Dialog.Body>
-          <Dialog.Footer>
+          <Dialog.Footer className="flex flex-wrap justify-end gap-2">
+            {payout.status === 'requested' && (
+              <Button variant="outline" color="danger" onClick={() => void onCancel(payout)}>
+                <Trans message="Cancel request" />
+              </Button>
+            )}
             <Button variant="outline" onClick={onClose}><Trans message="Close" /></Button>
           </Dialog.Footer>
         </Dialog.Content>

@@ -18,7 +18,7 @@ use RuntimeException;
  */
 final class ForecastImmutableCoverageAudit
 {
-    private const SOURCES = ['checkout_event_stream', 'verify_et_reconciliation'];
+    private const SOURCES = ['checkout_event_stream', 'chapa_reconciliation'];
 
     public function __construct(
         private readonly CreatorAiAccess $access,
@@ -31,7 +31,7 @@ final class ForecastImmutableCoverageAudit
      * This API is strictly internal: version IDs must originate from a
      * separately reviewed operator-controlled inventory, not a buyer request.
      *
-     * @param array{checkout_event_stream:string,verify_et_reconciliation:string} $versionIds
+     * @param array{checkout_event_stream:string,chapa_reconciliation:string} $versionIds
      * @return array<string,int|string|bool>
      */
     public function inspect(

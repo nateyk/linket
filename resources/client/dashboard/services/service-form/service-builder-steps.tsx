@@ -29,17 +29,17 @@ export function ServiceBuilderSteps({
     {
       id: 'media',
       title: trans({message: 'Media'}),
-      description: trans({message: 'Show examples of your work.'}),
+      description: trans({message: 'Show your work.'}),
     },
     {
       id: 'packages',
       title: trans({message: 'Packages'}),
-      description: trans({message: 'Set prices or offer quotes.'}),
+      description: trans({message: 'Prices or quotes.'}),
     },
     {
       id: 'settings',
       title: trans({message: 'Settings'}),
-      description: trans({message: 'FAQs, buyer questions and contact.'}),
+      description: trans({message: 'FAQs and contact.'}),
     },
   ] as const;
 

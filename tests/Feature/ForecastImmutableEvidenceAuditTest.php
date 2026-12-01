@@ -5,8 +5,7 @@ use App\CreatorAi\Forecasting\ForecastSourceManifestVerifier;
 use App\CreatorAi\Forecasting\ImmutableForecastManifestReader;
 use App\CreatorAi\Forecasting\SignedForecastCheckpointIngestor;
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
-use App\Payments\Models\ProSubscriptionPayment;
+use App\Payments\Models\PaymentTransaction;
 use Carbon\CarbonImmutable;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
@@ -27,34 +26,25 @@ function forecastExternalAuditFixture(): array
 
     $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
     $price = Price::query()->where('product_id', $plan->id)->where('currency', 'ETB')->firstOrFail();
-    Subscription::query()->create([
+    $subscription = Subscription::query()->create([
         'user_id' => $creator->id,
         'product_id' => $plan->id,
         'price_id' => $price->id,
-        'gateway_name' => 'verify_et',
+        'gateway_name' => 'chapa',
         'gateway_status' => 'active',
         'renews_at' => now()->addMonth(),
     ]);
-    $payment = ProSubscriptionPayment::query()->create([
+    PaymentTransaction::query()->create([
         'uuid' => (string) Str::uuid(),
-        'creator_id' => $creator->id,
-        'product_id' => $plan->id,
-        'price_id' => $price->id,
-        'amount_cents' => 50000,
-        'status' => 'paid',
-        'paid_at' => now()->subDay(),
-        'subscription_period_start' => now()->subDay(),
-        'subscription_period_end' => now()->addMonth(),
-    ]);
-    DirectPaymentVerification::query()->create([
-        'reference' => 'AUDIT-'.Str::upper(Str::random(16)),
-        'payable_type' => ProSubscriptionPayment::class,
-        'payable_id' => $payment->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
-        'amount_cents' => 50000,
+        'gateway' => 'chapa',
+        'payable_type' => Subscription::class,
+        'payable_id' => $subscription->id,
+        'purpose' => 'subscription',
+        'tx_ref' => 'AUDIT-'.Str::upper(Str::random(16)),
+        'amount' => 500,
         'currency' => 'ETB',
-        'status' => 'success',
+        'status' => 'paid',
+        'buyer_email' => $creator->email,
         'verified_at' => now()->subDay(),
     ]);
 
@@ -140,7 +130,7 @@ function forecastExternalPopulate(int $workspaceId): array
 {
     $sources = [
         'checkout_event_stream' => ['seed' => 'c', 'hmac' => 'a'],
-        'verify_et_reconciliation' => ['seed' => 'd', 'hmac' => 'b'],
+        'chapa_reconciliation' => ['seed' => 'd', 'hmac' => 'b'],
     ];
     $signers = [];
     $publicKeys = [];
@@ -210,7 +200,7 @@ test('two immutable, signed, tenant-scoped external manifests still cannot publi
         CarbonImmutable::parse('2026-10-11', 'UTC'),
         [
             'checkout_event_stream' => 'version-checkout_event_stream',
-            'verify_et_reconciliation' => 'version-verify_et_reconciliation',
+            'chapa_reconciliation' => 'version-chapa_reconciliation',
         ]
     );
     expect($result['immutable_object_lock_versions_verified'])->toBe(2)
@@ -239,7 +229,7 @@ test('a modified database amount invalidates externally signed evidence regardle
         CarbonImmutable::parse('2026-10-11', 'UTC'),
         [
             'checkout_event_stream' => 'version-checkout_event_stream',
-            'verify_et_reconciliation' => 'version-verify_et_reconciliation',
+            'chapa_reconciliation' => 'version-chapa_reconciliation',
         ]
     ))->toThrow(RuntimeException::class);
 });
@@ -261,7 +251,7 @@ test('foreign workspace and revoked forecast capability cannot inspect external 
     $to = CarbonImmutable::parse('2026-10-11', 'UTC');
     $versions = [
         'checkout_event_stream' => 'synthetic-v1',
-        'verify_et_reconciliation' => 'synthetic-v2',
+        'chapa_reconciliation' => 'synthetic-v2',
     ];
 
     try {

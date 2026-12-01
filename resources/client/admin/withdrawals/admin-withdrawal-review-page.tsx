@@ -55,13 +55,13 @@ export type Payout = {
   admin_notes?: string | null;
   rejection_reason?: string | null;
   created_at?: string;
-  processed_at?: string | null;
+  processing_at?: string | null;
   paid_at?: string | null;
   rejected_at?: string | null;
   cancelled_at?: string | null;
   creator?: {id: number; name: string; email: string};
   processor?: {id: number; name: string} | null;
-  withdrawalMethod?: {
+  withdrawal_method?: {
     id?: number;
     name?: string;
     code?: string;
@@ -347,7 +347,7 @@ function WithdrawalDetailsCard({payout}: {payout: Payout}) {
             <Table.Row>
               <Table.Cell className="text-muted-foreground"><Trans message="Withdrawal method" /></Table.Cell>
               <Table.Cell>
-                {payout.withdrawal_method_name ?? payout.payout_method_label ?? <Trans message="Not specified" />}
+                {payout.payout_method_label ?? payout.withdrawal_method_name ?? <Trans message="Not specified" />}
                 {payout.bank_code_snapshot && (
                   <span className="ml-2 font-mono text-xs uppercase text-muted-foreground">({payout.bank_code_snapshot})</span>
                 )}
@@ -363,10 +363,10 @@ function WithdrawalDetailsCard({payout}: {payout: Payout}) {
               <Table.Cell className="text-muted-foreground"><Trans message="Requested at" /></Table.Cell>
               <Table.Cell>{formatDate(payout.created_at)}</Table.Cell>
             </Table.Row>
-            {payout.processed_at && (
+            {payout.processing_at && (
               <Table.Row>
                 <Table.Cell className="text-muted-foreground"><Trans message="Processed at" /></Table.Cell>
-                <Table.Cell>{formatDate(payout.processed_at)}</Table.Cell>
+                <Table.Cell>{formatDate(payout.processing_at)}</Table.Cell>
               </Table.Row>
             )}
             {payout.paid_at && (
@@ -513,7 +513,7 @@ function Stage2Section({
   onSubmitTransfer: () => void;
 }) {
   const intent = payout.latest_payout_intent;
-  const isManual = payout.withdrawalMethod?.code === 'other';
+  const isManual = payout.withdrawal_method?.code === 'other';
   const mode = payout.payout_mode;
   const canSubmit = Boolean(mode?.enabled && mode?.approval_configured);
   const intentLabel: Record<string, string> = {
@@ -596,7 +596,7 @@ function Stage3Section({
   const canVerify = payout.status === 'processing' &&
     (status === 'submitted' || status === 'provider_pending');
   const canSettleManually = payout.status === 'processing' &&
-    payout.withdrawalMethod?.code === 'other' && !payout.latest_payout_intent;
+    payout.withdrawal_method?.code === 'other' && !payout.latest_payout_intent;
 
   return (
     <div className="rounded-input border p-4 space-y-3">

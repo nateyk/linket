@@ -117,9 +117,6 @@ class StoresController extends Controller
         Gate::authorize('update', $storeModel);
 
         $validated = $request->validated();
-        if (isset($validated['back_half']) && $validated['back_half'] !== $storeModel->back_half) {
-            abort_unless(app(\App\Storefront\Services\AccountMonetizationStatus::class)->canSell($request->user()), 403);
-        }
 
         $updated = (new CrupdateBiolink())->execute($validated, $storeModel);
 

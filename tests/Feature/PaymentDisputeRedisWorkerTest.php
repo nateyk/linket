@@ -1,9 +1,9 @@
 <?php
 
 use App\Models\User;
-use App\Payments\Models\DirectPaymentVerification;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use App\Storefront\Models\StorefrontPaymentDispute;
 use App\Storefront\Notifications\PaymentDisputeStatusChangedNotification;
 use App\Storefront\Services\CreatePaymentDispute;
@@ -58,19 +58,18 @@ it('can push and drain a redis dispute notification without mutating payment sta
         'creator_earnings_cents' => 3600,
         'status' => 'paid',
         'paid_at' => now(),
-        'payment_gateway' => 'verify_et',
+        'payment_gateway' => 'chapa',
+        'chapa_tx_ref' => 'lk'.Str::lower(Str::random(16)),
     ]);
-    DirectPaymentVerification::query()->create([
-        'reference' => 'FT26'.Str::upper(Str::random(14)),
-        'payable_type' => StorefrontOrder::class,
-        'payable_id' => $order->id,
-        'bank_code' => 'cbe',
-        'settlement_account' => '1000123456789',
+    StorefrontPaymentAttempt::query()->create([
+        'order_id' => $order->id,
+        'merchant_reference' => $order->chapa_tx_ref,
+        'chapa_reference' => 'chapa_'.Str::random(12),
+        'idempotency_key' => (string) Str::uuid(),
         'amount_cents' => 4000,
         'currency' => 'ETB',
-        'status' => 'success',
+        'status' => StorefrontPaymentAttempt::STATUS_SUCCESSFUL,
         'verified_at' => now(),
-        'provider_request_id' => 'mock_'.Str::random(8),
     ]);
 
     $result = app(CreatePaymentDispute::class)->execute(
@@ -105,7 +104,7 @@ it('can push and drain a redis dispute notification without mutating payment sta
 
     expect($exit)->toBe(0)
         ->and($order->fresh()->status)->toBe('paid')
-        ->and(DirectPaymentVerification::query()->where('payable_id', $order->id)->value('status'))->toBe('success')
+        ->and(StorefrontPaymentAttempt::query()->where('order_id', $order->id)->value('status'))->toBe(StorefrontPaymentAttempt::STATUS_SUCCESSFUL)
         ->and($dispute->fresh()->lifecycle_status)->toBe('open')
         ->and(Artisan::output())->not->toContain('FAIL');
 });

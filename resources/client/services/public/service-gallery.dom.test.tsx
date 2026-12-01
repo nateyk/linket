@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import {render, screen} from '@testing-library/react';
+import {fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
 import {ServiceGallery} from './service-gallery';
 
@@ -73,5 +73,41 @@ describe('public service gallery', () => {
       'src',
       'https://cdn.test/gallery-one.jpg',
     );
+  });
+
+  it('displays full images with object-contain, crisp non-oval thumbnails, and no border transition flicker', () => {
+    const {container} = render(
+      <ServiceGallery
+        cover={{url: 'https://cdn.test/cover.jpg'}}
+        images={gallery}
+        title="Logo design"
+      />,
+    );
+
+    const hero = screen.getByRole('img', {name: 'Logo design'});
+    expect(hero.className).toContain('object-contain');
+    expect(hero.className).not.toContain('object-cover');
+
+    const thumbStrip = container.querySelector('.overflow-x-auto');
+    expect(thumbStrip?.className).toContain('py-1');
+
+    const firstThumb = screen.getByRole('button', {name: 'Logo design 1'});
+    const secondThumb = screen.getByRole('button', {name: 'Logo design 2'});
+    expect(firstThumb.getAttribute('aria-current')).toBe('true');
+    expect(firstThumb.className).toContain('rounded-lg');
+    expect(firstThumb.className).not.toContain('rounded-card-xs');
+    expect(firstThumb.className).not.toContain('transition-shadow');
+    expect(secondThumb.querySelector('img')?.className).toContain('object-contain');
+    expect(secondThumb.querySelector('img')?.className).toContain('w-auto');
+
+    fireEvent.click(secondThumb);
+    expect(screen.getByRole('img', {name: 'Logo design'})).toHaveProperty(
+      'src',
+      'https://cdn.test/gallery-one.jpg',
+    );
+    expect(secondThumb.getAttribute('aria-current')).toBe('true');
+
+    fireEvent.error(screen.getByRole('img', {name: 'Logo design'}));
+    expect(screen.getByText('Image not available')).toBeTruthy();
   });
 });

@@ -25,8 +25,11 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import {useCallback, useEffect, useState} from 'react';
+import awash from './bank-logos/awash.svg';
+import boa from './bank-logos/boa.svg';
 import cbe from './bank-logos/cbe.svg';
 import cbebirr from './bank-logos/cbebirr.svg';
+import dashen from './bank-logos/dashen.svg';
 import telebirr from './bank-logos/telebirr.svg';
 
 export type PayoutAccount = {
@@ -68,7 +71,7 @@ export const ETHIOPIAN_BANKS: BankOption[] = [
   {code: 'zemen', name: 'Zemen Bank', type: 'bank_transfer'},
 ];
 
-const logos: Record<string, string> = {cbe, cbebirr, telebirr};
+const logos: Record<string, string> = {awash, boa, cbe, cbebirr, dashen, telebirr};
 
 function BankLogo({
   code,

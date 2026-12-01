@@ -9,9 +9,7 @@ use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentAttempt;
-use App\Storefront\Services\AccountMonetizationStatus;
 use App\Storefront\Services\ChapaStorefrontCheckout;
-use App\Storefront\Services\CreatorVerificationAllowance;
 use App\Storefront\Services\StorefrontPaymentReferenceGenerator;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Http;
@@ -76,7 +74,7 @@ class ChapaStorefrontCheckoutTest extends TestCase
     }
 
     #[DataProvider('creatorPlanCases')]
-    public function testPlatformChapaCheckoutSucceedsForCreators(bool $isPro, string $expectedPolicy): void
+    public function testPlatformChapaCheckoutSucceedsForCreators(bool $isPro, ?string $expectedPolicy): void
     {
         Http::fake([
             'https://api.chapa.co/v1/transaction/initialize' => Http::response([
@@ -88,11 +86,10 @@ class ChapaStorefrontCheckoutTest extends TestCase
         $manager->method('isEnabled')->willReturn(true);
         $manager->method('platformSecret')->willReturn('sec-test-platform');
 
-        $checkout = (new ChapaStorefrontCheckout(
+        $checkout = new ChapaStorefrontCheckout(
             chapaManager: $manager,
             referenceGenerator: new StorefrontPaymentReferenceGenerator(fn (): bool => false),
-            monetizationStatus: new AccountMonetizationStatus(),
-        ))->withProChecker(fn (User $u): bool => $isPro);
+        );
 
         $creator = new User(['id' => $isPro ? 20 : 10, 'name' => 'Creator']);
         $product = new DigitalProduct([
@@ -125,8 +122,8 @@ class ChapaStorefrontCheckoutTest extends TestCase
     public static function creatorPlanCases(): array
     {
         return [
-            'free creator' => [false, CreatorVerificationAllowance::FREE_POLICY],
-            'pro creator' => [true, CreatorVerificationAllowance::PRO_POLICY],
+            'free creator' => [false, null],
+            'pro creator' => [true, null],
         ];
     }
 
@@ -137,7 +134,6 @@ class ChapaStorefrontCheckoutTest extends TestCase
         $manager->method('isEnabled')->willReturn(true);
         $checkout = new ChapaStorefrontCheckout(
             chapaManager: $manager,
-            monetizationStatus: new AccountMonetizationStatus(),
         );
 
         $creator = new User(['id' => 30]);
