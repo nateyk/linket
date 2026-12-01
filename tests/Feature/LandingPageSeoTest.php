@@ -74,4 +74,24 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringContainsString('Safe &amp; sound', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
     }
+
+    public function test_stock_homepage_metadata_and_prerender_headline_align(): void
+    {
+        settings()->set('branding.site_name', 'Linket');
+        $preset = json_decode(file_get_contents(resource_path('defaults/creator-homepage.json')), true, flags: JSON_THROW_ON_ERROR);
+
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => $preset['sections'],
+        ])->render();
+
+        $document = new \DOMDocument();
+        $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+        $xpath = new \DOMXPath($document);
+        $this->assertSame('Linket - Sell Digital Products in Ethiopia', trim($xpath->evaluate('string(/html/head/title)')));
+        $this->assertSame(1, $xpath->query('//h1')->length);
+        $this->assertSame('Sell digital products in Ethiopia', trim($xpath->evaluate('string(//h1)')));
+        $this->assertStringContainsString('Sell digital products in Ethiopia with Linket.', $xpath->evaluate('string(/html/head/meta[@name="description"]/@content)'));
+        $this->assertSame(app(\App\Core\Seo\CanonicalUrl::class)->platform(), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
+    }
 }
