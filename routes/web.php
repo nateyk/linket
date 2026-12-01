@@ -24,6 +24,8 @@ if (config('app.demo')) {
 
 Route::get('robots.txt', [SitemapDiscoveryController::class, 'robots']);
 Route::get('sitemap.xml', [SitemapDiscoveryController::class, 'index']);
+Route::get('storage/sitemaps/{name}.xml', [SitemapDiscoveryController::class, 'legacy'])
+    ->where('name', '[a-z0-9-]+');
 Route::get('sitemap-{name}.xml', [SitemapDiscoveryController::class, 'shard'])
     ->where('name', '(?:static-urls-sitemap|[a-z0-9-]+-sitemap-(?:0|[1-9][0-9]*))');
 

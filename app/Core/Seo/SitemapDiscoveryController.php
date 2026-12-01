@@ -8,7 +8,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SitemapDiscoveryController
 {
-    public function __construct(private CanonicalUrl $urls) {}
+    public function __construct(
+        private CanonicalUrl $urls,
+        private CustomSitemapDomain $domains,
+        private CustomDomainSitemap $customSitemap,
+    ) {}
 
     public function robots(Request $request): Response
     {
@@ -17,12 +21,35 @@ class SitemapDiscoveryController
             $body .= "\nSitemap: ".$this->urls->platform('sitemap.xml')."\n";
         }
 
-        return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'public, max-age=300']);
+        if ($domain = $this->domains->resolve($request)) {
+            $body .= "\nSitemap: ".$domain->host."/sitemap.xml\n";
+        }
+
+        return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
 
-    public function index(Request $request): BinaryFileResponse
+    public function index(Request $request): BinaryFileResponse|Response
     {
-        return $this->file($request, 'sitemap-index');
+        if ($this->isPlatformHost($request)) {
+            return $this->file($request, 'sitemap-index');
+        }
+
+        $domain = $this->domains->resolve($request);
+        abort_unless($domain, 404);
+
+        return response($this->customSitemap->render($domain), 200, [
+            'Content-Type' => 'application/xml; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function legacy(Request $request, string $name): BinaryFileResponse
+    {
+        if ($name === 'sitemap-index') {
+            return $this->file($request, $name);
+        }
+
+        return $this->shard($request, $name);
     }
 
     public function shard(Request $request, string $name): BinaryFileResponse
