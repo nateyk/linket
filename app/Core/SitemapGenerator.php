@@ -38,8 +38,8 @@ class SitemapGenerator extends BaseSitemapGenerator
         $queries[] = CreatorService::query()->published()
             ->whereIn('store_id', app(StorefrontSitemapEligibility::class)->query()->select('id'))
             ->with(['store.user.roles', 'store.user.subscriptions', 'store.user.bans', 'store.rules']);
-        $queries[] = BlogArticle::query()->published()->select(['id', 'slug', 'updated_at']);
-        $queries[] = BlogCategory::query()->whereHas('articles', fn ($query) => $query->published())->select(['id', 'slug', 'updated_at']);
+        $queries[] = BlogArticle::query()->published()->where('slug', '!=', 'categories')->select(['id', 'slug', 'updated_at']);
+        $queries[] = BlogCategory::query()->whereHas('articles', fn ($query) => $query->published()->where('slug', '!=', 'categories'))->select(['id', 'slug', 'updated_at']);
 
         return $queries;
     }
