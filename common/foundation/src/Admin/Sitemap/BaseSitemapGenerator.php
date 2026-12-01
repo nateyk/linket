@@ -58,6 +58,7 @@ class BaseSitemapGenerator
 
         $this->makeStaticMap();
         $this->makeIndex($index);
+        $this->afterGeneration($index);
     }
 
     protected function createSitemapForResource(
@@ -138,10 +139,7 @@ class BaseSitemapGenerator
         $this->currentXml .= "\n</urlset>";
 
         File::ensureDirectoryExists(public_path('storage/sitemaps'));
-        File::put(
-            public_path("storage/sitemaps/$fileName.xml"),
-            $this->currentXml,
-        );
+        $this->writeSitemapFile($fileName, $this->currentXml);
 
         $this->currentXml = null;
         $this->currentLineCount = 0;
@@ -195,8 +193,6 @@ class BaseSitemapGenerator
 
     protected function makeIndex(array $index): void
     {
-        $baseUrl = htmlspecialchars($this->publicUrl('storage/sitemaps'), ENT_XML1 | ENT_QUOTES, 'UTF-8');
-
         $string =
             '<?xml version="1.0" encoding="UTF-8"?>' .
             "\n" .
@@ -206,21 +202,38 @@ class BaseSitemapGenerator
         foreach ($index as $resourceName => $resourceSitemapCount) {
             // sitemap count starts from 1
             for ($i = 0; $i <= $resourceSitemapCount - 1; $i++) {
-                $url = "{$baseUrl}/{$resourceName}-sitemap-$i.xml";
+                $url = $this->sitemapFileUrl("{$resourceName}-sitemap-$i");
                 $string .=
                     "\t<sitemap>\n" .
                     "\t\t<loc>$url</loc>\n" .
-                    "\t\t<lastmod>{$this->formatDate()}</lastmod>\n" .
                     "\t</sitemap>\n";
             }
         }
 
-        $string .= "\t<sitemap>\n\t\t<loc>{$baseUrl}/static-urls-sitemap.xml</loc>\n\t\t<lastmod>{$this->formatDate()}</lastmod>\n\t</sitemap>\n";
+        $staticUrl = $this->sitemapFileUrl('static-urls-sitemap');
+        $string .= "\t<sitemap>\n\t\t<loc>{$staticUrl}</loc>\n\t</sitemap>\n";
 
         $string .= '</sitemapindex>';
 
-        File::put(public_path('storage/sitemaps/sitemap-index.xml'), $string);
+        $this->writeSitemapFile('sitemap-index', $string);
     }
+
+    protected function sitemapFileUrl(string $name): string
+    {
+        return htmlspecialchars($this->publicUrl("storage/sitemaps/$name.xml"), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    protected function writeSitemapFile(string $name, string $xml): void
+    {
+        $path = public_path("storage/sitemaps/$name.xml");
+        if (File::exists($path) && File::get($path) === $xml) {
+            return;
+        }
+
+        File::replace($path, $xml, 0644);
+    }
+
+    protected function afterGeneration(array $index): void {}
 
     protected function isModelEligible(Model $model): bool
     {
