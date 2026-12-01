@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Biolinks\Models\Biolink;
-use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\SitemapDiscoveryController;
 use App\Courses\Models\Course;
 use App\CreatorServices\Models\CreatorService;
@@ -11,6 +10,8 @@ use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
 use Common\Domains\CustomDomain;
 use Common\Workspaces\ActiveWorkspace;
+use Common\Workspaces\Actions\CreateWorkspace;
+use Common\Files\FileEntry;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -39,15 +40,17 @@ class CustomDomainSitemapTest extends TestCase
         $domain = $this->domain($owner);
         $store = $this->store($owner, $domain);
         $other = $this->creator();
-        $foreign = $this->store($other, $domain);
+        $this->store($other, $domain);
         $protected = $this->store($owner, $domain, ['password' => 'protected']);
-        $expired = $this->store($owner, $domain, ['expires_at' => now()->subDay()]);
+        $this->store($owner, $domain, ['expires_at' => now()->subDay()]);
         $collision = $this->store($owner, $domain);
         $this->store($other, null, ['back_half' => $collision->back_half, 'domain_id' => 0]);
         $differentDomain = $this->domain($other);
         $different = $this->store($other, $differentDomain);
 
         $course = $this->course($store, $owner, true);
+        $download = $this->download($store, $owner, true);
+        $missingFile = $this->download($store, $owner, false);
         $unpublished = $this->course($store, $owner, false);
         $foreignCourse = $this->course($store, $other, true);
         $service = $this->service($store, $owner);
@@ -56,13 +59,14 @@ class CustomDomainSitemapTest extends TestCase
         $this->service($protected, $owner);
 
         $base = $domain->host.'/'.$store->back_half;
-        $expected = [$base, $base.'/products/'.$course->id, $base.'/services/'.$service->slug];
+        $expected = [$base, $base.'/products/'.$course->id, $base.'/products/'.$download->id, $base.'/services/'.$service->slug];
         $locations = $this->locations($domain);
         $this->assertEqualsCanonicalizing($expected, $locations);
         $this->assertSame(count($expected), count(array_unique($locations)));
 
         $this->assertEqualsCanonicalizing([$differentDomain->host.'/'.$different->back_half], $this->locations($differentDomain));
         $this->assertNotContains($base.'/products/'.$unpublished->id, $locations);
+        $this->assertNotContains($base.'/products/'.$missingFile->id, $locations);
         $this->assertNotContains($base.'/products/'.$foreignCourse->id, $locations);
         $this->assertNotContains($base.'/services/'.$draft->slug, $locations);
         $this->assertNotContains($base.'/services/'.$foreignService->slug, $locations);
@@ -141,11 +145,13 @@ class CustomDomainSitemapTest extends TestCase
 
     private function store(User $owner, ?CustomDomain $domain, array $attributes = []): Biolink
     {
+        $workspace = (new CreateWorkspace())->createPersonalWorkspace($owner);
+
         return Biolink::query()->create([
             'name' => 'Sitemap storefront',
             'back_half' => Str::lower(Str::random(12)),
             'user_id' => $owner->id,
-            'workspace_id' => 0,
+            'workspace_id' => $workspace->id,
             'domain_id' => $domain?->id,
             ...$attributes,
         ]);
@@ -168,6 +174,35 @@ class CustomDomainSitemapTest extends TestCase
             'published_at' => $published ? now() : null,
         ]);
         $product->biolinks()->attach($store->id);
+
+        return $product;
+    }
+
+    private function download(Biolink $store, User $owner, bool $withFile): DigitalProduct
+    {
+        $product = DigitalProduct::query()->create([
+            'workspace_id' => $store->workspace_id,
+            'user_id' => $owner->id,
+            'title' => 'Sitemap download',
+            'price_cents' => 1000,
+            'currency' => 'ETB',
+            'status' => 'approved',
+            'type' => 'digital',
+        ]);
+        $product->biolinks()->attach($store->id);
+        if ($withFile) {
+            $file = FileEntry::query()->create([
+                'name' => 'download.pdf',
+                'file_name' => Str::random(20),
+                'file_size' => 1024,
+                'mime' => 'application/pdf',
+                'extension' => 'pdf',
+                'type' => 'file',
+                'workspace_id' => $store->workspace_id,
+                'owner_id' => $owner->id,
+            ]);
+            $product->files()->attach($file->id);
+        }
 
         return $product;
     }
