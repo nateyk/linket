@@ -727,6 +727,7 @@ export function Component() {
                 title={lesson.title}
                 videoUrl={lesson.video_url}
                 fileUrl={lesson.video?.url}
+                posterUrl={course?.product?.cover?.url ?? null}
                 nextLessonHref={nextLessonHref}
                 nextLessonTitle={nextLesson?.title ?? null}
                 onShowOverview={showOverview}

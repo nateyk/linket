@@ -1,8 +1,14 @@
 import {
   VideoPlayer,
+  VideoPlayerCaptionsButton,
   VideoPlayerContent,
   VideoPlayerControlBar,
+  VideoPlayerErrorDialog,
+  VideoPlayerFullscreenButton,
+  VideoPlayerLoadingIndicator,
   VideoPlayerMuteButton,
+  VideoPlayerPipButton,
+  VideoPlayerPlaybackRateButton,
   VideoPlayerPlayButton,
   VideoPlayerSeekBackwardButton,
   VideoPlayerSeekForwardButton,
@@ -21,6 +27,7 @@ export function LessonVideo({
   title,
   videoUrl,
   fileUrl,
+  posterUrl,
   nextLessonHref,
   nextLessonTitle,
   onShowOverview,
@@ -28,6 +35,12 @@ export function LessonVideo({
   title: string;
   videoUrl?: string | null;
   fileUrl?: string | null;
+  // Course cover from the same fetchPortalCourseLearn response that
+  // the lesson page already loads (course.product.cover.url, as used
+  // on the course overview page). There is no lesson-level poster
+  // field in LessonData, so the course cover is the poster — when
+  // the course has no cover this is null and no poster is shown.
+  posterUrl?: string | null;
   nextLessonHref?: string | null;
   nextLessonTitle?: string | null;
   onShowOverview?: () => void;
@@ -35,7 +48,13 @@ export function LessonVideo({
   if (fileUrl) {
     return (
       <VideoPlayer>
-        <VideoPlayerContent src={fileUrl} preload="metadata" />
+        <VideoPlayerContent
+          src={fileUrl}
+          poster={posterUrl ?? undefined}
+          preload="metadata"
+        />
+        <VideoPlayerLoadingIndicator slot="centered-chrome" noAutohide />
+        <VideoPlayerErrorDialog slot="dialog" />
         <VideoPlayerControlBar>
           <VideoPlayerPlayButton />
           <VideoPlayerSeekBackwardButton />
@@ -44,6 +63,10 @@ export function LessonVideo({
           <VideoPlayerTimeDisplay showDuration={true} />
           <VideoPlayerMuteButton />
           <VideoPlayerVolumeRange />
+          <VideoPlayerCaptionsButton />
+          <VideoPlayerPlaybackRateButton rates={[0.5, 0.75, 1, 1.25, 1.5, 2]} />
+          <VideoPlayerPipButton />
+          <VideoPlayerFullscreenButton />
         </VideoPlayerControlBar>
       </VideoPlayer>
     );
