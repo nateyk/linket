@@ -18,7 +18,7 @@
 
 <script type="application/ld+json">
 {!! \Common\Core\Prerender\SafeJsonLd::encode(array_filter([
-    '@context' => 'https://schema.org',
+    '@@context' => 'https://schema.org',
     '@type' => 'BlogPosting',
     'headline' => $article['title'],
     'description' => $article['meta_description'] ?? $article['excerpt'],
