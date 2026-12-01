@@ -10,7 +10,7 @@ class CreatorHomepagePresetTest extends TestCase
     {
         $config = json_decode(file_get_contents(resource_path('defaults/creator-homepage.json')), true);
         $this->assertIsArray($config['sections'] ?? null);
-        $this->assertSame('Create your storefront. Sell what you make.', $config['sections'][0]['title']);
+        $this->assertSame('Sell digital products in Ethiopia', $config['sections'][0]['title']);
         $this->assertSame('creator', $config['sections'][0]['presentation']);
         $this->assertSame('images/landing/creator-hero.svg', $config['sections'][0]['image']['src']);
         $this->assertSame('images/landing/creator-storefront.svg', $config['sections'][0]['supportingImages'][0]['src']);
