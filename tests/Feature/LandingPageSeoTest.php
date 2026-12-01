@@ -13,8 +13,9 @@ class LandingPageSeoTest extends TestCase
 
         $html = view('seo.landing-page.seo-tags')->render();
 
-        $this->assertStringContainsString('<title>Linket - Digital Products for Ethiopian Creators</title>', $html);
+        $this->assertStringContainsString('<title>Linket - Sell Digital Products in Ethiopia</title>', $html);
         $this->assertStringNotContainsString('URL Shortener', $html);
+        $this->assertStringContainsString('Sell digital products in Ethiopia with Linket.', $html);
         $this->assertStringContainsString('property="og:image"', $html);
         $this->assertStringContainsString(asset('storage/branding-images/share.png'), $html);
         $this->assertStringContainsString('name="twitter:card" content="summary_large_image"', $html);
