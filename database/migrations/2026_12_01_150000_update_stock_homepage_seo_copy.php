@@ -33,9 +33,16 @@ return new class extends Migration
 
     private function upgradeHero(mixed $section): mixed
     {
-        if (!is_array($section) || ($section['name'] ?? null) !== 'hero-split-with-screenshot'
-            || ($section['presentation'] ?? null) !== 'creator'
-            || ($section['title'] ?? null) !== self::OLD_TITLE
+        if (!is_array($section)) {
+            return $section;
+        }
+
+        if (($section['name'] ?? null) !== 'hero-split-with-screenshot'
+            || ($section['presentation'] ?? null) !== 'creator') {
+            return $section;
+        }
+
+        if (($section['title'] ?? null) !== self::OLD_TITLE
             || ($section['description'] ?? null) !== self::OLD_DESCRIPTION) {
             return $section;
         }
