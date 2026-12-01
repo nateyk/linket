@@ -94,4 +94,40 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringContainsString('Sell digital products in Ethiopia with Linket.', $xpath->evaluate('string(/html/head/meta[@name="description"]/@content)'));
         $this->assertSame(app(\App\Core\Seo\CanonicalUrl::class)->platform(), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
     }
+
+    public function test_prerender_renders_resolved_faq_content_and_escapes_answers(): void
+    {
+        settings()->set('landingPage', ['sections' => [[
+            'name' => 'faq',
+            'title' => 'Stale FAQ title',
+            'questions' => [['question' => 'Stale question', 'answer' => 'Stale answer']],
+        ]]]);
+
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [[
+                'name' => 'faq',
+                'title' => 'Creator questions',
+                'badge' => 'Help',
+                'description' => 'Learn about selling.',
+                'questions' => [
+                    ['question' => 'Can I sell ebooks?', 'answer' => 'Yes & more.'],
+                    ['question' => 'Is this safe?', 'answer' => '<script>alert(1)</script>'],
+                ],
+            ], [
+                'name' => 'faq',
+                'questions' => [],
+            ]],
+        ])->render();
+
+        $this->assertStringContainsString('<h2>Creator questions</h2>', $html);
+        $this->assertStringContainsString('<span>Help</span>', $html);
+        $this->assertStringContainsString('<p>Learn about selling.</p>', $html);
+        $this->assertStringContainsString('<h3>Can I sell ebooks?</h3>', $html);
+        $this->assertStringContainsString('<p>Yes &amp; more.</p>', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringNotContainsString('Stale FAQ title', $html);
+        $this->assertStringNotContainsString('Stale question', $html);
+    }
 }
