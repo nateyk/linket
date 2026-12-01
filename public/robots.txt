@@ -1,4 +1,0 @@
-User-agent: *
-Disallow:
-
-Sitemap: https://linket.agrigebeya.com/storage/sitemaps/sitemap-index.xml
