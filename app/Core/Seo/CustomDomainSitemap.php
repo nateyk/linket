@@ -50,12 +50,15 @@ class CustomDomainSitemap
 
         foreach ($store->digitalProducts()->publiclyListed()
             ->where('digital_products.user_id', $store->user_id)
+            ->where('digital_products.workspace_id', $store->workspace_id)
+            ->select('digital_products.id')
             ->orderBy('digital_products.id')->cursor() as $product) {
             yield $this->urls->product($data, $product->id);
         }
 
         foreach ($store->creatorServices()->published()
-            ->where('user_id', $store->user_id)->orderBy('id')->cursor() as $service) {
+            ->where('user_id', $store->user_id)
+            ->where('workspace_id', $store->workspace_id)->orderBy('id')->cursor() as $service) {
             yield $this->urls->service($data, $service->slug);
         }
     }
