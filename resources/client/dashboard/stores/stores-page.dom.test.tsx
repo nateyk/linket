@@ -3,7 +3,8 @@ import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/reac
 import type {Store} from '@app/gen/schemas/store';
 import type {ReactNode} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {BiolinkCard} from './stores-page';
+import {MemoryRouter} from 'react-router';
+import {BiolinkCard, Component} from './stores-page';
 
 // Base UI's dropdown scroll area checks animations after opening or closing.
 // jsdom does not implement the Web Animations API.
@@ -39,6 +40,39 @@ vi.mock('@ui/i18n/use-trans', () => ({
 vi.mock('@ui/i18n/formatted-number', () => ({
   FormattedNumber: ({value}: {value: number}) => <span>{value}</span>,
 }));
+vi.mock('@app/dashboard/use-datatable-route-type', () => ({
+  useDatatableRouteType: () => ({routeType: 'dashboard'}),
+}));
+vi.mock('@app/dashboard/stores/stores-queries', () => ({
+  listStoresOptions: () => ({}),
+}));
+vi.mock('@tanstack/react-query', async importOriginal => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+  useSuspenseQuery: () => ({data: {data: [], links: {next: null, prev: null}}}),
+}));
+vi.mock('@shadcn/table/utils/use-table-query-state', () => ({
+  useTableQueryState: () => ({queryState: {}, setQueryState: vi.fn()}),
+}));
+vi.mock('@common/ui/dashboard/dashboard-layout', () => ({
+  DashboardLayout: {
+    MainSection: 'main',
+    SectionHeader: 'header',
+    SidebarToggle: () => null,
+    SectionTitle: 'h1',
+    SectionContent: 'section',
+    SectionScrollContainer: 'div',
+  },
+}));
+vi.mock('@app/dashboard/stores/store-editor/create-biolink-dialog', () => ({
+  CreateBiolinkDialog: ({open, onOpenChange}: {
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+  }) => open ? (
+    <div role="dialog" aria-label="Create new link in bio">
+      <button type="button" onClick={() => onOpenChange?.(false)}>Cancel</button>
+    </div>
+  ) : null,
+}));
 
 const store = {
   id: 9,
@@ -52,6 +86,21 @@ const store = {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('opens the existing creation dialog for the checklist link and allows cancellation', () => {
+  render(
+    <MemoryRouter initialEntries={[{
+      pathname: '/dashboard/stores',
+      state: {openStoreCreation: true},
+    }]}>
+      <Component />
+    </MemoryRouter>,
+  );
+
+  expect(screen.getByRole('dialog', {name: 'Create new link in bio'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 describe('storefront profile card', () => {
