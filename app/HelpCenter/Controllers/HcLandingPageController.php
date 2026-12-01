@@ -1,6 +1,7 @@
 <?php namespace App\HelpCenter\Controllers;
 
 use App\HelpCenter\Actions\HcLandingPageLoader;
+use App\Core\Seo\HelpCenterMetadata;
 use Common\Core\BaseController;
 
 class HcLandingPageController extends BaseController
@@ -15,6 +16,11 @@ class HcLandingPageController extends BaseController
             'rootCategoryLimit' => $variant === 'multiProduct' ? 10 : 1,
             'loadArticles' => $variant === 'categoryGrid',
         ]);
+
+        $seoTags = app(HelpCenterMetadata::class)->landing();
+        if ($seoTags !== null) {
+            $data['seoTags'] = $seoTags;
+        }
 
         return $this->renderClientOrApi([
             'data' => $data,

@@ -376,7 +376,7 @@ function WithdrawalStatCards({
         valueInCents={available}
         currency={currency}
         loading={loading}
-        tone="bg-primary/10 text-primary"
+        tone="bg-muted text-primary"
       />
       <WithdrawalMetricCard
         icon={LockKeyholeIcon}
@@ -542,6 +542,9 @@ function WithdrawalHistoryTable({
         </Card.Description>
       </Card.Header>
       <Card.Content className="flex min-w-0 flex-col gap-4">
+        <p className="text-xs text-muted-foreground">
+          <Trans message="Search and status filters apply to this page." />
+        </p>
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative w-full min-w-0 sm:w-64">
             <SearchIcon
@@ -614,7 +617,7 @@ function WithdrawalHistoryTable({
           <div className="flex flex-col items-center gap-3 rounded-card-sm border border-border px-4 py-8 text-center">
             <TableEmptyState
               icon={InboxIcon}
-              message="No withdrawals match your filters"
+              message="No withdrawals on this page match your filters"
               description="Try clearing the search query or selecting a different status."
             />
             <Button
@@ -929,8 +932,8 @@ function RequestWithdrawalModal({
           </Dialog.Header>
           <Dialog.Body>
             {activeDestinations.length === 0 ? (
-              <div className="flex flex-col gap-3 rounded-card border border-primary/20 bg-primary/5 p-4 text-sm">
-                <p className="font-semibold text-primary">
+              <div className="flex flex-col gap-3 rounded-card border border-border bg-muted p-4 text-sm">
+                <p className="font-semibold text-foreground">
                   <Trans message="No approved payout account" />
                 </p>
                 <p className="text-muted-foreground">

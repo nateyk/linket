@@ -6,6 +6,7 @@ import {
 import {CategoryPageData} from '@app/help-center/categories/category-page-data';
 import {helpCenterQueries} from '@app/help-center/help-center-queries';
 import {HcSearchBar} from '@app/help-center/search/hc-search-bar';
+import {PageMetaTags} from '@common/http/page-meta-tags';
 import {Footer} from '@common/ui/footer/footer';
 import {Navbar} from '@common/ui/navigation/navbar/navbar';
 import {useNavigate} from '@common/ui/navigation/use-navigate';
@@ -44,6 +45,7 @@ export function Component() {
 
   return (
     <div>
+      <PageMetaTags query={query} />
       <Navbar
         color="bg"
         menuPosition="header"

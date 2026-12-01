@@ -2,7 +2,10 @@
 
 namespace App\Links\Controllers;
 
+use App\Core\Seo\HelpCenterMetadata;
 use App\Http\Controllers\LandingPageController;
+use App\HelpCenter\Models\HcArticle;
+use App\HelpCenter\Models\HcCategory;
 use App\QrCodes\Controllers\QrCodesController;
 use App\Links\Actions\LinkeablePublicPolicy;
 use App\Analytics\Actions\LogTrackedEvent;
@@ -63,8 +66,100 @@ class FallbackRouteController extends Controller
             return app(LandingPageController::class)->show();
         }
 
-        // fallback to client side app
-        return $this->clientSideResponse();
+        // Keep known React routes working on hard refresh. Unmatched public
+        // URLs must not return a successful response for the SPA's 404 page.
+        $path = trim($path, '/');
+        if ($response = $this->helpCenterRecordResponse($path)) {
+            return $response;
+        }
+
+        if ($path === 'pricing') {
+            return $this->clientSideResponse([
+                'data' => ['seoTags' => app(\App\Core\Seo\StaticPublicMetadata::class)->render($path)],
+            ]);
+        }
+
+        if ($this->isKnownClientPath($path)) {
+            return $this->clientSideResponse();
+        }
+
+        return $this->clientSideResponse(['noIndex' => true])
+            ->setStatusCode(404);
+    }
+
+    /**
+     * Validate the record selected by the React route without loading article
+     * bodies or replacing the existing API authorization. Non-public records
+     * retain the client shell for authorized readers, but cannot be indexed.
+     */
+    private function helpCenterRecordResponse(string $path): ?\Illuminate\Http\Response
+    {
+        $parts = explode('/', $path);
+        if (!in_array($parts[0], ['hc', 'help'], true)) {
+            return null;
+        }
+
+        $metadata = app(HelpCenterMetadata::class);
+        if (count($parts) === 1) {
+            return $this->helpCenterShell($metadata->landing());
+        }
+
+        $type = $parts[1] ?? null;
+        $count = count($parts);
+        if ($type === 'articles' && $count >= 4 && $count <= 6) {
+            $id = $count === 4 ? $parts[2] : $parts[4];
+            if ($id === 'f7fy8bxf0e18' && request('settingsPreview') === 'true') {
+                return $this->clientSideResponse(['noIndex' => true]);
+            }
+            $model = HcArticle::query();
+        } elseif ($type === 'categories' && in_array($count, [4, 5], true)) {
+            $id = $count === 4 ? $parts[2] : $parts[3];
+            $model = HcCategory::query();
+        } else {
+            return null;
+        }
+
+        if (!ctype_digit($id) || !$model->whereKey($id)->exists()) {
+            return $this->clientSideResponse(['noIndex' => true])->setStatusCode(404);
+        }
+
+        return $this->helpCenterShell($type === 'articles'
+            ? $metadata->article((int) $id)
+            : $metadata->category((int) $id));
+    }
+
+    private function helpCenterShell(?string $seoTags): \Illuminate\Http\Response
+    {
+        return $this->clientSideResponse([
+            'noIndex' => $seoTags === null,
+            'data' => $seoTags === null ? [] : ['seoTags' => $seoTags],
+        ]);
+    }
+
+    private function isKnownClientPath(string $path): bool
+    {
+        // Private route families have their own client-side authorization and
+        // routing. Keep those contracts intact rather than duplicating every
+        // nested dashboard route on the server.
+        if (request()->is(
+            'dashboard', 'dashboard/*', 'admin', 'admin/*',
+            'agent', 'agent/*', 'account-settings', 'account-settings/*',
+            'billing', 'billing/*', 'workspace', 'workspace/*',
+            'folders', 'folders/*',
+        )) {
+            return true;
+        }
+
+        return preg_match(
+            '~^(?:pricing|login|register|forgot-password|verify-email|suspended'
+            . '|password/reset/[^/]+|notifications(?:/settings)?'
+            . '|checkout/[^/]+/[^/]+(?:/chapa/return|/stripe/done|/paypal/done)?'
+            . '|link-pages/[^/]+/preview|pages/[^/]+/[^/]+'
+            . '|(?:hc|help)(?:/search/[^/]+|/tickets(?:/[^/]+)?'
+            . '|/articles/[^/]+/[^/]+(?:/[^/]+){0,2}'
+            . '|/categories/[^/]+/[^/]+(?:/[^/]+)?)?)$~iD',
+            $path,
+        ) === 1;
     }
 
     protected function findLinkeable(string $backHalf): Linkeable|null
@@ -139,13 +234,20 @@ class FallbackRouteController extends Controller
         }
 
         $data = $linkeable->getFrontendRenderData();
+        $privatePage = (bool) $linkeable->password || request()->query->has('preview');
+        // A rotator has no stable selected destination to index.
+        if ($linkeable instanceof Folder && $linkeable->rotator) {
+            $privatePage = true;
+            unset($data['pageName']);
+        }
+
         return $this->clientSideOrPrerenderedResponse([
             'loader' => 'linkeablePage',
             // The editor frames this page with ?preview=1 — the crawler
             // prerender is for search/social scrapers, never for that
             // request, even when it arrives with a crawler user agent (A-20).
-            'noPrerender' =>
-                !!$linkeable->password || request()->boolean('preview'),
+            'noPrerender' => $privatePage,
+            'noIndex' => $privatePage,
             ...$data,
         ]);
     }

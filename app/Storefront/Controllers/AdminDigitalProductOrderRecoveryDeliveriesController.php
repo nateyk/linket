@@ -14,7 +14,7 @@ class AdminDigitalProductOrderRecoveryDeliveriesController extends Controller
         Gate::authorize('admin.access');
         $filters = $request->validate([
             'status' => ['nullable', 'in:accepted,queued,sent,failed'],
-            'event' => ['nullable', 'in:recovery_requested,recovery_email,receipt_resend_requested,receipt_email'],
+            'event' => ['nullable', 'in:otp_requested,otp_email,recovery_requested,recovery_email,receipt_resend_requested,receipt_email'],
             'search' => ['nullable', 'string', 'max:120'],
         ]);
 

@@ -45,6 +45,50 @@ class ServicePublicSeoTest extends TestCase
         $this->assertStringEndsWith('.jpg', $schema['image']);
     }
 
+    public function test_canonical_and_social_metadata_match_for_browser_and_crawler(): void
+    {
+        [$store, $service] = $this->visibleService();
+        ActiveWorkspace::clearCache();
+        $canonical = app(\App\Core\Seo\CanonicalUrl::class)->storefront([
+            'back_half' => $store->back_half,
+        ]).'/services/'.$service->slug;
+
+        foreach (['?utm_source=campaign', '?_escaped_fragment_=&utm_source=campaign'] as $query) {
+            $html = $this->get("/{$store->back_half}/services/{$service->slug}".$query)->assertOk()->getContent();
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+
+            $this->assertSame('UTF-8', strtoupper($xpath->evaluate('string(/html/head/meta[@charset]/@charset)')));
+            $this->assertSame(1, $xpath->query('/html/head/title')->length);
+            $this->assertSame('Brand identity sprint — Test Storefront', trim($xpath->evaluate('string(/html/head/title)')));
+            $this->assertSame(1, $xpath->query('/html/head/link[@rel="canonical"]')->length);
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/meta[@property="og:url"]/@content)'));
+            $this->assertSame('Brand identity sprint — Test Storefront', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
+            $this->assertSame(1, $xpath->query('/html/head/meta[@name="description"]')->length);
+            $this->assertSame(1, $xpath->query('/html/head/meta[@name="twitter:card"]')->length);
+
+            $schema = json_decode($xpath->evaluate('string(/html/head/script[@type="application/ld+json"])'), true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame($canonical, $schema['url']);
+        }
+    }
+
+    public function test_creator_title_cannot_break_out_of_json_ld(): void
+    {
+        [$store, $service] = $this->visibleService();
+        $title = 'Guide </script><script data-seo-regression>alert(1)</script> & more';
+        $service->update(['title' => $title]);
+        ActiveWorkspace::clearCache();
+
+        $response = $this->get("/{$store->back_half}/services/{$service->slug}?_escaped_fragment_=");
+
+        $response->assertOk();
+        $response->assertDontSee('<script data-seo-regression>', false);
+        $schema = $this->decodeJsonLd($response->getContent());
+        $this->assertSame($title, $schema['name']);
+    }
+
     public function test_crawler_meta_description_has_no_html_tags(): void
     {
         [$store, $service] = $this->visibleService(

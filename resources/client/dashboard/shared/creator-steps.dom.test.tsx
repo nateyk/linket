@@ -89,3 +89,31 @@ test('step navigation remains regular keyboard-operated buttons, not tabs', asyn
   expect(screen.queryByRole('tablist')).toBeNull();
   expect(screen.getByRole('progressbar', {name: 'Product steps'}).getAttribute('aria-valuenow')).toBe('25');
 });
+
+test('mobile step picker allows direct keyboard navigation while keeping progress', async () => {
+  Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+    configurable: true,
+    value: () => [],
+  });
+  const onSelect = vi.fn();
+  const user = userEvent.setup();
+  const {container} = render(
+    <CreatorSteps
+      ariaLabel="Product steps"
+      columns="grid-cols-5"
+      steps={steps}
+      active="details"
+      completed={completed}
+      onSelect={onSelect}
+    />,
+  );
+
+  const mobile = container.querySelector('[data-slot="creator-steps-mobile"]') as HTMLElement;
+  const picker = within(mobile).getByRole('combobox', {name: 'Jump to step'});
+  picker.focus();
+  await user.keyboard('{Enter}');
+  expect(await screen.findByRole('option', {name: 'Settings'})).toBeTruthy();
+  await user.keyboard('{End}{Enter}');
+  expect(onSelect).toHaveBeenCalledWith('settings');
+  expect(within(mobile).getByRole('progressbar', {name: 'Product steps'}).getAttribute('aria-valuenow')).toBe('25');
+});

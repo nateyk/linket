@@ -24,7 +24,7 @@ export function Component() {
 
   return (
     <div className="flex min-h-screen flex-col bg-muted">
-      <StaticPageTitle>
+      <StaticPageTitle page="contact">
         <Trans message="Contact us" />
       </StaticPageTitle>
 

@@ -40,7 +40,7 @@ class BaseSitemapGenerator
         $index = [];
 
         $queries = array_merge(
-            [app(CustomPage::class)->select(['id', 'title', 'slug'])],
+            [app(CustomPage::class)->select(['id', 'title', 'slug', 'updated_at'])],
             $this->getAppQueries(),
         );
 
@@ -58,6 +58,7 @@ class BaseSitemapGenerator
 
         $this->makeStaticMap();
         $this->makeIndex($index);
+        $this->afterGeneration($index);
     }
 
     protected function createSitemapForResource(
@@ -67,22 +68,18 @@ class BaseSitemapGenerator
         $model
             ->orderBy('id')
             ->chunk($this->queryChunkSize, function ($records) use ($name) {
-                $modelName = ucfirst(Str::snake($records->first()::MODEL_TYPE));
+                $modelClass = $records->first()::class;
+                $modelName = ucfirst(Str::snake(defined($modelClass.'::MODEL_TYPE') ? constant($modelClass.'::MODEL_TYPE') : class_basename($modelClass)));
                 $methodName = "add{$modelName}Line";
                 foreach ($records as $record) {
+                    if (!$this->isModelEligible($record)) {
+                        continue;
+                    }
+
+
                     // allow extending class to override line adding for specific model
-                    if (method_exists($this, $methodName)) {
-                        $this->$methodName(
-                            $this->getModelUrl($record),
-                            $this->getModelUpdatedAt($record),
-                            $name,
-                        );
-                    } else {
-                        $this->addNewLine(
-                            $this->getModelUrl($record),
-                            $this->getModelUpdatedAt($record),
-                            $name,
-                        );
+                    foreach ($this->getModelUrls($record) as $url) {
+                        $this->writeModelUrl($methodName, $url, $record, $name);
                     }
                 }
             });
@@ -99,7 +96,21 @@ class BaseSitemapGenerator
         return $numberOfSitemapsGenerated;
     }
 
-    protected function addNewLine(string $url, string $updatedAt, string $name)
+    private function writeModelUrl(string $method, string $url, Model $model, string $name): void
+    {
+        if (method_exists($this, $method)) {
+            $this->$method($url, $this->getModelUpdatedAt($model), $name);
+        } else {
+            $this->addNewLine($url, $this->getModelUpdatedAt($model), $name);
+        }
+    }
+
+    protected function getModelUrls(Model $model): iterable
+    {
+        yield $this->getModelUrl($model);
+    }
+
+    protected function addNewLine(string $url, ?string $updatedAt, string $name)
     {
         if (!$this->currentXml) {
             $this->startNewXmlFile();
@@ -110,15 +121,13 @@ class BaseSitemapGenerator
             $this->startNewXmlFile();
         }
 
-        $updatedAt = $this->formatDate($updatedAt);
+        $lastmod = $updatedAt ? "</loc>\n\t\t<lastmod>".$this->formatDate($updatedAt)."</lastmod>" : '</loc>';
 
         $line =
             "\t" .
             "<url>\n\t\t<loc>" .
             htmlspecialchars($url) .
-            "</loc>\n\t\t<lastmod>" .
-            $updatedAt .
-            "</lastmod>\n\t\t<changefreq>weekly</changefreq>\n\t\t<priority>1.00</priority>\n\t</url>\n";
+            $lastmod . "\n\t</url>\n";
 
         $this->currentXml .= $line;
 
@@ -130,10 +139,7 @@ class BaseSitemapGenerator
         $this->currentXml .= "\n</urlset>";
 
         File::ensureDirectoryExists(public_path('storage/sitemaps'));
-        File::put(
-            public_path("storage/sitemaps/$fileName.xml"),
-            $this->currentXml,
-        );
+        $this->writeSitemapFile($fileName, $this->currentXml);
 
         $this->currentXml = null;
         $this->currentLineCount = 0;
@@ -149,18 +155,25 @@ class BaseSitemapGenerator
             "\n";
     }
 
+    protected function getStaticUrls(): array
+    {
+        return array_merge(['', 'login', 'register', 'contact'], $this->getAppStaticUrls());
+    }
+
+    protected function publicUrl(string $path): string
+    {
+        return url($path);
+    }
+
     protected function makeStaticMap(): void
     {
-        $urls = array_merge(
-            ['', 'login', 'register', 'contact'],
-            $this->getAppStaticUrls(),
-        );
+        $urls = $this->getStaticUrls();
 
         $urls = array_map(function ($data) {
             if (is_string($data)) {
                 return [
                     'path' => $data,
-                    'updated_at' => $this->currentDateTimeString,
+                    'updated_at' => null,
                 ];
             } else {
                 return $data;
@@ -169,8 +182,8 @@ class BaseSitemapGenerator
 
         foreach ($urls as $url) {
             $this->addNewLine(
-                url($url['path']),
-                $url['updated_at'],
+                $this->publicUrl($url['path']),
+                $url['updated_at'] ?? null,
                 'static-urls',
             );
         }
@@ -180,8 +193,6 @@ class BaseSitemapGenerator
 
     protected function makeIndex(array $index): void
     {
-        $baseUrl = url('storage/sitemaps');
-
         $string =
             '<?xml version="1.0" encoding="UTF-8"?>' .
             "\n" .
@@ -191,20 +202,42 @@ class BaseSitemapGenerator
         foreach ($index as $resourceName => $resourceSitemapCount) {
             // sitemap count starts from 1
             for ($i = 0; $i <= $resourceSitemapCount - 1; $i++) {
-                $url = "{$baseUrl}/{$resourceName}-sitemap-$i.xml";
+                $url = $this->sitemapFileUrl("{$resourceName}-sitemap-$i");
                 $string .=
                     "\t<sitemap>\n" .
                     "\t\t<loc>$url</loc>\n" .
-                    "\t\t<lastmod>{$this->formatDate()}</lastmod>\n" .
                     "\t</sitemap>\n";
             }
         }
 
-        $string .= "\t<sitemap>\n\t\t<loc>{$baseUrl}/static-urls-sitemap.xml</loc>\n\t\t<lastmod>{$this->formatDate()}</lastmod>\n\t</sitemap>\n";
+        $staticUrl = $this->sitemapFileUrl('static-urls-sitemap');
+        $string .= "\t<sitemap>\n\t\t<loc>{$staticUrl}</loc>\n\t</sitemap>\n";
 
         $string .= '</sitemapindex>';
 
-        File::put(public_path('storage/sitemaps/sitemap-index.xml'), $string);
+        $this->writeSitemapFile('sitemap-index', $string);
+    }
+
+    protected function sitemapFileUrl(string $name): string
+    {
+        return htmlspecialchars($this->publicUrl("storage/sitemaps/$name.xml"), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    protected function writeSitemapFile(string $name, string $xml): void
+    {
+        $path = public_path("storage/sitemaps/$name.xml");
+        if (File::exists($path) && File::get($path) === $xml) {
+            return;
+        }
+
+        File::replace($path, $xml, 0644);
+    }
+
+    protected function afterGeneration(array $index): void {}
+
+    protected function isModelEligible(Model $model): bool
+    {
+        return true;
     }
 
     protected function getModelUrl(Model $model): string
@@ -221,11 +254,11 @@ class BaseSitemapGenerator
         return date('Y-m-d\TH:i:sP', strtotime($date));
     }
 
-    protected function getModelUpdatedAt(Model $model): string
+    protected function getModelUpdatedAt(Model $model): ?string
     {
         return !$model->updated_at ||
             $model->updated_at === '0000-00-00 00:00:00'
-            ? $this->currentDateTimeString
-            : $model->updated_at;
+            ? null
+            : (string) $model->updated_at;
     }
 }

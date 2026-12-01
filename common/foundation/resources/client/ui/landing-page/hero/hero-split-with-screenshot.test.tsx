@@ -20,19 +20,21 @@ vi.mock('@common/ui/navigation/navbar/logo', () => ({
   Logo: () => null,
 }));
 
-function renderHero(presentation?: 'creator', collage = false, includeSecondImage = true) {
+function renderHero(presentation?: 'creator', collage = false, includeSecondImage = true, deviceMockup?: boolean) {
   return renderToStaticMarkup(
     <LandingPageContext.Provider value={{defaultIcons: {}, sections: []}}>
       <HeroSplitWithScreenshot
         config={{
           name: 'hero-split-with-screenshot',
           presentation,
+          deviceMockup,
+          imageAlt: deviceMockup ? 'Mela Studio demo storefront on laptop and phone' : undefined,
           badge: 'Creator storefront',
           title: 'Create your storefront. Sell what you make.',
           image: {
-            src: 'images/landing/creator-hero.svg',
-            width: 1280,
-            height: 880,
+            src: deviceMockup ? '/uploads/mela-studio-device-mockup.png' : 'images/landing/creator-hero.svg',
+            width: deviceMockup ? 1600 : 1280,
+            height: deviceMockup ? 936 : 880,
           },
           supportingImages: collage
             ? [
@@ -49,14 +51,17 @@ function renderHero(presentation?: 'creator', collage = false, includeSecondImag
 }
 
 describe('Linket homepage hero background', () => {
-  it('uses the original subtle grid and blue glow without the dot texture', () => {
+  it('renders a saved single-image creator hero without its legacy frame, even without a mockup flag', () => {
     const html = renderHero('creator');
 
     expect(html).toContain('Create your storefront. Sell what you make.');
     expect(html).toContain('images/landing/creator-hero.svg');
     expect(html).not.toContain('mask-[radial-gradient(');
     expect(html).toContain('blur-3xl');
-    expect(html).toContain('bg-linear-to-r');
+    expect(html).toContain('data-slot="creator-device-mockup"');
+    expect(html).not.toContain('rounded-2xl border border-primary/10');
+    expect(html).not.toContain('bg-background/75');
+    expect(html).toContain('object-contain');
     expect(html).not.toContain('linket-creator-dots');
     expect(html).not.toContain('<circle');
   });
@@ -77,6 +82,8 @@ describe('Linket homepage hero background', () => {
     expect(html).toContain('images/landing/creator-hero.svg');
     expect(html).not.toContain('images/landing/creator-storefront.svg');
     expect(html).not.toContain('images/landing/creator-checkout.svg');
+    expect(html).toContain('data-slot="creator-device-mockup"');
+    expect(html).not.toContain('rounded-2xl border border-primary/10');
   });
 
   it('renders the collage without floating animation for reduced-motion users', () => {
@@ -88,6 +95,38 @@ describe('Linket homepage hero background', () => {
     } finally {
       motionPreference.reduced = false;
     }
+  });
+
+  it('displays the original transparent mockup directly, overriding saved collage images', () => {
+    const html = renderHero('creator', true, true, true);
+
+    expect(html).toContain('data-slot="creator-device-mockup"');
+    expect(html).toContain('/uploads/mela-studio-device-mockup.png');
+    expect(html).toContain('Mela Studio demo storefront on laptop and phone');
+    expect(html).toContain('width="1600"');
+    expect(html).toContain('height="936"');
+    expect(html).toMatch(/fetch[Pp]riority="high"/);
+    expect(html).toContain('object-contain');
+    expect(html).not.toContain('images/landing/creator-storefront.svg');
+    expect(html).not.toContain('images/landing/creator-checkout.svg');
+    expect(html).not.toContain('rounded-2xl border border-primary/10');
+    expect(html).toContain('lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]');
+    expect(html).toContain('font-bold!');
+    expect(html).toContain('gap-8');
+    expect(html).toContain('lg:max-w-none');
+  });
+
+  it('renders a frameless single image even when the saved mockup flag is false', () => {
+    const html = renderHero('creator', false, true, false);
+    expect(html).toContain('data-slot="creator-device-mockup"');
+    expect(html).not.toContain('bg-background/75');
+  });
+
+  it('does not change a standard non-creator hero when the mockup flag is present', () => {
+    const html = renderHero(undefined, false, true, true);
+
+    expect(html).not.toContain('data-slot="creator-device-mockup"');
+    expect(html).toContain('mask-[radial-gradient(');
   });
 
   it('retains the grid and glow for standard non-creator heroes', () => {

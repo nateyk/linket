@@ -1,15 +1,13 @@
-<meta property="og:site_name" content="{{ settings('branding.site_name') }}" />
-<meta property="twitter:card" content="summary" />
-<meta property="og:type" content="website" />
-<title>{{ $data['title'] }} - {{ settings('branding.site_name') }}</title>
-<meta
-    property="og:title"
-    content="{{ $data['title'] }} - {{ settings('branding.site_name') }}"
-/>
-<meta property="og:url" content="{{ urls()->customPage($data) }}" />
-<link rel="canonical" href="{{ urls()->customPage($data) }}" />
+@php
+    $page = $data;
+    $description = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($page['body'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+    $description = $description !== '' ? \Illuminate\Support\Str::limit($description, 160) : $page['title'].' - '.settings('branding.site_name');
+    $slug = $page['slug'] ?: (string) $page['id'];
+@endphp
 
-@isset ($data['description'])
-    <meta property="og:description" content="{{ $data['description'] }}" />
-    <meta name="description" content="{{ $data['description'] }}" />
-@endisset
+@include('seo.partials.public-meta', [
+    'title' => $page['title'].' - '.settings('branding.site_name'),
+    'description' => $description,
+    'canonical' => app(\App\Core\Seo\CanonicalUrl::class)->platform('pages/'.rawurlencode($slug)),
+    'image' => null,
+])

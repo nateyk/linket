@@ -16,6 +16,7 @@ class AppBootstrapData extends BaseBootstrapData
     public function init(): self
     {
         parent::init();
+        $this->data['static_public_meta_tags'] = app(\App\Core\Seo\StaticPublicMetadata::class)->all();
         $this->data['linkeableResponse'] = app(Request::class)->route(
             'linkeableResponse',
         );

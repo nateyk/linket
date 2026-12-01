@@ -26,8 +26,9 @@ import {
 } from 'react-hook-form';
 
 const creatorMediaVariantOptions = [
-  {value: 'standard', label: <Trans message="Standard screenshot" />},
-  {value: 'browser', label: <Trans message="Browser and mobile preview" />},
+  {value: 'standard', label: <Trans message="Single frameless image" />},
+  {value: 'browser', label: <Trans message="Frameless image and mobile preview" />},
+  {value: 'showcase', label: <Trans message="Phone with product and sales cards" />},
   {value: 'checkout', label: <Trans message="Checkout screenshot" />},
 ] as const;
 
@@ -47,6 +48,8 @@ export function FeatureSectionSettings({index}: Props) {
   const presentation = useWatch({name: `${prefix}.presentation`});
   const mediaVariant = useWatch({name: `${prefix}.mediaVariant`});
   const isCreatorShowcase = presentation === 'creator';
+  const isFrameless = isCreatorShowcase && mediaVariant !== 'checkout';
+  const isPhoneShowcase = isCreatorShowcase && mediaVariant === 'showcase';
   return (
     <Field.Group>
       <HookForm.Field name={`${prefix}.badge`}>
@@ -81,12 +84,12 @@ export function FeatureSectionSettings({index}: Props) {
 
       <LandingPageImageSelector
         formPrefix={prefix}
-        label={<Trans message="Screenshot" />}
+        label={<Trans message={isPhoneShowcase ? "Main phone mockup" : isFrameless ? "Main artwork (transparent PNG)" : "Screenshot"} />}
       />
       {isCreatorShowcase ? (
         <>
           <p className="text-sm leading-6 text-muted-foreground">
-            <Trans message="Use a real Linket screenshot when available. The existing local artwork is only an illustration and can be replaced here." />
+            <Trans message="Use your original Linket screenshots or transparent mockups. Storefront artwork is displayed without an added frame, border or crop." />
           </p>
           <HookForm.Field name={`${prefix}.mediaVariant`}>
             <Field.Label>
@@ -94,7 +97,7 @@ export function FeatureSectionSettings({index}: Props) {
             </Field.Label>
             <Select.Root items={creatorMediaVariantOptions}>
               <Select.Trigger className="w-full">
-                <Select.Value placeholder={<Trans message="Standard screenshot" />} />
+                <Select.Value placeholder={<Trans message="Single frameless image" />} />
               </Select.Trigger>
               <Select.Content>
                 {creatorMediaVariantOptions.map(option => (
@@ -113,6 +116,23 @@ export function FeatureSectionSettings({index}: Props) {
             <Input placeholder="Describe what the screenshot shows" />
             <Field.Error />
           </HookForm.Field>
+          {isPhoneShowcase ? (
+            <>
+              <LandingPageImageSelector
+                formPrefix={prefix}
+                imagePath={`${prefix}.productImage`}
+                label={<Trans message="Optional product card PNG" />}
+              />
+              <LandingPageImageSelector
+                formPrefix={prefix}
+                imagePath={`${prefix}.salesImage`}
+                label={<Trans message="Optional sales card PNG" />}
+              />
+              <p className="text-sm leading-6 text-muted-foreground">
+                <Trans message="Upload one phone mockup and up to two individual transparent card images. Sales data is labeled as illustrative; use a single frameless image instead if the artwork is already combined." />
+              </p>
+            </>
+          ) : null}
           {mediaVariant === 'browser' ? (
             <>
               <LandingPageImageSelector
@@ -167,13 +187,15 @@ export function FeatureSectionSettings({index}: Props) {
         <Field.Error />
       </HookForm.Field>
 
-      <HookForm.Field name={`${prefix}.imagePanel`}>
-        <Field.Label>
-          <Switch />
-          <Trans message="Wrap image with panel" />
-        </Field.Label>
-        <Field.Error />
-      </HookForm.Field>
+      {!isFrameless ? (
+        <HookForm.Field name={`${prefix}.imagePanel`}>
+          <Field.Label>
+            <Switch />
+            <Trans message="Wrap image with panel" />
+          </Field.Label>
+          <Field.Error />
+        </HookForm.Field>
+      ) : null}
 
       <HookForm.Field name={`${prefix}.forceDarkMode`}>
         <Field.Label>

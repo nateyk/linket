@@ -45,6 +45,36 @@ class StorePreviewPrerenderTest extends TestCase
 
         $response->assertOk();
         $response->assertSee(self::PREVIEW_MARKER, false);
+        $response->assertHeaderMissing('X-Robots-Tag');
+    }
+
+    public function test_storefront_metadata_matches_between_browser_and_crawler(): void
+    {
+        $biolink = $this->previewBiolink();
+        ActiveWorkspace::clearCache();
+
+        $canonical = app(\App\Core\Seo\CanonicalUrl::class)->storefront([
+            'back_half' => $biolink->back_half,
+        ]);
+
+        foreach ([
+            $this->withBrowserAgent("/{$biolink->back_half}?utm_source=campaign"),
+            $this->withCrawlerAgent("/{$biolink->back_half}?utm_source=campaign"),
+        ] as $response) {
+            $html = $response->assertOk()->getContent();
+            // The SPA also serializes SEO markup into bootstrap JavaScript.
+            // Count actual head elements, not markup inside script strings.
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+            $this->assertSame(1, $xpath->query('/html/head/title')->length);
+            $this->assertSame('Prerender Marker Store', trim($xpath->evaluate('string(/html/head/title)')));
+            $this->assertSame(1, $xpath->query('/html/head/link[@rel="canonical"]')->length);
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
+            $this->assertSame($canonical, $xpath->evaluate('string(/html/head/meta[@property="og:url"]/@content)'));
+            $this->assertSame('Prerender Marker Store', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
+            $this->assertSame(1, $xpath->query('/html/head/meta[@name="description"]')->length);
+        }
     }
 
     public function test_headless_chrome_with_preview_param_gets_the_spa_shell(): void
@@ -59,6 +89,9 @@ class StorePreviewPrerenderTest extends TestCase
         $response->assertOk();
         $response->assertDontSee(self::PREVIEW_MARKER, false);
         $response->assertSee('window.bootstrapData', false);
+        $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $response->assertSee('<meta name="robots" content="noindex, nofollow"', false);
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
 
     public function test_preview_param_sends_the_same_loader_data_as_a_regular_visit(): void
@@ -80,6 +113,94 @@ class StorePreviewPrerenderTest extends TestCase
             $this->bootstrapLoader($preview->getContent()),
             'preview=1 may change only the render strategy, never the data sent to the client.',
         );
+    }
+
+    public function test_unknown_store_subpath_returns_a_real_404(): void
+    {
+        $biolink = $this->previewBiolink();
+        ActiveWorkspace::clearCache();
+
+        $this->withCrawlerAgent("/{$biolink->back_half}/not-a-page")
+            ->assertNotFound()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertDontSee(self::PREVIEW_MARKER, false);
+    }
+
+    public function test_storefront_sitemap_contains_only_eligible_platform_stores(): void
+    {
+        $public = $this->previewBiolink();
+        $makeStore = function (array $attributes) use ($public): Biolink {
+            $store = $public->replicate();
+            $store->fill(['back_half' => Str::random(12), ...$attributes])->save();
+
+            return $store;
+        };
+        $private = $makeStore(['password' => 'protected']);
+        $expired = $makeStore(['expires_at' => now()->subDay()]);
+        $future = $makeStore(['activates_at' => now()->addDay()]);
+        $archived = $makeStore([]);
+        $archived->delete();
+        $custom = $makeStore(['domain_id' => 999999]);
+        $reserved = $makeStore(['back_half' => 'pricing']);
+        $quota = $makeStore(['clicks_count' => 2]);
+        $quota->rules()->create(['type' => 'exp_clicks', 'key' => '2', 'value' => '']);
+        $collision = $makeStore([]);
+        $makeStore(['back_half' => $collision->back_half, 'domain_id' => 0]);
+
+        $generator = new class extends \App\Core\SitemapGenerator {
+            public array $files = [];
+
+            public function generateStores(): void
+            {
+                $query = collect($this->getAppQueries())->first(fn ($query) => $query->getModel() instanceof Biolink);
+                $this->createSitemapForResource($query, 'stores');
+            }
+
+            protected function save(string $fileName)
+            {
+                $this->files[] = $this->currentXml."\n</urlset>";
+                $this->currentXml = null;
+                $this->currentLineCount = 0;
+                $this->currentResourceSitemapCount++;
+            }
+        };
+
+        $generator->generateStores();
+        $locations = [];
+        foreach ($generator->files as $file) {
+            $xml = simplexml_load_string($file);
+            $this->assertNotFalse($xml);
+            $xml->registerXPathNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+            $locations = array_merge($locations, array_map('strval', $xml->xpath('//s:loc')));
+        }
+
+        $urls = app(\App\Core\Seo\CanonicalUrl::class);
+        $this->assertContains($urls->platform($public->back_half), $locations);
+        foreach ([$private, $expired, $future, $archived, $custom, $reserved, $quota, $collision] as $excluded) {
+            $this->assertNotContains($urls->platform($excluded->back_half), $locations);
+        }
+    }
+
+    public function test_sitemap_owner_access_checks_use_eager_loaded_relationships(): void
+    {
+        $public = $this->previewBiolink();
+        $other = $this->previewBiolink();
+        $banned = $this->previewBiolink();
+        $owner = $banned->user()->firstOrFail();
+        $owner->createBan(['permanent' => true, 'created_by_id' => $owner->id]);
+
+        $eligibility = app(\App\Core\Seo\StorefrontSitemapEligibility::class);
+        $stores = $eligibility->query()->whereKey([$public->id, $other->id, $banned->id])->get()->keyBy('id');
+
+        foreach ($stores as $store) {
+            $this->assertTrue($store->relationLoaded('user'));
+            $this->assertTrue($store->user->relationLoaded('roles'));
+            $this->assertTrue($store->user->relationLoaded('subscriptions'));
+            $this->assertTrue($store->user->relationLoaded('bans'));
+        }
+
+        $this->assertTrue($eligibility->allows($stores[$public->id]));
+        $this->assertFalse($eligibility->allows($stores[$banned->id]));
     }
 
     private function previewBiolink(): Biolink

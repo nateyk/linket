@@ -15,6 +15,7 @@
     ])
 >
 <head>
+    <meta charset="UTF-8" data-keep="true" />
     <base href="{{ $htmlBaseUri }}" />
 
     @foreach ($bootstrapData->cssThemes as $theme)
@@ -28,6 +29,10 @@
             }
         </style>
     @endforeach
+
+    @if (!empty($privateSeoPage))
+        <meta name="robots" content="noindex, nofollow" data-keep="true" />
+    @endif
 
     @if (isset($seoTags))
         {!! $seoTags !!}
@@ -113,6 +118,7 @@
         window.bootstrapData = {!!
             json_encode(
                 $bootstrapData->get(),
+                JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE,
             )
         !!};
     </script>

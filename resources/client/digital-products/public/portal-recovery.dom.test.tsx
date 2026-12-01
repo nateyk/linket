@@ -48,7 +48,7 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
     vi.mocked(apiClient.post).mockResolvedValue({data: {}});
 
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/my-portal?section=orders']}>
         <RecoveryRequest />
       </MemoryRouter>,
     );
@@ -93,14 +93,16 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
         '/api/v1/public/my-portal/verify-code',
         {email: 'buyer@example.com', code: '123456'},
       );
-      expect(mockNavigate).toHaveBeenCalledWith('/my-portal');
+      expect(mockNavigate).toHaveBeenCalledWith('/my-portal?section=orders', {
+        replace: true,
+      });
     });
   });
 
   test('shows error alert when verification fails and allows changing email', async () => {
     vi.mocked(apiClient.post)
       .mockResolvedValueOnce({data: {}})
-      .mockRejectedValueOnce(new Error('expired'));
+      .mockRejectedValueOnce({status: 422});
 
     render(
       <MemoryRouter>
@@ -120,8 +122,65 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
     expect(
       await screen.findByText('That sign-in code is invalid or has expired.'),
     ).toBeTruthy();
+    expect(codeInput.getAttribute('aria-invalid')).toBe('true');
 
     fireEvent.click(screen.getByRole('button', {name: 'Change'}));
     expect(screen.getByLabelText('Email address')).toBeTruthy();
+  });
+
+  test('keeps the email form available when a code request is throttled', async () => {
+    vi.mocked(apiClient.post)
+      .mockRejectedValueOnce({status: 429})
+      .mockResolvedValueOnce({data: {}});
+
+    render(
+      <MemoryRouter>
+        <RecoveryRequest />
+      </MemoryRouter>,
+    );
+
+    const emailInput = screen.getByLabelText('Email address');
+    const send = screen.getByRole('button', {name: 'Email me a sign-in code'});
+    fireEvent.change(emailInput, {target: {value: 'buyer@example.com'}});
+    fireEvent.click(send);
+
+    expect(
+      await screen.findByText('Too many attempts. Wait a moment and try again.'),
+    ).toBeTruthy();
+    expect(emailInput).toHaveProperty('value', 'buyer@example.com');
+    expect(send).toHaveProperty('disabled', false);
+
+    fireEvent.click(send);
+    expect(await screen.findByText('Check your inbox')).toBeTruthy();
+  });
+
+  test('reports a temporary verification failure and refreshes the library on retry', async () => {
+    const onVerified = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(apiClient.post)
+      .mockResolvedValueOnce({data: {}})
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({data: {}});
+
+    render(
+      <MemoryRouter>
+        <RecoveryRequest onVerified={onVerified} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: {value: 'buyer@example.com'},
+    });
+    fireEvent.click(screen.getByRole('button', {name: 'Email me a sign-in code'}));
+    const codeInput = await screen.findByLabelText('Sign-in code');
+    fireEvent.change(codeInput, {target: {value: '123 456'}});
+    fireEvent.click(screen.getByRole('button', {name: 'Verify code'}));
+
+    expect(
+      await screen.findByText('We could not verify your code. Please try again.'),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', {name: 'Verify code'}));
+    await waitFor(() => expect(onVerified).toHaveBeenCalledOnce());
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

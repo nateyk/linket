@@ -155,4 +155,46 @@ class BlogPublicControllerTest extends TestCase
         
         $this->assertEquals(11, $category->views);
     }
+
+    public function test_blog_json_ld_round_trips_untrusted_headline_and_description(): void
+    {
+        $title = 'Guide </script><script data-seo-regression>alert(1)</script> & more';
+        $description = 'A "quoted" description & <!-- <script> </ScRiPt>';
+        $article = $this->createPublishedArticle([
+            'title' => $title,
+            'meta_description' => $description,
+        ]);
+        $canonical = app(\App\Core\Seo\CanonicalUrl::class)->platform('blog/'.$article->slug);
+
+        foreach (['', '?_escaped_fragment_=&utm_source=test'] as $query) {
+            $response = $this->get('/blog/'.$article->slug.$query)->assertOk();
+            $response->assertDontSee('<script data-seo-regression>', false);
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+            $this->assertSame(0, $xpath->query('//script[@data-seo-regression]')->length);
+            $scripts = $xpath->query('/html/head/script[@type="application/ld+json"]');
+            $this->assertSame(1, $scripts->length);
+            $schema = json_decode($scripts->item(0)->textContent, true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('https://schema.org', $schema['@context']);
+            $this->assertSame('BlogPosting', $schema['@type']);
+            $this->assertSame($title, $schema['headline']);
+            $this->assertSame($description, $schema['description']);
+            $this->assertSame($canonical, $schema['mainEntityOfPage']['@id']);
+
+            if ($query === '') {
+                $this->assertSafeBlogBootstrap($xpath, $title, $description);
+            }
+        }
+    }
+
+    private function assertSafeBlogBootstrap(\DOMXPath $xpath, string $title, string $description): void
+    {
+        $script = $xpath->evaluate('string(//script[contains(text(), "window.bootstrapData =")])');
+        $this->assertSame(1, preg_match('/window\.bootstrapData\s*=\s*(\{.*\})\s*;/s', $script, $matches));
+        $this->assertStringNotContainsString('<script', $matches[1]);
+        $data = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame($title, $data['loaders']['blogArticle']['article']['title']);
+        $this->assertSame($description, $data['loaders']['blogArticle']['article']['meta_description']);
+    }
 }

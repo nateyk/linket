@@ -25,6 +25,7 @@ export function TableSearchInput({
   debounce = true,
 }: Props) {
   const {trans} = useTrans();
+  const searchLabel = trans(placeholder);
   const {queryState, setQueryState} = useTableQueryState();
   // prevent errors from base-ui due to defaultValue changing
   const [defaultValue] = useState(queryState.query);
@@ -60,10 +61,11 @@ export function TableSearchInput({
   return (
     <InputGroup className={cn('w-auto max-w-110 min-w-45 flex-1', className)}>
       <InputGroupAddon align="inline-start">
-        <SearchIcon className="size-4" />
+        <SearchIcon aria-hidden="true" className="size-4" />
       </InputGroupAddon>
       <InputGroupInput
-        placeholder={trans(placeholder)}
+        aria-label={searchLabel}
+        placeholder={searchLabel}
         ref={ref}
         defaultValue={defaultValue}
         onChange={e => {
@@ -72,6 +74,7 @@ export function TableSearchInput({
             setSearchValue(value);
           } else if (value === '') {
             // when clearing the input, send update without debouncing
+            debouncedSetSearchValue.cancel();
             setSearchValue('');
           } else {
             debouncedSetSearchValue(value);
@@ -80,13 +83,25 @@ export function TableSearchInput({
         onKeyDown={e => {
           if (e.key === 'Enter') {
             // send update without debouncing
+            debouncedSetSearchValue.cancel();
             setSearchValue((e.target as HTMLInputElement).value);
           }
         }}
       />
       {queryState.query && (
-        <InputGroupAddon align="inline-end" onClick={() => setSearchValue('')}>
-          <InputGroupButton size="icon-xs">
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            aria-label={trans(message('Clear search'))}
+            size="icon-xs"
+            onClick={() => {
+              debouncedSetSearchValue.cancel();
+              setSearchValue('');
+              if (ref.current) {
+                ref.current.value = '';
+                ref.current.focus();
+              }
+            }}
+          >
             <XIcon />
           </InputGroupButton>
         </InputGroupAddon>

@@ -36,7 +36,7 @@ export function UsageMeter() {
     <Popover.Root>
       <Sidebar.Group>
         <Sidebar.GroupLabel
-          className="cursor-pointer transition-colors hover:bg-sidebar-accent hover:text-accent-foreground"
+          className="cursor-pointer transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           render={<Popover.Trigger openOnHover delay={0} />}
         >
           <Trans message="Usage" />

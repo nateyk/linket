@@ -12,6 +12,6 @@ export function brandingLogoUrl(path?: string | null): string | undefined {
   if (!path) return undefined;
 
   return defaultLogos.has(path.replace(/^\/+/, ''))
-    ? `${path}?v=linket-brand-2026`
+    ? `${path}?v=linket-blue-600`
     : path;
 }

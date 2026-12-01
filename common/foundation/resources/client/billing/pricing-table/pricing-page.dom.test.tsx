@@ -22,7 +22,9 @@ vi.mock('@common/billing/pricing-table/pricing-table', () => ({
   ),
 }));
 vi.mock('../../seo/static-page-title', () => ({
-  StaticPageTitle: ({children}: {children: React.ReactNode}) => <>{children}</>,
+  StaticPageTitle: ({children, page}: {children: React.ReactNode; page?: string}) => (
+    <span data-testid="page-metadata" data-page={page}>{children}</span>
+  ),
 }));
 vi.mock('../../ui/footer/footer', () => ({
   Footer: () => <footer data-testid="site-footer" />,
@@ -50,6 +52,7 @@ test('pricing page preserves the public layout and a working billing selector', 
 
   expect(screen.getByRole('heading', {name: 'Choose the right plan for you', level: 1})).toBeTruthy();
   expect(screen.getByText("Start for free, then upgrade when you're ready to grow.")).toBeTruthy();
+  expect(screen.getByTestId('page-metadata').getAttribute('data-page')).toBe('pricing');
   expect(screen.getByTestId('selected-pricing-cycle').textContent).toBe('yearly');
   fireEvent.click(screen.getByRole('radio', {name: 'Monthly'}));
   expect(screen.getByTestId('selected-pricing-cycle').textContent).toBe('monthly');

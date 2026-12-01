@@ -17,6 +17,8 @@ import {useContext} from 'react';
 export type HeroSplitWithScreenshotConfig = BaseHeroConfig & {
   name: 'hero-split-with-screenshot';
   supportingImages?: LandingPageImageConfig[];
+  deviceMockup?: boolean;
+  imageAlt?: string;
 };
 
 type Props = {
@@ -29,6 +31,13 @@ export function HeroSplitWithScreenshot({config}: Props) {
     : null;
   const siteIsInDarkMode = useIsDarkMode();
   const creator = config.presentation === 'creator';
+  const showCollage =
+    creator &&
+    config.deviceMockup !== true &&
+    Boolean(config.supportingImages?.[0]?.src && config.supportingImages?.[1]?.src);
+  // Previously uploaded single-image creator heroes need no extra setting.
+  // Explicit device mode also takes precedence over saved collage images.
+  const directImage = creator && !showCollage;
   const isDarkMode = siteIsInDarkMode || config.forceDarkMode;
   return (
     <div
@@ -39,10 +48,15 @@ export function HeroSplitWithScreenshot({config}: Props) {
       )}
     >
       {!creator && <GridDecoration />}
-      <ColorSplash />
+      {!directImage && <ColorSplash />}
       {config.bgColors ? <BgColors config={config} /> : null}
-      <div className={creator ? "mx-auto grid max-w-7xl items-center gap-10 px-5 py-14 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:py-24" : "mx-auto max-w-7xl px-6 pt-10 pb-24 sm:pb-32 lg:flex lg:px-8 lg:py-40"}>
-        <div className="mx-auto max-w-2xl lg:mx-0 lg:shrink-0 lg:pt-8">
+      <div className={cn(
+        creator
+          ? "mx-auto grid max-w-7xl items-center gap-10 px-5 py-14 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:py-24"
+          : "mx-auto max-w-7xl px-6 pt-10 pb-24 sm:pb-32 lg:flex lg:px-8 lg:py-40",
+        directImage && "gap-8 py-12 sm:gap-10 sm:py-16 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] lg:gap-8 lg:py-20",
+      )}>
+        <div className={cn("mx-auto max-w-2xl lg:mx-0 lg:shrink-0 lg:pt-8", directImage && "min-w-0 lg:pt-0")}>
           {!creator && <Logo className="h-10" color={isDarkMode ? 'light' : 'dark'} url="/" />}
           {config.badge ? (
             <div className={cn("w-max max-w-full rounded-full bg-primary/10 px-3 py-1.5 text-sm/6 font-semibold text-primary ring-1 ring-primary/10 ring-inset", creator ? "mt-2" : "mt-24 sm:mt-32 lg:mt-16")}>
@@ -50,7 +64,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
             </div>
           ) : null}
           {config.title ? (
-            <Heading className={creator ? "mt-6 max-w-2xl text-4xl! leading-[1.08]! sm:text-6xl!" : "mt-10"}>
+            <Heading className={directImage ? "mt-5 max-w-2xl text-4xl! font-bold! leading-[1.08]! sm:text-5xl! xl:text-6xl!" : creator ? "mt-6 max-w-2xl text-4xl! leading-[1.08]! sm:text-6xl!" : "mt-10"}>
               <Trans message={config.title} />
             </Heading>
           ) : null}
@@ -71,19 +85,38 @@ export function HeroSplitWithScreenshot({config}: Props) {
         {config.image ? (
           <div className={creator ? "mx-auto w-full min-w-0 max-w-full" : "mx-auto mt-16 flex max-w-2xl sm:mt-24 lg:mt-0 lg:mr-0 lg:ml-10 lg:max-w-none lg:flex-none xl:ml-32"}>
             <div className={creator ? "w-full min-w-0" : "max-w-3xl flex-none sm:max-w-5xl lg:max-w-none"}>
-              {creator && config.supportingImages?.[0]?.src && config.supportingImages?.[1]?.src ? (
+              {directImage ? (
+                <div
+                  data-slot="creator-device-mockup"
+                  className="relative isolate mx-auto w-full min-w-0 max-w-2xl lg:max-w-none"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[12%_8%] -z-10 rounded-full bg-primary/10 blur-3xl dark:bg-primary/15"
+                  />
+                  <img
+                    alt={config.imageAlt ?? 'Example Linket storefront on desktop and mobile'}
+                    src={config.image.src}
+                    width={config.image.width}
+                    height={config.image.height}
+                    fetchPriority="high"
+                    decoding="async"
+                    className="relative block h-auto w-full object-contain"
+                  />
+                </div>
+              ) : showCollage && config.supportingImages ? (
                 <CreatorHeroCollage
                   image={config.image}
                   supportingImages={config.supportingImages}
                 />
               ) : (
-                <div className={creator ? "overflow-hidden rounded-2xl border border-primary/10 bg-background/75 p-2 shadow-xl" : "-m-2 rounded-2xl border bg-muted/60 p-2 lg:-m-4 lg:rounded-3xl lg:p-4"}>
+                <div className="-m-2 rounded-2xl border bg-muted/60 p-2 lg:-m-4 lg:rounded-3xl lg:p-4">
                   <img
                     alt=""
                     src={config.image.src}
                     width={config.image.width}
                     height={config.image.height}
-                    className={creator ? "block h-auto w-full rounded-xl" : "w-304 rounded-md border shadow-2xl"}
+                    className="w-304 rounded-md border shadow-2xl"
                   />
                 </div>
               )}

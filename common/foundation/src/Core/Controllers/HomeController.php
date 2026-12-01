@@ -15,6 +15,10 @@ class HomeController extends Controller
      */
     public function render()
     {
-        return $this->clientSideOrPrerenderedResponse([]);
+        $seoTags = app(\App\Core\Seo\StaticPublicMetadata::class)->render(trim(request()->path(), '/'));
+
+        return $this->clientSideOrPrerenderedResponse($seoTags === null ? [] : [
+            'data' => ['seoTags' => $seoTags],
+        ]);
     }
 }

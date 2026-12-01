@@ -21,6 +21,8 @@ type Delivery = {
   id: number;
   masked_email: string;
   event:
+    | 'otp_requested'
+    | 'otp_email'
     | 'recovery_requested'
     | 'recovery_email'
     | 'receipt_resend_requested'
@@ -137,6 +139,12 @@ export function Component() {
                   <Select.Content>
                     <Select.Item value="all">
                       <Trans message="All events" />
+                    </Select.Item>
+                    <Select.Item value="otp_requested">
+                      <Trans message="Sign-in code requests" />
+                    </Select.Item>
+                    <Select.Item value="otp_email">
+                      <Trans message="Sign-in code emails" />
                     </Select.Item>
                     <Select.Item value="recovery_requested">
                       <Trans message="Recovery requests" />
@@ -262,6 +270,8 @@ export function Component() {
 
 function EventLabel({event}: {event: Delivery['event']}) {
   const labels: Record<Delivery['event'], string> = {
+    otp_requested: 'Sign-in code requested',
+    otp_email: 'Sign-in code email',
     recovery_requested: 'Recovery requested',
     recovery_email: 'Recovery email',
     receipt_resend_requested: 'Receipt resend requested',

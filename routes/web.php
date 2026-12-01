@@ -1,6 +1,7 @@
 <?php
 
 use App\CreatorServices\Controllers\PublicServicePageController;
+use App\Core\Seo\SitemapDiscoveryController;
 use App\CreatorServices\PublicCreatorServices;
 use App\Demo\Controllers\DemoLoginController;
 use App\HelpCenter\Controllers\LegacyHelpRedirectController;
@@ -14,23 +15,35 @@ use Common\Blog\Http\Controllers\BlogController;
 use Common\Core\Controllers\HomeController;
 use Common\Pages\CustomPageController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 if (config('app.demo')) {
   Route::post('demo-login', DemoLoginController::class)->withoutMiddleware(PreventRequestForgery::class);
 }
 
+Route::get('robots.txt', [SitemapDiscoveryController::class, 'robots']);
+Route::get('sitemap.xml', [SitemapDiscoveryController::class, 'index']);
+Route::get('storage/sitemaps/{name}.xml', [SitemapDiscoveryController::class, 'legacy'])
+    ->where('name', '[a-z0-9-]+');
+Route::get('sitemap-{name}.xml', [SitemapDiscoveryController::class, 'shard'])
+    ->where('name', '(?:static-urls-sitemap|[a-z0-9-]+-sitemap-(?:0|[1-9][0-9]*))');
+
 Route::get('qr/{hashOrAlias}', [QrCodesController::class, 'redirectToDestination']);
 
 Route::get('contact', [HomeController::class, 'render']);
 Route::get('pages/{slugOrId}', [CustomPageController::class, 'show']);
 Route::get('forgot-password', [HomeController::class, 'render']);
-Route::get('my-portal', [HomeController::class, 'render']);
+Route::get('my-portal', [HomeController::class, 'render'])->name('my-portal');
 Route::get('my-portal/purchases', [HomeController::class, 'render']);
 Route::get('my-portal/courses/{courseId}', [HomeController::class, 'render'])->whereNumber('courseId');
 Route::get('my-portal/courses/{courseId}/lessons/{lessonId}', [HomeController::class, 'render'])
     ->whereNumber('courseId')
     ->whereNumber('lessonId');
+Route::get('my-portal/downloads/{orderId}', [HomeController::class, 'render']);
+Route::get('my-portal/audio/{orderId}', [HomeController::class, 'render']);
+Route::get('my-portal/tickets/{ticketPage?}', [HomeController::class, 'render']);
+Route::get('my-protal', fn (Request $request) => redirect()->route('my-portal', $request->query()));
 Route::redirect('my-order', '/my-portal', 302);
 Route::redirect('my-order/purchases', '/my-portal/purchases', 302);
 Route::get('my-order/courses/{courseId}', fn (string $courseId) => redirect("/my-portal/courses/{$courseId}", 302))

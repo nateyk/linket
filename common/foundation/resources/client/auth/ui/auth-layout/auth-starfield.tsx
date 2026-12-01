@@ -1,14 +1,15 @@
+import {cn} from '@ui/utils/cn';
 import {useMemo} from 'react';
 import {
   BackgroundCanvas,
   type BackgroundCanvasProps,
 } from './background-canvas';
+import './auth-starfield.css';
 
 export interface StarfieldProps extends Omit<
   BackgroundCanvasProps,
   'scene' | 'colors' | 'palettes' | 'uniforms'
 > {
-  color?: string;
   density?: number;
   depth?: number;
   direction?: number;
@@ -24,14 +25,17 @@ export interface StarfieldProps extends Omit<
   warp?: number;
 }
 
-const HAZE = ['var(--be-primary)', '#006BE4', '#0097CC', '#00B585'] as const;
-const STAR_COLORS = ['var(--be-primary)', '#0092F6', '#00CBE9', '#00A7AA'] as const;
+const STAR_COLORS = [
+  'var(--be-primary)',
+  'var(--auth-starfield-cyan)',
+  'var(--auth-starfield-violet)',
+] as const;
+
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 // Based on the supplied Starfield GLSL scene. The BackgroundCanvas runtime
 // provides the uPointer, uTime, uDark, OKLab and fbm helpers.
 export const STARFIELD_SCENE = String.raw`
-uniform vec3 uColor;
 uniform vec3 uHazeColors[8];
 uniform int uHazeColorsCount;
 uniform vec3 uStarColors[8];
@@ -47,11 +51,10 @@ uniform float uTwinkle;
 uniform float uWarmth;
 uniform float uWarp;
 
-vec3 legible(vec3 c) {
-  vec3 lab = toOklab(c);
-  float ground = toOklab(uSurface).x;
-  lab.x = mix(lab.x, ground > 0.5 ? 0.2 : 0.97,
-    1.0 - smoothstep(0.1, 0.22, abs(lab.x - ground)));
+vec3 starTone(vec3 color) {
+  vec3 lab = toOklab(color);
+  // Lift dark-mode points while keeping daylight stars visibly saturated.
+  lab.x = mix(clamp(lab.x, 0.56, 0.74), clamp(lab.x + 0.15, 0.74, 0.9), uDark);
   return lab;
 }
 
@@ -103,26 +106,21 @@ vec4 scene(vec2 frag) {
   float cloud = fbm(hp * 1.3 + vec2(3.1, 1.7), 3) * 0.5 + 0.5;
   float lane = exp(-pow(dot(hp, vec2(-0.42, 0.91)) * 2.4, 2.0));
   float mist = smoothstep(0.4, 1.15, cloud + lane * 0.5);
-  // A stable spatial gradient: predominantly brand blue, with restrained
-  // cyan and teal farther across the panel. Noise adds softness, not stripes.
-  float spread = smoothstep(-0.95, 0.95, hp.x);
+  vec2 frame = frag / uResolution;
+  // Leave a quieter area around the heading and put the strongest color
+  // along the diagonal from violet at the bottom to cyan at the top.
+  vec2 copyDistance = (frame - vec2(0.47, 0.51)) / vec2(0.36, 0.21);
+  float edge = smoothstep(0.20, 1.55, length(copyDistance));
   float variation = fbm(hp * 0.9 - vec2(7.3, 2.9), 2);
-  float turn = clamp(0.08 + spread * 0.75 + variation * 0.12, 0.0, 0.999);
+  float turn = clamp(0.94 - 0.77 * frame.y - 0.30 * frame.x + variation * 0.13, 0.0, 0.999);
   vec4 haze = glow(ramp(uHazeColors, uHazeColorsCount, turn),
-    mist * uHaze * uIntensity * uIntro * mix(0.2, 0.3, uDark));
+    mist * uHaze * uIntensity * uIntro * mix(0.27, 0.22, uDark)
+      * mix(0.46, 1.0, edge));
 
-  // Neutral highlights keep both themes readable. Most stars lean Linket
-  // blue; only a smaller share picks up the cyan/teal accent spectrum.
-  vec3 neutralLab = legible(uColor);
-  vec3 blueLab = legible(ramp(uStarColors, uStarColorsCount, 0.06));
-  vec3 cyanLab = legible(ramp(uStarColors, uStarColorsCount, 0.60));
-  vec3 tealLab = legible(ramp(uStarColors, uStarColorsCount, 0.92));
-  vec3 baseLab = mix(neutralLab, blueLab, 0.44);
-  mat3 tones = mat3(
-    fromOklab(baseLab),
-    fromOklab(mix(baseLab, cyanLab, 0.65)),
-    fromOklab(mix(baseLab, tealLab, 0.56))
-  );
+  vec3 blueLab = starTone(ramp(uStarColors, uStarColorsCount, 0.0));
+  vec3 cyanLab = starTone(ramp(uStarColors, uStarColorsCount, 0.50));
+  vec3 violetLab = starTone(ramp(uStarColors, uStarColorsCount, 0.99));
+  mat3 tones = mat3(fromOklab(blueLab), fromOklab(cyanLab), fromOklab(violetLab));
 
   vec4 sum = vec4(0.0);
   float depthSpread = clamp(uDepth, 0.0, 1.0);
@@ -146,19 +144,19 @@ vec4 scene(vec2 frag) {
   }
   vec3 color = sum.a > 0.0 ? sum.rgb / sum.a : vec3(0.0);
   vec4 sky = glow(color,
-    sum.a * uIntensity * uIntro * mix(1.2, 1.0, uDark));
+    sum.a * uIntensity * uIntro * mix(0.38, 1.0, edge) * mix(1.26, 0.94, uDark));
   return over(sky, haze);
 }
 `;
 
 export function Starfield({
-  color = 'var(--be-foreground)',
+  className,
   density = 1,
   depth = 0.7,
   direction = 160,
   glow = 0.5,
   haze = 0.5,
-  hazeColors = HAZE,
+  hazeColors = STAR_COLORS,
   starColors = STAR_COLORS,
   intensity = 1,
   size = 1,
@@ -167,7 +165,6 @@ export function Starfield({
   warp = 0,
   ...rest
 }: StarfieldProps) {
-  const colors = useMemo(() => ({uColor: color}), [color]);
   const palette = useMemo(
     () => ({uHazeColors: hazeColors, uStarColors: starColors}),
     [hazeColors, starColors],
@@ -188,13 +185,13 @@ export function Starfield({
   return (
     <BackgroundCanvas
       {...rest}
+      className={cn('auth-starfield', className)}
       data-slot="starfield"
       scene={STARFIELD_SCENE}
-      colors={colors}
       palettes={palette}
       uniforms={uniforms}
       still={8}
-      fallback="radial-gradient(ellipse at 25% 38%, color-mix(in oklch, var(--be-primary) 10%, transparent), transparent 67%), radial-gradient(ellipse at 86% 75%, color-mix(in oklch, #00A7AA 5%, transparent), transparent 65%)"
+      fallback="var(--auth-starfield-fallback)"
     />
   );
 }

@@ -4,22 +4,6 @@ import {useSettings} from '@ui/settings/use-settings';
 import {type ReactNode} from 'react';
 import {Starfield} from './auth-starfield';
 
-// Keep the Linket brand blue as the anchor; let cyan and teal gently
-// emerge toward the far side of the hero instead of introducing rainbow hues.
-const AUTH_STARFIELD_HAZE = [
-  'var(--be-primary)',
-  '#006BE4',
-  '#0097CC',
-  '#00B585',
-] as const;
-
-const AUTH_STARFIELD_STARS = [
-  'var(--be-primary)',
-  '#0092F6',
-  '#00CBE9',
-  '#00A7AA',
-] as const;
-
 interface AuthLayoutV2Props {
   children: ReactNode;
   topAction?: ReactNode;
@@ -63,16 +47,14 @@ export function AuthLayoutV2({
         >
           <Starfield
             className="pointer-events-none absolute inset-0"
-            color="var(--be-foreground)"
-            hazeColors={AUTH_STARFIELD_HAZE}
-            starColors={AUTH_STARFIELD_STARS}
-            density={1.35}
+            density={1.23}
             depth={0.9}
             glow={0.8}
-            haze={0.42}
-            intensity={1.05}
-            twinkle={0.52}
-            warmth={0.68}
+            haze={0.65}
+            intensity={1.15}
+            size={1.2}
+            twinkle={0.38}
+            warmth={0.92}
             warp={0.25}
             quality={0.8}
             interactive

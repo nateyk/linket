@@ -16,7 +16,7 @@ test('the landing page has usable content when its settings are missing', functi
         ->getJson('/api/v1/landing-page-data')
         ->assertOk()
         ->assertJsonPath('sections.0.name', 'hero-split-with-screenshot')
-        ->assertJsonPath('sections.0.title', 'Create your storefront. Sell what you make.')
+        ->assertJsonPath('sections.0.title', 'Sell digital products in Ethiopia')
         ->assertJsonPath('sections.0.image.src', 'images/landing/creator-hero.svg')
         ->assertJsonFragment(['name' => 'pricing']);
 });

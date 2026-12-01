@@ -52,6 +52,7 @@ export function HeroSectionSettings({index}: {index: number}) {
   const heroName = useWatch({name: `${prefix}.name`});
   const presentation = useWatch({name: `${prefix}.presentation`});
   const creatorSplit = heroName === 'hero-split-with-screenshot' && presentation === 'creator';
+  const deviceMockup = useWatch({name: `${prefix}.deviceMockup`}) === true;
   const buttons = useFieldArray<AdminSettings>({
     name: `${prefix}.buttons`,
   });
@@ -182,17 +183,40 @@ export function HeroSectionSettings({index}: {index: number}) {
 
       <Field.Separator />
 
+      {creatorSplit ? (
+        <>
+          <HookForm.Field name={`${prefix}.deviceMockup`}>
+            <Field.Label>
+              <Switch />
+              <Trans message="Use combined device mockup" />
+            </Field.Label>
+            <Field.Error />
+          </HookForm.Field>
+          <p className="text-sm leading-6 text-muted-foreground">
+            <Trans message="Single images are displayed without a frame or crop. Enable this option to use only the combined device image even if supporting images are saved." />
+          </p>
+        </>
+      ) : null}
       <LandingPageImageSelector
         formPrefix={prefix}
-        label={<Trans message="Header image" />}
+        label={<Trans message={creatorSplit && deviceMockup ? 'Device mockup PNG' : 'Header image'} />}
       />
-      {creatorSplit ? (
+      {creatorSplit && deviceMockup ? (
+        <HookForm.Field name={`${prefix}.imageAlt`}>
+          <Field.Label>
+            <Trans message="Image alternative text" />
+          </Field.Label>
+          <Input placeholder="Example Linket storefront on desktop and mobile" />
+          <Field.Error />
+        </HookForm.Field>
+      ) : null}
+      {creatorSplit && !deviceMockup ? (
         <>
           <Field.Title>
             <Trans message="Supporting images" />
           </Field.Title>
           <p className="text-sm text-muted-foreground">
-            <Trans message="Optional images behind the storefront preview. Upload both to enable the collage. You can replace them without changing the hero layout." />
+            <Trans message="Optional images behind the storefront preview. Both are required for the collage. Enable the combined device mockup option to display only the main image." />
           </p>
           <LandingPageImageSelector
             formPrefix={prefix}

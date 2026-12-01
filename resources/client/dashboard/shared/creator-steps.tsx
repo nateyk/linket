@@ -1,6 +1,8 @@
 import {Button} from '@shadcn/button/button';
+import {Select} from '@shadcn/forms/select/select';
 import {Progress} from '@shadcn/progress/progress';
 import {Separator} from '@shadcn/separator';
+import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
 import {CheckIcon} from 'lucide-react';
@@ -30,7 +32,7 @@ interface CreatorStepsProps<Id extends string> {
  * Navigation is non-linear and never changes saved form data by itself.
  * The parent editor owns rendering, focus, validation and persistence.
  *
- * Mobile: compact theme-colored progress bar with current step context.
+ * Mobile: compact progress with a picker for direct step navigation.
  * Desktop: a vertical rail with descriptions and completion states.
  */
 export function CreatorSteps<Id extends string>({
@@ -96,6 +98,33 @@ export function CreatorSteps<Id extends string>({
             <Progress.Indicator className="bg-primary" />
           </Progress.Track>
         </Progress.Root>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">
+            <Trans message="Jump to step" />
+          </span>
+          <Select.Root
+            value={active}
+            onValueChange={value => {
+              const step = steps.find(item => item.id === value);
+              if (step) {
+                onSelect(step.id);
+              }
+            }}
+          >
+            <Select.Trigger aria-label={trans({message: 'Jump to step'})} className="min-w-0 max-w-48">
+              <Select.Value>{currentStep?.title}</Select.Value>
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Group>
+                {steps.map(step => (
+                  <Select.Item key={step.id} value={step.id}>
+                    {step.title}
+                  </Select.Item>
+                ))}
+              </Select.Group>
+            </Select.Content>
+          </Select.Root>
+        </div>
       </div>
 
       <nav

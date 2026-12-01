@@ -1,0 +1,8 @@
+.auth-starfield {
+  --auth-starfield-cyan: oklch(0.68 0.14 220);
+  --auth-starfield-violet: oklch(0.64 0.2 295);
+  --auth-starfield-fallback:
+    radial-gradient(ellipse at 86% 11%, color-mix(in oklab, var(--auth-starfield-cyan) 12%, transparent), transparent 58%),
+    radial-gradient(ellipse at 20% 91%, color-mix(in oklab, var(--auth-starfield-violet) 13%, transparent), transparent 57%),
+    radial-gradient(ellipse at 22% 20%, color-mix(in oklab, var(--be-primary) 7%, transparent), transparent 55%);
+}

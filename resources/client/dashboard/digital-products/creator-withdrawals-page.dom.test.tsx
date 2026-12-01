@@ -540,12 +540,13 @@ describe('CreatorWithdrawalsPage', () => {
     expect(actionCell?.className).toContain('w-12');
 
     const searchInput = screen.getByRole('textbox', {name: 'Search withdrawals'});
+    expect(screen.getByText('Search and status filters apply to this page.')).toBeTruthy();
     fireEvent.change(searchInput, {target: {value: 'Telebirr'}});
     expect(screen.getByText('#101')).toBeTruthy();
     expect(screen.queryByText('#100')).toBeNull();
 
     fireEvent.change(searchInput, {target: {value: 'nonexistent'}});
-    expect(screen.getByText('No withdrawals match your filters')).toBeTruthy();
+    expect(screen.getByText('No withdrawals on this page match your filters')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', {name: 'Clear filters'}));
     expect(screen.getByText('#100')).toBeTruthy();

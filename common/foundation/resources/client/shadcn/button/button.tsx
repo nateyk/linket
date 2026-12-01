@@ -55,7 +55,7 @@ const buttonVariants = cva(
         variant: 'default',
         color: 'primary',
         className:
-          'border-primary bg-primary text-primary-foreground hover:bg-primary/80 data-pressed:bg-primary/80',
+          'border-primary bg-primary text-primary-foreground hover:bg-primary/95 data-pressed:bg-primary/95',
       },
       {
         variant: 'default',

@@ -1,0 +1,23 @@
+.login-field {
+  --login-field-surface: var(--be-background);
+}
+
+.login-field:not(:disabled) {
+  background-color: var(--login-field-surface);
+}
+
+.dark .login-field {
+  --login-field-surface: color-mix(
+    in srgb,
+    var(--be-background),
+    var(--be-foreground) 4.5%
+  );
+}
+
+/* Keep the browser's autofill paint inside the same surface as the eye button. */
+input.login-field:autofill,
+.login-field input:autofill {
+  box-shadow: inset 0 0 0 1000px var(--login-field-surface);
+  -webkit-text-fill-color: var(--be-foreground);
+  caret-color: var(--be-foreground);
+}
