@@ -5,11 +5,14 @@ namespace App\Core;
 use App\Biolinks\Models\Biolink;
 use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\StorefrontSitemapEligibility;
+use App\CreatorServices\Models\CreatorService;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
 use App\HelpCenter\Policies\HcArticlePolicy;
 use App\Storefront\Models\DigitalProduct;
 use Common\Admin\Sitemap\BaseSitemapGenerator;
+use Common\Blog\Models\BlogArticle;
+use Common\Blog\Models\BlogCategory;
 use Common\Pages\CustomPage;
 use Illuminate\Database\Eloquent\Model;
 
@@ -32,12 +35,24 @@ class SitemapGenerator extends BaseSitemapGenerator
             'biolinks' => fn ($relation) => $relation->whereIn($relation->getRelated()->qualifyColumn('id'), app(StorefrontSitemapEligibility::class)->query()->select('id'))->with(['user.roles', 'user.subscriptions', 'user.bans', 'rules']),
         ]);
 
+        $queries[] = CreatorService::query()->published()
+            ->whereIn('store_id', app(StorefrontSitemapEligibility::class)->query()->select('id'))
+            ->with(['store.user.roles', 'store.user.subscriptions', 'store.user.bans', 'store.rules']);
+        $queries[] = BlogArticle::query()->published()->select(['id', 'slug', 'updated_at']);
+        $queries[] = BlogCategory::query()->whereHas('articles', fn ($query) => $query->published())->select(['id', 'slug', 'updated_at']);
+
         return $queries;
     }
 
     protected function isModelEligible(Model $model): bool
     {
-        return !($model instanceof Biolink) || app(StorefrontSitemapEligibility::class)->allows($model);
+        $eligibility = app(StorefrontSitemapEligibility::class);
+
+        return match (true) {
+            $model instanceof Biolink => $eligibility->allows($model),
+            $model instanceof CreatorService => $model->store !== null && $eligibility->allows($model->store),
+            default => true,
+        };
     }
 
     protected function getModelUrls(Model $model): iterable
@@ -62,6 +77,21 @@ class SitemapGenerator extends BaseSitemapGenerator
             return app(CanonicalUrl::class)->storefront(['back_half' => $model->back_half, 'domain_id' => $model->domain_id]);
         }
 
+        if ($model instanceof CreatorService) {
+            return app(CanonicalUrl::class)->service([
+                'back_half' => $model->store->back_half,
+                'domain_id' => $model->store->domain_id,
+            ], $model->slug);
+        }
+
+        if ($model instanceof BlogArticle) {
+            return $this->publicUrl('blog/'.rawurlencode($model->slug));
+        }
+
+        if ($model instanceof BlogCategory) {
+            return $this->publicUrl('blog/categories/'.rawurlencode($model->slug));
+        }
+
         if ($model instanceof HcArticle) {
             return $this->publicUrl("hc/articles/{$model->id}/".(slugify($model->title) ?: 'article'));
         }
@@ -75,6 +105,17 @@ class SitemapGenerator extends BaseSitemapGenerator
         }
 
         return parent::getModelUrl($model);
+    }
+
+    protected function getModelUpdatedAt(Model $model): ?string
+    {
+        // Blog page views update timestamps, and category content can change
+        // independently of the category row. Omit misleading lastmod values.
+        if ($model instanceof BlogArticle || $model instanceof BlogCategory) {
+            return null;
+        }
+
+        return parent::getModelUpdatedAt($model);
     }
 
     protected function publicUrl(string $path): string
