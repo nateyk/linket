@@ -74,10 +74,12 @@ class ServiceBlogSitemapTest extends TestCase
 
             public function generateSelected(array $models): void
             {
-                foreach ($this->getAppQueries() as $query) {
-                    if (in_array($query->getModel()::class, $models, true)) {
-                        $this->createSitemapForResource($query, $query->getModel()->getTable());
-                    }
+                $queries = array_filter(
+                    $this->getAppQueries(),
+                    fn ($query) => in_array($query->getModel()::class, $models, true),
+                );
+                foreach ($queries as $query) {
+                    $this->createSitemapForResource($query, $query->getModel()->getTable());
                 }
             }
 
@@ -92,13 +94,20 @@ class ServiceBlogSitemapTest extends TestCase
         $generator->generateSelected($models);
         $entries = [];
         foreach ($generator->files as $file) {
-            $xml = simplexml_load_string($file);
-            $this->assertNotFalse($xml);
-            foreach ($xml->url as $entry) {
-                $location = (string) $entry->loc;
-                $this->assertArrayNotHasKey($location, $entries);
-                $entries[$location] = (string) $entry->lastmod;
-            }
+            $entries = $this->appendXmlEntries($entries, $file);
+        }
+
+        return $entries;
+    }
+
+    private function appendXmlEntries(array $entries, string $file): array
+    {
+        $xml = simplexml_load_string($file);
+        $this->assertNotFalse($xml);
+        foreach ($xml->url as $entry) {
+            $location = (string) $entry->loc;
+            $this->assertArrayNotHasKey($location, $entries);
+            $entries[$location] = (string) $entry->lastmod;
         }
 
         return $entries;
