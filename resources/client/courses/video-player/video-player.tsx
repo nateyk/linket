@@ -126,7 +126,7 @@ export function VideoPlayerCaptionsButton(
 }
 
 // Shown while the media is loading / buffering. Render with
-// slot="centered-chrome" and noautohide inside VideoPlayer.
+// slot="centered-chrome" and noAutohide inside VideoPlayer.
 export function VideoPlayerLoadingIndicator(
   props: ComponentProps<typeof MediaLoadingIndicator>,
 ) {
