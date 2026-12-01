@@ -1,6 +1,7 @@
 <?php
 
 use App\CreatorServices\Controllers\PublicServicePageController;
+use App\Core\Seo\SitemapDiscoveryController;
 use App\CreatorServices\PublicCreatorServices;
 use App\Demo\Controllers\DemoLoginController;
 use App\HelpCenter\Controllers\LegacyHelpRedirectController;
@@ -20,6 +21,11 @@ use Illuminate\Support\Facades\Route;
 if (config('app.demo')) {
   Route::post('demo-login', DemoLoginController::class)->withoutMiddleware(PreventRequestForgery::class);
 }
+
+Route::get('robots.txt', [SitemapDiscoveryController::class, 'robots']);
+Route::get('sitemap.xml', [SitemapDiscoveryController::class, 'index']);
+Route::get('sitemap-{name}.xml', [SitemapDiscoveryController::class, 'shard'])
+    ->where('name', '(?:static-urls-sitemap|[a-z0-9-]+-sitemap-(?:0|[1-9][0-9]*))');
 
 Route::get('qr/{hashOrAlias}', [QrCodesController::class, 'redirectToDestination']);
 
