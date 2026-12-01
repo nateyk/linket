@@ -6,6 +6,7 @@ use App\Analytics\Actions\GetMonthlyClicks;
 use App\Biolinks\Models\Biolink;
 use App\Links\Controllers\FallbackRouteController;
 use App\Links\Models\Link;
+use App\Stores\Models\Store;
 use Illuminate\Database\Eloquent\Builder;
 
 class StorefrontSitemapEligibility
@@ -27,7 +28,7 @@ class StorefrontSitemapEligibility
             ->with(['user.roles', 'user.subscriptions', 'user.bans', 'rules']);
     }
 
-    public function allows(Biolink $store): bool
+    public function allows(Store $store): bool
     {
         return $this->hasEligibleOwner($store)
             && $this->hasCanonicalPlatformPath($store)
@@ -36,12 +37,12 @@ class StorefrontSitemapEligibility
             && !$this->hasSlugCollision($store);
     }
 
-    private function hasEligibleOwner(Biolink $store): bool
+    private function hasEligibleOwner(Store $store): bool
     {
         return $store->user !== null && !$store->user->isBanned();
     }
 
-    private function hasCanonicalPlatformPath(Biolink $store): bool
+    private function hasCanonicalPlatformPath(Store $store): bool
     {
         $slug = $store->back_half;
         if (!$this->isValidSlug($slug)) {
@@ -62,12 +63,12 @@ class StorefrontSitemapEligibility
         return !in_array(strtolower($slug), self::RESERVED_PATHS, true);
     }
 
-    private function hasExpiredClickRule(Biolink $store): bool
+    private function hasExpiredClickRule(Store $store): bool
     {
         return $store->rules->contains(fn ($rule) => $rule->type === 'exp_clicks' && (int) $rule->key <= $store->clicks_count);
     }
 
-    private function hasExhaustedQuota(Biolink $store): bool
+    private function hasExhaustedQuota(Store $store): bool
     {
         // Guest access checks the creator quota without the generating admin's
         // workspace. Do not invoke notification-producing access policy here.
@@ -76,7 +77,7 @@ class StorefrontSitemapEligibility
         return $quota !== null && $quota < app(GetMonthlyClicks::class)->forUser($store->user);
     }
 
-    private function hasSlugCollision(Biolink $store): bool
+    private function hasSlugCollision(Store $store): bool
     {
         // Short links take precedence over storefronts in public routing.
         $domain = fn (Builder $query) => $this->platformDomain($query);

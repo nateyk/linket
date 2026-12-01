@@ -310,8 +310,17 @@ class HcContentVisibilitySecurityTest extends TestCase
             }
         };
 
-        $this->assertCount(2, $generator->eligibleQueries());
-        $this->assertInstanceOf(\App\Biolinks\Models\Biolink::class, $generator->eligibleQueries()[0]->getModel());
+        // Assert the exact permitted resource types, independent of query order.
+        $models = array_map(fn ($query) => $query->getModel()::class, $generator->eligibleQueries());
+        $this->assertEqualsCanonicalizing([
+            \App\Biolinks\Models\Biolink::class,
+            \App\Storefront\Models\DigitalProduct::class,
+            \App\CreatorServices\Models\CreatorService::class,
+            \Common\Blog\Models\BlogArticle::class,
+            \Common\Blog\Models\BlogCategory::class,
+        ], $models);
+        $this->assertNotContains(HcArticle::class, $models);
+        $this->assertNotContains(HcCategory::class, $models);
         $this->assertSame(['', 'pricing', 'contact', 'blog'], $generator->eligiblePaths());
     }
 
