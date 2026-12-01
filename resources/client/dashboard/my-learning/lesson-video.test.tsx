@@ -81,9 +81,12 @@ describe('LessonVideo module', () => {
     expect(source).toContain('slot="centered-chrome"');
     expect(source).toContain('slot="dialog"');
     // Trailing-edge controls come after the volume range.
+    // (Search inside the control-bar JSX, not the import block — the
+    // imports are alphabetical, so Fullscreen sorts before VolumeRange.)
+    const controlBar = source.slice(source.indexOf('<VideoPlayerControlBar>'));
     expect(
-      source.indexOf('VideoPlayerVolumeRange'),
-    ).toBeLessThan(source.indexOf('VideoPlayerFullscreenButton'));
+      controlBar.indexOf('VideoPlayerVolumeRange'),
+    ).toBeLessThan(controlBar.indexOf('VideoPlayerFullscreenButton'));
     // Course cover is the poster; there is no lesson-level poster field.
     expect(source).toContain('posterUrl');
     expect(source).toContain('poster={posterUrl ?? undefined}');
