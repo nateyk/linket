@@ -155,4 +155,31 @@ class BlogPublicControllerTest extends TestCase
         
         $this->assertEquals(11, $category->views);
     }
+
+    public function test_blog_json_ld_round_trips_untrusted_headline_and_description(): void
+    {
+        $title = 'Guide </script><script data-seo-regression>alert(1)</script> & more';
+        $description = 'A "quoted" description & </ScRiPt>';
+        $article = $this->createPublishedArticle([
+            'title' => $title,
+            'meta_description' => $description,
+        ]);
+        $canonical = app(\App\Core\Seo\CanonicalUrl::class)->platform('blog/'.$article->slug);
+
+        foreach (['', '?_escaped_fragment_=&utm_source=test'] as $query) {
+            $response = $this->get('/blog/'.$article->slug.$query)->assertOk();
+            $response->assertDontSee('<script data-seo-regression>', false);
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+            $scripts = $xpath->query('/html/head/script[@type="application/ld+json"]');
+            $this->assertSame(1, $scripts->length);
+            $schema = json_decode($scripts->item(0)->textContent, true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('https://schema.org', $schema['@context']);
+            $this->assertSame('BlogPosting', $schema['@type']);
+            $this->assertSame($title, $schema['headline']);
+            $this->assertSame($description, $schema['description']);
+            $this->assertSame($canonical, $schema['mainEntityOfPage']['@id']);
+        }
+    }
 }
