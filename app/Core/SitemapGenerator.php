@@ -20,6 +20,11 @@ use Illuminate\Support\Facades\File;
 
 class SitemapGenerator extends BaseSitemapGenerator
 {
+    private const MANAGED_SHARDS = [
+        'custom-pages', 'hc-articles', 'hc-categories', 'biolinks', 'stores',
+        'digital-products', 'creator-services', 'blog-articles', 'blog-categories',
+    ];
+
     public function generate(): void
     {
         // The admin action and scheduler share the same generation lock.
@@ -44,6 +49,10 @@ class SitemapGenerator extends BaseSitemapGenerator
     private function deleteStaleShard(string $path, array $index): void
     {
         if (!preg_match('/^([a-z0-9-]+)-sitemap-(0|[1-9][0-9]*)\.xml$/D', basename($path), $matches)) {
+            return;
+        }
+
+        if (!in_array($matches[1], self::MANAGED_SHARDS, true)) {
             return;
         }
 
