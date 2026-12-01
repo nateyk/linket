@@ -77,7 +77,7 @@ describe('LessonVideo module', () => {
     expect(source).toContain('VideoPlayerCaptionsButton');
     expect(source).toContain('VideoPlayerLoadingIndicator');
     expect(source).toContain('VideoPlayerErrorDialog');
-    expect(source).toContain('rates="0.5 0.75 1 1.25 1.5 2"');
+    expect(source).toContain('rates={[0.5, 0.75, 1, 1.25, 1.5, 2]}');
     expect(source).toContain('slot="centered-chrome"');
     expect(source).toContain('slot="dialog"');
     // Trailing-edge controls come after the volume range.
