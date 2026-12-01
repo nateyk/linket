@@ -15,9 +15,43 @@ use Common\Blog\Models\BlogArticle;
 use Common\Blog\Models\BlogCategory;
 use Common\Pages\CustomPage;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 
 class SitemapGenerator extends BaseSitemapGenerator
 {
+    public function generate(): void
+    {
+        // The admin action and scheduler share the same generation lock.
+        Cache::lock('linket:sitemap:generate', 7500)->block(5, function () {
+            parent::generate();
+        });
+    }
+
+    protected function sitemapFileUrl(string $name): string
+    {
+        return htmlspecialchars($this->publicUrl("sitemap-$name.xml"), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    protected function afterGeneration(array $index): void
+    {
+        // Publish the index before removing unreferenced generated shards.
+        foreach (File::glob(public_path('storage/sitemaps/*-sitemap-*.xml')) as $path) {
+            $this->deleteStaleShard($path, $index);
+        }
+    }
+
+    private function deleteStaleShard(string $path, array $index): void
+    {
+        if (!preg_match('/^([a-z0-9-]+)-sitemap-(0|[1-9][0-9]*)\.xml$/D', basename($path), $matches)) {
+            return;
+        }
+
+        if ((int) $matches[2] >= ($index[$matches[1]] ?? 0)) {
+            File::delete($path);
+        }
+    }
+
     protected function getAppQueries(): array
     {
         $queries = [];
@@ -110,8 +144,9 @@ class SitemapGenerator extends BaseSitemapGenerator
     protected function getModelUpdatedAt(Model $model): ?string
     {
         // Blog page views update timestamps, and category content can change
-        // independently of the category row. Omit misleading lastmod values.
-        if ($model instanceof BlogArticle || $model instanceof BlogCategory) {
+        // independently of the category row. Storefront click counters can
+        // also update the model timestamp. Omit misleading lastmod values.
+        if ($model instanceof BlogArticle || $model instanceof BlogCategory || $model instanceof Biolink) {
             return null;
         }
 
