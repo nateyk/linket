@@ -29,7 +29,28 @@ class StaticPublicMetadataTest extends TestCase
                 $this->assertSame($urls->platform($path), $xpath->evaluate('string(/html/head/meta[@property="og:url"]/@content)'));
                 $this->assertSame($title.' - Linket & Co', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
                 $this->assertSame(1, $xpath->query('/html/head/meta[@name="description"]')->length);
+                $this->assertSame(1, $xpath->query('/html/head/meta[@name="twitter:card"]')->length);
+                $this->assertSame('summary', $xpath->evaluate('string(/html/head/meta[@name="twitter:card"]/@content)'));
+                $this->assertSame(0, $xpath->query('/html/head/meta[@property="og:image"]')->length);
             }
+        }
+    }
+
+    public function test_package_escapes_branding_and_resets_metadata_between_pages(): void
+    {
+        $brand = 'Linket </title><script data-seo-regression="true">alert(1)</script> & Co';
+        settings()->set('branding.site_name', $brand);
+        $metadata = app(StaticPublicMetadata::class);
+
+        foreach (['pricing' => 'Pricing', 'contact' => 'Contact us'] as $path => $title) {
+            $html = $metadata->render($path);
+            $this->assertStringNotContainsString('<script data-seo-regression=', $html);
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML('<html><head>'.$html.'</head></html>', LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+            $this->assertSame($title.' - '.$brand, $xpath->evaluate('string(/html/head/title)'));
+            $this->assertSame(0, $xpath->query('/html/head/script[@data-seo-regression]')->length);
+            $this->assertSame(app(CanonicalUrl::class)->platform($path), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
         }
     }
 
