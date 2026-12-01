@@ -7,7 +7,10 @@
         @elseif ($tag['nodeName'] === 'title')
             <title class="dst">{{$tag['_text']}}</title>
         @elseif ($tag['nodeName'] === 'script')
-            <script class="dst" type="application/ld+json">{!! is_array($tag['_text']) ? json_encode($tag['_text'], JSON_UNESCAPED_SLASHES) : $tag['_text'] !!}</script>
+            @php($jsonLd = \Common\Core\Prerender\SafeJsonLd::encode($tag['_text'] ?? null))
+            @if ($jsonLd !== null)
+                <script class="dst" type="application/ld+json">{!! $jsonLd !!}</script>
+            @endif
         @endif
     @endforeach
 @endif

@@ -11,7 +11,7 @@
 
 @php($schemaOfferPrice = number_format(($data['product']['price_cents'] ?? 0) / 100, 2, '.', ''))
 <script type="application/ld+json">
-{!! json_encode(array_filter([
+{!! \Common\Core\Prerender\SafeJsonLd::encode(array_filter([
     '@@context' => 'https://schema.org',
     '@type' => 'Product',
     'name' => $data['product']['title'],
@@ -25,5 +25,5 @@
         'availability' => 'https://schema.org/InStock',
         'url' => $canonical,
     ],
-]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) !!}
+])) !!}
 </script>

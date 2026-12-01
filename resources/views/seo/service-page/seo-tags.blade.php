@@ -13,7 +13,7 @@
 {{-- A service is an offer a visitor negotiates off-platform, so the schema
      advertises the provider and the price band, never a purchasable offer. --}}
 <script type="application/ld+json">
-{!! json_encode(array_filter([
+{!! \Common\Core\Prerender\SafeJsonLd::encode(array_filter([
     '@@context' => 'https://schema.org',
     '@type' => 'Service',
     'name' => $service['title'] ?? null,
@@ -26,5 +26,5 @@
         'name' => $storeName,
         'url' => app(\App\Core\Seo\CanonicalUrl::class)->storefront($data['store']),
     ],
-]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) !!}
+])) !!}
 </script>
