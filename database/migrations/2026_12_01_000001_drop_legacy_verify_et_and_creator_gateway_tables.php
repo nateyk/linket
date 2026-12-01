@@ -66,22 +66,8 @@ return new class extends Migration
             return;
         }
 
-        $foreignKeysToDrop = [];
-        foreach (Schema::getForeignKeys('storefront_orders') as $foreignKey) {
-            if (array_intersect($foreignKey['columns'] ?? [], $existing) !== [] && !empty($foreignKey['name'])) {
-                $foreignKeysToDrop[] = $foreignKey['name'];
-            }
-        }
-
-        $indexesToDrop = [];
-        foreach (Schema::getIndexes('storefront_orders') as $index) {
-            if (($index['primary'] ?? false) === true) {
-                continue;
-            }
-            if (array_intersect($index['columns'] ?? [], $existing) !== [] && !empty($index['name'])) {
-                $indexesToDrop[] = $index['name'];
-            }
-        }
+        $foreignKeysToDrop = $this->dependentNames(Schema::getForeignKeys('storefront_orders'), $existing);
+        $indexesToDrop = $this->dependentNames(Schema::getIndexes('storefront_orders'), $existing);
 
         Schema::table('storefront_orders', function (Blueprint $table) use ($foreignKeysToDrop, $indexesToDrop, $existing): void {
             foreach ($foreignKeysToDrop as $fkName) {
@@ -92,5 +78,25 @@ return new class extends Migration
             }
             $table->dropColumn($existing);
         });
+    }
+    /**
+     * @param array<int, array<string, mixed>> $constraints
+     * @param list<string> $columns
+     * @return list<string>
+     */
+    private function dependentNames(array $constraints, array $columns): array
+    {
+        $names = [];
+        foreach ($constraints as $constraint) {
+            if (($constraint['primary'] ?? false) === true) {
+                continue;
+            }
+
+            if (array_intersect($constraint['columns'] ?? [], $columns) !== [] && ! empty($constraint['name'])) {
+                $names[] = $constraint['name'];
+            }
+        }
+
+        return $names;
     }
 };
