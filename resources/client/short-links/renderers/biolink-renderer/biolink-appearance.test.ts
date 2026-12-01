@@ -1144,3 +1144,30 @@ describe('storefront contrast wiring', () => {
     expect(buttonVars(glass)['--biolink-button-border']).toContain('color-mix(');
   });
 });
+
+
+describe('keyboard focus contrast on painted storefront cards', () => {
+  test('keeps the saved dark CTA fill but resolves a visible offset outline', () => {
+    const {style} = resolveBiolinkButtonAppearance({
+      bgConfig: {backgroundColor: '#111827', color: '#f9fafb'},
+      btnConfig: {variant: 'solid', color: '#2563eb', textColor: '#ffffff'},
+    });
+    expect(style).toMatchObject({
+      '--biolink-button-background': '#2563eb',
+      '--biolink-button-text': '#ffffff',
+      '--biolink-button-focus': '#ffffff',
+    });
+    const focus = (style as Record<string, string>)['--biolink-button-focus'];
+    for (const panel of ['#000000', '#383838', '#111827']) {
+      expect(measureContrastRatio(focus, panel)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test('preserves an already contrasting light storefront focus color', () => {
+    const {style} = resolveBiolinkButtonAppearance({
+      bgConfig: {backgroundColor: '#f8fafc', color: '#1e293b'},
+      btnConfig: {variant: 'solid', color: '#1e293b', textColor: '#ffffff'},
+    });
+    expect(style).toMatchObject({'--biolink-button-focus': '#1e293b'});
+  });
+});
