@@ -60,6 +60,20 @@ class SitemapDiscoveryRefreshTest extends TestCase
         $this->assertFileExists($shard->getFile()->getPathname());
     }
 
+    public function test_root_discovery_routes_are_registered_before_the_storefront_fallback(): void
+    {
+        $urls = app(CanonicalUrl::class);
+        $routes = app('router')->getRoutes();
+        foreach ([
+            'robots.txt' => 'robots',
+            'sitemap.xml' => 'index',
+            'sitemap-static-urls-sitemap.xml' => 'shard',
+        ] as $path => $method) {
+            $route = $routes->match(Request::create($urls->platform($path)));
+            $this->assertSame(SitemapDiscoveryController::class.'@'.$method, $route->getActionName());
+        }
+    }
+
     public function test_other_hosts_do_not_receive_platform_sitemap_discovery(): void
     {
         $controller = app(SitemapDiscoveryController::class);
@@ -70,12 +84,20 @@ class SitemapDiscoveryRefreshTest extends TestCase
         $controller->index($request);
     }
 
-    public function test_missing_and_invalid_shards_are_not_served(): void
+    public function test_invalid_shard_names_are_not_served(): void
     {
         $controller = app(SitemapDiscoveryController::class);
         $request = Request::create(app(CanonicalUrl::class)->platform('sitemap.xml'));
         $this->expectException(NotFoundHttpException::class);
         $controller->shard($request, '../sitemap-index');
+    }
+
+    public function test_missing_shard_is_not_served(): void
+    {
+        $controller = app(SitemapDiscoveryController::class);
+        $request = Request::create(app(CanonicalUrl::class)->platform('sitemap.xml'));
+        $this->expectException(NotFoundHttpException::class);
+        $controller->shard($request, 'blog-articles-sitemap-99');
     }
 
     public function test_missing_index_is_not_a_successful_empty_sitemap(): void
