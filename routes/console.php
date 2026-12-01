@@ -32,3 +32,6 @@ Schedule::command(EnforceCommissionRestrictions::class)->hourly()->withoutOverla
 
 Schedule::command(\App\Telegram\Commands\PruneTelegramRecords::class)
     ->dailyAt('04:00')->withoutOverlapping()->onOneServer();
+
+// Refresh public discovery files using the existing cPanel scheduler.
+Schedule::command('sitemap:generate')->dailyAt('02:30')->withoutOverlapping(125);
