@@ -15,9 +15,12 @@ class AboutLinketTest extends TestCase
         $this->get($url, ['User-Agent' => 'OAI-SearchBot/1.0'])
             ->assertOk()
             ->assertSee('<h1>About Linket</h1>', false)
+            ->assertSee('<title>About Linket | Build a Digital Business in Ethiopia</title>', false)
+            ->assertSeeText('Linket is a digital business platform for creators, educators, independent professionals, and small businesses in Ethiopia.')
             ->assertSee('rel="canonical" href="'.$url.'"', false)
             ->assertSee($urls->platform('pricing'))
             ->assertSee($urls->platform('contact'))
+            ->assertSee('href="'.$urls->platform('register').'"', false)
             ->assertSee($urls->platform('features/creator-payments'));
 
         $this->get('https://store.example.test/features/about-linket')->assertNotFound();

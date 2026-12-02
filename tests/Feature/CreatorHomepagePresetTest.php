@@ -10,13 +10,13 @@ class CreatorHomepagePresetTest extends TestCase
     {
         $config = json_decode(file_get_contents(resource_path('defaults/creator-homepage.json')), true);
         $this->assertIsArray($config['sections'] ?? null);
-        $this->assertSame('Sell digital products in Ethiopia', $config['sections'][0]['title']);
+        $this->assertSame('Build a storefront for your digital business', $config['sections'][0]['title']);
         $this->assertSame('creator', $config['sections'][0]['presentation']);
         $this->assertSame('images/landing/creator-hero.svg', $config['sections'][0]['image']['src']);
         $this->assertSame('images/landing/creator-storefront.svg', $config['sections'][0]['supportingImages'][0]['src']);
         $this->assertSame('images/landing/creator-checkout.svg', $config['sections'][0]['supportingImages'][1]['src']);
         $this->assertSame('catalog', $config['sections'][3]['presentation']);
-        $this->assertSame('Sell more than just downloads', $config['sections'][3]['title']);
+        $this->assertSame('What you can sell and offer', $config['sections'][3]['title']);
         $this->assertCount(4, $config['sections'][3]['features']);
         $this->assertContains('pricing', array_column($config['sections'], 'name'));
         $this->assertContains('faq', array_column($config['sections'], 'name'));
