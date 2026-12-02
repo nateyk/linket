@@ -417,6 +417,8 @@ class AdminDigitalProductsController extends Controller
 
                     $product->update([
                         'title' => $snapshot['title'] ?? $product->title,
+                        'seo_title' => $snapshot['seo_title'] ?? null,
+                        'seo_description' => $snapshot['seo_description'] ?? null,
                         'description' => array_key_exists('description', $snapshot)
                             ? $snapshot['description']
                             : $product->description,
