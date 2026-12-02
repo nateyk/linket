@@ -30,20 +30,21 @@ test('saved search settings hydrate and both previews update and fall back as ed
   expect(title.value).toBe('Saved search title');
   expect(title.maxLength).toBe(80);
   expect(description.maxLength).toBe(160);
-  expect(screen.getAllByText('Saved search title')).toHaveLength(2);
-  expect(screen.getAllByText('Learn at your own pace')).toHaveLength(2);
+  expect(screen.getAllByText('Saved search title', {selector: 'p'})).toHaveLength(2);
+  expect(screen.getAllByText('Learn at your own pace', {selector: 'p'})).toHaveLength(2);
   expect(screen.getByText('https://link.et/mela/products/42')).toBeTruthy();
   expect(container.querySelector('img')?.getAttribute('src')).toBe('/storage/guide.png');
 
   fireEvent.change(title, {target: {value: 'New search title'}});
   fireEvent.change(description, {target: {value: 'New summary'}});
-  expect(screen.getAllByText('New search title')).toHaveLength(2);
-  expect(screen.getAllByText('New summary')).toHaveLength(2);
+  expect(screen.getAllByText('New search title', {selector: 'p'})).toHaveLength(2);
+  expect(description.value).toBe('New summary');
+  expect(screen.getAllByText('New summary', {selector: 'p'})).toHaveLength(2);
 
   fireEvent.change(title, {target: {value: ''}});
   fireEvent.change(description, {target: {value: ''}});
-  expect(screen.getAllByText('Guide - Mela')).toHaveLength(2);
-  expect(screen.getAllByText('Learn at your own pace')).toHaveLength(2);
+  expect(screen.getAllByText('Guide - Mela', {selector: 'p'})).toHaveLength(2);
+  expect(screen.getAllByText('Learn at your own pace', {selector: 'p'})).toHaveLength(2);
 });
 
 test('empty product cover uses the branded illustrative fallback', () => {
