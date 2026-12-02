@@ -99,8 +99,8 @@ export function PortalEntitlementPack({
             <Link
               to={
                 variant === 'audio'
-                  ? `/my-portal/audio/${order.id}`
-                  : `/my-portal/downloads/${order.id}`
+                  ? `/myportal/audio/${order.id}`
+                  : `/myportal/downloads/${order.id}`
               }
             />
           }

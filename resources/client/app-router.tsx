@@ -64,6 +64,21 @@ const legacyDashboardRedirects = [
   },
 ] as const;
 
+// Legacy portal slug — canonical is `/myportal`, legacy `/my-portal` 308.
+// The server redirect in routes/web.php covers fresh loads and bookmarks;
+// this keeps in-SPA navigation to the old slug working too, preserving
+// the subpath and query string (e.g. `/my-portal?section=orders`).
+const legacyPortalRedirects = [
+  {
+    path: 'my-portal/*',
+    loader: ({params, request}: {params: Record<string, string>; request: Request}) => {
+      const url = new URL(request.url);
+      const suffix = params['*'] ?? '';
+      return redirect(`/myportal${suffix ? `/${suffix}` : ''}${url.search}`, 308);
+    },
+  },
+] as const;
+
 export const appRouter = createBrowserRouter(
   [
     {
@@ -299,6 +314,7 @@ export const appRouter = createBrowserRouter(
         }),
         ...notificationRoutes,
         ...(legacyDashboardRedirects as unknown as typeof dashboardRoutes),
+        ...(legacyPortalRedirects as unknown as typeof dashboardRoutes),
         ...dashboardRoutes,
         ...agentRoutes,
         ...helpCenterRoutes,
@@ -322,35 +338,35 @@ export const appRouter = createBrowserRouter(
         },
 
         {
-          path: 'my-portal',
+          path: 'myportal',
           lazy: () => import('@app/digital-products/public/order-lookup-page'),
         },
         {
-          path: 'my-portal/purchases',
+          path: 'myportal/purchases',
           lazy: () => import('@app/digital-products/public/order-lookup-page'),
         },
         {
-          path: 'my-portal/courses/:courseId',
+          path: 'myportal/courses/:courseId',
           lazy: () => import('@app/dashboard/my-learning/course-learn-page'),
         },
         {
-          path: 'my-portal/courses/:courseId/lessons/:lessonId',
+          path: 'myportal/courses/:courseId/lessons/:lessonId',
           lazy: () => import('@app/dashboard/my-learning/lesson-player-page'),
         },
         {
-          path: 'my-portal/downloads/:orderId',
+          path: 'myportal/downloads/:orderId',
           lazy: () =>
             import(
               '@app/digital-products/public/portal-download-detail-page'
             ),
         },
         {
-          path: 'my-portal/audio/:orderId',
+          path: 'myportal/audio/:orderId',
           lazy: () =>
             import('@app/digital-products/public/portal-audio-player-page'),
         },
         {
-          path: 'my-portal/tickets',
+          path: 'myportal/tickets',
           lazy: () =>
             import('@app/digital-products/public/portal-tickets-layout'),
           children: [

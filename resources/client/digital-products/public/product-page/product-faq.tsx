@@ -114,7 +114,7 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
 function MyOrdersLink() {
   return (
     <a
-      href="/my-portal"
+      href="/myportal"
       className="font-medium text-[var(--biolink-text)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4"
     >
       <Trans message="My Portal" />

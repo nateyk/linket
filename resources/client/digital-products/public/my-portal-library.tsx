@@ -244,7 +244,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
 
   const sectionTitle =
     activeSection === 'overview' ? (
-      <Trans message="Overview" />
+      <Trans message="My Portal" />
     ) : activeSection === 'courses' ? (
       <Trans message="My courses" />
     ) : activeSection === 'downloads' ? (

@@ -16,6 +16,21 @@ const links = read('resources/client/dashboard/links/link-details-page/link-deta
 const folders = read('resources/client/dashboard/folders/folder-details-page/folder-details-page.tsx');
 const qrCodes = read('resources/client/dashboard/qr-codes/qr-code-details-page/qr-code-details-page.tsx');
 const domains = read('resources/client/dashboard/custom-domains/domain-insights-page.tsx');
+const stores = read('resources/client/dashboard/stores/stores-page.tsx');
+const billing = read('resources/client/dashboard/digital-products/direct-billing-page.tsx');
+const withdrawals = read('resources/client/dashboard/digital-products/creator-withdrawals-page.tsx');
+const services = read('resources/client/dashboard/services/services-page.tsx');
+const storeEditor = read('resources/client/dashboard/stores/store-editor/store-editor-page.tsx');
+const notifications = read('common/foundation/resources/client/notifications/notifications-page.tsx');
+const lessonPlayer = read('resources/client/dashboard/my-learning/lesson-player-page.tsx');
+const courseLearn = read('resources/client/dashboard/my-learning/course-learn-page.tsx');
+const generalSettings = read('resources/client/account-settings/app-account-settings-page.tsx');
+const payoutSettings = read('resources/client/account-settings/payout-settings-page.tsx');
+const receivingAccounts = read('resources/client/account-settings/receiving-accounts-page.tsx');
+const integrations = read('resources/client/account-settings/integrations-page.tsx');
+const webhooks = read('resources/client/account-settings/webhooks/webhooks-list-page.tsx');
+const kyc = read('resources/client/account-settings/kyc/kyc-page.tsx');
+const accessTokens = read('resources/client/account-settings/access-tokens-page.tsx');
 const newLinkPage = read('resources/client/dashboard/link-pages/create-link-page.tsx');
 const editLinkPage = read('resources/client/dashboard/link-pages/edit-link-page.tsx');
 const overlays = read('resources/client/dashboard/link-overlays/crupdate/crupdate-link-overlay-form.tsx');
@@ -132,5 +147,69 @@ describe('dashboard header visual and semantic consistency', () => {
   test('Overview and My Products continue using the ordinary H1 title primitive', () => {
     expect(overview).toContain('<DashboardLayout.SectionTitle render={<h1 />}>{title}</DashboardLayout.SectionTitle>');
     expect(products).toContain('<DashboardLayout.SectionTitle render={<h1 />}>');
+  });
+
+  test('My Store page uses the canonical label for its H1 and browser title', () => {
+    expect(stores).toContain('<DashboardLayout.SectionTitle render={<h1 />}>');
+    expect(stores).toContain('<Trans message="My Store" />');
+    expect(stores).toContain('StaticPageTitle');
+    // The H1 is gone; the remaining "link in bio" copy describes the
+    // biolink profile entity in the empty state, not the destination.
+    expect(stores).not.toContain('<Trans message="Link in bio" />');
+  });
+
+  test('Orders & Sales and Withdrawals pages use semantic H1s and browser titles', () => {
+    for (const [source, label] of [
+      [billing, 'Orders & Sales'],
+      [withdrawals, 'Withdrawals'],
+    ] as const) {
+      expect(source).toContain('<DashboardLayout.SectionTitle render={<h1 />}>');
+      expect(source).toContain(`<Trans message="${label}" />`);
+      expect(source).toContain('StaticPageTitle');
+    }
+  });
+
+  test('My Items and My Services pages render a browser title matching the H1', () => {
+    for (const [source, label] of [
+      [products, 'My Items'],
+      [services, 'My Services'],
+    ] as const) {
+      expect(source).toContain('<DashboardLayout.SectionTitle render={<h1 />}>');
+      expect(source).toContain(`<Trans message="${label}" />`);
+      expect(source).toContain('StaticPageTitle');
+    }
+  });
+
+  test('Store editor titles the browser tab with the store name', () => {
+    expect(storeEditor).toContain('<StaticPageTitle>{biolink.name}</StaticPageTitle>');
+  });
+
+  test('Notifications aligns with the canonical header without moving under DashboardLayout.Root', () => {
+    expect(notifications).toContain('<Navbar.Root size="sm"');
+    expect(notifications).toContain('<DashboardLayout.SectionTitle render={<h1 />}>');
+    expect(notifications).toContain('<Trans message="Notifications" />');
+    expect(notifications).toContain('StaticPageTitle');
+    expect(notifications).not.toContain('<h1 className="text-3xl">');
+    expect(notifications).not.toContain('DashboardLayout.Root');
+  });
+
+  test('Lesson and course pages title the browser tab with the lesson and course', () => {
+    expect(lessonPlayer).toContain('<StaticPageTitle>{lessonPageTitle}</StaticPageTitle>');
+    expect(lessonPlayer).toContain('`${lesson.title} – ${courseTitle}`');
+    expect(courseLearn).toContain('<StaticPageTitle>{course.product.title}</StaticPageTitle>');
+  });
+
+  test.each([
+    ['General', generalSettings],
+    ['Security', generalSettings],
+    ['Receiving accounts', payoutSettings],
+    ['Payout accounts', receivingAccounts],
+    ['Integrations', integrations],
+    ['Webhooks', webhooks],
+    ['Verification', kyc],
+    ['API keys', accessTokens],
+  ])('Account settings panel %s titles the browser tab with the panel name', (label, source) => {
+    expect(source).toContain('StaticPageTitle');
+    expect(source).toContain(`<Trans message="${label}" />`);
   });
 });

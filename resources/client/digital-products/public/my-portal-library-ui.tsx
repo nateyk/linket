@@ -52,8 +52,8 @@ export function courseHref(course: PortalCourse): string {
     return '#portal-courses';
   }
   return course.next_lesson_id
-    ? `/my-portal/courses/${course.course_id}/lessons/${course.next_lesson_id}`
-    : `/my-portal/courses/${course.course_id}`;
+    ? `/myportal/courses/${course.course_id}/lessons/${course.next_lesson_id}`
+    : `/myportal/courses/${course.course_id}`;
 }
 
 export function isCourseComplete(course: PortalCourse): boolean {

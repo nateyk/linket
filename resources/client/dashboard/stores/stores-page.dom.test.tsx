@@ -20,6 +20,12 @@ const notifications = vi.hoisted(() => ({success: vi.fn()}));
 
 vi.mock('copy-to-clipboard', () => ({default: clipboard.copy}));
 vi.mock('@shadcn/toast/toast', () => ({toast: notifications}));
+
+// The tab title is covered by dashboard-section-header-consistency.test.ts;
+// these DOM tests render the page without the settings provider.
+vi.mock('@common/seo/static-page-title', () => ({
+  StaticPageTitle: () => null,
+}));
 vi.mock('@ui/i18n/trans', () => ({
   Trans: ({message, values}: {message: string; values?: Record<string, ReactNode>}) => (
     <span>

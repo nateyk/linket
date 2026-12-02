@@ -23,6 +23,12 @@ vi.mock('@app/account-settings/account-settings-page-layout', () => ({
   ),
 }));
 
+// The tab title is covered by dashboard-section-header-consistency.test.ts;
+// these DOM tests render the page without the settings provider.
+vi.mock('@common/seo/static-page-title', () => ({
+  StaticPageTitle: () => null,
+}));
+
 const connected = {
   enabled: true,
   connected: true,

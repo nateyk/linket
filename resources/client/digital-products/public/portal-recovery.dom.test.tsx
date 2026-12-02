@@ -48,7 +48,7 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
     vi.mocked(apiClient.post).mockResolvedValue({data: {}});
 
     render(
-      <MemoryRouter initialEntries={['/my-portal?section=orders']}>
+      <MemoryRouter initialEntries={['/myportal?section=orders']}>
         <RecoveryRequest />
       </MemoryRouter>,
     );
@@ -93,7 +93,7 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
         '/api/v1/public/my-portal/verify-code',
         {email: 'buyer@example.com', code: '123456'},
       );
-      expect(mockNavigate).toHaveBeenCalledWith('/my-portal?section=orders', {
+      expect(mockNavigate).toHaveBeenCalledWith('/myportal?section=orders', {
         replace: true,
       });
     });

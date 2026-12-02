@@ -34,6 +34,6 @@ describe('SF-09 product detail reading hierarchy', () => {
     expect(faq).toContain('Complete the free checkout');
     expect(faq).toContain('if (!isFree)');
     expect(faq).toContain('What is the refund policy?');
-    expect(faq).toContain('href="/my-portal"');
+    expect(faq).toContain('href="/myportal"');
   });
 });

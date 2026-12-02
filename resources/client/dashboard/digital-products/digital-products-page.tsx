@@ -1,5 +1,6 @@
 import {apiClient} from '@common/http/query-client';
 import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Badge} from '@shadcn/badge/badge';
@@ -232,6 +233,9 @@ export function Component() {
 
   return (
     <DashboardLayout.MainSection>
+      <StaticPageTitle>
+        <Trans message="My Items" />
+      </StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle render={<h1 />}>

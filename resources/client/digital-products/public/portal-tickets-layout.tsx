@@ -20,10 +20,10 @@ export function Component() {
 
   const onSectionChange = (section: PortalSection) => {
     if (section === 'overview') {
-      navigate('/my-portal');
+      navigate('/myportal');
       return;
     }
-    navigate(`/my-portal?section=${section}`);
+    navigate(`/myportal?section=${section}`);
   };
 
   return (

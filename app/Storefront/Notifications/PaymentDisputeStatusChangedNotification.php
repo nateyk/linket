@@ -167,7 +167,7 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
                 ? "/dashboard/direct-billing?order={$dispute->order->uuid}"
                 : '/dashboard/direct-billing',
             'admin' => '/admin/tickets',
-            default => '/my-portal/orders',
+            default => '/myportal/orders',
         };
     }
 }

@@ -60,7 +60,7 @@ export function PortalSettingsPanel({
               <Button
                 variant="outline"
                 render={
-                  <Link to="/my-portal" state={{forceRecovery: true}} />
+                  <Link to="/myportal" state={{forceRecovery: true}} />
                 }
               >
                 <Trans message="Switch email" />

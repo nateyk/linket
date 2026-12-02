@@ -25,7 +25,7 @@ export function MyPortalShell({
         <div className="mx-auto flex w-full max-w-7xl items-center px-4 py-3 sm:px-6 lg:px-8">
           {logo ? (
             <Link
-              to="/my-portal"
+              to="/myportal"
               aria-label={branding.site_name}
               className="flex items-center"
             >
@@ -33,7 +33,7 @@ export function MyPortalShell({
             </Link>
           ) : (
             <Link
-              to="/my-portal"
+              to="/myportal"
               aria-label={branding.site_name}
               className="text-base font-semibold text-foreground"
             >
@@ -60,7 +60,7 @@ export function MyPortalShell({
           <Trans message="Purchases stay tied to your verified email." />
         </span>
         <Link
-          to="/my-portal/tickets"
+          to="/myportal/tickets"
           className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <LifeBuoyIcon className="size-4" aria-hidden="true" />

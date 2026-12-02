@@ -2,6 +2,7 @@ import {AccountSettingsPageLayout} from '@app/account-settings/account-settings-
 import {ChatGptIntegrationPanel} from '@app/account-settings/chatgpt-integration-panel';
 import {AccountSettingsPanel} from '@common/auth/ui/account-settings/account-settings-panel';
 import {apiClient} from '@common/http/query-client';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
@@ -174,7 +175,11 @@ export function Component() {
   };
 
   return (
-    <AccountSettingsPageLayout title={<Trans message="Integrations" />}>
+    <>
+      <StaticPageTitle>
+        <Trans message="Integrations" />
+      </StaticPageTitle>
+      <AccountSettingsPageLayout title={<Trans message="Integrations" />}>
       <ChatGptIntegrationPanel />
       <AccountSettingsPanel
         id="telegram"
@@ -426,6 +431,7 @@ export function Component() {
         </AlertDialog.Portal>
       </AlertDialog.Root>
     </AccountSettingsPageLayout>
+    </>
   );
 }
 
