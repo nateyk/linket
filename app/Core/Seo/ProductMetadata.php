@@ -51,20 +51,27 @@ final class ProductMetadata
         $image = $cover ?? $storeMeta['image'];
 
         $meta = [
-            'title' => $title.' - '.$storeMeta['heading'],
-            'description' => $description,
+            'title' => $this->searchText($product['seo_title'] ?? null, $title.' - '.$storeMeta['heading']),
+            'description' => $this->searchText($product['seo_description'] ?? null, $description),
             'canonical' => $canonical,
             'type' => ($product['type'] ?? null) === 'course' ? 'website' : 'product',
             'image' => $image,
             'cover' => $cover,
             'brandFallback' => $cover === null && $image === $this->urls->platform('images/linket-share.png'),
         ];
-        $meta['schema'] = $this->schema($product, $this->identity($store, $storeMeta), $meta);
+        $meta['schema'] = $this->schema($product, $this->identity($store, $storeMeta), $meta, $description);
 
         return $meta;
     }
 
-    private function schema(array $product, ?array $identity, array $meta): array
+    private function searchText(?string $override, string $fallback): string
+    {
+        $text = Str::squish(strip_tags($override ?? ''));
+
+        return $text !== '' ? $text : $fallback;
+    }
+
+    private function schema(array $product, ?array $identity, array $meta, string $description): array
     {
         $isCourse = ($product['type'] ?? null) === 'course';
         $offer = ($product['can_buy'] ?? false) === true ? array_filter([
@@ -80,7 +87,7 @@ final class ProductMetadata
             '@context' => 'https://schema.org',
             '@type' => $isCourse ? 'Course' : 'Product',
             'name' => $product['title'],
-            'description' => $meta['description'],
+            'description' => $description,
             'image' => $meta['cover'],
             'url' => $meta['canonical'],
             'provider' => $isCourse ? $identity : null,
