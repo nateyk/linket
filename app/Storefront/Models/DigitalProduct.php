@@ -23,6 +23,8 @@ class DigitalProduct extends StorefrontModel
         'cover_file_entry_id',
         'title',
         'description',
+        'seo_title',
+        'seo_description',
         'learning_outcomes',
         'price_cents',
         'currency',
