@@ -917,29 +917,18 @@ function DigitalProductForm() {
     <DashboardLayout.MainSection>
       <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2 max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0">
         <DashboardLayout.SidebarToggle />
-        {productId ? (
-          <DashboardLayout.SectionTitle
-            render={<h1 />}
-            className="max-sm:text-sm max-sm:leading-tight max-sm:whitespace-normal"
-          >
-            <span className="min-w-0 truncate max-sm:text-clip max-sm:wrap-break-word max-sm:whitespace-normal">{pageTitle}</span>
-          </DashboardLayout.SectionTitle>
-        ) : (
-          <>
-            <h1 className="sr-only">{pageTitle}</h1>
-            <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-0 max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
-              <Breadcrumb.Item>
-                <Breadcrumb.Link to="/dashboard/items">
-                  <Trans message="All products" />
-                </Breadcrumb.Link>
-              </Breadcrumb.Item>
-              <Breadcrumb.Separator />
-              <Breadcrumb.Item className="max-sm:min-w-0">
-                <Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">{pageTitle}</Breadcrumb.Page>
-              </Breadcrumb.Item>
-            </Breadcrumb.Root>
-          </>
-        )}
+        <h1 className="sr-only">{pageTitle}</h1>
+        <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-0 max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
+          <Breadcrumb.Item>
+            <Breadcrumb.Link to="/dashboard/items">
+              <Trans message="All products" />
+            </Breadcrumb.Link>
+          </Breadcrumb.Item>
+          <Breadcrumb.Separator />
+          <Breadcrumb.Item className="max-sm:min-w-0">
+            <Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">{pageTitle}</Breadcrumb.Page>
+          </Breadcrumb.Item>
+        </Breadcrumb.Root>
         <div className="ms-auto flex shrink-0 items-center gap-2 max-sm:ms-0 max-sm:gap-1">
           {effectiveFileType !== 'course' && (
             <Button
