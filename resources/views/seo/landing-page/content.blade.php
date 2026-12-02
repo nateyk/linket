@@ -44,7 +44,9 @@
     <a href="{{ collect($sections ?? [])->contains('name', 'pricing') ? '#pricing-section' : '/pricing' }}">Pricing</a>
     <a href="/contact">Contact</a>
   </nav>
+  <main>
   @foreach ($sections ?? [] as $index => $section)
+    @continue($section['name'] === 'footer')
     @php
       $anchor = $anchors[$index];
     @endphp
@@ -130,8 +132,14 @@
               @include ('seo.landing-page.plan')
             @endforeach
           </section>
-        @elseif ($section['name'] === 'footer')
-          @include ('seo.landing-page.footer')
         @endif
     </div>
+  @endforeach
+  </main>
+  @foreach ($sections ?? [] as $index => $section)
+    @if ($section['name'] === 'footer')
+      <div @if ($anchors[$index] !== '') id="{{ $anchors[$index] }}" @endif>
+        @include ('seo.landing-page.footer')
+      </div>
+    @endif
   @endforeach
