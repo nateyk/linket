@@ -1,0 +1,26 @@
+name: Inspect public SEO release
+on: pull_request
+permissions:
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=e17410c18da2b229e537dcae81c26e0c98153a38&event=push" --jq '.workflow_runs[]|[.name,.id,.status,.conclusion]'
+      - run: |
+          python - <<'PY'
+          import requests, concurrent.futures
+          def check(task):
+              path, agent = task
+              try:
+                  r=requests.get('https://link.et/'+path,headers={'User-Agent':agent},timeout=15,allow_redirects=False)
+                  print('LIVE',path or '/',agent,r.status_code,r.headers.get('Content-Type',''),len(r.content),*[k for k in ['Linket','linket-share.png','#organization','features/courses','<h1','canonical','sitemapindex'] if k.encode() in r.content])
+              except requests.RequestException as e:
+                  print('LIVE',path or '/',type(e).__name__)
+          paths=['','pricing','features/courses','features/downloads','features/link-in-bio','features/creator-payments','sitemap.xml','sitemap-static-urls-sitemap.xml','images/linket-share.png','images/linket-icon.png']
+          with concurrent.futures.ThreadPoolExecutor(3) as pool:
+              list(pool.map(check,[(p,'Mozilla/5.0') for p in paths]+[('','Googlebot'),('','facebookexternalhit/1.1')]))
+          PY
