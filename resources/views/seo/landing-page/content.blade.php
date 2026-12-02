@@ -1,13 +1,7 @@
-  <nav aria-label="Main">
-    <a href="/hc">Help Center</a>
-    <a href="/blog">Blog</a>
-    <a href="{{ collect($sections ?? [])->contains('name', 'pricing') ? '#pricing-section' : '/pricing' }}">Pricing</a>
-    <a href="/contact">Contact</a>
-  </nav>
   @php
-    $seen = [];
+    $seen = $anchors = $links = [];
   @endphp
-  @foreach ($sections ?? [] as $section)
+  @foreach ($sections ?? [] as $index => $section)
     @php
       $label = ($section['title'] ?? '') ?: (($section['badge'] ?? '') ?: $section['name']);
       $normalized = \Normalizer::normalize(mb_strtolower($label), \Normalizer::FORM_KD);
@@ -18,6 +12,41 @@
           $anchor = $slug.'-'.$suffix;
       }
       $seen[$anchor] = true;
+      $anchors[$index] = $anchor;
+      $title = strtolower($section['title'] ?? '');
+      $variant = $section['mediaVariant'] ?? '';
+      $link = match ($section['name']) {
+          'creator-stories' => trim(view('seo.landing-page.creator-stories', compact('section'))->render()) !== ''
+              ? 'Creator Stories' : null,
+          'features-grid' => match ($section['presentation'] ?? '') {
+              'journey' => 'How It Works',
+              'catalog' => 'Digital Products & Courses',
+              default => 'Links, QR & Insights',
+          },
+          'feature-with-screenshot' => match (true) {
+              $variant === 'browser', str_contains($title, 'storefront'), str_contains($title, 'bio page') => 'Storefront Builder',
+              $variant === 'checkout', str_contains($title, 'checkout') => 'Chapa Checkout & Payouts',
+              default => $label,
+          },
+          default => null,
+      };
+      if ($anchor !== '' && $link !== null) {
+          $links[$anchor] = in_array($link, $links, true) ? $label : $link;
+      }
+    @endphp
+  @endforeach
+  <nav aria-label="Main">
+    @foreach ($links as $target => $text)
+      <a href="#{{ $target }}">{{ $text }}</a>
+    @endforeach
+    <a href="/hc">Help Center</a>
+    <a href="/blog">Blog</a>
+    <a href="{{ collect($sections ?? [])->contains('name', 'pricing') ? '#pricing-section' : '/pricing' }}">Pricing</a>
+    <a href="/contact">Contact</a>
+  </nav>
+  @foreach ($sections ?? [] as $index => $section)
+    @php
+      $anchor = $anchors[$index];
     @endphp
     <div @if ($anchor !== '') id="{{ $anchor }}" @endif>
         @if ($section['name'] === 'hero-split-with-screenshot' ||

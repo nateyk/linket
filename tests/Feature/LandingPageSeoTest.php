@@ -194,6 +194,8 @@ class LandingPageSeoTest extends TestCase
 
     public function test_prerender_shows_only_public_plan_summaries_and_links_to_pricing(): void
     {
+        settings()->set('billing.currency_symbol', 'Br');
+        settings()->set('billing.currency_symbol_position', 'after');
         $html = view('seo.landing-page.prerender', [
             'htmlBaseUri' => url('/'),
             'sections' => [['name' => 'pricing']],
@@ -216,7 +218,7 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringContainsString('id="pricing-section"', $html);
         $this->assertStringContainsString('<h3>Pro</h3>', $html);
         $this->assertStringContainsString('Courses &amp; downloads', $html);
-        $this->assertStringContainsString('100.00 ETB / month', $html);
+        $this->assertStringContainsString('100.00 Br / month', $html);
         $this->assertStringContainsString('Billed annually', $html);
         $this->assertStringContainsString('Price unavailable', $html);
         $this->assertStringContainsString('Analytics', $html);
@@ -226,10 +228,14 @@ class LandingPageSeoTest extends TestCase
 
     public function test_public_footer_links_and_duplicate_section_anchors(): void
     {
+        settings()->set('billing.enabled', true);
         settings()->set('menus', [[
             'id' => 'legal',
             'positions' => ['footer-secondary'],
             'items' => [
+                ['action' => '/join', 'label' => 'Join', 'subscriptionStatus' => 'unsubscribed', 'settings' => ['billing.enabled' => true]],
+                ['action' => '/members', 'label' => 'Members', 'subscriptionStatus' => 'subscribed'],
+                ['action' => '/disabled', 'label' => 'Disabled', 'settings' => ['billing.enabled' => false]],
                 ['action' => '/privacy', 'label' => 'Privacy'],
                 ['action' => '/internal', 'label' => 'Private', 'roles' => ['admin']],
                 ['action' => 'javascript:alert(1)', 'label' => 'Unsafe'],
@@ -245,6 +251,9 @@ class LandingPageSeoTest extends TestCase
             ],
         ])->render();
 
+        $this->assertStringContainsString('href="/join"', $html);
+        $this->assertStringNotContainsString('href="/members"', $html);
+        $this->assertStringNotContainsString('href="/disabled"', $html);
         $this->assertStringContainsString('id="cafe-faq"', $html);
         $this->assertStringContainsString('id="cafe-faq-2"', $html);
         $this->assertStringContainsString('href="/privacy">Privacy', $html);
@@ -262,5 +271,24 @@ class LandingPageSeoTest extends TestCase
                 ->assertSee('<h1>Choose the right plan for you</h1>', false)
                 ->assertSee($url);
         }
+    }
+
+    public function test_guest_navigation_and_currency_use_landing_configuration(): void
+    {
+        settings()->set('billing.currency_symbol', 'Birr');
+        settings()->set('billing.currency_symbol_position', 'before');
+        $html = view('seo.landing-page.content', [
+            'sections' => [
+                ['name' => 'features-grid', 'presentation' => 'catalog', 'title' => 'Our catalog', 'description' => 'Courses'],
+                ['name' => 'pricing'],
+                ['name' => 'footer'],
+            ],
+            'guideLinks' => [['href' => '/features/courses', 'label' => 'Course guide']],
+            'products' => ['data' => [['name' => 'Pro', 'prices' => [['currency' => 'etb', 'amount' => 1250]]]]],
+        ])->render();
+
+        $this->assertStringContainsString('href="#our-catalog">Digital Products &amp; Courses', $html);
+        $this->assertStringContainsString('href="/features/courses">Course guide', $html);
+        $this->assertStringContainsString('Birr 1,250.00 / month', $html);
     }
 }

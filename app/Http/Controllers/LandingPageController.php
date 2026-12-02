@@ -49,6 +49,12 @@ class LandingPageController extends Controller
                     'users' => User::query()->count(),
                 ],
                 'sections' => $sections,
+                'guideLinks' => collect(config('creator-guides'))->map(
+                    fn ($guide, $slug) => [
+                        'href' => app(\App\Core\Seo\CanonicalUrl::class)->platform('features/'.$slug),
+                        'label' => $guide['title'],
+                    ],
+                )->values()->all(),
                 'products' => ProductResource::collection($products)
                     ->response(request())
                     ->getData(true),

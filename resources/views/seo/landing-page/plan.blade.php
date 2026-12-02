@@ -14,7 +14,20 @@
     <p>{{ $plan['description'] }}</p>
   @endif
   @if (isset($price['amount']))
-    <p>{{ number_format($price['amount'] / max(1, $price['interval_count'] ?? 1), 2) }} {{ strtoupper($price['currency'] ?? 'ETB') }} / {{ $price['interval'] ?? 'month' }}</p>
+    @php
+      $amount = $price['amount'] / max(1, $price['interval_count'] ?? 1);
+      $currency = strtoupper($price['currency'] ?? settings('billing.currency') ?? 'ETB');
+      $number = number_format($amount, 2);
+      if ($currency === 'ETB') {
+          $symbol = settings('billing.currency_symbol') ?? 'Br';
+          $formatted = settings('billing.currency_symbol_position') === 'before'
+              ? "$symbol $number" : "$number $symbol";
+      } else {
+          $formatted = (new \NumberFormatter('en_US', \NumberFormatter::CURRENCY))
+              ->formatCurrency($amount, $currency) ?: "$number $currency";
+      }
+    @endphp
+    <p>{{ $formatted }} / {{ $price['interval'] ?? 'month' }}</p>
     @if ($annual)
       <p>Billed annually</p>
     @endif
