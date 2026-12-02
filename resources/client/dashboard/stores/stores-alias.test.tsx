@@ -1,6 +1,14 @@
-import {describe, test, expect} from 'vitest';
+import {describe, test, expect, vi} from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+
+// stores-page now renders StaticPageTitle, whose real implementation reads
+// the settings provider and touches `window` at import time (helmet.tsx).
+// This node-environment test only needs the module to load, so mock it
+// the same way the DOM tests do (see stores-page.dom.test.tsx).
+vi.mock('@common/seo/static-page-title', () => ({
+  StaticPageTitle: () => null,
+}));
 
 describe('stores alias (Task 4)', () => {
   test('query keys alias', async () => {

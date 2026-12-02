@@ -3,7 +3,7 @@ import path from 'node:path';
 import {describe, expect, test} from 'vitest';
 
 describe('my portal download and audio detail', () => {
-  test('mounts pack detail routes and Open links under my-portal', () => {
+  test('mounts pack detail routes and Open links under myportal', () => {
     const router = fs.readFileSync(
       path.resolve('resources/client/app-router.tsx'),
       'utf8',
@@ -27,13 +27,13 @@ describe('my portal download and audio detail', () => {
       'utf8',
     );
 
-    expect(router).toContain("path: 'my-portal/downloads/:orderId'");
-    expect(router).toContain("path: 'my-portal/audio/:orderId'");
+    expect(router).toContain("path: 'myportal/downloads/:orderId'");
+    expect(router).toContain("path: 'myportal/audio/:orderId'");
     expect(router).toContain('portal-download-detail-page');
     expect(router).toContain('portal-audio-player-page');
 
-    expect(packs).toContain('/my-portal/downloads/');
-    expect(packs).toContain('/my-portal/audio/');
+    expect(packs).toContain('/myportal/downloads/');
+    expect(packs).toContain('/myportal/audio/');
     expect(packs).toContain('<Trans message="Open" />');
 
     const actions = fs.readFileSync(
@@ -43,7 +43,7 @@ describe('my portal download and audio detail', () => {
       'utf8',
     );
 
-    expect(downloadPage).toContain('/my-portal?section=downloads');
+    expect(downloadPage).toContain('/myportal?section=downloads');
     expect(downloadPage).toContain('lg:grid-cols-[minmax(0,1fr)_340px]');
     expect(downloadPage).toContain('Your files');
     expect(downloadPage).toContain('Download all');
@@ -55,7 +55,7 @@ describe('my portal download and audio detail', () => {
     expect(downloadPage).not.toContain('License key');
     expect(downloadPage).not.toContain('Version history');
 
-    expect(audioPage).toContain('/my-portal?section=audio');
+    expect(audioPage).toContain('/myportal?section=audio');
     expect(audioPage).toContain('lg:grid-cols-[minmax(0,1fr)_340px]');
     expect(audioPage).toContain('<audio');
     expect(audioPage).toContain('Previous track');

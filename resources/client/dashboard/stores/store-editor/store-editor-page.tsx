@@ -31,6 +31,7 @@ import {
   convertStoreToCreatorProfile,
   updateStoreCreatorProfile,
 } from '@app/gen/stores';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {useRequiredParams} from '@common/ui/navigation/use-required-params';
 import {Breadcrumb} from '@shadcn/breadcrumb/breadcrumb';
@@ -101,6 +102,7 @@ export function Component() {
       key={`${biolink.id}-${biolink.builder_mode}`}
     >
       <DashboardLayout.MainSection>
+        <StaticPageTitle>{biolink.name}</StaticPageTitle>
         <h1 className="sr-only">{biolink.name}</h1>
         <EditorHeaderWithGuard baseUrl={baseUrl} />
         <section className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain bg-card lg:flex-row lg:overflow-hidden">

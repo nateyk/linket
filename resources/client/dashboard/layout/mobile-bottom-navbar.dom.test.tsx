@@ -108,11 +108,13 @@ test('uses compact one-line labels without wrapping long menu titles', async () 
     name: 'Mobile navigation',
   });
 
-  expect(within(nav).getByText('Home')).toBeTruthy();
+  expect(within(nav).getByText('Overview')).toBeTruthy();
   expect(within(nav).getByText('Items')).toBeTruthy();
   expect(within(nav).getByText('Services')).toBeTruthy();
   expect(within(nav).getByText('Orders')).toBeTruthy();
-  expect(within(nav).getByText('Payouts')).toBeTruthy();
+  expect(within(nav).getByText('Withdrawals')).toBeTruthy();
+  expect(within(nav).queryByText('Home')).toBeNull();
+  expect(within(nav).queryByText('Payouts')).toBeNull();
   expect(within(nav).queryByText('Orders & Sales')).toBeNull();
   expect(within(nav).queryByText('My Services')).toBeNull();
 });

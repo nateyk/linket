@@ -79,7 +79,7 @@ return [
                 'items' => [
                     [
                         'type' => 'route',
-                        'label' => 'Home',
+                        'label' => 'Overview',
                         'action' => '/dashboard',
                         'id' => 'dashboard-home',
                     ],
@@ -211,7 +211,7 @@ return [
                 'items' => [
                     [
                         'type' => 'route',
-                        'label' => 'Home',
+                        'label' => 'Overview',
                         'action' => '/dashboard',
                         'id' => 'dashboard-home-mobile',
                     ],

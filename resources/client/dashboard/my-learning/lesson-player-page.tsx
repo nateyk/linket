@@ -1,3 +1,4 @@
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {MyPortalShell} from '@app/digital-products/public/my-portal-shell';
 import {Alert} from '@shadcn/alert/alert';
 import {Badge} from '@shadcn/badge/badge';
@@ -247,8 +248,8 @@ export function Component() {
         const idx = flat.findIndex((l: any) => l.id === Number(lessonId));
         const next = flat[idx + 1];
         if (next)
-          navigate(`/my-portal/courses/${courseId}/lessons/${next.id}`);
-        else navigate(`/my-portal/courses/${courseId}`);
+          navigate(`/myportal/courses/${courseId}/lessons/${next.id}`);
+        else navigate(`/myportal/courses/${courseId}`);
       }
     } catch (reason) {
       if (isAxiosError(reason) && reason.response?.status === 422) {
@@ -313,7 +314,7 @@ export function Component() {
         </Alert.Root>
         <Button
           className="w-fit"
-          render={<Link to={`/my-portal/courses/${courseId}`} />}
+          render={<Link to={`/myportal/courses/${courseId}`} />}
         >
           <Trans message="Back to course" />
         </Button>
@@ -330,7 +331,7 @@ export function Component() {
           </Alert.Title>
           <Alert.Description>{error}</Alert.Description>
         </Alert.Root>
-        <Button className="w-fit" render={<Link to="/my-portal" />}>
+        <Button className="w-fit" render={<Link to="/myportal" />}>
           <Trans message="Back to My Portal" />
         </Button>
       </MyPortalShell>
@@ -358,7 +359,7 @@ export function Component() {
             {error ?? <Trans message="This lesson could not be loaded." />}
           </Alert.Description>
         </Alert.Root>
-        <Button className="w-fit" render={<Link to="/my-portal" />}>
+        <Button className="w-fit" render={<Link to="/myportal" />}>
           <Trans message="Back to My Portal" />
         </Button>
       </MyPortalShell>
@@ -388,6 +389,9 @@ export function Component() {
   const progressPercent: number = course?.progress?.percent ?? 0;
 
   const courseTitle: string | null = course?.product?.title ?? null;
+  const lessonPageTitle = courseTitle
+    ? `${lesson.title} – ${courseTitle}`
+    : lesson.title;
   const progressCompleted = course?.progress?.completed ?? 0;
   const progressTotal = course?.progress?.total ?? 0;
 
@@ -425,7 +429,7 @@ export function Component() {
     ) : null;
 
   const nextLessonHref = nextLesson
-    ? `/my-portal/courses/${courseId}/lessons/${nextLesson.id}`
+    ? `/myportal/courses/${courseId}/lessons/${nextLesson.id}`
     : null;
 
   const progressCard = course ? (
@@ -598,7 +602,7 @@ export function Component() {
         onClick={() => {
           if (prevLesson) {
             navigate(
-              `/my-portal/courses/${courseId}/lessons/${prevLesson.id}`,
+              `/myportal/courses/${courseId}/lessons/${prevLesson.id}`,
             );
           }
         }}
@@ -629,7 +633,7 @@ export function Component() {
         onClick={() => {
           if (nextLesson) {
             navigate(
-              `/my-portal/courses/${courseId}/lessons/${nextLesson.id}`,
+              `/myportal/courses/${courseId}/lessons/${nextLesson.id}`,
             );
           }
         }}
@@ -641,11 +645,12 @@ export function Component() {
 
   return (
     <MyPortalShell wide>
+      <StaticPageTitle>{lessonPageTitle}</StaticPageTitle>
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
-              to="/my-portal?section=courses"
+              to="/myportal?section=courses"
               className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeftIcon className="size-4" aria-hidden="true" />

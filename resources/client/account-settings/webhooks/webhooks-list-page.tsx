@@ -5,6 +5,7 @@ import {listWebhooksOptions} from '@app/account-settings/webhooks/webhook-querie
 import {Webhook} from '@app/gen/schemas/webhook';
 import {useAuth} from '@common/auth/use-auth';
 import {NoFeaturePermissionPopover} from '@common/billing/upgrade/no-permission-button';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {RemoteFavicon} from '@common/ui/other/remote-favicon';
 import {Badge} from '@shadcn/badge/badge';
 import {LinkButton} from '@shadcn/button/button';
@@ -28,7 +29,11 @@ export function Component() {
   const webhooks = query.data.data;
 
   return (
-    <AccountSettingsPageLayout
+    <>
+      <StaticPageTitle>
+        <Trans message="Webhooks" />
+      </StaticPageTitle>
+      <AccountSettingsPageLayout
       title={<Trans message="Webhooks" />}
       headerRightContent={<NewWebhookButton />}
     >
@@ -44,6 +49,7 @@ export function Component() {
         )}
       </div>
     </AccountSettingsPageLayout>
+    </>
   );
 }
 

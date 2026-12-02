@@ -39,7 +39,7 @@ describe('SF-09 free checkout recovery and paid-flow isolation', () => {
   test('provides a safe portal route after free checkout without leaking the order token', () => {
     expect(page).toContain('role="status"');
     expect(page).toContain('aria-live="polite"');
-    expect(page).toContain('to="/my-portal"');
+    expect(page).toContain('to="/myportal"');
     expect(page).toContain('Use your checkout email in My Portal');
     expect(page).not.toContain('access_token=${payload.access_token}');
     expect(page).not.toContain('token=${payload.access_token}');

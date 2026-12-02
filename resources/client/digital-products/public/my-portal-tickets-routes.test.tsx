@@ -45,7 +45,7 @@ describe('my portal tickets', () => {
       'utf8',
     );
 
-    expect(router).toContain("path: 'my-portal/tickets'");
+    expect(router).toContain("path: 'myportal/tickets'");
     expect(router).toContain('portal-tickets-layout');
     expect(router).toContain('customerTicketsIndexLoader');
     expect(router).toContain('customerNewTicketLoader');
@@ -53,7 +53,7 @@ describe('my portal tickets', () => {
     expect(router).toContain("path: 'new'");
     expect(router).toContain("path: ':conversationId'");
 
-    expect(sidebar).toContain('to="/my-portal/tickets"');
+    expect(sidebar).toContain('to="/myportal/tickets"');
     expect(sidebar).toContain("label: 'Downloads'");
     expect(sidebar).toContain("label: 'Audio library'");
     const afterDownloads = sidebar.slice(
@@ -66,7 +66,7 @@ describe('my portal tickets', () => {
 
     expect(layout).toContain('PortalLibraryLayout');
     expect(layout).toContain('PortalSidebar');
-    expect(layout).toContain('/my-portal?section=');
+    expect(layout).toContain('/myportal?section=');
     expect(layout).not.toContain('@app/account-settings');
 
     for (const source of [table, ticket, form, create]) {

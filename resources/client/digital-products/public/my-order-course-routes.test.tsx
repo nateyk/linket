@@ -3,7 +3,7 @@ import path from 'node:path';
 import {describe, expect, test} from 'vitest';
 
 describe('my portal course access', () => {
-  test('mounts course learning under my-portal with guest portal APIs', () => {
+  test('mounts course learning under myportal with guest portal APIs', () => {
     const router = fs.readFileSync(
       path.resolve('resources/client/app-router.tsx'),
       'utf8',
@@ -39,9 +39,9 @@ describe('my portal course access', () => {
       'utf8',
     );
 
-    expect(router).toContain("path: 'my-portal/courses/:courseId'");
+    expect(router).toContain("path: 'myportal/courses/:courseId'");
     expect(router).toContain(
-      "path: 'my-portal/courses/:courseId/lessons/:lessonId'",
+      "path: 'myportal/courses/:courseId/lessons/:lessonId'",
     );
     expect(orderPage).not.toContain('/dashboard/my-courses');
     expect(orderPage).not.toContain('/dashboard/learn/');
@@ -50,7 +50,7 @@ describe('my portal course access', () => {
     expect(lessonPage).toContain('setTrial(false);');
     expect(lessonPage).not.toContain('else await load();');
     expect(lessonPage).toContain(
-      'else navigate(`/my-portal/courses/${courseId}`);',
+      'else navigate(`/myportal/courses/${courseId}`);',
     );
     expect(coursePage).toContain("setError('Unable to load this course.')");
     expect(coursePage).toContain('const controller = new AbortController();');
@@ -80,12 +80,12 @@ describe('my portal course access', () => {
     expect(coursePage).toContain('Continue learning');
     expect(coursePage).toContain('CourseCurriculumList');
     expect(coursePage).toContain('next_lesson_id');
-    expect(coursePage).toContain('/my-portal?section=courses');
+    expect(coursePage).toContain('/myportal?section=courses');
     expect(coursePage).toContain('lg:grid-cols-[minmax(0,1fr)_340px]');
     expect(coursePage).toContain('MyPortalShell');
     expect(lessonPage).toContain('CourseCurriculumList');
     expect(lessonPage).toContain('Course curriculum');
-    expect(lessonPage).toContain('/my-portal?section=courses');
+    expect(lessonPage).toContain('/myportal?section=courses');
     expect(lessonPage).toContain('lg:grid-cols-[minmax(0,1fr)_340px]');
     expect(lessonPage).toContain('<Trans message="Overview" />');
     expect(lessonPage).toContain('message="Resources (:count)"');
@@ -94,5 +94,19 @@ describe('my portal course access', () => {
     expect(sidebar).toContain(
       "filter={item => item.action !== '/dashboard/my-courses'}",
     );
+  });
+
+  test('legacy /my-portal slug 308s to /myportal, preserving subpath and query', () => {
+    const router = fs.readFileSync(
+      path.resolve('resources/client/app-router.tsx'),
+      'utf8',
+    );
+    expect(router).toContain("path: 'my-portal/*'");
+    expect(router).toContain(
+      "`/myportal${suffix ? `/${suffix}` : ''}${url.search}`",
+    );
+    expect(router).toContain(', 308)');
+    expect(router).not.toContain("path: 'my-portal'");
+    expect(router).not.toContain("path: 'my-portal/courses/:courseId'");
   });
 });

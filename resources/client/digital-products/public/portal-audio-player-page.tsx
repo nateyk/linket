@@ -213,7 +213,7 @@ export function Component() {
         </Alert.Root>
         <Button
           className="mt-4 w-fit"
-          render={<Link to="/my-portal?section=audio" />}
+          render={<Link to="/myportal?section=audio" />}
         >
           <Trans message="Back to audio library" />
         </Button>
@@ -242,7 +242,7 @@ export function Component() {
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-4">
           <Link
-            to="/my-portal?section=audio"
+            to="/myportal?section=audio"
             className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />

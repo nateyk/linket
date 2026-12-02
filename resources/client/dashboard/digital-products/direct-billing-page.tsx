@@ -1,5 +1,6 @@
 import {apiClient} from '@common/http/query-client';
 import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Alert} from '@shadcn/alert/alert';
 import {Avatar} from '@shadcn/avatar/avatar';
@@ -230,9 +231,12 @@ export function Component() {
 
   return (
     <DashboardLayout.MainSection className="min-h-0 overflow-hidden">
+      <StaticPageTitle>
+        <Trans message="Orders & Sales" />
+      </StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
-        <DashboardLayout.SectionTitle>
+        <DashboardLayout.SectionTitle render={<h1 />}>
           <Trans message="Orders & Sales" />
         </DashboardLayout.SectionTitle>
         <Button

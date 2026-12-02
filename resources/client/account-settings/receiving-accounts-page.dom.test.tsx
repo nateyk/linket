@@ -14,6 +14,12 @@ vi.mock('@common/http/query-client', () => ({apiClient: api}));
 vi.mock('@ui/i18n/trans', () => ({Trans: ({message}: {message: string}) => message}));
 vi.mock('@ui/i18n/message', () => ({message: (message: string) => ({message})}));
 vi.mock('@ui/i18n/use-trans', () => ({useTrans: () => ({trans: ({message}: {message: string}) => message})}));
+
+// The tab title is covered by dashboard-section-header-consistency.test.ts;
+// these DOM tests render the page without the settings provider.
+vi.mock('@common/seo/static-page-title', () => ({
+  StaticPageTitle: () => null,
+}));
 vi.mock('@app/account-settings/account-settings-page-layout', () => ({
   AccountSettingsPageLayout: ({
     children,

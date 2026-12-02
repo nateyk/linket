@@ -4,6 +4,7 @@ import {useDatatableRouteType} from '@app/dashboard/use-datatable-route-type';
 import {Biolink} from '@app/gen/schemas/biolink';
 import {Store} from '@app/gen/schemas/store';
 type StoreBiolink = Biolink | Store;
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {normalizeMediaUrl} from '@common/uploads/normalize-media-url';
 import {Button} from '@shadcn/button/button';
@@ -52,10 +53,13 @@ export function Component() {
 
   return (
     <DashboardLayout.MainSection>
+      <StaticPageTitle>
+        <Trans message="My Store" />
+      </StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
-        <DashboardLayout.SectionTitle>
-          <Trans message="Link in bio" />
+        <DashboardLayout.SectionTitle render={<h1 />}>
+          <Trans message="My Store" />
           <Tooltip.Root>
             <Tooltip.Trigger
               render={

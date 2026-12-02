@@ -149,7 +149,7 @@ export function Component() {
         </Alert.Root>
         <Button
           className="mt-4 w-fit"
-          render={<Link to="/my-portal?section=downloads" />}
+          render={<Link to="/myportal?section=downloads" />}
         >
           <Trans message="Back to downloads" />
         </Button>
@@ -165,7 +165,7 @@ export function Component() {
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-4">
           <Link
-            to="/my-portal?section=downloads"
+            to="/myportal?section=downloads"
             className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />

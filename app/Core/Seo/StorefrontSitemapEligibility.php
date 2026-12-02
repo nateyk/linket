@@ -14,7 +14,7 @@ class StorefrontSitemapEligibility
 {
     private const RESERVED_PATHS = [
         ...FallbackRouteController::CLIENT_ROUTES,
-        'hc', 'pricing', 'my-portal', 'my-protal', 'my-order', 'agent',
+        'hc', 'pricing', 'myportal', 'my-protal', 'my-order', 'agent',
         'account-settings', 'notifications', 'verify-email', 'suspended',
         'install', 'csrf-token', 'api-docs', 'sw.js', 'sitemap.xml', 'robots.txt',
     ];

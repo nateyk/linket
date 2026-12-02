@@ -20,13 +20,13 @@ describe('ticketsPortalPaths', () => {
     expect(paths.ticket('9')).toBe('/hc/tickets/9');
   });
 
-  test('points buyer portal tickets at /my-portal/tickets', () => {
-    const paths = ticketsPortalPaths('/my-portal/tickets');
+  test('points buyer portal tickets at /myportal/tickets', () => {
+    const paths = ticketsPortalPaths('/myportal/tickets');
 
     expect(paths.surface).toBe('portal');
-    expect(paths.home).toBe('/my-portal');
-    expect(paths.list).toBe('/my-portal/tickets');
-    expect(paths.newTicket).toBe('/my-portal/tickets/new');
-    expect(paths.ticket(7)).toBe('/my-portal/tickets/7');
+    expect(paths.home).toBe('/myportal');
+    expect(paths.list).toBe('/myportal/tickets');
+    expect(paths.newTicket).toBe('/myportal/tickets/new');
+    expect(paths.ticket(7)).toBe('/myportal/tickets/7');
   });
 });

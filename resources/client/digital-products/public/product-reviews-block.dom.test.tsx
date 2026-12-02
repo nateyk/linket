@@ -86,7 +86,7 @@ describe('ProductReviewsBlock DOM', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Show all 6 reviews'}));
     expect(screen.getByText('Review title 6')).toBeTruthy();
     expect(screen.getByRole('link', {name: 'My Portal'}).getAttribute('href')).toBe(
-      '/my-portal',
+      '/myportal',
     );
   });
 

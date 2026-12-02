@@ -12,14 +12,14 @@ export type TicketsPortalPaths = {
 
 /** Canonical ticket URLs for the help center and the buyer portal. */
 export function ticketsPortalPaths(pathname: string): TicketsPortalPaths {
-  const surface: TicketsPortalSurface = pathname.startsWith('/my-portal')
+  const surface: TicketsPortalSurface = pathname.startsWith('/myportal')
     ? 'portal'
     : 'help-center';
-  const list = surface === 'portal' ? '/my-portal/tickets' : '/hc/tickets';
+  const list = surface === 'portal' ? '/myportal/tickets' : '/hc/tickets';
 
   return {
     surface,
-    home: surface === 'portal' ? '/my-portal' : '/hc',
+    home: surface === 'portal' ? '/myportal' : '/hc',
     list,
     newTicket: `${list}/new`,
     ticket: id => `${list}/${id}`,
