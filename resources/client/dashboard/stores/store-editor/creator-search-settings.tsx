@@ -45,6 +45,7 @@ export function CreatorSearchSettings({
             label="Sharing image"
             value={values.seo_image || ''}
             aspect={1200 / 630}
+            showHint={false}
             uploadType="linkImages"
             onChange={value => form.setValue('seo_image', value || '', {shouldDirty: true})}
           />
