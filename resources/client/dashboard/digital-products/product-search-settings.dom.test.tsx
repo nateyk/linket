@@ -1,0 +1,70 @@
+/** @vitest-environment jsdom */
+import {cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {useState} from 'react';
+import {afterEach, expect, test} from 'vitest';
+import {ProductSearchSettings} from './product-search-settings';
+import {productSearchPayload} from './product-search-text';
+
+afterEach(cleanup);
+
+function Editor() {
+  const [value, setValue] = useState({seoTitle: 'Saved search title', seoDescription: ''});
+  return (
+    <ProductSearchSettings
+      value={value}
+      onChange={setValue}
+      title="Guide"
+      description="<p>Learn at your own pace</p>"
+      coverUrl="/storage/guide.png"
+      storefront={{name: 'Mela', short_url: 'https://link.et/mela'}}
+      productId={42}
+    />
+  );
+}
+
+test('saved search settings hydrate and both previews update and fall back as edited', () => {
+  const {container} = render(<Editor />);
+  fireEvent.click(screen.getByText('Search and sharing'));
+  const title = screen.getByLabelText('Search title') as HTMLInputElement;
+  const description = screen.getByLabelText('Search description') as HTMLTextAreaElement;
+  expect(title.value).toBe('Saved search title');
+  expect(title.maxLength).toBe(80);
+  expect(description.maxLength).toBe(160);
+  expect(screen.getAllByText('Saved search title')).toHaveLength(2);
+  expect(screen.getAllByText('Learn at your own pace')).toHaveLength(2);
+  expect(screen.getByText('https://link.et/mela/products/42')).toBeTruthy();
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('/storage/guide.png');
+
+  fireEvent.change(title, {target: {value: 'New search title'}});
+  fireEvent.change(description, {target: {value: 'New summary'}});
+  expect(screen.getAllByText('New search title')).toHaveLength(2);
+  expect(screen.getAllByText('New summary')).toHaveLength(2);
+
+  fireEvent.change(title, {target: {value: ''}});
+  fireEvent.change(description, {target: {value: ''}});
+  expect(screen.getAllByText('Guide - Mela')).toHaveLength(2);
+  expect(screen.getAllByText('Learn at your own pace')).toHaveLength(2);
+});
+
+test('empty product cover uses the branded illustrative fallback', () => {
+  const {container} = render(<ProductSearchSettings
+    value={{seoTitle: '', seoDescription: ''}}
+    onChange={() => {}}
+    title="Guide"
+    description=""
+    coverUrl=""
+    errors={{seo_title: 'Search title is too long'}}
+  />);
+  expect(container.querySelector('details')?.open).toBe(true);
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('/images/linket-share.png');
+  expect(screen.getByText('Search title is too long')).toBeTruthy();
+});
+
+test('serialization preserves omitted fields and explicitly clears blank overrides', () => {
+  expect(productSearchPayload({})).toEqual({});
+  expect(productSearchPayload({seoTitle: '  Guide  '})).toEqual({seo_title: 'Guide'});
+  expect(productSearchPayload({seoTitle: '', seoDescription: '  '})).toEqual({
+    seo_title: null,
+    seo_description: null,
+  });
+});
