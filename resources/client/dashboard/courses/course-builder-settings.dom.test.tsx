@@ -1,0 +1,188 @@
+/** @vitest-environment jsdom */
+import {DashboardLayoutContextProvider} from '@common/ui/dashboard/dashboard-layout-context';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {createMemoryRouter, RouterProvider} from 'react-router';
+import {afterEach, beforeAll, beforeEach, expect, test, vi} from 'vitest';
+import {Component} from './course-builder-page';
+
+const {get, put} = vi.hoisted(() => ({get: vi.fn(), put: vi.fn()}));
+
+beforeAll(() => {
+  HTMLElement.prototype.getAnimations = () => [];
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  Range.prototype.getClientRects = () =>
+    Object.assign([] as DOMRect[], {item: () => null});
+});
+
+vi.mock('@common/http/query-client', async importOriginal => {
+  const original =
+    await importOriginal<typeof import('@common/http/query-client')>();
+  return {...original, apiClient: {...original.apiClient, get, put}};
+});
+
+const course = {
+  id: 4,
+  digital_product_id: 44,
+  require_sequential_completion: false,
+  product: {
+    id: 44,
+    title: 'Coffee course',
+    description: '<p>Learn how to roast coffee.</p>',
+    seo_title: 'Saved search title',
+    seo_description: null,
+    seo_noindex: false,
+    price_cents: 2000,
+    currency: 'ETB',
+    status: 'draft',
+    biolink_ids: [7],
+  },
+  chapters: [
+    {
+      id: 8,
+      title: 'Chapter 1',
+      lessons: [
+        {
+          id: 12,
+          title: 'First lesson',
+          status: 'published',
+          content_type: 'readable',
+        },
+      ],
+    },
+  ],
+};
+
+function mount() {
+  const router = createMemoryRouter(
+    [{path: '/dashboard/items/:productId/course', element: <Component />}],
+    {initialEntries: ['/dashboard/items/44/course']},
+  );
+
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DashboardLayoutContextProvider name="course-test">
+        {() => <RouterProvider router={router} />}
+      </DashboardLayoutContextProvider>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  get.mockReset();
+  put.mockReset();
+  get.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/items/44') return {data: {data: {course: {id: 4}}}};
+    if (url === '/api/v1/courses/4') return {data: {data: course}};
+    if (url.startsWith('/api/v1/biolinks')) {
+      return {
+        data: {
+          data: [
+            {id: 7, name: 'Coffee Studio', short_url: 'https://link.et/coffee'},
+          ],
+        },
+      };
+    }
+    return {data: {data: null}};
+  });
+});
+
+afterEach(cleanup);
+
+test('saves course SEO inline, keeps other edits, and sends only SEO fields', async () => {
+  put.mockImplementation(async (_url, fields) => ({
+    data: {data: {...course, product: {...course.product, ...fields}}},
+  }));
+  const user = userEvent.setup();
+  mount();
+
+  await screen.findByRole('tab', {name: 'Curriculum'});
+  const lessonTitle = screen.getByPlaceholderText('Lesson title');
+  fireEvent.change(lessonTitle, {target: {value: 'Unsaved lesson title'}});
+
+  await user.click(screen.getByRole('tab', {name: 'Course settings'}));
+  const settings = screen.getByRole('tabpanel', {name: 'Course settings'});
+  fireEvent.change(within(settings).getByLabelText('Course Name'), {
+    target: {value: 'Unsaved course name'},
+  });
+
+  await user.click(screen.getByRole('tab', {name: 'Search and sharing'}));
+  const search = within(
+    screen.getByRole('tabpanel', {name: 'Search and sharing'}),
+  );
+  const title = search.getByRole('textbox', {
+    name: 'Search title',
+  }) as HTMLInputElement;
+  expect(title.value).toBe('Saved search title');
+  expect(
+    await search.findByText('https://link.et/coffee/products/44'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+
+  fireEvent.change(title, {target: {value: ''}});
+  fireEvent.change(search.getByRole('textbox', {name: 'Search description'}), {
+    target: {value: 'A clearer summary'},
+  });
+  await user.click(
+    search.getByRole('switch', {name: 'Hide this page from search engines'}),
+  );
+  await user.click(search.getByRole('button', {name: 'Save changes'}));
+
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/api/v1/courses/4', {
+      seo_title: null,
+      seo_description: 'A clearer summary',
+      seo_noindex: true,
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      (search.getByRole('button', {name: 'Save changes'}) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true),
+  );
+
+  await user.click(screen.getByRole('tab', {name: 'Course settings'}));
+  expect(
+    (within(settings).getByLabelText('Course Name') as HTMLInputElement).value,
+  ).toBe('Unsaved course name');
+  await user.click(screen.getByRole('tab', {name: 'Curriculum'}));
+  expect(
+    (screen.getByPlaceholderText('Lesson title') as HTMLInputElement).value,
+  ).toBe('Unsaved lesson title');
+});
+
+test('leaves rejected SEO changes in the panel for correction', async () => {
+  put.mockRejectedValue({
+    isAxiosError: true,
+    response: {
+      status: 422,
+      data: {errors: {seo_title: ['Use a different title.']}},
+    },
+  });
+  const user = userEvent.setup();
+  mount();
+  await user.click(
+    await screen.findByRole('tab', {name: 'Search and sharing'}),
+  );
+
+  const search = within(
+    screen.getByRole('tabpanel', {name: 'Search and sharing'}),
+  );
+  const title = search.getByRole('textbox', {
+    name: 'Search title',
+  }) as HTMLInputElement;
+  fireEvent.change(title, {target: {value: 'My draft title'}});
+  await user.click(search.getByRole('button', {name: 'Save changes'}));
+
+  expect(await search.findByText('Use a different title.')).toBeTruthy();
+  expect(title.value).toBe('My draft title');
+});

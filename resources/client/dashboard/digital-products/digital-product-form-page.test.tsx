@@ -515,7 +515,7 @@ describe('product editor compact breadcrumb header', () => {
     'utf8',
   );
 
-  test('shows All products › current page without the Back icon or a large visible H1', () => {
+  test('uses one visible edit title and keeps the breadcrumb for creation', () => {
     const header = source.split('</DashboardLayout.SectionHeader>')[0];
     expect(header).toContain('<h1 className="sr-only">{pageTitle}</h1>');
     expect(header).toContain('<Breadcrumb.Link to="/dashboard/items">');
@@ -523,7 +523,7 @@ describe('product editor compact breadcrumb header', () => {
     expect(header).toContain('<Breadcrumb.Separator />');
     expect(header).toContain('<Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">{pageTitle}</Breadcrumb.Page>');
     expect(header).not.toContain('ArrowLeftIcon');
-    expect(header).not.toContain('<DashboardLayout.SectionTitle');
+    expect(header).toMatch(/productId \? \([\s\S]*<DashboardLayout\.SectionTitle\s+render={<h1 \/>}\s+className="max-sm:text-sm/);
     expect(header).not.toContain('<ProductStatus');
   });
 

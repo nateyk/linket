@@ -8,7 +8,7 @@ interface ProductEditorSectionProps {
   active?: boolean;
 }
 
-/** Quiet section chrome for Digital, E-book and Audio; Course Builder is separate. */
+/** Shared dashboard editor section with an optional inactive state. */
 export function ProductEditorSection({
   id,
   title,

@@ -90,9 +90,8 @@ test.describe('Course Builder full flow', () => {
     await expect(page.locator('text=Lesson saved')).toBeVisible({timeout: 5000});
 
     // 6. Add outcomes and reorder
-    await page.click('button:has-text("Configure")');
+    await page.getByRole('tab', {name: 'Course settings'}).click();
 
-    // Wait for modal/drawer
     await expect(page.locator('text=What you\'ll learn')).toBeVisible({timeout: 5000});
 
     // Add 3 outcomes
@@ -117,11 +116,9 @@ test.describe('Course Builder full flow', () => {
     // For simplicity, we'll just verify they exist and the save works
 
     // Save settings
-    await page.click('button:has-text("Save")');
+    await page.getByRole('tabpanel', {name: 'Course settings'}).getByRole('button', {name: 'Save changes'}).click();
     await expect(page.locator('text=Settings saved')).toBeVisible({timeout: 5000});
 
-    // Close modal
-    await page.click('button:has-text("Cancel")');
 
     // 7. Reload the page
     await page.reload();
@@ -149,7 +146,7 @@ test.describe('Course Builder full flow', () => {
     await expect(contentEditorAfterReload).toContainText('full content of the readable lesson');
 
     // 10. Verify outcomes persisted and order
-    await page.click('button:has-text("Configure")');
+    await page.getByRole('tab', {name: 'Course settings'}).click();
     await expect(page.locator('text=What you\'ll learn')).toBeVisible({timeout: 5000});
 
     await expect(page.locator('text=First outcome')).toBeVisible();
