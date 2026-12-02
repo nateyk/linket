@@ -20,16 +20,26 @@ describe('course curriculum list', () => {
     expect(source).toContain('ml-auto');
   });
 
-  test('marks the active lesson and the next lesson', () => {
+  test('marks the active lesson, with no next-lesson badge', () => {
+    // Fix #2 (D1): the sticky action bar is the one next action, so
+    // the drawer row no longer carries an "Up next" badge.
     expect(source).toContain("aria-current={isActive ? 'page' : undefined}");
-    expect(source).toContain('nextUpId');
-    expect(source).toContain('Up next');
     expect(source).toContain('bg-secondary font-medium');
+    expect(source).not.toContain('Up next');
+    expect(source).not.toContain('nextUpId');
   });
 
   test('shows chapter progress and lesson positions', () => {
     expect(source).toContain('completedCount');
     expect(source).toContain('chapter.lessons.length');
     expect(source).toContain('position');
+  });
+
+  test('clamps lesson titles to two lines and closes the drawer on open', () => {
+    // Fix #2 (E): two-line clamp instead of single-line truncate, so
+    // titles are not cut mid-word; rows report back so the player's
+    // drawer can close on navigation.
+    expect(source).toContain('line-clamp-2 min-w-0 flex-1');
+    expect(source).toContain('onLessonNavigate');
   });
 });

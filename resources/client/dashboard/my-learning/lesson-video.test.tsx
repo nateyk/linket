@@ -32,14 +32,17 @@ describe('LessonVideo module', () => {
     expect(source).not.toContain('youtu.be/');
   });
 
-  test('shows a shadcn Empty state with next actions when there is no video', () => {
+  test('shows a shadcn Empty state with only the overview action when there is no video', () => {
+    // Fix #2 (D1): the sticky action bar is the one next action — the
+    // Empty no longer has a "Continue to next lesson" button or an
+    // "Up next" caption. It keeps "Read lesson overview".
     expect(source).toContain('Empty.Root');
     expect(source).toContain('Empty.Media');
     expect(source).toContain('No video for this lesson yet');
-    expect(source).toContain('nextLessonHref');
-    expect(source).toContain('Continue to next lesson');
     expect(source).toContain('Read lesson overview');
-    expect(source).toContain('Up next: :title');
+    expect(source).not.toContain('nextLessonHref');
+    expect(source).not.toContain('Continue to next lesson');
+    expect(source).not.toContain('Up next: :title');
     expect(source).not.toContain('No video available for this lesson.');
   });
 

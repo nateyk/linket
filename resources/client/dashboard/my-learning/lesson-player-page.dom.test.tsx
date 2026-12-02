@@ -1,0 +1,291 @@
+/** @vitest-environment jsdom */
+import {cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
+import {MemoryRouter, Route, Routes} from 'react-router';
+import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
+import {Component as LessonPlayerPage} from './lesson-player-page';
+
+// Base UI's ScrollArea calls viewport.getAnimations(), which jsdom
+// does not implement. Stubbed here only: it must NOT go into the
+// shared test-dom-setup — other suites (product preview, service
+// form) depend on Base UI dialog-close timing that changes once the
+// method exists.
+if (typeof Element.prototype.getAnimations !== 'function') {
+  Element.prototype.getAnimations = () => [];
+}
+
+const api = vi.hoisted(() => ({
+  lessons: {} as Record<number, any>,
+  course: null as any,
+}));
+
+vi.mock('@app/digital-products/public/my-portal-api', () => ({
+  fetchPortalLesson: vi.fn(
+    (_courseId: string, lessonId: string) =>
+      Promise.resolve({data: {data: api.lessons[Number(lessonId)]}}),
+  ),
+  fetchPortalCourseLearn: vi.fn(() =>
+    Promise.resolve({data: {data: api.course}}),
+  ),
+  completePortalLesson: vi.fn(() => Promise.resolve({})),
+}));
+vi.mock('@ui/i18n/trans', () => ({
+  Trans: ({message}: {message: string}) => <>{message}</>,
+}));
+vi.mock('@common/seo/static-page-title', () => ({
+  StaticPageTitle: () => null,
+}));
+vi.mock('@common/http/query-client', () => ({
+  apiClient: {
+    get: vi.fn(() => Promise.resolve({data: {data: null}})),
+    post: vi.fn(() => Promise.resolve({data: {data: null}})),
+  },
+}));
+vi.mock('@ui/settings/use-settings', () => ({
+  useSettings: () => ({
+    branding: {site_name: 'Linket', logo_dark: '', logo_light: ''},
+  }),
+}));
+vi.mock('@ui/themes/use-is-dark-mode', () => ({useIsDarkMode: () => false}));
+vi.mock('@ui/utils/hooks/use-media-query', () => ({useMediaQuery: () => true}));
+vi.mock('@common/auth/use-auth', () => ({
+  auth: {user: null, isLoggedIn: false},
+  useAuth: () => ({user: null, isLoggedIn: false}),
+}));
+vi.mock('@common/auth/requests/use-logout', () => ({
+  useLogout: () => ({mutate: vi.fn()}),
+}));
+
+import {
+  fetchPortalCourseLearn,
+  fetchPortalLesson,
+} from '@app/digital-products/public/my-portal-api';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return {promise, resolve, reject};
+}
+
+const courseFixture = {
+  id: 8,
+  require_sequential_completion: false,
+  unlocked_lesson_ids: [37, 38],
+  instructor: {name: 'Nate'},
+  product: {
+    title: 'Advanced AI Applications',
+    cover: {url: 'https://example.com/cover.jpg'},
+  },
+  chapters: [
+    {
+      id: 1,
+      title: 'Chapter One',
+      lessons: [
+        {id: 37, title: 'First lesson', status: 'published', duration_seconds: 120},
+        {id: 38, title: 'Second lesson', status: 'published', duration_seconds: null},
+      ],
+    },
+  ],
+  progress: {
+    total: 2,
+    completed: 0,
+    percent: 0,
+    completed_lesson_ids: [],
+    unlocked_lesson_ids: [37, 38],
+  },
+};
+
+const lesson37 = {
+  id: 37,
+  chapter_id: 1,
+  course_id: 8,
+  title: 'First lesson',
+  content: null,
+  summary: 'Video lesson summary.',
+  video_type: null,
+  video_url: null,
+  video: null,
+  status: 'published',
+  content_type: 'video',
+  resources: [],
+};
+
+const lesson38 = {
+  id: 38,
+  chapter_id: 1,
+  course_id: 8,
+  title: 'Second lesson',
+  content: '<h1>Creator heading</h1><p>Reading body.</p>',
+  summary: null,
+  video_type: null,
+  video_url: null,
+  video: null,
+  status: 'published',
+  content_type: 'readable',
+  resources: [
+    {
+      id: 1,
+      display_name: 'Course guide',
+      size: 2048,
+      mime: 'application/pdf',
+      created_at: '2026-01-15T10:00:00.000Z',
+      file: {
+        id: 9,
+        name: 'guide.pdf',
+        extension: 'pdf',
+        file_size: 2048,
+        mime: 'application/pdf',
+      },
+    },
+  ],
+};
+
+function renderPlayer(lessonId: string) {
+  return render(
+    <MemoryRouter initialEntries={[`/myportal/courses/8/lessons/${lessonId}`]}>
+      <Routes>
+        <Route
+          path="/myportal/courses/:courseId/lessons/:lessonId"
+          element={<LessonPlayerPage />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  api.lessons = {37: lesson37, 38: lesson38};
+  api.course = courseFixture;
+  vi.mocked(fetchPortalLesson).mockImplementation(
+    (_courseId: string, lessonId: string) =>
+      Promise.resolve({
+        data: {data: api.lessons[Number(lessonId)]},
+      }) as any,
+  );
+  vi.mocked(fetchPortalCourseLearn).mockImplementation(
+    () => Promise.resolve({data: {data: api.course}}) as any,
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('lesson player loading gate', () => {
+  test('shows a skeleton, not "This is the last lesson.", until the course lands', async () => {
+    const courseCall = deferred<any>();
+    vi.mocked(fetchPortalCourseLearn).mockImplementation(
+      () => courseCall.promise,
+    );
+    const {container} = renderPlayer('37');
+
+    await screen.findByText('No video for this lesson yet');
+    expect(screen.queryByText('This is the last lesson.')).toBeNull();
+    expect(
+      (
+        screen.getByRole('button', {name: 'Next lesson'}) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+
+    await courseCall.resolve({data: {data: courseFixture}});
+    const bar = screen.getByText('Up next').closest('.rounded-card')!;
+    await within(bar as HTMLElement).findByText('Second lesson');
+    expect(
+      (
+        screen.getByRole('button', {name: 'Next lesson'}) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+    expect(container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  });
+
+  test('says "This is the last lesson." only when genuinely last', async () => {
+    renderPlayer('38');
+    await screen.findByText('This is the last lesson.');
+    expect(
+      (
+        screen.getByRole('button', {name: 'Next lesson'}) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  test('keeps one h1: creator h1s in lesson content become h2', async () => {
+    const {container} = renderPlayer('38');
+    await screen.findByText('Reading body.');
+    expect(container.querySelectorAll('h1')).toHaveLength(1);
+    const heading = screen.getByText('Creator heading');
+    expect(heading.tagName).toBe('H2');
+  });
+
+  test('reading lessons get the course cover in the video-sized slot', async () => {
+    const {container} = renderPlayer('38');
+    await screen.findByText('Reading body.');
+    const img = container.querySelector(
+      '.aspect-video img[src="https://example.com/cover.jpg"]',
+    );
+    expect(img).not.toBeNull();
+  });
+});
+
+describe('lesson player resources tab', () => {
+  test('hides the Resources tab at 0 and shows metadata at > 0', async () => {
+    const {unmount} = renderPlayer('37');
+    await screen.findByText('No video for this lesson yet');
+    expect(
+      screen.queryByRole('tab', {name: 'Resources (:count)'}),
+    ).toBeNull();
+    unmount();
+
+    renderPlayer('38');
+    await screen.findByText('Reading body.');
+    const tab = screen.getByRole('tab', {name: 'Resources (:count)'});
+    fireEvent.click(tab);
+    expect(await screen.findByText('Course guide')).toBeTruthy();
+    expect(screen.getByText(/PDF · 2 KB · .*2026/)).toBeTruthy();
+    const download = screen.getByRole('link', {
+      name: 'Download Course guide',
+    });
+    expect(download.className).toContain('size-11');
+  });
+});
+
+describe('lesson player curriculum drawer', () => {
+  test('has a close control and closes when a row is opened', async () => {
+    renderPlayer('37');
+    await screen.findByText('No video for this lesson yet');
+    const trigger = await screen.findByRole('button', {name: 'Curriculum'});
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('button', {name: 'Close'}),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      within(dialog).getByRole('link', {name: /Second lesson/}),
+    );
+    await screen.findByRole('heading', {name: 'Second lesson'});
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).toBeNull(),
+    );
+  });
+});
+
+describe('lesson player action bar on compact widths', () => {
+  test('bar is static, with the footer and bottom nav below it', async () => {
+    const {container} = renderPlayer('37');
+    await screen.findByText('No video for this lesson yet');
+    // No sticky positioning on the bar, so the portal bottom nav
+    // (z-20, bottom-0) cannot cover it. jsdom has no layout, so this
+    // asserts the classes that would cause the overlap, not pixels.
+    expect(container.querySelector('.sticky.bottom-4')).toBeNull();
+    expect(
+      screen.getByRole('navigation', {name: 'Portal navigation'}),
+    ).toBeTruthy();
+    expect(container.querySelector('footer')).not.toBeNull();
+  });
+});
