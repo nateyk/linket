@@ -42,12 +42,20 @@ class ProductSearchOverridesTest extends TestCase
         $this->assertSame('Approved title', ProductSearchOverrides::published($product->fresh())['seo_title']);
         $this->assertSame('Approved description', ProductSearchOverrides::published($product->fresh())['seo_description']);
         $this->assertSame('Approved title', $product->fresh()->pending_review_snapshot['seo_title']);
+        $this->app['auth']->forgetGuards();
+        $this->app['auth']->shouldUse('web');
+        $this->flushSession();
+        ActiveWorkspace::clearCache();
         $this->get("/{$store->back_half}/products/{$product->id}?_escaped_fragment_=")
             ->assertOk()->assertSee('<title>Approved title</title>', false)
             ->assertDontSee('Edited title');
 
         $this->stateful()->actingAs($admin)->postJson("/api/v1/admin/items/{$product->id}/approve")->assertOk();
         $this->assertSame('Edited title', ProductSearchOverrides::published($product->fresh())['seo_title']);
+        $this->app['auth']->forgetGuards();
+        $this->app['auth']->shouldUse('web');
+        $this->flushSession();
+        ActiveWorkspace::clearCache();
         $this->get("/{$store->back_half}/products/{$product->id}?_escaped_fragment_=")
             ->assertOk()->assertSee('<title>Edited title</title>', false);
 
@@ -92,9 +100,11 @@ class ProductSearchOverridesTest extends TestCase
             'seo_title' => null,
         ])->assertOk();
         $this->assertNull($product->fresh()->seo_title);
+        $fileIds = $product->files()->pluck('file_entries.id')->all();
         $product->update(['status' => 'draft', 'seo_title' => 'Draft title']);
         $this->stateful()->putJson("/api/v1/items/{$product->id}/draft", ['seo_title' => null])->assertOk();
         $this->assertNull($product->fresh()->seo_title);
+        $this->assertSame($fileIds, $product->fresh()->files()->pluck('file_entries.id')->all());
     }
 
     public function test_course_updates_use_the_same_validated_search_fields(): void
