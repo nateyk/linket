@@ -1,4 +1,3 @@
-import {Badge} from '@shadcn/badge/badge';
 import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
 import {CheckIcon, CircleIcon, ClockIcon, LockIcon, PlayIcon} from 'lucide-react';
@@ -54,6 +53,7 @@ export function CourseCurriculumList({
   activeLessonId,
   requireSequential,
   courseTitle,
+  onLessonNavigate,
 }: {
   courseId: number;
   chapters: CurriculumChapter[];
@@ -62,19 +62,11 @@ export function CourseCurriculumList({
   activeLessonId?: number;
   requireSequential?: boolean;
   courseTitle?: string | null;
+  // Called when a lesson row is opened — e.g. so the lesson player's
+  // curriculum drawer can close on navigation. Optional: the course
+  // overview page renders the same list with no drawer to close.
+  onLessonNavigate?: () => void;
 }) {
-  const flatLessons = chapters.flatMap(chapter => chapter.lessons);
-  const activeIndex = flatLessons.findIndex(
-    lesson => lesson.id === activeLessonId,
-  );
-  // The next lesson a learner should open: the first incomplete lesson
-  // after the active one, falling back to the first incomplete lesson.
-  const nextUpId =
-    flatLessons
-      .slice(activeIndex + 1)
-      .find(lesson => !completedLessonIds.includes(lesson.id))?.id ??
-    flatLessons.find(lesson => !completedLessonIds.includes(lesson.id))?.id;
-
   return (
     <div className="flex flex-col">
       {chapters.map((chapter, chapterIndex) => {
@@ -104,7 +96,6 @@ export function CourseCurriculumList({
                   ? unlockedLessonIds.includes(lesson.id)
                   : !requireSequential || lesson.locked !== true;
                 const isActive = activeLessonId === lesson.id;
-                const isNextUp = lesson.id === nextUpId && !isActive;
                 const duration = formatDuration(lesson.duration_seconds);
                 const canOpen = lesson.status === 'published' && unlocked;
 
@@ -139,18 +130,13 @@ export function CourseCurriculumList({
                     </div>
                     <span
                       className={cn(
-                        'min-w-0 flex-1 truncate',
+                        'line-clamp-2 min-w-0 flex-1',
                         isActive ? 'font-medium text-foreground' : 'text-foreground',
                         completed && !isActive ? 'text-muted-foreground' : null,
                       )}
                     >
                       {lesson.title}
                     </span>
-                    {isNextUp && !completed ? (
-                      <Badge variant="outline" className="shrink-0">
-                        <Trans message="Up next" />
-                      </Badge>
-                    ) : null}
                     {duration ? (
                       <span className="ml-auto flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
                         <ClockIcon className="size-3" aria-hidden="true" />
@@ -160,9 +146,6 @@ export function CourseCurriculumList({
                     <span className="sr-only">
                       {completed ? <Trans message="(completed)" /> : null}
                       {isActive ? <Trans message="(current lesson)" /> : null}
-                      {isNextUp && !completed ? (
-                        <Trans message="(up next)" />
-                      ) : null}
                     </span>
                   </>
                 );
@@ -183,6 +166,7 @@ export function CourseCurriculumList({
                     key={lesson.id}
                     to={`/myportal/courses/${courseId}/lessons/${lesson.id}`}
                     aria-current={isActive ? 'page' : undefined}
+                    onClick={onLessonNavigate}
                     className={cn(
                       'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                       isActive ? 'bg-secondary font-medium' : 'hover:bg-secondary/50',

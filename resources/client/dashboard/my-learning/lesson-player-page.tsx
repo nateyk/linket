@@ -27,6 +27,7 @@ import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {Tabs} from '@shadcn/tabs/tabs';
 import {Trans} from '@ui/i18n/trans';
+import {FormattedBytes} from '@ui/i18n/formatted-bytes';
 import {
   completePortalLesson,
   fetchPortalCourseLearn,
@@ -47,9 +48,10 @@ import {
   ListIcon,
   LockIcon,
 } from 'lucide-react';
-import {useCallback, useEffect, useState} from 'react';
+import {Fragment, useCallback, useEffect, useState} from 'react';
 import {Link, useParams, useNavigate} from 'react-router';
 import {CourseCurriculumList} from './course-curriculum-list';
+import {demoteLessonHeadings} from './demote-lesson-headings';
 import {LessonVideo} from './lesson-video';
 import {cn} from '@ui/utils/cn';
 
@@ -68,7 +70,18 @@ type LessonData = {
   resources: {
     id: number;
     display_name: string;
-    file: {id: number; name: string};
+    // Returned by LessonResourceFileResource; the player used to drop
+    // them and render the display name alone. No API change.
+    size?: number | null;
+    mime?: string | null;
+    created_at?: string | null;
+    file: {
+      id: number;
+      name: string;
+      extension?: string | null;
+      file_size?: number | null;
+      mime?: string | null;
+    } | null;
   }[];
 };
 
@@ -146,16 +159,27 @@ export function Component() {
   const [result, setResult] = useState<QuizAttemptResult | null>(null);
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [attemptsLoading, setAttemptsLoading] = useState(false);
+  const [curriculumOpen, setCurriculumOpen] = useState(false);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      // Lesson and course load in parallel: the sequential fetch was
+      // half of the "This is the last lesson." flicker window. Both
+      // requests fire up front, but the lesson still renders as soon
+      // as it arrives — only the derived next/prev values wait for
+      // the course (courseLoadedForLesson below).
+      const courseRequest = fetchPortalCourseLearn(String(courseId), signal);
+      // If the lesson fails or is locked we bail out before awaiting
+      // the course; keep its rejection handled so it never surfaces
+      // as an unhandled rejection.
+      courseRequest.catch(() => {});
+      let lessonResponse;
       try {
-        const response = await fetchPortalLesson(
+        lessonResponse = await fetchPortalLesson(
           String(courseId),
           String(lessonId),
           signal,
         );
-        setLesson(response.data.data);
       } catch (reason) {
         if (isAxiosError(reason) && reason.response?.status === 403) {
           setTrial(true);
@@ -163,15 +187,23 @@ export function Component() {
         }
         throw reason;
       }
+      setLesson(lessonResponse.data.data);
 
-      const response = await fetchPortalCourseLearn(
-        String(courseId),
-        signal,
-      );
-      setCourse(response.data.data);
+      const courseResponse = await courseRequest;
+      setCourse(courseResponse.data.data);
     },
     [courseId, lessonId],
   );
+
+  const retryLoad = useCallback(() => {
+    setError(undefined);
+    const controller = new AbortController();
+    void load(controller.signal).catch(reason => {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+        setError('Unable to load this lesson.');
+      }
+    });
+  }, [load]);
 
   const loadAttempts = useCallback(async (quizId: number) => {
     setAttemptsLoading(true);
@@ -204,6 +236,12 @@ export function Component() {
   // A new lesson always opens on its overview.
   useEffect(() => {
     setActiveTab('overview');
+  }, [lessonId]);
+
+  // The curriculum drawer must not survive a lesson change, whether by
+  // row, Prev/Next, or Mark-complete auto-navigate.
+  useEffect(() => {
+    setCurriculumOpen(false);
   }, [lessonId]);
 
   // Fetch the quiz (if any) for the current lesson.
@@ -243,13 +281,36 @@ export function Component() {
     setProgressError(undefined);
     try {
       await completePortalLesson(String(courseId), String(lessonId));
-      if (course) {
-        const flat = course.chapters.flatMap((ch: any) => ch.lessons);
+      // Navigate from the course that belongs to *this* lesson. The
+      // course still mounted may be the previous lesson's while a
+      // switch is in flight — navigating from its list would send the
+      // learner to the wrong lesson (an index of -1 resolves to the
+      // first lesson). Re-derive from a fresh fetch when the mounted
+      // course is not this lesson's; if that fails, fall back to the
+      // course page rather than a stale guess.
+      let targetCourse = course;
+      if (
+        !targetCourse ||
+        targetCourse.id !== Number(courseId) ||
+        lesson?.id !== Number(lessonId)
+      ) {
+        try {
+          const fresh = await fetchPortalCourseLearn(String(courseId));
+          targetCourse = fresh.data.data;
+          setCourse(targetCourse);
+        } catch {
+          targetCourse = null;
+        }
+      }
+      if (targetCourse) {
+        const flat = targetCourse.chapters.flatMap((ch: any) => ch.lessons);
         const idx = flat.findIndex((l: any) => l.id === Number(lessonId));
         const next = flat[idx + 1];
         if (next)
           navigate(`/myportal/courses/${courseId}/lessons/${next.id}`);
         else navigate(`/myportal/courses/${courseId}`);
+      } else {
+        navigate(`/myportal/courses/${courseId}`);
       }
     } catch (reason) {
       if (isAxiosError(reason) && reason.response?.status === 422) {
@@ -331,9 +392,24 @@ export function Component() {
           </Alert.Title>
           <Alert.Description>{error}</Alert.Description>
         </Alert.Root>
-        <Button className="w-fit" render={<Link to="/myportal" />}>
-          <Trans message="Back to My Portal" />
-        </Button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button
+            className="w-fit"
+            render={<Link to={`/myportal/courses/${courseId}`} />}
+          >
+            <Trans message="Back to course" />
+          </Button>
+          <Button variant="outline" className="w-fit" onClick={retryLoad}>
+            <Trans message="Try again" />
+          </Button>
+          <Button
+            variant="outline"
+            className="w-fit"
+            render={<Link to="/myportal" />}
+          >
+            <Trans message="Back to My Portal" />
+          </Button>
+        </div>
       </MyPortalShell>
     );
   }
@@ -359,9 +435,24 @@ export function Component() {
             {error ?? <Trans message="This lesson could not be loaded." />}
           </Alert.Description>
         </Alert.Root>
-        <Button className="w-fit" render={<Link to="/myportal" />}>
-          <Trans message="Back to My Portal" />
-        </Button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button
+            className="w-fit"
+            render={<Link to={`/myportal/courses/${courseId}`} />}
+          >
+            <Trans message="Back to course" />
+          </Button>
+          <Button variant="outline" className="w-fit" onClick={retryLoad}>
+            <Trans message="Try again" />
+          </Button>
+          <Button
+            variant="outline"
+            className="w-fit"
+            render={<Link to="/myportal" />}
+          >
+            <Trans message="Back to My Portal" />
+          </Button>
+        </div>
       </MyPortalShell>
     );
   }
@@ -403,14 +494,28 @@ export function Component() {
   const lessonIndex = flatLessons.findIndex(
     (l: any) => l.id === Number(lessonId),
   );
-  const prevLesson = lessonIndex > 0 ? flatLessons[lessonIndex - 1] : null;
-  const nextLesson =
-    lessonIndex >= 0 && lessonIndex < flatLessons.length - 1
-      ? flatLessons[lessonIndex + 1]
-      : null;
   const chapterTitle = flatLessons[lessonIndex]?.chapterTitle ?? null;
   const isLessonComplete = completedLessonIds.includes(Number(lessonId));
   const isStaleLesson = lesson.id !== Number(lessonId);
+  // Next/prev are only trustworthy once the course for *this* lesson
+  // has loaded. Until then they are unknown, not "none": rendering
+  // "This is the last lesson." from a null course (or a stale course
+  // from the previous lesson) is the flicker. `isStaleLesson` alone
+  // is not enough — the course must also be this lesson's course.
+  const courseLoadedForLesson =
+    course !== null &&
+    !isStaleLesson &&
+    course.id === Number(courseId);
+  const prevLesson =
+    courseLoadedForLesson && lessonIndex > 0
+      ? flatLessons[lessonIndex - 1]
+      : null;
+  const nextLesson =
+    courseLoadedForLesson &&
+    lessonIndex >= 0 &&
+    lessonIndex < flatLessons.length - 1
+      ? flatLessons[lessonIndex + 1]
+      : null;
 
   const informativeChapter =
     chapterTitle &&
@@ -428,10 +533,6 @@ export function Component() {
       />
     ) : null;
 
-  const nextLessonHref = nextLesson
-    ? `/myportal/courses/${courseId}/lessons/${nextLesson.id}`
-    : null;
-
   const progressCard = course ? (
     <Card.Root className="gap-3 p-4 shadow-none">
       <Progress.Root value={progressPercent} aria-label="Course progress">
@@ -445,109 +546,123 @@ export function Component() {
           <Progress.Indicator />
         </Progress.Track>
       </Progress.Root>
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          <Trans
-            message=":completed of :total completed"
-            values={{completed: progressCompleted, total: progressTotal}}
-          />
-        </span>
-        <span className="tabular-nums">
-          {progressCompleted}/{progressTotal}
-        </span>
-      </div>
-      {nextLesson ? (
-        <p className="truncate text-xs text-muted-foreground">
-          <Trans
-            message="Up next: :title"
-            values={{title: nextLesson.title}}
-          />
-        </p>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          <Trans message="This is the last lesson." />
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">
+        <Trans
+          message=":completed of :total completed"
+          values={{completed: progressCompleted, total: progressTotal}}
+        />
+      </p>
     </Card.Root>
   ) : null;
 
-  const curriculumCard = course ? (
-    <Card.Root className="gap-0 overflow-hidden py-0 shadow-none">
-      <Card.Header className="border-b px-4 py-4">
-        <Card.Title className="flex items-center justify-between gap-2 text-sm">
-          <span>
-            <Trans message="Course curriculum" />
-          </span>
-          <span className="text-xs font-normal tabular-nums text-muted-foreground">
-            {progressCompleted}/{progressTotal}
-          </span>
-        </Card.Title>
-      </Card.Header>
-      <Card.Content className="p-0">
-        <ScrollArea className="max-h-[60vh] lg:max-h-[calc(100vh-14rem)]">
-          <ScrollAreaViewport>
-            <CourseCurriculumList
-              courseId={Number(courseId)}
-              chapters={course.chapters ?? []}
-              completedLessonIds={completedLessonIds}
-              unlockedLessonIds={unlockedLessonIds}
-              activeLessonId={Number(lessonId)}
-              requireSequential={course.require_sequential_completion}
-              courseTitle={courseTitle}
-            />
-          </ScrollAreaViewport>
-          <ScrollAreaScrollBar orientation="vertical" />
-        </ScrollArea>
-      </Card.Content>
-    </Card.Root>
-  ) : null;
+  // One name per surface: the sheet has its own "Course curriculum"
+  // title, so the card header is dropped inside the sheet; on desktop
+  // the card header names the panel. The sheet variant also closes
+  // the drawer when a row is opened.
+  const renderCurriculumCard = (inSheet: boolean) =>
+    course ? (
+      <Card.Root className="gap-0 overflow-hidden py-0 shadow-none">
+        {inSheet ? null : (
+          <Card.Header className="border-b px-4 py-4">
+            <Card.Title className="flex items-center justify-between gap-2 text-sm">
+              <span>
+                <Trans message="Course curriculum" />
+              </span>
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                <Trans
+                  message=":count lessons"
+                  values={{count: progressTotal}}
+                />
+              </span>
+            </Card.Title>
+          </Card.Header>
+        )}
+        <Card.Content className="p-0">
+          <ScrollArea className="max-h-[60vh] lg:max-h-[calc(100vh-14rem)]">
+            <ScrollAreaViewport>
+              <CourseCurriculumList
+                courseId={Number(courseId)}
+                chapters={course.chapters ?? []}
+                completedLessonIds={completedLessonIds}
+                unlockedLessonIds={unlockedLessonIds}
+                activeLessonId={Number(lessonId)}
+                requireSequential={course.require_sequential_completion}
+                courseTitle={courseTitle}
+                onLessonNavigate={
+                  inSheet ? () => setCurriculumOpen(false) : undefined
+                }
+              />
+            </ScrollAreaViewport>
+            <ScrollAreaScrollBar orientation="vertical" />
+          </ScrollArea>
+        </Card.Content>
+      </Card.Root>
+    ) : null;
 
-  const curriculumAside = course ? (
-    <aside className="flex flex-col gap-4" aria-label="Course contents">
-      {progressCard}
-      {curriculumCard}
-    </aside>
-  ) : null;
+  const renderCurriculumAside = (inSheet: boolean) =>
+    course ? (
+      <aside
+        className="flex flex-col gap-4"
+        aria-label={inSheet ? undefined : 'Course curriculum'}
+      >
+        {progressCard}
+        {renderCurriculumCard(inSheet)}
+      </aside>
+    ) : null;
 
+  // The Resources tab is hidden at 0, so this only renders with rows.
+  // Rows degrade gracefully: a missing extension, size or date simply
+  // leaves that part out — "undefined" is never rendered.
   const resourcesList =
     lesson.resources.length > 0 ? (
       <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-card">
-        {lesson.resources.map(r => (
-          <li key={r.id} className="flex items-center gap-3 px-4 py-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-button bg-secondary">
-              <FileTextIcon className="size-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{r.display_name}</p>
-            </div>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`Download ${r.display_name}`}
-              render={
-                <a href={`/api/v1/course-lesson-resources/${r.id}/download`} />
-              }
-            >
-              <DownloadIcon />
-            </Button>
-          </li>
-        ))}
+        {lesson.resources.map(r => {
+          const extension = r.file?.extension ?? null;
+          const size = r.file?.file_size ?? r.size ?? null;
+          const meta: React.ReactNode[] = [];
+          if (extension) meta.push(extension.toUpperCase());
+          if (size != null)
+            meta.push(<FormattedBytes key="size" bytes={size} />);
+          if (r.created_at)
+            meta.push(new Date(r.created_at).toLocaleDateString());
+          return (
+            <li key={r.id} className="flex items-center gap-3 px-4 py-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-button bg-secondary">
+                <FileTextIcon className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-sm font-medium">
+                  {r.display_name}
+                </p>
+                {meta.length > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {meta.map((part, index) => (
+                      <Fragment key={index}>
+                        {index > 0 ? ' · ' : null}
+                        {part}
+                      </Fragment>
+                    ))}
+                  </p>
+                ) : null}
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-11 shrink-0"
+                aria-label={`Download ${r.display_name}`}
+                render={
+                  <a
+                    href={`/api/v1/course-lesson-resources/${r.id}/download`}
+                  />
+                }
+              >
+                <DownloadIcon />
+              </Button>
+            </li>
+          );
+        })}
       </ul>
-    ) : (
-      <Empty.Root className="p-6">
-        <Empty.Header>
-          <Empty.Media variant="icon">
-            <FileTextIcon aria-hidden="true" />
-          </Empty.Media>
-          <Empty.Title>
-            <Trans message="No attachments added yet." />
-          </Empty.Title>
-          <Empty.Description>
-            <Trans message="This lesson has no downloadable resources." />
-          </Empty.Description>
-        </Empty.Header>
-      </Empty.Root>
-    );
+    ) : null;
 
   const overviewEmpty = (
     <Empty.Root className="p-6">
@@ -575,7 +690,9 @@ export function Component() {
         <div className="rounded-card border border-border bg-card p-5">
           <div
             className="prose prose-sm max-w-none text-pretty leading-relaxed text-muted-foreground"
-            dangerouslySetInnerHTML={{__html: lesson.summary}}
+            dangerouslySetInnerHTML={{
+              __html: demoteLessonHeadings(lesson.summary),
+            }}
           />
         </div>
       ) : (
@@ -585,7 +702,9 @@ export function Component() {
       <div className="rounded-card border border-border bg-card p-5">
         <div
           className="prose prose-sm max-w-none text-pretty leading-relaxed"
-          dangerouslySetInnerHTML={{__html: lesson.content}}
+          dangerouslySetInnerHTML={{
+            __html: demoteLessonHeadings(lesson.content),
+          }}
         />
       </div>
     ) : (
@@ -657,7 +776,7 @@ export function Component() {
               <Trans message="My courses" />
             </Link>
             {course ? (
-              <Sheet>
+              <Sheet open={curriculumOpen} onOpenChange={setCurriculumOpen}>
                 <SheetTrigger
                   render={
                     <Button
@@ -672,6 +791,7 @@ export function Component() {
                 </SheetTrigger>
                 <SheetContent
                   side="right"
+                  showCloseButton
                   className="w-full max-w-md overflow-y-auto p-4 sm:max-w-md"
                 >
                   <SheetHeader className="mb-4 p-0">
@@ -679,7 +799,7 @@ export function Component() {
                       <Trans message="Course curriculum" />
                     </SheetTitle>
                   </SheetHeader>
-                  {curriculumAside}
+                  {renderCurriculumAside(true)}
                 </SheetContent>
               </Sheet>
             ) : null}
@@ -733,24 +853,40 @@ export function Component() {
                 videoUrl={lesson.video_url}
                 fileUrl={lesson.video?.url}
                 posterUrl={course?.product?.cover?.url ?? null}
-                nextLessonHref={nextLessonHref}
-                nextLessonTitle={nextLesson?.title ?? null}
                 onShowOverview={showOverview}
               />
-            ) : null}
+            ) : (
+              <div className="relative aspect-video overflow-hidden rounded-card border border-border bg-muted">
+                {course?.product?.cover?.url ? (
+                  <img
+                    src={course.product.cover.url}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <div className="flex size-full items-center justify-center text-muted-foreground">
+                    <BookOpenIcon className="size-10" aria-hidden="true" />
+                  </div>
+                )}
+              </div>
+            )}
 
-            <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-none sm:flex-row sm:items-center sm:justify-between lg:static lg:bottom-auto">
+            <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-none sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
                   <Trans message="Up next" />
                 </p>
-                <p className="truncate text-sm font-medium">
-                  {nextLesson ? (
-                    nextLesson.title
-                  ) : (
-                    <Trans message="This is the last lesson." />
-                  )}
-                </p>
+                {courseLoadedForLesson ? (
+                  <p className="truncate text-sm font-medium">
+                    {nextLesson ? (
+                      nextLesson.title
+                    ) : (
+                      <Trans message="This is the last lesson." />
+                    )}
+                  </p>
+                ) : (
+                  <Skeleton className="h-5 w-40" aria-hidden="true" />
+                )}
               </div>
               {lessonActions}
             </div>
@@ -770,12 +906,14 @@ export function Component() {
                 <Tabs.Tab value="overview">
                   <Trans message="Overview" />
                 </Tabs.Tab>
-                <Tabs.Tab value="resources">
-                  <Trans
-                    message="Resources (:count)"
-                    values={{count: lesson.resources.length}}
-                  />
-                </Tabs.Tab>
+                {lesson.resources.length > 0 ? (
+                  <Tabs.Tab value="resources">
+                    <Trans
+                      message="Resources (:count)"
+                      values={{count: lesson.resources.length}}
+                    />
+                  </Tabs.Tab>
+                ) : null}
                 {quiz ? (
                   <Tabs.Tab value="quiz">
                     <Trans message="Quiz" />
@@ -790,7 +928,9 @@ export function Component() {
               <Tabs.Panel value="overview" id="lesson-overview">
                 {overviewBody}
               </Tabs.Panel>
-              <Tabs.Panel value="resources">{resourcesList}</Tabs.Panel>
+              {lesson.resources.length > 0 ? (
+                <Tabs.Panel value="resources">{resourcesList}</Tabs.Panel>
+              ) : null}
               {quiz ? (
                 <Tabs.Panel value="quiz">{quizSection}</Tabs.Panel>
               ) : null}
@@ -798,7 +938,9 @@ export function Component() {
           </div>
 
           <div className="hidden lg:block">
-            <div className="sticky top-6 self-start">{curriculumAside}</div>
+            <div className="sticky top-6 self-start">
+              {renderCurriculumAside(false)}
+            </div>
           </div>
         </div>
       </div>
