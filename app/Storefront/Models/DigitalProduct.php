@@ -23,6 +23,7 @@ class DigitalProduct extends StorefrontModel
         'cover_file_entry_id',
         'title',
         'description',
+        'seo_noindex',
         'seo_title',
         'seo_description',
         'learning_outcomes',
@@ -37,7 +38,7 @@ class DigitalProduct extends StorefrontModel
         'type',
         'views_count',
     ];
-    protected $casts = ['content_revision' => 'integer', 'price_cents' => 'integer', 'cover_file_entry_id' => 'integer', 'approved_at' => 'datetime', 'review_requested_at' => 'datetime', 'review_requested_by' => 'integer', 'workspace_id' => 'integer', 'user_id' => 'integer', 'learning_outcomes' => 'array', 'pending_review_snapshot' => 'array'];
+    protected $casts = ['seo_noindex' => 'boolean', 'content_revision' => 'integer', 'price_cents' => 'integer', 'cover_file_entry_id' => 'integer', 'approved_at' => 'datetime', 'review_requested_at' => 'datetime', 'review_requested_by' => 'integer', 'workspace_id' => 'integer', 'user_id' => 'integer', 'learning_outcomes' => 'array', 'pending_review_snapshot' => 'array'];
 
     public function scopePubliclyListed(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
     {

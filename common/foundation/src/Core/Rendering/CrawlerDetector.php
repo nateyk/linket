@@ -24,7 +24,17 @@ class CrawlerDetector
             request()->isMethod('GET') &&
             (request()->query->has('_escaped_fragment_') ||
                 request()->server->get('X-BUFFERBOT') ||
+                $this->isSearchOrPreviewAgent() ||
                 (new CrawlerDetect())->isCrawler());
+    }
+
+    private function isSearchOrPreviewAgent(): bool
+    {
+        // This controls the rendering strategy only. Routes enforce access independently.
+        return preg_match(
+            '~(?<![\\w-])(?:Googlebot|bingbot|OAI-SearchBot|facebookexternalhit|Twitterbot|LinkedInBot)(?=[/;\\s)]|$)~i',
+            (string) request()->userAgent(),
+        ) === 1;
     }
 
     private function isIsolatedBrowserQa(): bool

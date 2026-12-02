@@ -216,6 +216,7 @@ test('debounced auto-save sends CURRENT state, not first-render state', async ()
   });
   act(() => {
     ctxActions!.setTitle('New');
+    ctxActions!.setSearchText({seoTitle: 'Search title', seoDescription: ''});
   });
 
   // Still idle: nothing goes out before the 1500ms window elapses.
@@ -225,15 +226,15 @@ test('debounced auto-save sends CURRENT state, not first-render state', async ()
 
   // Exactly one PUT carrying the CURRENT state — not the first-render
   // snapshot (empty title, dirty=false) the debounced body used to close
-  // over. `file_ids`/`biolink_ids` always travel as arrays: the draft
-  // endpoint's mutation service 500s when they are missing on a non-course
-  // product.
+  // over. File placement and SEO fields are persisted with the same draft.
   expect(h.put).toHaveBeenCalledTimes(1);
   expect(h.put).toHaveBeenCalledWith(
     '/api/v1/items/1/draft',
     expect.objectContaining({
       title: 'New',
       description: 'Server description',
+      seo_title: 'Search title',
+      seo_description: null,
       price_cents: 1000,
       currency: 'etb',
       cover_file_entry_id: null,

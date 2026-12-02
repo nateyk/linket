@@ -9,9 +9,17 @@ final class ProductSearchOverrides
     public static function rules(): array
     {
         return [
+            'seo_noindex' => 'sometimes|boolean',
             'seo_title' => 'sometimes|nullable|string|max:80',
             'seo_description' => 'sometimes|nullable|string|max:160',
         ];
+    }
+
+    public static function noindex(DigitalProduct $product): bool
+    {
+        return is_array($product->pending_review_snapshot)
+            ? (bool) ($product->pending_review_snapshot['seo_noindex'] ?? false)
+            : (bool) $product->seo_noindex;
     }
 
     public static function published(DigitalProduct $product): array

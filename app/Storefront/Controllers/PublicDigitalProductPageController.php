@@ -5,6 +5,7 @@ namespace App\Storefront\Controllers;
 use App\Biolinks\Resources\BiolinkResource;
 use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\ProductMetadata;
+use App\Core\Seo\ProductSearchOverrides;
 use App\Payments\ChapaPaymentFulfillment;
 use App\Storefront\Actions\RecordProductView;
 use App\Storefront\Models\DigitalProduct;
@@ -28,7 +29,11 @@ class PublicDigitalProductPageController extends Controller
 
         app(RecordProductView::class)->execute($product);
 
+        $noindex = ProductSearchOverrides::noindex($product);
+
         return $this->clientSideOrPrerenderedResponse([
+            'noIndex' => $noindex,
+            'noPrerender' => $noindex,
             'loader' => 'digitalProductPage',
             'pageName' => 'digital-product',
             'data' => [

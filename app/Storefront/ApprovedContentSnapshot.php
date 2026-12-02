@@ -10,6 +10,7 @@ final class ApprovedContentSnapshot
      * @return array{
      *     title: string,
      *     description: ?string,
+     *     seo_noindex: bool,
      *     seo_title: ?string,
      *     seo_description: ?string,
      *     learning_outcomes: ?array,
@@ -30,6 +31,7 @@ final class ApprovedContentSnapshot
         return [
             'title' => $product->title,
             'description' => $product->description,
+            'seo_noindex' => (bool) $product->seo_noindex,
             'seo_title' => $product->seo_title,
             'seo_description' => $product->seo_description,
             'learning_outcomes' => $product->learning_outcomes,
@@ -74,6 +76,7 @@ final class ApprovedContentSnapshot
 
         return [
             'title' => $snapshot['title'] ?? $product->title,
+            'seo_noindex' => (bool) ($snapshot['seo_noindex'] ?? false),
             'seo_title' => $snapshot['seo_title'] ?? null,
             'seo_description' => $snapshot['seo_description'] ?? null,
             'price_cents' => $snapshot['price_cents'] ?? $product->price_cents,

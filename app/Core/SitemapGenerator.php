@@ -108,6 +108,10 @@ class SitemapGenerator extends BaseSitemapGenerator
 
         $eligibility = app(StorefrontSitemapEligibility::class);
         $urls = app(CanonicalUrl::class);
+        if (\App\Core\Seo\ProductSearchOverrides::noindex($model)) {
+            return;
+        }
+
         foreach ($model->biolinks as $store) {
             if ($eligibility->allows($store)) {
                 yield $urls->product(['back_half' => $store->back_half, 'domain_id' => $store->domain_id], $model->id);
@@ -170,7 +174,7 @@ class SitemapGenerator extends BaseSitemapGenerator
 
     protected function getStaticUrls(): array
     {
-        $paths = ['', 'pricing', 'contact', 'blog'];
+        $paths = ['', 'pricing', 'contact', 'blog', 'features/about-linket'];
 
         foreach (array_keys(config('creator-guides')) as $guide) {
             $paths[] = 'features/'.$guide;

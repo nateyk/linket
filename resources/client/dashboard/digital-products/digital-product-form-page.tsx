@@ -89,6 +89,8 @@ import {
   ProductSampleFields,
   sampleSectionKind,
 } from './product-sample-fields';
+import {ProductSearchSettings} from './product-search-settings';
+import {productSearchPayload} from './product-search-text';
 import {ProductFormField} from './product-form-field';
 import {ProductFormProgress} from './product-form-progress';
 import {focusProductAuthoringStep, ProductAuthoringSteps, PRODUCT_AUTHORING_STEP_ORDER, productAuthoringStepForErrors, type NonCourseProductType, type ProductAuthoringStep} from './product-authoring-steps';
@@ -107,6 +109,9 @@ type Product = {
   id: number;
   title: string;
   description?: string | null;
+  seo_noindex?: boolean;
+  seo_title?: string | null;
+  seo_description?: string | null;
   price_cents: number;
   currency: string;
   cover?: {id: number; url: string} | null;
@@ -454,6 +459,9 @@ function DigitalProductForm() {
           actionsRef.current.hydrate({
             title: item.title,
             description: item.description ?? '',
+            seoNoindex: item.seo_noindex ?? false,
+            seoTitle: item.seo_title ?? '',
+            seoDescription: item.seo_description ?? '',
             price: (item.price_cents / 100).toFixed(2),
             coverUrl: item.cover?.url ?? '',
             coverFileId: coverId,
@@ -578,6 +586,7 @@ function DigitalProductForm() {
         const body: Record<string, unknown> = {
           title: title.trim(),
           description: description.trim() || null,
+          ...productSearchPayload(state),
           price_cents: priceCents,
           currency: 'etb',
           cover_file_entry_id: coverFileId,
@@ -795,6 +804,7 @@ function DigitalProductForm() {
   };
 
   const detailsFields = (
+    <>
     <DetailsPanel
       productType={effectiveFileType}
       title={title}
@@ -816,6 +826,21 @@ function DigitalProductForm() {
       validateField={validateField}
       hidePricing={effectiveFileType !== 'course'}
     />
+    <ProductSearchSettings
+      value={{
+        seoNoindex: state.seoNoindex ?? false,
+        seoTitle: state.seoTitle ?? '',
+        seoDescription: state.seoDescription ?? '',
+      }}
+      onChange={actions.setSearchText}
+      title={title}
+      description={description}
+      coverUrl={coverUrl}
+      storefront={biolinks.find(store => biolinkIds.includes(store.id))}
+      productId={product?.id}
+      errors={fieldErrors}
+    />
+    </>
   );
 
   const pricingFields = (

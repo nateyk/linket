@@ -11,6 +11,7 @@
   unset($publicSettings['landingPage']);
 @endphp
 <footer>
+  <a href="/features/about-linket">About Linket</a>
   @foreach (['footer', 'footer-secondary'] as $position)
     @php
       $menus = collect(settings('menus') ?? []);

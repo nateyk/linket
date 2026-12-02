@@ -35,10 +35,12 @@ class ProductSearchOverridesTest extends TestCase
 
         $this->stateful()->actingAs($owner)->putJson("/api/v1/items/{$product->id}", [
             ...$this->payload($product),
+            'seo_noindex' => true,
             'seo_title' => 'Edited title',
             'seo_description' => 'Edited description',
         ])->assertOk()->assertJsonPath('data.seo_title', 'Edited title');
 
+        $this->assertFalse(ProductSearchOverrides::noindex($product->fresh()));
         $this->assertSame('Approved title', ProductSearchOverrides::published($product->fresh())['seo_title']);
         $this->assertSame('Approved description', ProductSearchOverrides::published($product->fresh())['seo_description']);
         $this->assertSame('Approved title', $product->fresh()->pending_review_snapshot['seo_title']);
@@ -57,16 +59,21 @@ class ProductSearchOverridesTest extends TestCase
         $this->flushSession();
         ActiveWorkspace::clearCache();
         $this->get("/{$store->back_half}/products/{$product->id}?_escaped_fragment_=")
-            ->assertOk()->assertSee('<title>Edited title</title>', false);
+            ->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('<title>Edited title</title>', false);
+        $this->get("/{$store->back_half}/products/{$product->id}")
+            ->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 
         $this->stateful()->actingAs($owner)->putJson("/api/v1/items/{$product->id}", [
             ...$this->payload($product),
+            'seo_noindex' => false,
             'seo_title' => null,
             'seo_description' => null,
         ])->assertOk();
         $this->stateful()->actingAs($admin)->postJson("/api/v1/admin/items/{$product->id}/reject", [
             'reason' => 'Keep approved copy',
         ])->assertOk();
+        $this->assertTrue(ProductSearchOverrides::noindex($product->fresh()));
         $this->assertSame('Edited title', $product->fresh()->seo_title);
         $this->assertSame('Edited description', $product->fresh()->seo_description);
     }
@@ -117,11 +124,21 @@ class ProductSearchOverridesTest extends TestCase
         ]);
 
         $this->stateful()->actingAs($owner)->putJson("/api/v1/courses/{$course->id}", [
+            'seo_noindex' => true,
             'seo_title' => 'Course search title',
             'seo_description' => 'Course search description',
         ])->assertOk();
         $this->assertSame('Course search title', $product->fresh()->seo_title);
         $this->assertSame('Course search description', $product->fresh()->seo_description);
+        $this->stateful()->actingAs($owner)->getJson("/api/v1/courses/{$course->id}")
+            ->assertOk()
+            ->assertJsonPath('data.product.seo_noindex', true)
+            ->assertJsonPath('data.product.seo_title', 'Course search title')
+            ->assertJsonPath('data.product.seo_description', 'Course search description');
+        $guestRequest = \Illuminate\Http\Request::create('/');
+        $guest = (new \App\Courses\Resources\CourseResource($course->fresh()->load('product.cover')))->resolve($guestRequest);
+        $this->assertArrayNotHasKey('seo_title', $guest['product']);
+        $this->assertArrayNotHasKey('seo_description', $guest['product']);
         $this->stateful()->putJson("/api/v1/courses/{$course->id}", [
             'seo_title' => str_repeat('x', 81),
         ])->assertJsonValidationErrors('seo_title');

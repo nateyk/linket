@@ -97,6 +97,10 @@ class PublicStorefrontProductsTest extends TestCase
         $unpublished->save();
         Course::query()->create(['digital_product_id' => $unpublished->id]);
         $unpublished->biolinks()->attach($store->id);
+        $noindex = $guide->replicate();
+        $noindex->fill(['seo_noindex' => true])->save();
+        $noindex->files()->attach($guide->files()->firstOrFail()->id);
+        $noindex->biolinks()->attach($store->id);
         $unattached = $guide->replicate();
         $unattached->save();
         $unattached->files()->attach($guide->files()->firstOrFail()->id);
@@ -132,7 +136,7 @@ class PublicStorefrontProductsTest extends TestCase
         $this->assertContains($urls->product(['back_half' => $store->back_half], $course->id), $locations);
         $this->assertContains($urls->product(['back_half' => $second->back_half], $course->id), $locations);
         $this->assertNotContains($urls->product(['back_half' => $private->back_half], $course->id), $locations);
-        foreach ([$draft, $missingFile, $unpublished, $unattached] as $excluded) {
+        foreach ([$draft, $missingFile, $unpublished, $unattached, $noindex] as $excluded) {
             $this->assertNotContains($urls->product(['back_half' => $store->back_half], $excluded->id), $locations);
         }
     }

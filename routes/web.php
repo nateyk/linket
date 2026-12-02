@@ -22,6 +22,8 @@ if (config('app.demo')) {
   Route::post('demo-login', DemoLoginController::class)->withoutMiddleware(PreventRequestForgery::class);
 }
 
+Route::get('features/about-linket', \App\Core\Seo\AboutLinketController::class);
+
 Route::get('features/{guide}', \App\Core\Seo\CreatorGuideController::class)
     ->whereIn('guide', array_keys(config('creator-guides')));
 
