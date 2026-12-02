@@ -166,6 +166,10 @@ class ServicePublicSeoTest extends TestCase
         string $status = 'published',
         ?string $shortDescription = 'A week-long identity sprint.',
     ): array {
+        settings()->set('uploading.backends', [
+            ['id' => 'local', 'name' => 'Local', 'type' => 'local', 'root' => ''],
+        ]);
+
         $token = Str::lower(Str::random(12));
 
         $creator = User::query()->forceCreate([
