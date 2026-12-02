@@ -3,6 +3,7 @@
 namespace App\CreatorServices\Controllers;
 
 use App\Biolinks\Resources\BiolinkResource;
+use App\Core\Seo\StorefrontMetadata;
 use App\CreatorServices\PublicCreatorServices;
 use App\CreatorServices\Resources\PublicServiceDetailResource;
 use Common\Core\Rendering\RendersClientSideApp;
@@ -17,10 +18,16 @@ class PublicServicePageController extends Controller
         $store = app(PublicCreatorServices::class)->findStore($storeSlug);
         $creatorService = app(PublicCreatorServices::class)->service($store, $service);
 
+        $cover = $creatorService->cover;
+        $publicCover = $cover?->public && !$cover->password
+            ? app(StorefrontMetadata::class)->image($cover->url)
+            : null;
+
         return $this->clientSideOrPrerenderedResponse([
             'loader' => 'servicePage',
             'pageName' => 'service-page',
             'data' => [
+                'servicePublicCover' => $publicCover,
                 'data' => [
                     'store' => (new BiolinkResource($store))->resolve(),
                     'appearance' => $store->appearance?->config,

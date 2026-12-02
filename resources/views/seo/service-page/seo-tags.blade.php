@@ -3,11 +3,12 @@
 @php($storeName = $data['store']['name'])
 @php($metaDescription = $plainDescription !== '' ? \Illuminate\Support\Str::limit($plainDescription, 160) : $service['title'] . ' - ' . $storeName)
 @php($canonical = app(\App\Core\Seo\CanonicalUrl::class)->service($data['store'], $service['slug']))
+@php($storeMeta = app(\App\Core\Seo\StorefrontMetadata::class)->resolve($data['store']))
 @include('seo.partials.public-meta', [
     'title' => $service['title'] . ' — ' . $storeName,
     'description' => $metaDescription,
     'canonical' => $canonical,
-    'image' => $service['cover']['url'] ?? null,
+    'image' => $servicePublicCover ?? $storeMeta['image'],
 ])
 
 {{-- A service is an offer a visitor negotiates off-platform, so the schema
@@ -18,7 +19,7 @@
     '@type' => 'Service',
     'name' => $service['title'] ?? null,
     'description' => $metaDescription,
-    'image' => $service['cover']['url'] ?? null,
+    'image' => $servicePublicCover ?? null,
     'url' => $canonical,
     'serviceType' => $service['category'] ?? null,
     'provider' => [
