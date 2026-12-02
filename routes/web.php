@@ -37,21 +37,30 @@ Route::get('qr/{hashOrAlias}', [QrCodesController::class, 'redirectToDestination
 Route::get('contact', [HomeController::class, 'render']);
 Route::get('pages/{slugOrId}', [CustomPageController::class, 'show']);
 Route::get('forgot-password', [HomeController::class, 'render']);
-Route::get('my-portal', [HomeController::class, 'render'])->name('my-portal');
-Route::get('my-portal/purchases', [HomeController::class, 'render']);
-Route::get('my-portal/courses/{courseId}', [HomeController::class, 'render'])->whereNumber('courseId');
-Route::get('my-portal/courses/{courseId}/lessons/{lessonId}', [HomeController::class, 'render'])
+Route::get('myportal', [HomeController::class, 'render'])->name('myportal');
+Route::get('myportal/purchases', [HomeController::class, 'render']);
+Route::get('myportal/courses/{courseId}', [HomeController::class, 'render'])->whereNumber('courseId');
+Route::get('myportal/courses/{courseId}/lessons/{lessonId}', [HomeController::class, 'render'])
     ->whereNumber('courseId')
     ->whereNumber('lessonId');
-Route::get('my-portal/downloads/{orderId}', [HomeController::class, 'render']);
-Route::get('my-portal/audio/{orderId}', [HomeController::class, 'render']);
-Route::get('my-portal/tickets/{ticketPage?}', [HomeController::class, 'render']);
-Route::get('my-protal', fn (Request $request) => redirect()->route('my-portal', $request->query()));
-Route::redirect('my-order', '/my-portal', 302);
-Route::redirect('my-order/purchases', '/my-portal/purchases', 302);
-Route::get('my-order/courses/{courseId}', fn (string $courseId) => redirect("/my-portal/courses/{$courseId}", 302))
+Route::get('myportal/downloads/{orderId}', [HomeController::class, 'render']);
+Route::get('myportal/audio/{orderId}', [HomeController::class, 'render']);
+Route::get('myportal/tickets/{ticketPage?}', [HomeController::class, 'render']);
+Route::get('my-protal', fn (Request $request) => redirect()->route('myportal', $request->query()));
+
+// Legacy portal slug: /my-portal was renamed to /myportal (header &
+// navigation unification, fix #1). Keep old links and bookmarks working:
+// any /my-portal path 308s to the same /myportal path, query kept.
+Route::get('my-portal/{any?}', function (Request $request, ?string $any = null) {
+    $target = '/myportal'.($any ? "/{$any}" : '');
+    $query = $request->getQueryString();
+    return redirect($query ? "{$target}?{$query}" : $target, 308);
+})->where('any', '.*');
+Route::redirect('my-order', '/myportal', 302);
+Route::redirect('my-order/purchases', '/myportal/purchases', 302);
+Route::get('my-order/courses/{courseId}', fn (string $courseId) => redirect("/myportal/courses/{$courseId}", 302))
     ->whereNumber('courseId');
-Route::get('my-order/courses/{courseId}/lessons/{lessonId}', fn (string $courseId, string $lessonId) => redirect("/my-portal/courses/{$courseId}/lessons/{$lessonId}", 302))
+Route::get('my-order/courses/{courseId}/lessons/{lessonId}', fn (string $courseId, string $lessonId) => redirect("/myportal/courses/{$courseId}/lessons/{$lessonId}", 302))
     ->whereNumber('courseId')
     ->whereNumber('lessonId');
 

@@ -110,7 +110,7 @@ test.describe('isolated buyer journey', () => {
     expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
 
     await page.goto('/my-protal');
-    await expect(page).toHaveURL(/\/my-portal$/);
+    await expect(page).toHaveURL(/\/myportal$/);
     await expect(page.locator('#purchase-recovery-email')).toBeVisible({timeout: 15000});
     await page.locator('#purchase-recovery-email').fill(buyerEmail);
     await page.getByRole('button', {name: /Email me a sign-in code/i}).click();
@@ -135,7 +135,7 @@ test.describe('isolated buyer journey', () => {
     await expect(page.getByRole('button', {name: /Verify code/i})).toBeEnabled();
     await expect(page.getByTestId('purchase-otp-slot').first()).toHaveText(code[0]);
     await page.getByRole('button', {name: /Verify code/i}).click();
-    await expect(page).toHaveURL(/\/my-portal/, {timeout: 15000});
+    await expect(page).toHaveURL(/\/myportal/, {timeout: 15000});
     await expect(
       page.getByRole('heading', {name: fixture.product_title}).or(
         page.getByRole('table').getByText(fixture.product_title),

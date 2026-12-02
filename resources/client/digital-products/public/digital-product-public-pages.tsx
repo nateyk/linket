@@ -366,7 +366,7 @@ export function PublicDigitalProductPage({
               </div>
             </div>
             <Link
-              to="/my-portal"
+              to="/myportal"
               className={cn(
                 buttonVariants({variant: 'outline', size: 'lg'}),
                 'min-h-11 shrink-0',
@@ -606,7 +606,7 @@ export function PublicDigitalProductOrderSuccessPage({
                 <Button
                   className={cn('min-h-11 w-full', buttonAppearance.className)}
                   style={buttonAppearance.style}
-                  render={<a href="/my-portal" />}
+                  render={<a href="/myportal" />}
                 >
                   {isCourse ? <BookOpenIcon aria-hidden="true" /> : <ShoppingBagIcon aria-hidden="true" />}
                   <Trans message={isCourse ? 'Open My Portal' : 'View my purchases'} />

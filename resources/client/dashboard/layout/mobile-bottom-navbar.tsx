@@ -13,15 +13,20 @@ import {UserIcon} from 'lucide-react';
 import {cn} from '@ui/utils/cn';
 import {NavLink} from 'react-router';
 
-/** Compact labels so six tabs stay one line on narrow phones. */
+/** Compact labels so six tabs stay one line on narrow phones.
+ * These are true shortenings of the canonical destination labels
+ * (sidebar = H1 = browser title); the bottom nav never invents a
+ * different name for a destination. */
 const MOBILE_SHORT_LABELS: Record<string, string> = {
-  '/dashboard': 'Home',
+  '/dashboard': 'Overview',
   '/dashboard/items': 'Items',
   '/dashboard/my-products': 'Items',
   '/dashboard/services': 'Services',
   '/dashboard/orders': 'Orders',
-  '/dashboard/withdrawals': 'Payouts',
-  '/dashboard/sales-payouts': 'Payouts',
+  '/dashboard/withdrawals': 'Withdrawals',
+  // Legacy route redirects to /dashboard/orders, so its compact label
+  // is the orders label, not the old "Payouts".
+  '/dashboard/sales-payouts': 'Orders',
 };
 
 function mobileNavLabel(item: MenuItemConfig): string {

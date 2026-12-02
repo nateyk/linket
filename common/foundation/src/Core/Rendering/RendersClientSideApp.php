@@ -113,7 +113,7 @@ trait RendersClientSideApp
             'dashboard', 'dashboard/*', 'admin', 'admin/*',
             'agent', 'agent/*', 'account-settings', 'account-settings/*',
             'billing', 'billing/*', 'checkout', 'checkout/*',
-            'notifications', 'notifications/*', 'my-portal', 'my-portal/*',
+            'notifications', 'notifications/*', 'myportal', 'myportal/*',
             'link-pages/*/preview', '404', 'folders', 'folders/*',
             'hc/tickets', 'hc/tickets/*', 'help/tickets', 'help/tickets/*',
             'hc/search/*', 'help/search/*',

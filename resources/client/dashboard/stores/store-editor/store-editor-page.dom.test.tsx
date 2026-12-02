@@ -41,6 +41,12 @@ vi.mock('@app/dashboard/use-datatable-route-type', () => ({
   }),
 }));
 
+// The tab title is covered by dashboard-section-header-consistency.test.ts;
+// these DOM tests render the page without the settings provider.
+vi.mock('@common/seo/static-page-title', () => ({
+  StaticPageTitle: () => null,
+}));
+
 vi.mock('@common/admin/ads/ad-host', () => ({
   AdHost: () => null,
 }));

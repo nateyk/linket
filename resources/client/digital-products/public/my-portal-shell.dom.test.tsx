@@ -58,7 +58,7 @@ test('shows the site name when no logo is configured', () => {
 test('logo links to My Portal, not the public storefront', () => {
   render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
   const logoLink = screen.getByRole('link', {name: 'Linket'});
-  expect(logoLink.getAttribute('href')).toBe('/my-portal');
+  expect(logoLink.getAttribute('href')).toBe('/myportal');
   expect(logoLink.closest('header')).not.toBeNull();
   expect(screen.queryByText('My Portal')).toBeNull();
 });
@@ -86,7 +86,7 @@ test('footer contains a visible Support link to the tickets page', () => {
   );
   expect(container.querySelector('footer')).not.toBeNull();
   const support = screen.getByRole('link', {name: 'Support'});
-  expect(support.getAttribute('href')).toBe('/my-portal/tickets');
+  expect(support.getAttribute('href')).toBe('/myportal/tickets');
   expect(support.className).not.toContain('hidden');
   expect(support.closest('footer')).not.toBeNull();
 });

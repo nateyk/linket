@@ -11,6 +11,7 @@ import {CheckCheckIcon, SettingsIcon} from 'lucide-react';
 import {Fragment} from 'react';
 import {useAuth} from '../auth/use-auth';
 import {StaticPageTitle} from '../seo/static-page-title';
+import {DashboardLayout} from '../ui/dashboard/dashboard-layout';
 import {Navbar} from '../ui/navigation/navbar/navbar';
 import {NotificationEmptyState} from './notification-empty-state';
 import {NotificationList} from './notification-list';
@@ -50,7 +51,7 @@ export function Component() {
         <Trans message="Notifications" />
       </StaticPageTitle>
 
-      <Navbar.Root className="sticky top-0 z-10 border-b bg-background">
+      <Navbar.Root size="sm" className="sticky top-0 z-10 border-b bg-background">
         <Navbar.Logo />
         <Navbar.Menu position="notifications-page" />
         <Navbar.Content className="ml-auto">
@@ -60,9 +61,9 @@ export function Component() {
 
       <div className="mx-auto min-h-250 max-w-6xl p-4 md:p-6">
         <div className="mb-7.5 flex items-center gap-6">
-          <h1 className="text-3xl">
+          <DashboardLayout.SectionTitle render={<h1 />}>
             <Trans message="Notifications" />
-          </h1>
+          </DashboardLayout.SectionTitle>
           {hasUnread && markAsReadButton}
           {notif.subs.integrated && (
             <LinkButton

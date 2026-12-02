@@ -118,7 +118,7 @@ describe('my-portal account sidebar', () => {
     const shell = read('my-portal-shell.tsx');
     expect(sidebar).toContain('Sidebar.Root');
     expect(sidebar).toContain('PortalSidebar');
-    expect(sidebar).toContain('Overview');
+    expect(sidebar).toContain('My Portal');
     expect(sidebar).toContain('My courses');
     expect(sidebar).toContain('Downloads');
     expect(sidebar).toContain('Audio library');

@@ -1,6 +1,7 @@
 import {apiClient} from '@common/http/query-client';
 import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
 import {PaginatedResource} from '@common/http/backend-response/pagination-response';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
@@ -180,9 +181,12 @@ export function Component() {
 
   return (
     <DashboardLayout.MainSection>
+      <StaticPageTitle>
+        <Trans message="Withdrawals" />
+      </StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
-        <DashboardLayout.SectionTitle>
+        <DashboardLayout.SectionTitle render={<h1 />}>
           <Trans message="Withdrawals" />
           <WithdrawalsInfoTrigger />
         </DashboardLayout.SectionTitle>

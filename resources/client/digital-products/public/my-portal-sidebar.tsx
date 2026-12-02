@@ -63,7 +63,7 @@ export function PortalSidebar({
 }) {
   const {isMobileMode} = use(DashboardLayoutContext);
   const {pathname} = useLocation();
-  const ticketsActive = pathname.startsWith('/my-portal/tickets');
+  const ticketsActive = pathname.startsWith('/myportal/tickets');
   const logout = useLogout();
   const user = auth.user;
   const displayEmail = email || user?.email || undefined;
@@ -76,7 +76,7 @@ export function PortalSidebar({
   const libraryItems: LibraryNavItem[] = [
     {
       section: 'overview',
-      label: 'Overview',
+      label: 'My Portal',
       icon: <LayoutGridIcon aria-hidden />,
     },
     {
@@ -171,7 +171,7 @@ export function PortalSidebar({
                   {item.section === 'downloads' ? (
                     <Sidebar.MenuItem>
                       <Sidebar.MenuButton
-                        render={<Link to="/my-portal/tickets" />}
+                        render={<Link to="/myportal/tickets" />}
                         icon={<LifeBuoyIcon aria-hidden />}
                         aria-current={ticketsActive ? 'page' : undefined}
                       >
@@ -232,7 +232,7 @@ export function PortalSidebar({
                   <Sidebar.MenuItem>
                     <Sidebar.MenuButton
                       render={
-                        <Link to="/my-portal" state={{forceRecovery: true}} />
+                        <Link to="/myportal" state={{forceRecovery: true}} />
                       }
                       icon={<MailIcon aria-hidden />}
                     >

@@ -1,6 +1,7 @@
 import {AccountSettingsPageLayout} from '@app/account-settings/account-settings-page-layout';
 import {AccountSettingsPanel} from '@common/auth/ui/account-settings/account-settings-panel';
 import {apiClient} from '@common/http/query-client';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Checkbox} from '@shadcn/forms/checkbox/checkbox';
@@ -147,7 +148,11 @@ export function Component() {
   );
 
   return (
-    <AccountSettingsPageLayout title={<Trans message="Verification" />}>
+    <>
+      <StaticPageTitle>
+        <Trans message="Verification" />
+      </StaticPageTitle>
+      <AccountSettingsPageLayout title={<Trans message="Verification" />}>
       {!loading && status?.status === 'approved' && (
         <ApprovedCard verification={status.verification} />
       )}
@@ -183,6 +188,7 @@ export function Component() {
           />
         )}
     </AccountSettingsPageLayout>
+    </>
   );
 }
 

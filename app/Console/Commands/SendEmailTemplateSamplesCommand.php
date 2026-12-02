@@ -147,7 +147,7 @@ final class SendEmailTemplateSamplesCommand extends Command
                 'props' => [
                     'otp' => '482913',
                     'expiresInMinutes' => 10,
-                    'portalUrl' => $appUrl.'/my-portal',
+                    'portalUrl' => $appUrl.'/myportal',
                     'siteName' => (string) config('app.name', 'Linket'),
                 ],
             ],
