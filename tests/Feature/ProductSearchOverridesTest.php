@@ -19,6 +19,7 @@ class ProductSearchOverridesTest extends TestCase
 
     protected function tearDown(): void
     {
+        \Common\Settings\Models\Setting::query()->where('name', 'product.updating_requires_review')->delete();
         settings()->loadSettings();
         ActiveWorkspace::clearCache();
         parent::tearDown();
@@ -41,9 +42,14 @@ class ProductSearchOverridesTest extends TestCase
         $this->assertSame('Approved title', ProductSearchOverrides::published($product->fresh())['seo_title']);
         $this->assertSame('Approved description', ProductSearchOverrides::published($product->fresh())['seo_description']);
         $this->assertSame('Approved title', $product->fresh()->pending_review_snapshot['seo_title']);
+        $this->get("/{$store->back_half}/products/{$product->id}?_escaped_fragment_=")
+            ->assertOk()->assertSee('<title>Approved title</title>', false)
+            ->assertDontSee('Edited title');
 
         $this->stateful()->actingAs($admin)->postJson("/api/v1/admin/items/{$product->id}/approve")->assertOk();
         $this->assertSame('Edited title', ProductSearchOverrides::published($product->fresh())['seo_title']);
+        $this->get("/{$store->back_half}/products/{$product->id}?_escaped_fragment_=")
+            ->assertOk()->assertSee('<title>Edited title</title>', false);
 
         $this->stateful()->actingAs($owner)->putJson("/api/v1/items/{$product->id}", [
             ...$this->payload($product),
@@ -86,6 +92,29 @@ class ProductSearchOverridesTest extends TestCase
             'seo_title' => null,
         ])->assertOk();
         $this->assertNull($product->fresh()->seo_title);
+        $product->update(['status' => 'draft', 'seo_title' => 'Draft title']);
+        $this->stateful()->putJson("/api/v1/items/{$product->id}/draft", ['seo_title' => null])->assertOk();
+        $this->assertNull($product->fresh()->seo_title);
+    }
+
+    public function test_course_updates_use_the_same_validated_search_fields(): void
+    {
+        [$owner, $store, $product] = $this->catalog();
+        $product->update(['type' => 'course', 'status' => 'draft']);
+        $course = \App\Courses\Models\Course::query()->create([
+            'digital_product_id' => $product->id,
+            'instructor_user_id' => $owner->id,
+        ]);
+
+        $this->stateful()->actingAs($owner)->putJson("/api/v1/courses/{$course->id}", [
+            'seo_title' => 'Course search title',
+            'seo_description' => 'Course search description',
+        ])->assertOk();
+        $this->assertSame('Course search title', $product->fresh()->seo_title);
+        $this->assertSame('Course search description', $product->fresh()->seo_description);
+        $this->stateful()->putJson("/api/v1/courses/{$course->id}", [
+            'seo_title' => str_repeat('x', 81),
+        ])->assertJsonValidationErrors('seo_title');
     }
 
     public function test_search_overrides_only_change_head_metadata_with_safe_fallbacks(): void
