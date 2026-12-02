@@ -25,8 +25,6 @@ class CourseResource extends JsonResource
                     'id' => $this->product->id,
                     'title' => $this->product->title,
                     'description' => $this->product->description,
-                    'seo_title' => $this->product->seo_title,
-                    'seo_description' => $this->product->seo_description,
                     'learning_outcomes' => $this->product->learning_outcomes,
                     'price_cents' => $this->product->price_cents,
                     'currency' => $this->product->currency,
