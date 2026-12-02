@@ -4,7 +4,6 @@ namespace App\Storefront\Controllers;
 
 use App\Models\User;
 use App\Storefront\Actions\SanitizeProductDescription;
-use App\Storefront\DigitalProductMutationService;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
