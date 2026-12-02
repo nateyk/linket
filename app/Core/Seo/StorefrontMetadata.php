@@ -14,13 +14,13 @@ final class StorefrontMetadata
         $profile = ($store['builder_mode'] ?? '') === 'creator_profile'
             ? ($store['profile_config'] ?? []) : [];
         $brand = settings('branding.site_name') ?: 'Linket';
-        $title = $this->firstText($profile['display_name'] ?? null, $store['name'] ?? null, $store['back_half']);
+        $title = $this->firstText($profile['display_name'] ?? null, $store['name'] ?? null)
+            ?? $store['back_half'];
         $description = $this->firstText(
             $profile['bio'] ?? null,
             $profile['profile_title'] ?? null,
             $store['description'] ?? null,
-            $title.' - '.$brand,
-        );
+        ) ?? $title.' - '.$brand;
 
         return [
             'title' => $title,
@@ -32,7 +32,7 @@ final class StorefrontMetadata
         ];
     }
 
-    private function firstText(mixed ...$values): string
+    private function firstText(mixed ...$values): ?string
     {
         foreach ($values as $value) {
             if (is_string($value) && Str::squish($value) !== '') {
@@ -40,7 +40,7 @@ final class StorefrontMetadata
             }
         }
 
-        return '';
+        return null;
     }
 
     private function image(mixed $value): ?string
