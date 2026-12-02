@@ -13,13 +13,13 @@
         <p>{{ $plainDescription }}</p>
     @endif
 
-    @isset ($data['product']['cover']['url'])
-        <img src="{{ $data['product']['cover']['url'] }}" alt="{{ $data['product']['title'] }}" />
-    @endisset
+    @if (!empty($productCover))
+        <img src="{{ $productCover }}" alt="{{ $data['product']['title'] }}" />
+    @endif
 
     <p>{{ $data['creator']['name'] ?? '' }}</p>
 
-    <a href="{{ url()->current() }}">
+    <a href="{{ app(\App\Core\Seo\CanonicalUrl::class)->product($data['biolink'], $data['product']['id']) }}">
         {{ __('View product') }}
     </a>
 @endsection

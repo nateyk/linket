@@ -27,7 +27,7 @@ class CatalogMetadataTest extends TestCase
         $canonical = 'https://creator.example.test/creator/products/42';
         $this->assertStringContainsString('rel="canonical" href="'.$canonical.'"', $html);
         $this->assertStringContainsString('property="og:url" content="'.$canonical.'"', $html);
-        $this->assertStringContainsString('<title>Course &amp; guide</title>', $html);
+        $this->assertStringContainsString('<title>Course &amp; guide - Creator</title>', $html);
         $this->assertStringContainsString('name="description" content="Course &amp; guide - Creator"', $html);
         $this->assertSame(1, substr_count($html, 'name="twitter:card"'));
     }

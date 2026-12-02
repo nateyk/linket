@@ -69,11 +69,11 @@ class ProductPublicSeoTest extends TestCase
             $xpath = new \DOMXPath($document);
 
             $this->assertSame(1, $xpath->query('/html/head/title')->length);
-            $this->assertSame('Test Guide', trim($xpath->evaluate('string(/html/head/title)')));
+            $this->assertSame('Test Guide - Test Storefront', trim($xpath->evaluate('string(/html/head/title)')));
             $this->assertSame(1, $xpath->query('/html/head/link[@rel="canonical"]')->length);
             $this->assertSame($canonical, $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
             $this->assertSame($canonical, $xpath->evaluate('string(/html/head/meta[@property="og:url"]/@content)'));
-            $this->assertSame('Test Guide', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
+            $this->assertSame('Test Guide - Test Storefront', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
             $this->assertSame(1, $xpath->query('/html/head/meta[@name="description"]')->length);
             $this->assertSame(1, $xpath->query('/html/head/meta[@name="twitter:card"]')->length);
 
@@ -96,6 +96,30 @@ class ProductPublicSeoTest extends TestCase
             $schema = $this->decodeJsonLd($response->getContent());
             $this->assertSame('Product', $schema['@type']);
             $this->assertArrayNotHasKey('offers', $schema);
+        }
+    }
+
+    public function test_product_sharing_fallback_is_identical_for_browser_and_crawler(): void
+    {
+        [$biolink, $product] = $this->visibleProduct();
+        $biolink->update([
+            'builder_mode' => 'creator_profile',
+            'profile_config' => [
+                'display_name' => 'Public Creator',
+                'seo_image' => 'https://cdn.example.test/store-share.png',
+            ],
+        ]);
+        ActiveWorkspace::clearCache();
+
+        foreach (['', '?_escaped_fragment_='] as $query) {
+            $html = $this->get("/{$biolink->back_half}/products/{$product->id}".$query)->assertOk()->getContent();
+            $document = new \DOMDocument();
+            $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new \DOMXPath($document);
+            $this->assertSame('Test Guide - Public Creator', $xpath->evaluate('string(/html/head/title)'));
+            $this->assertSame('https://cdn.example.test/store-share.png', $xpath->evaluate('string(/html/head/meta[@property="og:image"]/@content)'));
+            $this->assertSame('https://cdn.example.test/store-share.png', $xpath->evaluate('string(/html/head/meta[@name="twitter:image"]/@content)'));
+            $this->assertArrayNotHasKey('image', $this->decodeJsonLd($html));
         }
     }
 
