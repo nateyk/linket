@@ -130,4 +130,108 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringNotContainsString('Stale FAQ title', $html);
         $this->assertStringNotContainsString('Stale question', $html);
     }
+
+    public function test_prerender_only_links_publishable_creator_stories(): void
+    {
+        $story = [
+            'approved' => true,
+            'creatorName' => 'Mela & Co',
+            'image' => ['src' => '/preview.png'],
+            'storefrontPath' => '/mela/shop-1',
+            'quote' => ' <b>Great</b> ',
+        ];
+        $hidden = [
+            ['approved' => 'true'] + $story,
+            ['approved' => false] + $story,
+            ['image' => []] + $story,
+            ['creatorName' => '  '] + $story,
+            ['storefrontPath' => '//example.org'] + $story,
+            ['storefrontPath' => 'javascript:alert(1)'] + $story,
+        ];
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [
+                ['name' => 'creator-stories', 'title' => 'Hidden stories', 'stories' => $hidden],
+                ['name' => 'creator-stories', 'stories' => [$story]],
+            ],
+        ])->render();
+
+        $this->assertStringNotContainsString('Hidden stories', $html);
+        $this->assertStringContainsString('<h3>Mela &amp; Co</h3>', $html);
+        $this->assertStringContainsString('“&lt;b&gt;Great&lt;/b&gt;”', $html);
+        $this->assertStringContainsString('href="/mela/shop-1">View storefront', $html);
+        $this->assertStringContainsString('href="/pricing">Pricing', $html);
+    }
+
+    public function test_prerender_shows_only_public_plan_summaries_and_links_to_pricing(): void
+    {
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [['name' => 'pricing']],
+            'products' => ['data' => [
+                [
+                    'name' => 'Pro',
+                    'description' => 'Courses & downloads',
+                    'prices' => [
+                        ['amount' => 150, 'interval' => 'month', 'interval_count' => 1],
+                        ['amount' => 1200, 'interval' => 'month', 'interval_count' => 12, 'currency' => 'etb'],
+                    ],
+                    'pricing_features' => ['Analytics', 'Legacy commission'],
+                ],
+                ['name' => 'Upcoming'],
+                ['name' => 'Internal plan', 'hidden' => true],
+            ]],
+        ])->render();
+
+        $this->assertStringContainsString('href="#pricing-section">Pricing', $html);
+        $this->assertStringContainsString('id="pricing-section"', $html);
+        $this->assertStringContainsString('<h3>Pro</h3>', $html);
+        $this->assertStringContainsString('Courses &amp; downloads', $html);
+        $this->assertStringContainsString('100.00 ETB / month', $html);
+        $this->assertStringContainsString('Billed annually', $html);
+        $this->assertStringContainsString('Price unavailable', $html);
+        $this->assertStringContainsString('Analytics', $html);
+        $this->assertStringNotContainsString('Legacy commission', $html);
+        $this->assertStringNotContainsString('Internal plan', $html);
+    }
+
+    public function test_public_footer_links_and_duplicate_section_anchors(): void
+    {
+        settings()->set('menus', [[
+            'id' => 'legal',
+            'positions' => ['footer-secondary'],
+            'items' => [
+                ['action' => '/privacy', 'label' => 'Privacy'],
+                ['action' => '/internal', 'label' => 'Private', 'roles' => ['admin']],
+                ['action' => 'javascript:alert(1)', 'label' => 'Unsafe'],
+            ],
+        ]]);
+
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [
+                ['name' => 'faq', 'title' => 'Café FAQ'],
+                ['name' => 'faq', 'title' => 'Cafe FAQ'],
+                ['name' => 'footer'],
+            ],
+        ])->render();
+
+        $this->assertStringContainsString('id="cafe-faq"', $html);
+        $this->assertStringContainsString('id="cafe-faq-2"', $html);
+        $this->assertStringContainsString('href="/privacy">Privacy', $html);
+        $this->assertStringNotContainsString('href="/internal"', $html);
+        $this->assertStringNotContainsString('href="javascript:', $html);
+    }
+
+    public function test_pricing_heading_is_available_without_javascript(): void
+    {
+        $this->withoutVite();
+        $url = app(\App\Core\Seo\CanonicalUrl::class)->platform('pricing');
+        foreach (['Mozilla/5.0', 'Googlebot'] as $agent) {
+            $this->get($url, ['User-Agent' => $agent])
+                ->assertOk()
+                ->assertSee('<h1>Choose the right plan for you</h1>', false)
+                ->assertSee($url);
+        }
+    }
 }
