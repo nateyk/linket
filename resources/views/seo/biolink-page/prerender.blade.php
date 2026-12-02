@@ -14,12 +14,15 @@
         <p>{{ $storeMeta['summary'] }}</p>
     @endif
 
-    @if (!empty($storeSchema['mentions']))
-        <ul>
-            @foreach ($storeSchema['mentions']['itemListElement'] as $entry)
-                <li><a href="{{ $entry['url'] }}">{{ $entry['name'] }}</a></li>
-            @endforeach
-        </ul>
+    @if (!empty($storeCatalog))
+        <section aria-labelledby="store-catalog-heading">
+            <h2 id="store-catalog-heading">Products and services</h2>
+            <ul>
+                @foreach ($storeCatalog as $entry)
+                    <li><a href="{{ $entry['url'] }}">{{ $entry['name'] }}</a></li>
+                @endforeach
+            </ul>
+        </section>
     @endif
 
     <ul>
