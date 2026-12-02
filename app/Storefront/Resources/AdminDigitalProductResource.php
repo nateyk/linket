@@ -21,6 +21,8 @@ class AdminDigitalProductResource extends JsonResource
             'description' => $this->description === null
                 ? null
                 : app(\App\Storefront\Actions\SanitizeProductDescription::class)->execute($this->description),
+            'seo_title' => $this->seo_title,
+            'seo_description' => $this->seo_description,
             'learning_outcomes' => $this->learning_outcomes,
             'type' => $this->type ?? 'digital',
             'is_course' => ($this->type ?? 'digital') === 'course',
@@ -93,6 +95,8 @@ class AdminDigitalProductResource extends JsonResource
         $scalar = [
             'title' => __('Title'),
             'description' => __('Description'),
+            'seo_title' => __('Search title'),
+            'seo_description' => __('Search description'),
             'price_cents' => __('Price'),
             'type' => __('Type'),
         ];

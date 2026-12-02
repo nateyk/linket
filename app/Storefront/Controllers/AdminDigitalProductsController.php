@@ -4,7 +4,6 @@ namespace App\Storefront\Controllers;
 
 use App\Models\User;
 use App\Storefront\Actions\SanitizeProductDescription;
-use App\Storefront\DigitalProductMutationService;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
@@ -415,37 +414,7 @@ class AdminDigitalProductsController extends Controller
                 if ($isUpdate && is_array($snapshot)) {
                     $event = 'update_reverted';
 
-                    $product->update([
-                        'title' => $snapshot['title'] ?? $product->title,
-                        'description' => array_key_exists('description', $snapshot)
-                            ? $snapshot['description']
-                            : $product->description,
-                        'learning_outcomes' => array_key_exists('learning_outcomes', $snapshot)
-                            ? $snapshot['learning_outcomes']
-                            : $product->learning_outcomes,
-                        'price_cents' => $snapshot['price_cents'] ?? $product->price_cents,
-                        'currency' => $snapshot['currency'] ?? $product->currency,
-                        'type' => $snapshot['type'] ?? $product->type,
-                        'cover_file_entry_id' => array_key_exists('cover_file_entry_id', $snapshot)
-                            ? $snapshot['cover_file_entry_id']
-                            : $product->cover_file_entry_id,
-                        'status' => 'approved',
-                        'rejection_reason' => null,
-                        'review_requested_at' => null,
-                        'review_requested_by' => null,
-                        'pending_review_snapshot' => null,
-                    ]);
-
-                    $fileIds = FileEntry::query()
-                        ->whereIn('id', $snapshot['file_ids'] ?? [])
-                        ->where('workspace_id', $product->workspace_id)
-                        ->pluck('id')
-                        ->all();
-                    $product->files()->sync($fileIds);
-
-                    if (array_key_exists('sample_file_ids', $snapshot)) {
-                        app(DigitalProductMutationService::class)->restoreSamples($product, $snapshot);
-                    }
+                    app(\App\Storefront\ApprovedContentSnapshot::class)->restore($product, $snapshot);
 
                     app(ProductReviewHistory::class)->record(
                         $product,

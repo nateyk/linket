@@ -300,6 +300,7 @@ class DigitalProductsController extends Controller
         $type = $request->input('type', $existing?->type ?? 'digital');
         $isCourse = $type === 'course';
         $rules = [
+            ...\App\Core\Seo\ProductSearchOverrides::rules(),
             'title' => 'required|string|max:160', 'description' => 'nullable|string|max:20000', 'price_cents' => 'required|integer|min:0',
             'currency' => 'nullable|in:etb,ETB', 'cover_file_entry_id' => 'nullable|integer|exists:file_entries,id',
             'type' => 'nullable|in:digital,ebook,audio,course',
@@ -333,6 +334,7 @@ class DigitalProductsController extends Controller
     private function validatedDraft(Request $request, DigitalProduct $existing): array
     {
         $data = $request->validate([
+            ...\App\Core\Seo\ProductSearchOverrides::rules(),
             'title' => 'sometimes|nullable|string|max:160',
             'description' => 'sometimes|nullable|string|max:20000',
             'price_cents' => 'sometimes|nullable|integer|min:0',
@@ -354,7 +356,8 @@ class DigitalProductsController extends Controller
             'sample_durations.*' => 'nullable|integer|min:0|max:86400000',
         ]);
         // Drop nulls so partial saves keep existing column values; KEEP 0 and [] (meaningful).
-        return array_filter($data, static fn ($v) => $v !== null);
+        return array_filter($data, static fn ($v) => $v !== null)
+            + \Illuminate\Support\Arr::only($data, ['seo_title', 'seo_description']);
     }
 
     private function enforceProductLimitForType(Entitlements $entitlements, int $priceCents, string $type, \App\Models\User $creator, ?int $existingId): void

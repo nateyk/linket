@@ -245,16 +245,14 @@ final class DigitalProductMutationService
 
     private function syncProductFiles(DigitalProduct $product, array $data, string $type, ?int $maxBytes): void
     {
-        if ($type === 'course') {
-            if (!array_key_exists('file_ids', $data)) {
-                return;
-            }
+        if (!array_key_exists('file_ids', $data)) {
+            return;
+        }
 
-            if (empty($data['file_ids'])) {
-                $product->files()->sync([]);
+        if ($type === 'course' && empty($data['file_ids'])) {
+            $product->files()->sync([]);
 
-                return;
-            }
+            return;
         }
 
         $ids = $data['file_ids'];

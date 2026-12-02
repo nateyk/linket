@@ -19,6 +19,8 @@ class DigitalProductResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
+            'seo_title' => $this->seo_title,
+            'seo_description' => $this->seo_description,
             'learning_outcomes' => $this->learning_outcomes,
             'price_cents' => $this->price_cents,
             'currency' => $this->currency,
