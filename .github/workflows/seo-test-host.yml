@@ -48,7 +48,7 @@ jobs:
         shell: bash
         run: |
           read -r -a paths <<< "$PUBLIC_PATHS"
-          args=(--localized-guides --noindex-page /my-portal)
+          args=(--localized-guides --noindex-page /myportal)
           for path in "${paths[@]}"; do
             args+=("--page=$path")
           done
