@@ -26,6 +26,7 @@ class PublicDigitalProductResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
+            ...\App\Core\Seo\ProductSearchOverrides::published($this->resource),
             'learning_outcomes' => $this->learning_outcomes,
             'price_cents' => $this->price_cents,
             'currency' => $this->currency,
