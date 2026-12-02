@@ -293,7 +293,8 @@ class LandingPageSeoTest extends TestCase
             'products' => ['data' => [['name' => 'Pro', 'prices' => [['currency' => 'etb', 'amount' => 1250]]]]],
         ])->render();
 
-        $this->assertStringContainsString('href="#our-catalog">Digital Products &amp; Courses', $html);
+        $this->assertStringContainsString('href="/features/downloads">Digital Downloads', $html);
+        $this->assertStringContainsString('href="/features/courses">Online Courses', $html);
         $this->assertStringContainsString('href="/features/courses">Course guide', $html);
         $this->assertStringContainsString('Birr 1,250.00 / month', $html);
     }

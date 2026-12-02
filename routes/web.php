@@ -1,6 +1,7 @@
 <?php
 
 use App\CreatorServices\Controllers\PublicServicePageController;
+use App\Core\Seo\CreatorFeatureController;
 use App\Core\Seo\SitemapDiscoveryController;
 use App\CreatorServices\PublicCreatorServices;
 use App\Demo\Controllers\DemoLoginController;
@@ -24,6 +25,10 @@ if (config('app.demo')) {
 
 Route::get('features/about-linket', \App\Core\Seo\AboutLinketController::class);
 
+Route::get('features/{feature}', CreatorFeatureController::class)
+    ->whereIn('feature', array_keys(config('feature-pages')))
+    ->name('feature-page');
+
 Route::get('features/{guide}', \App\Core\Seo\CreatorGuideController::class)
     ->whereIn('guide', array_keys(config('creator-guides')));
 
@@ -40,7 +45,7 @@ Route::get('sitemap-{name}.xml', [SitemapDiscoveryController::class, 'shard'])
 Route::get('qr/{hashOrAlias}', [QrCodesController::class, 'redirectToDestination']);
 
 Route::get('contact', [HomeController::class, 'render']);
-Route::get('pages/{slugOrId}', [CustomPageController::class, 'show']);
+Route::get('pages/{slugOrId}', [CustomPageController::class, 'show'])->name('public.custom-page');
 Route::get('forgot-password', [HomeController::class, 'render']);
 Route::get('myportal', [HomeController::class, 'render'])->name('myportal');
 Route::get('myportal/purchases', [HomeController::class, 'render']);

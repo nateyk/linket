@@ -153,7 +153,7 @@ export function Header({sections = [], anchors = []}: HeaderProps) {
           >
             <NavigationMenuList>
               {navGroups.map(group => {
-                if (group.items?.length) {
+                if (group.menu?.length) {
                   return (
                     <NavigationMenuItem key={group.id}>
                       <NavigationMenuTrigger>
@@ -161,8 +161,7 @@ export function Header({sections = [], anchors = []}: HeaderProps) {
                       </NavigationMenuTrigger>
                       <NavigationMenuContent align="start">
                         <MegaMenu
-                          items={group.items}
-                          columns={group.columns ?? 2}
+                          sections={group.menu}
                           ariaLabel={trans(group.label)}
                           onItemNavigate={navigateToAnchor}
                         />
@@ -277,7 +276,7 @@ export function Header({sections = [], anchors = []}: HeaderProps) {
                     className="w-full"
                   >
                     {navGroups
-                      .filter(group => group.items?.length)
+                      .filter(group => group.menu?.length)
                       .map(group => (
                         <Accordion.Item
                           key={group.id}
@@ -288,59 +287,12 @@ export function Header({sections = [], anchors = []}: HeaderProps) {
                             <Trans {...group.label} />
                           </Accordion.Trigger>
                           <Accordion.Content className="px-0 pb-1">
-                            <div className="flex flex-col gap-1">
-                              {group.items!.map(item => {
-                                const Icon = item.icon;
-                                const rowClassName =
-                                  'group/item flex min-h-11 items-start gap-3 rounded-card-sm p-2 text-start no-underline transition-colors hover:bg-accent';
-                                const inner = (
-                                  <>
-                                    <span className="flex size-8 shrink-0 items-center justify-center rounded-card-sm bg-muted text-foreground transition-colors group-hover/item:bg-primary/10 group-hover/item:text-primary">
-                                      <Icon
-                                        className="size-4"
-                                        aria-hidden="true"
-                                      />
-                                    </span>
-                                    <span className="flex min-w-0 flex-col gap-0.5">
-                                      <span className="text-sm font-medium leading-snug text-foreground">
-                                        <Trans {...item.label} />
-                                      </span>
-                                      {item.description ? (
-                                        <span className="line-clamp-2 text-xs leading-snug text-muted-foreground">
-                                          <Trans {...item.description} />
-                                        </span>
-                                      ) : null}
-                                    </span>
-                                  </>
-                                );
-
-                                return item.isRoute ? (
-                                  <Link
-                                    key={item.id}
-                                    to={item.href}
-                                    className={rowClassName}
-                                    onClick={() => setIsOpen(false)}
-                                  >
-                                    {inner}
-                                  </Link>
-                                ) : (
-                                  <a
-                                    key={item.id}
-                                    href={item.href}
-                                    className={rowClassName}
-                                    onClick={e => {
-                                      setIsOpen(false);
-                                      setTimeout(
-                                        () => navigateToAnchor(item.href, e),
-                                        120,
-                                      );
-                                    }}
-                                  >
-                                    {inner}
-                                  </a>
-                                );
-                              })}
-                            </div>
+                            <MegaMenu
+                              sections={group.menu!}
+                              mobile
+                              onDismiss={() => setIsOpen(false)}
+                              onItemNavigate={navigateToAnchor}
+                            />
                           </Accordion.Content>
                         </Accordion.Item>
                       ))}
@@ -348,7 +300,7 @@ export function Header({sections = [], anchors = []}: HeaderProps) {
 
                   <div className="flex flex-col gap-1.5">
                     {navGroups
-                      .filter(group => !group.items?.length && group.href)
+                      .filter(group => !group.menu?.length && group.href)
                       .map(group => {
                         const active =
                           group.isRoute && isRouteActive(group.href);

@@ -1,0 +1,36 @@
+{
+  "sell": [
+    {
+      "slug": "downloads",
+      "label": "Digital Downloads",
+      "description": "Sell ebooks, templates, and other files."
+    },
+    {
+      "slug": "courses",
+      "label": "Online Courses",
+      "description": "Publish lessons and sell access to your courses."
+    },
+    {
+      "slug": "services",
+      "label": "Services",
+      "description": "Show what you offer and receive customer inquiries."
+    }
+  ],
+  "grow": [
+    {
+      "slug": "storefront-builder",
+      "label": "Storefront Builder",
+      "description": "Create a branded home for everything you offer."
+    },
+    {
+      "slug": "creator-payments",
+      "label": "Checkout & Payouts",
+      "description": "Follow eligible Chapa payments, orders, and withdrawals."
+    },
+    {
+      "slug": "insights",
+      "label": "Storefront Insights",
+      "description": "See how visitors find and engage with your storefront."
+    }
+  ]
+}

@@ -14,10 +14,11 @@ class CreatorGuideTest extends TestCase
 
         foreach (config('creator-guides') as $slug => $page) {
             $url = $urls->platform('features/'.$slug);
+            $feature = config('feature-pages')[$slug] ?? null;
             foreach (['Mozilla/5.0', 'Googlebot'] as $agent) {
                 $this->get($url, ['User-Agent' => $agent])
                     ->assertOk()
-                    ->assertSee('<h1>'.e($page['title']).'</h1>', false)
+                    ->assertSeeText($feature['title'] ?? $page['title'])
                     ->assertSee('rel="canonical" href="'.$url.'"', false)
                     ->assertSee($urls->platform('pricing'));
             }

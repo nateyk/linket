@@ -20,12 +20,12 @@
               ? 'Creator Stories' : null,
           'features-grid' => match ($section['presentation'] ?? '') {
               'journey' => 'How It Works',
-              'catalog' => 'Digital Products & Courses',
-              default => 'Links, QR & Insights',
+              'catalog' => null,
+              default => $label,
           },
           'feature-with-screenshot' => match (true) {
-              $variant === 'browser', str_contains($title, 'storefront'), str_contains($title, 'bio page') => 'Storefront Builder',
-              $variant === 'checkout', str_contains($title, 'checkout') => 'Chapa Checkout & Payouts',
+              $variant === 'browser', str_contains($title, 'storefront'), str_contains($title, 'bio page') => null,
+              $variant === 'checkout', str_contains($title, 'checkout') => null,
               default => $label,
           },
           default => null,
@@ -36,6 +36,11 @@
     @endphp
   @endforeach
   <nav aria-label="Main">
+    @foreach (config('feature-page-links') as $group)
+      @foreach ($group as $feature)
+        <a href="/features/{{ $feature['slug'] }}">{{ $feature['label'] }}</a>
+      @endforeach
+    @endforeach
     @foreach ($links as $target => $text)
       <a href="#{{ $target }}">{{ $text }}</a>
     @endforeach
