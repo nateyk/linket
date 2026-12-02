@@ -9,6 +9,11 @@ final class StorefrontMetadata
 {
     public function __construct(private CanonicalUrl $urls) {}
 
+    public static function hiddenFromSearch(\App\Stores\Models\Store $store): bool
+    {
+        return $store->isCreatorProfile() && (bool) ($store->profile_config['seo_noindex'] ?? false);
+    }
+
     public function resolve(array $store): array
     {
         $profile = ($store['builder_mode'] ?? '') === 'creator_profile'
@@ -23,10 +28,13 @@ final class StorefrontMetadata
         ) ?? $title.' - '.$brand;
 
         return [
-            'title' => $title,
-            'description' => $description,
+            'heading' => $title,
+            'summary' => $description,
+            'title' => $this->firstText($profile['seo_title'] ?? null) ?? $title,
+            'description' => $this->firstText($profile['seo_description'] ?? null) ?? $description,
             'canonical' => $this->urls->storefront($store),
-            'image' => $this->image($store['image'] ?? null)
+            'image' => $this->image($profile['seo_image'] ?? null)
+                ?? $this->image($store['image'] ?? null)
                 ?? $this->image($profile['cover_url'] ?? null)
                 ?? $this->urls->platform('images/linket-share.png'),
         ];
@@ -43,7 +51,7 @@ final class StorefrontMetadata
         return null;
     }
 
-    private function image(mixed $value): ?string
+    public function image(mixed $value): ?string
     {
         $url = PublicMediaUrl::normalize(is_string($value) ? $value : null);
         if (!$url || preg_match('~[\x00-\x20\x5c]|(?:^|/)\.\.(?:/|$)~', rawurldecode($url))) {

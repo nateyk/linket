@@ -8,6 +8,10 @@ export interface CreatorProfileConfig {
   display_name: string;
   profile_title: string;
   headline?: string;
+  seo_title?: string;
+  seo_description?: string;
+  seo_image?: string;
+  seo_noindex?: boolean;
   bio: string;
   about_html: string;
   avatar_url: string;
@@ -23,7 +27,7 @@ export function getCreatorProfileConfig(
   biolink: Biolink,
 ): CreatorProfileConfig {
   const profileConfig =
-    biolink.profile_config as typeof biolink.profile_config & {
+    biolink.profile_config as typeof biolink.profile_config & Pick<CreatorProfileConfig, 'seo_title' | 'seo_description' | 'seo_image' | 'seo_noindex'> & {
       profile_title?: string | null;
     };
 
@@ -34,6 +38,10 @@ export function getCreatorProfileConfig(
       biolink.name,
     profile_title: profileConfig?.profile_title || '',
     headline: '',
+    seo_title: profileConfig?.seo_title ?? '',
+    seo_description: profileConfig?.seo_description ?? '',
+    seo_image: profileConfig?.seo_image ?? '',
+    seo_noindex: profileConfig?.seo_noindex ?? false,
     bio: biolink.profile_config?.bio || '',
     about_html: biolink.profile_config?.about_html || '',
     avatar_url: normalizeMediaUrl(
