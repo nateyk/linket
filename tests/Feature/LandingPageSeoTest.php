@@ -17,20 +17,49 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringNotContainsString('URL Shortener', $html);
         $this->assertStringContainsString('Sell digital products in Ethiopia with Linket.', $html);
         $this->assertStringContainsString('property="og:image"', $html);
+        $this->assertStringNotContainsString('og:image:width', $html);
         $this->assertStringContainsString(asset('storage/branding-images/share.png'), $html);
         $this->assertStringContainsString('name="twitter:card" content="summary_large_image"', $html);
         $this->assertStringContainsString('name="twitter:description"', $html);
     }
 
-    public function test_missing_share_image_does_not_emit_a_broken_image_tag(): void
+    public function test_missing_share_image_uses_the_official_public_cover(): void
     {
         settings()->set('branding.social_image', null);
 
         $html = view('seo.landing-page.seo-tags')->render();
+        $root = rtrim(app(\App\Core\Seo\CanonicalUrl::class)->platform(), '/').'/';
+        $image = $root.'images/linket-share.png';
 
-        $this->assertStringNotContainsString('property="og:image"', $html);
-        $this->assertStringNotContainsString('name="twitter:image"', $html);
-        $this->assertStringContainsString('name="twitter:card" content="summary"', $html);
+        $this->assertSame([1200, 630], array_slice(getimagesize(public_path('images/linket-share.png')), 0, 2));
+        $this->assertStringContainsString('property="og:image" content="'.$image.'"', $html);
+        $this->assertStringContainsString('name="twitter:image" content="'.$image.'"', $html);
+        $this->assertStringContainsString('property="og:image:width" content="1200"', $html);
+        $this->assertStringContainsString('property="og:image:height" content="630"', $html);
+        $this->assertStringContainsString('property="og:image:alt" content="Linket wordmark and blue app icon"', $html);
+    }
+
+    public function test_homepage_schema_links_the_website_to_its_publisher_and_escapes_branding(): void
+    {
+        $brand = 'Linket </script><script>alert(1)</script>';
+        settings()->set('branding.site_name', $brand);
+        $html = view('seo.landing-page.seo-tags')->render();
+        $platform = app(\App\Core\Seo\CanonicalUrl::class)->platform();
+        $root = rtrim($platform, '/').'/';
+
+        $this->assertStringNotContainsString($brand, $html);
+        $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches));
+        $schema = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+        [$organization, $website] = $schema['@graph'];
+        $this->assertSame('Organization', $organization['@type']);
+        $this->assertSame($brand, $organization['name']);
+        $this->assertSame($root.'#organization', $organization['@id']);
+        $this->assertSame($root.'images/linket-icon.png', $organization['logo']);
+        $this->assertFileExists(public_path('images/linket-icon.png'));
+        $this->assertSame('WebSite', $website['@type']);
+        $this->assertSame($root.'#website', $website['@id']);
+        $this->assertSame($platform, $website['url']);
+        $this->assertSame($organization['@id'], $website['publisher']['@id']);
     }
 
     public function test_prerender_uses_the_same_resolved_sections_as_the_client(): void
@@ -129,5 +158,109 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $this->assertStringNotContainsString('Stale FAQ title', $html);
         $this->assertStringNotContainsString('Stale question', $html);
+    }
+
+    public function test_prerender_only_links_publishable_creator_stories(): void
+    {
+        $story = [
+            'approved' => true,
+            'creatorName' => 'Mela & Co',
+            'image' => ['src' => '/preview.png'],
+            'storefrontPath' => '/mela/shop-1',
+            'quote' => ' <b>Great</b> ',
+        ];
+        $hidden = [
+            ['approved' => 'true'] + $story,
+            ['approved' => false] + $story,
+            ['image' => []] + $story,
+            ['creatorName' => '  '] + $story,
+            ['storefrontPath' => '//example.org'] + $story,
+            ['storefrontPath' => 'javascript:alert(1)'] + $story,
+        ];
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [
+                ['name' => 'creator-stories', 'title' => 'Hidden stories', 'stories' => $hidden],
+                ['name' => 'creator-stories', 'stories' => [$story]],
+            ],
+        ])->render();
+
+        $this->assertStringNotContainsString('Hidden stories', $html);
+        $this->assertStringContainsString('<h3>Mela &amp; Co</h3>', $html);
+        $this->assertStringContainsString('“&lt;b&gt;Great&lt;/b&gt;”', $html);
+        $this->assertStringContainsString('href="/mela/shop-1">View storefront', $html);
+        $this->assertStringContainsString('href="/pricing">Pricing', $html);
+    }
+
+    public function test_prerender_shows_only_public_plan_summaries_and_links_to_pricing(): void
+    {
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [['name' => 'pricing']],
+            'products' => ['data' => [
+                [
+                    'name' => 'Pro',
+                    'description' => 'Courses & downloads',
+                    'prices' => [
+                        ['amount' => 150, 'interval' => 'month', 'interval_count' => 1],
+                        ['amount' => 1200, 'interval' => 'month', 'interval_count' => 12, 'currency' => 'etb'],
+                    ],
+                    'pricing_features' => ['Analytics', 'Legacy commission'],
+                ],
+                ['name' => 'Upcoming'],
+                ['name' => 'Internal plan', 'hidden' => true],
+            ]],
+        ])->render();
+
+        $this->assertStringContainsString('href="#pricing-section">Pricing', $html);
+        $this->assertStringContainsString('id="pricing-section"', $html);
+        $this->assertStringContainsString('<h3>Pro</h3>', $html);
+        $this->assertStringContainsString('Courses &amp; downloads', $html);
+        $this->assertStringContainsString('100.00 ETB / month', $html);
+        $this->assertStringContainsString('Billed annually', $html);
+        $this->assertStringContainsString('Price unavailable', $html);
+        $this->assertStringContainsString('Analytics', $html);
+        $this->assertStringNotContainsString('Legacy commission', $html);
+        $this->assertStringNotContainsString('Internal plan', $html);
+    }
+
+    public function test_public_footer_links_and_duplicate_section_anchors(): void
+    {
+        settings()->set('menus', [[
+            'id' => 'legal',
+            'positions' => ['footer-secondary'],
+            'items' => [
+                ['action' => '/privacy', 'label' => 'Privacy'],
+                ['action' => '/internal', 'label' => 'Private', 'roles' => ['admin']],
+                ['action' => 'javascript:alert(1)', 'label' => 'Unsafe'],
+            ],
+        ]]);
+
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [
+                ['name' => 'faq', 'title' => 'Café FAQ'],
+                ['name' => 'faq', 'title' => 'Cafe FAQ'],
+                ['name' => 'footer'],
+            ],
+        ])->render();
+
+        $this->assertStringContainsString('id="cafe-faq"', $html);
+        $this->assertStringContainsString('id="cafe-faq-2"', $html);
+        $this->assertStringContainsString('href="/privacy">Privacy', $html);
+        $this->assertStringNotContainsString('href="/internal"', $html);
+        $this->assertStringNotContainsString('href="javascript:', $html);
+    }
+
+    public function test_pricing_heading_is_available_without_javascript(): void
+    {
+        $this->withoutVite();
+        $url = app(\App\Core\Seo\CanonicalUrl::class)->platform('pricing');
+        foreach (['Mozilla/5.0', 'Googlebot'] as $agent) {
+            $this->get($url, ['User-Agent' => $agent])
+                ->assertOk()
+                ->assertSee('<h1>Choose the right plan for you</h1>', false)
+                ->assertSee($url);
+        }
     }
 }
