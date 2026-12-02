@@ -48,6 +48,34 @@ class StorePreviewPrerenderTest extends TestCase
         $response->assertHeaderMissing('X-Robots-Tag');
     }
 
+    public function test_creator_metadata_matches_for_public_agents_and_preview_is_noindex(): void
+    {
+        $store = $this->previewBiolink();
+        $store->forceFill([
+            'builder_mode' => 'creator_profile',
+            'profile_config' => ['display_name' => 'Mela Studio', 'bio' => 'Digital art lessons'],
+        ])->save();
+        ActiveWorkspace::clearCache();
+        $path = '/'.$store->back_half;
+
+        foreach ([$this->withBrowserAgent($path), $this->withCrawlerAgent($path)] as $response) {
+            $response->assertOk()->assertSee('<title>Mela Studio</title>', false)
+                ->assertSee('property="og:description" content="Digital art lessons"', false);
+        }
+        $this->withCrawlerAgent($path.'?preview=1')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_password_store_does_not_publish_profile_meta_tags(): void
+    {
+        $store = $this->previewBiolink();
+        $store->forceFill(['password' => 'protected'])->save();
+        ActiveWorkspace::clearCache();
+
+        $this->withCrawlerAgent('/'.$store->back_half)
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertDontSee('<title>Prerender Marker Store</title>', false);
+    }
+
     public function test_isolated_browser_qa_bypass_requires_disposable_environment(): void
     {
         $previous = getenv('LINKET_ISOLATED_E2E');

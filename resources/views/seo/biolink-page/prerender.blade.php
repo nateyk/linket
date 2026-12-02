@@ -1,11 +1,18 @@
 @extends('common::prerender.base')
 
+@php
+    $storeMeta = app(\App\Core\Seo\StorefrontMetadata::class)->resolve($data);
+@endphp
+
 @section('head')
     @include('seo.biolink-page.seo-tags')
 @endsection
 
 @section('body')
-    <h1>{{ $data['name'] }}</h1>
+    <h1>{{ $storeMeta['title'] }}</h1>
+    @if (($data['builder_mode'] ?? '') === 'creator_profile')
+        <p>{{ $storeMeta['description'] }}</p>
+    @endif
 
     <ul>
         @foreach ($data['content'] as $item)
