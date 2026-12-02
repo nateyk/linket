@@ -9,9 +9,17 @@
 @endsection
 
 @section('body')
-    <h1>{{ $storeMeta['title'] }}</h1>
+    <h1>{{ $storeMeta['heading'] }}</h1>
     @if (($data['builder_mode'] ?? '') === 'creator_profile')
-        <p>{{ $storeMeta['description'] }}</p>
+        <p>{{ $storeMeta['summary'] }}</p>
+    @endif
+
+    @if (!empty($storeSchema['mentions']))
+        <ul>
+            @foreach ($storeSchema['mentions']['itemListElement'] as $entry)
+                <li><a href="{{ $entry['url'] }}">{{ $entry['name'] }}</a></li>
+            @endforeach
+        </ul>
     @endif
 
     <ul>

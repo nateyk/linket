@@ -37,7 +37,12 @@ class CreatorProfileController extends Controller
             __('Upgrade this page to a creator profile before editing it.'),
         );
 
-        $validated = $request->validated();
+        $validated = $request->validated() + Arr::only($biolink->profile_config ?? [], [
+            'seo_entity', 'seo_title', 'seo_description', 'seo_image', 'seo_noindex',
+        ]);
+        if (isset($validated['seo_noindex'])) {
+            $validated['seo_noindex'] = (bool) $validated['seo_noindex'];
+        }
         $validated['avatar_url'] = PublicMediaUrl::normalize($validated['avatar_url'] ?? null) ?? '';
         $validated['cover_url'] = PublicMediaUrl::normalize($validated['cover_url'] ?? null) ?? '';
         $validated['about_html'] = $request->exists('about_html')

@@ -1,3 +1,4 @@
+import {CreatorSearchSettings} from './creator-search-settings';
 import {CharacterCounter} from '@app/dashboard/stores/store-editor/character-counter';
 import {CreatorAboutEditor} from '@app/dashboard/stores/store-editor/creator-about-editor';
 import {
@@ -544,6 +545,7 @@ export function CreatorProfileEditor({
                       </Field.Description>
                       <Field.Error />
                     </HookForm.Field>
+                    <CreatorSearchSettings form={form} />
 
                     <HookForm.Field name="skills">
                       <Field.Label>
@@ -1022,6 +1024,11 @@ function normalizeProfileValues(
     bio: values.bio?.trim() || '',
     about_html: values.about_html || '',
     avatar_url: values.avatar_url || '',
+    seo_entity: values.seo_entity ?? '',
+    seo_title: values.seo_title ?? '',
+    seo_description: values.seo_description ?? '',
+    seo_image: values.seo_image ?? '',
+    seo_noindex: values.seo_noindex ?? false,
     cover_url: values.cover_url || '',
     available_for_work: values.available_for_work ?? false,
     skills: (values.skills || '')
