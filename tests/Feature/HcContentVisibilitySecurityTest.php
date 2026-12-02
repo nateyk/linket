@@ -284,7 +284,10 @@ class HcContentVisibilitySecurityTest extends TestCase
         $this->assertNotFalse($xml);
         $xml->registerXPathNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
         $locations = array_map('strval', $xml->xpath('//s:loc'));
-        $this->assertSame(array_map(fn ($path) => $urls->platform($path), ['', 'pricing', 'contact', 'blog', 'hc']), $locations);
+        $this->assertSame(array_map(fn ($path) => $urls->platform($path), [
+            '', 'pricing', 'contact', 'blog',
+            'features/courses', 'features/downloads', 'features/link-in-bio', 'features/creator-payments', 'hc',
+        ]), $locations);
         $this->assertCount(0, $xml->xpath('//s:lastmod'));
 
         $this->assertSame($urls->platform("hc/articles/{$article->id}/".slugify($article->title)), $generator->modelUrl($article));
@@ -321,7 +324,10 @@ class HcContentVisibilitySecurityTest extends TestCase
         ], $models);
         $this->assertNotContains(HcArticle::class, $models);
         $this->assertNotContains(HcCategory::class, $models);
-        $this->assertSame(['', 'pricing', 'contact', 'blog'], $generator->eligiblePaths());
+        $this->assertSame([
+            '', 'pricing', 'contact', 'blog',
+            'features/courses', 'features/downloads', 'features/link-in-bio', 'features/creator-payments',
+        ], $generator->eligiblePaths());
     }
 
     private function privateRole(): Role
