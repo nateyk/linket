@@ -17,20 +17,49 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringNotContainsString('URL Shortener', $html);
         $this->assertStringContainsString('Sell digital products in Ethiopia with Linket.', $html);
         $this->assertStringContainsString('property="og:image"', $html);
+        $this->assertStringNotContainsString('og:image:width', $html);
         $this->assertStringContainsString(asset('storage/branding-images/share.png'), $html);
         $this->assertStringContainsString('name="twitter:card" content="summary_large_image"', $html);
         $this->assertStringContainsString('name="twitter:description"', $html);
     }
 
-    public function test_missing_share_image_does_not_emit_a_broken_image_tag(): void
+    public function test_missing_share_image_uses_the_official_public_cover(): void
     {
         settings()->set('branding.social_image', null);
 
         $html = view('seo.landing-page.seo-tags')->render();
+        $root = rtrim(app(\App\Core\Seo\CanonicalUrl::class)->platform(), '/').'/';
+        $image = $root.'images/linket-share.png';
 
-        $this->assertStringNotContainsString('property="og:image"', $html);
-        $this->assertStringNotContainsString('name="twitter:image"', $html);
-        $this->assertStringContainsString('name="twitter:card" content="summary"', $html);
+        $this->assertSame([1200, 630], array_slice(getimagesize(public_path('images/linket-share.png')), 0, 2));
+        $this->assertStringContainsString('property="og:image" content="'.$image.'"', $html);
+        $this->assertStringContainsString('name="twitter:image" content="'.$image.'"', $html);
+        $this->assertStringContainsString('property="og:image:width" content="1200"', $html);
+        $this->assertStringContainsString('property="og:image:height" content="630"', $html);
+        $this->assertStringContainsString('property="og:image:alt" content="Linket wordmark and blue app icon"', $html);
+    }
+
+    public function test_homepage_schema_links_the_website_to_its_publisher_and_escapes_branding(): void
+    {
+        $brand = 'Linket </script><script>alert(1)</script>';
+        settings()->set('branding.site_name', $brand);
+        $html = view('seo.landing-page.seo-tags')->render();
+        $platform = app(\App\Core\Seo\CanonicalUrl::class)->platform();
+        $root = rtrim($platform, '/').'/';
+
+        $this->assertStringNotContainsString($brand, $html);
+        $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches));
+        $schema = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+        [$organization, $website] = $schema['@graph'];
+        $this->assertSame('Organization', $organization['@type']);
+        $this->assertSame($brand, $organization['name']);
+        $this->assertSame($root.'#organization', $organization['@id']);
+        $this->assertSame($root.'images/linket-icon.png', $organization['logo']);
+        $this->assertFileExists(public_path('images/linket-icon.png'));
+        $this->assertSame('WebSite', $website['@type']);
+        $this->assertSame($root.'#website', $website['@id']);
+        $this->assertSame($platform, $website['url']);
+        $this->assertSame($organization['@id'], $website['publisher']['@id']);
     }
 
     public function test_prerender_uses_the_same_resolved_sections_as_the_client(): void
