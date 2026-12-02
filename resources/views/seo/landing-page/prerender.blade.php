@@ -5,6 +5,12 @@
 @endsection
 
 @section ('body')
+  <nav aria-label="Main">
+    <a href="/hc">Help Center</a>
+    <a href="/blog">Blog</a>
+    <a href="{{ collect($sections ?? [])->contains('name', 'pricing') ? '#pricing-section' : '/pricing' }}">Pricing</a>
+    <a href="/contact">Contact</a>
+  </nav>
   @foreach ($sections ?? [] as $section)
         @if ($section['name'] === 'hero-split-with-screenshot' ||
           $section['name'] === 'hero-with-background-image' ||
@@ -88,10 +94,21 @@
               @endforeach
             @endif
           </section>
+        @elseif ($section['name'] === 'creator-stories')
+          @include ('seo.landing-page.creator-stories')
         @elseif ($section['name'] === 'pricing')
-          <section>
-            <h2>{{ $section['title'] }}</h2>
-            <p>{{ $section['description'] }}</p>
+          <section id="pricing-section">
+            <h2>{{ ($section['title'] ?? '') ?: 'Pricing' }}</h2>
+            @if (!empty($section['description']))
+              <p>{{ $section['description'] }}</p>
+            @endif
+            @foreach ($products['data'] ?? [] as $plan)
+              @continue(!empty($plan['hidden']))
+              <h3>{{ $plan['name'] }}</h3>
+              @if (!empty($plan['description']))
+                <p>{{ $plan['description'] }}</p>
+              @endif
+            @endforeach
           </section>
         @elseif ($section['name'] === 'footer')
           <footer>

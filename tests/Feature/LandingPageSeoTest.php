@@ -130,4 +130,54 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringNotContainsString('Stale FAQ title', $html);
         $this->assertStringNotContainsString('Stale question', $html);
     }
+
+    public function test_prerender_only_links_publishable_creator_stories(): void
+    {
+        $story = [
+            'approved' => true,
+            'creatorName' => 'Mela & Co',
+            'image' => ['src' => '/preview.png'],
+            'storefrontPath' => '/mela/shop-1',
+            'quote' => ' <b>Great</b> ',
+        ];
+        $hidden = [
+            ['approved' => 'true'] + $story,
+            ['approved' => false] + $story,
+            ['image' => []] + $story,
+            ['creatorName' => '  '] + $story,
+            ['storefrontPath' => '//example.org'] + $story,
+            ['storefrontPath' => 'javascript:alert(1)'] + $story,
+        ];
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [
+                ['name' => 'creator-stories', 'title' => 'Hidden stories', 'stories' => $hidden],
+                ['name' => 'creator-stories', 'stories' => [$story]],
+            ],
+        ])->render();
+
+        $this->assertStringNotContainsString('Hidden stories', $html);
+        $this->assertStringContainsString('<h3>Mela &amp; Co</h3>', $html);
+        $this->assertStringContainsString('“&lt;b&gt;Great&lt;/b&gt;”', $html);
+        $this->assertStringContainsString('href="/mela/shop-1">View storefront', $html);
+        $this->assertStringContainsString('href="/pricing">Pricing', $html);
+    }
+
+    public function test_prerender_shows_only_public_plan_summaries_and_links_to_pricing(): void
+    {
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [['name' => 'pricing']],
+            'products' => ['data' => [
+                ['name' => 'Pro', 'description' => 'Courses & downloads'],
+                ['name' => 'Internal plan', 'hidden' => true],
+            ]],
+        ])->render();
+
+        $this->assertStringContainsString('href="#pricing-section">Pricing', $html);
+        $this->assertStringContainsString('id="pricing-section"', $html);
+        $this->assertStringContainsString('<h3>Pro</h3>', $html);
+        $this->assertStringContainsString('Courses &amp; downloads', $html);
+        $this->assertStringNotContainsString('Internal plan', $html);
+    }
 }
