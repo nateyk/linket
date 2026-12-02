@@ -1,6 +1,1 @@
-@include('seo.partials.public-meta', [
-    'title' => $data['name'],
-    'description' => ($data['description'] ?? null) ?: $data['name'] . ' - ' . settings('branding.site_name'),
-    'canonical' => app(\App\Core\Seo\CanonicalUrl::class)->storefront($data),
-    'image' => $data['image'] ?? null,
-])
+@include('seo.partials.public-meta', $storeMeta ?? app(\App\Core\Seo\StorefrontMetadata::class)->resolve($data))

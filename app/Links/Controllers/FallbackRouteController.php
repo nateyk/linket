@@ -233,6 +233,9 @@ class FallbackRouteController extends Controller
 
         $data = $linkeable->getFrontendRenderData();
         $privatePage = (bool) $linkeable->password || request()->query->has('preview');
+        if ($linkeable->password && ($data['pageName'] ?? null) === 'biolink-page') {
+            unset($data['pageName']);
+        }
         // A rotator has no stable selected destination to index.
         if ($linkeable instanceof Folder && $linkeable->rotator) {
             $privatePage = true;

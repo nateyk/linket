@@ -49,4 +49,46 @@ class StorefrontMetadataTest extends TestCase
         $this->assertStringContainsString('Notes &amp; &quot;guides&quot;', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
     }
+
+    public function test_profile_metadata_uses_public_identity_and_platform_cover(): void
+    {
+        $urls = app(\App\Core\Seo\CanonicalUrl::class);
+        $store = [
+            'back_half' => 'mela',
+            'name' => 'Internal label',
+            'builder_mode' => 'creator_profile',
+            'profile_config' => [
+                'display_name' => '  Mela & Co ',
+                'bio' => "አዲስ   አበባ\nCourses",
+                'cover_url' => 'storage/covers/mela.png',
+            ],
+        ];
+        $html = view('seo.biolink-page.seo-tags', ['data' => $store])->render();
+        $this->assertStringContainsString('<title>Mela &amp; Co</title>', $html);
+        $this->assertStringContainsString('content="አዲስ አበባ Courses"', $html);
+        $this->assertStringNotContainsString('Internal label', $html);
+        $this->assertSame(2, substr_count($html, $urls->platform('storage/covers/mela.png')));
+
+        $meta = app(\App\Core\Seo\StorefrontMetadata::class);
+        $store['image'] = '//cdn.example.org/custom.png';
+        $this->assertSame('https://cdn.example.org/custom.png', $meta->resolve($store)['image']);
+        $store['profile_config']['bio'] = ' ';
+        $store['profile_config']['profile_title'] = 'Teacher';
+        $this->assertSame('Teacher', $meta->resolve($store)['description']);
+    }
+
+    public function test_legacy_stores_ignore_stale_profiles_and_invalid_images(): void
+    {
+        $store = [
+            'back_half' => 'legacy',
+            'name' => ' ',
+            'profile_config' => ['display_name' => 'Draft', 'cover_url' => '/storage/draft.png'],
+        ];
+        $fallback = app(\App\Core\Seo\CanonicalUrl::class)->platform('images/linket-share.png');
+        foreach (['data:image/png,abc', 'javascript:alert(1)', '/storage/%2e%2e/secret', 'https://user@example.org/a.png'] as $image) {
+            $meta = app(\App\Core\Seo\StorefrontMetadata::class)->resolve([...$store, 'image' => $image]);
+            $this->assertSame('legacy', $meta['title']);
+            $this->assertSame($fallback, $meta['image']);
+        }
+    }
 }
