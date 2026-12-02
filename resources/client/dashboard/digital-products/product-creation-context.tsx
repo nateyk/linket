@@ -1,3 +1,4 @@
+import {productSearchPayload, type ProductSearchText} from './product-search-text';
 import type {CopyDraftIdentity} from './product-ai-copy-review-state';
 // resources/client/dashboard/digital-products/product-creation-context.tsx
 import {
@@ -30,7 +31,7 @@ export interface ProductSampleDraft {
   durationMs: number | null;
 }
 
-export interface ProductFormState {
+export interface ProductFormState extends Partial<ProductSearchText> {
   title: string;
   description: string;
   price: string;
@@ -70,6 +71,7 @@ export interface ProductCreationActions {
   ) => void;
   markAiCopyConflict: () => void;
   setTitle: (value: string) => void;
+  setSearchText: (value: ProductSearchText) => void;
   setDescription: (value: string) => void;
   setPrice: (value: string) => void;
   setCover: (url: string, entry?: {id: number}) => void;
@@ -142,6 +144,11 @@ export function ProductCreationProvider({
     setDirty(true);
     setAutoSaveState('idle');
   }, []);
+
+  const setSearchText = useCallback((value: ProductSearchText) => {
+    setState(current => ({...current, ...value}));
+    markDirty();
+  }, [markDirty]);
 
   const setTitle = useCallback(
     (title: string) => {
@@ -275,12 +282,10 @@ export function ProductCreationProvider({
         await apiClient.put(`/api/v1/items/${productId}/draft`, {
           title: state.title,
           description: state.description,
+          ...productSearchPayload(state),
           price_cents: Math.round(Number(state.price) * 100),
           currency: 'etb',
           cover_file_entry_id: state.coverFileId,
-          // Always arrays: the draft endpoint allows `file_ids` to be absent,
-          // but its mutation service 500s on non-course products when the key
-          // is missing (EMPTY_STATE and hydrate both keep them arrays).
           file_ids: state.files.map(f => f.id),
           ...sampleRequestPayload(state.samples),
           biolink_ids: state.biolinkIds,
@@ -394,6 +399,7 @@ export function ProductCreationProvider({
         approveAiDescription,
         markAiCopyConflict,
         setTitle,
+        setSearchText,
         setDescription,
         setPrice,
         setCover,
@@ -418,6 +424,7 @@ export function ProductCreationProvider({
       approveAiDescription,
       markAiCopyConflict,
       setTitle,
+      setSearchText,
       setDescription,
       setPrice,
       setCover,

@@ -122,6 +122,14 @@ class ProductSearchOverridesTest extends TestCase
         ])->assertOk();
         $this->assertSame('Course search title', $product->fresh()->seo_title);
         $this->assertSame('Course search description', $product->fresh()->seo_description);
+        $this->stateful()->actingAs($owner)->getJson("/api/v1/courses/{$course->id}")
+            ->assertOk()
+            ->assertJsonPath('data.product.seo_title', 'Course search title')
+            ->assertJsonPath('data.product.seo_description', 'Course search description');
+        $guestRequest = \Illuminate\Http\Request::create('/');
+        $guest = (new \App\Courses\Resources\CourseResource($course->fresh()->load('product.cover')))->resolve($guestRequest);
+        $this->assertArrayNotHasKey('seo_title', $guest['product']);
+        $this->assertArrayNotHasKey('seo_description', $guest['product']);
         $this->stateful()->putJson("/api/v1/courses/{$course->id}", [
             'seo_title' => str_repeat('x', 81),
         ])->assertJsonValidationErrors('seo_title');

@@ -81,6 +81,8 @@ import {
   type RefObject,
 } from 'react';
 import {Link, useParams, useSearchParams} from 'react-router';
+import {ProductSearchSettings} from '../digital-products/product-search-settings';
+import {productSearchPayload, type ProductSearchText} from '../digital-products/product-search-text';
 import {
   CourseSettingsCoverField,
   CourseSettingsDescriptionField,
@@ -105,6 +107,8 @@ type Course = {
     id: number;
     title: string;
     description?: string | null;
+    seo_title?: string | null;
+    seo_description?: string | null;
     learning_outcomes?: string[] | null;
     price_cents: number;
     currency: string;
@@ -2506,6 +2510,9 @@ type CourseSettingsContentProps = {
   setTitle: (value: string) => void;
   description: string;
   setDescription: (value: string) => void;
+  searchText: ProductSearchText;
+  setSearchText: (value: ProductSearchText) => void;
+  productId: number;
   learningOutcomes: {id: string; text: string}[];
   setLearningOutcomes: (value: {id: string; text: string}[]) => void;
   coverUrl: string;
@@ -2529,6 +2536,9 @@ function CourseSettingsContent({
   setTitle,
   description,
   setDescription,
+  searchText,
+  setSearchText,
+  productId,
   learningOutcomes,
   setLearningOutcomes,
   coverUrl,
@@ -2564,6 +2574,16 @@ function CourseSettingsContent({
         inputId={inputId}
         value={description}
         onChange={setDescription}
+      />
+
+      <ProductSearchSettings
+        value={searchText}
+        onChange={setSearchText}
+        title={title}
+        description={description}
+        coverUrl={coverUrl}
+        storefront={biolinks.find(store => biolinkIds.includes(store.id))}
+        productId={productId}
       />
 
       <CourseSettingsOutcomesField
@@ -2696,6 +2716,10 @@ function CourseSettingsDialog({
   const [description, setDescription] = useState(
     course.product.description ?? '',
   );
+  const [searchText, setSearchText] = useState<ProductSearchText>(() => ({
+    seoTitle: course.product.seo_title ?? '',
+    seoDescription: course.product.seo_description ?? '',
+  }));
   const [coverUrl, setCoverUrl] = useState(course.product.cover?.url ?? '');
   const [coverFileId, setCoverFileId] = useState<number | null>(
     course.product.cover?.id ?? null,
@@ -2723,6 +2747,7 @@ function CourseSettingsDialog({
   useEffect(() => {
     setTitle(course.product.title);
     setDescription(course.product.description ?? '');
+    setSearchText({seoTitle: course.product.seo_title ?? '', seoDescription: course.product.seo_description ?? ''});
     setCoverUrl(course.product.cover?.url ?? '');
     setCoverFileId(course.product.cover?.id ?? null);
     setRequireSeq(course.require_sequential_completion);
@@ -2747,6 +2772,7 @@ function CourseSettingsDialog({
   const reset = () => {
     setTitle(course.product.title);
     setDescription(course.product.description ?? '');
+    setSearchText({seoTitle: course.product.seo_title ?? '', seoDescription: course.product.seo_description ?? ''});
     setCoverUrl(course.product.cover?.url ?? '');
     setCoverFileId(course.product.cover?.id ?? null);
     setRequireSeq(course.require_sequential_completion);
@@ -2769,6 +2795,8 @@ function CourseSettingsDialog({
   const isDirty =
     title !== course.product.title ||
     description !== (course.product.description ?? '') ||
+    searchText.seoTitle !== (course.product.seo_title ?? '') ||
+    searchText.seoDescription !== (course.product.seo_description ?? '') ||
     coverFileId !== (course.product.cover?.id ?? null) ||
     price !== (course.product.price_cents / 100).toFixed(2) ||
     requireSeq !== course.require_sequential_completion ||
@@ -2806,6 +2834,7 @@ function CourseSettingsDialog({
       await apiClient.put(`/api/v1/courses/${course.id}`, {
         title: title.trim() || course.product.title,
         description: description.trim() || null,
+        ...productSearchPayload(searchText),
         learning_outcomes: learningOutcomes.map(item => item.text),
         price_cents: Number.isFinite(cents)
           ? cents
@@ -2829,6 +2858,9 @@ function CourseSettingsDialog({
     setTitle,
     description,
     setDescription,
+    searchText,
+    setSearchText,
+    productId: course.product.id,
     learningOutcomes,
     setLearningOutcomes,
     coverUrl,
