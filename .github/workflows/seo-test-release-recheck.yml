@@ -1,0 +1,21 @@
+name: Recheck deployed Linket test release
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.head_ref == 'seo/test-release-recheck'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 68aa24edb912c93516d2c0290ec48336474132a4
+          persist-credentials: false
+      - name: Run offline checker fixtures
+        run: python3 -m unittest discover -s scripts/release -p test_seo_smoke.py
+      - name: Check the test host with the launch rules
+        run: |
+          python3 -u scripts/release/seo-smoke.py https://linket.agrigebeya.com \
+            --localized-guides --noindex-page /my-portal \
+            --page /novalife --page /novalife/products/1 --page /novalife/services/logo-design
