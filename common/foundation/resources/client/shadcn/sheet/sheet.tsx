@@ -2,8 +2,10 @@
 
 import {Dialog as DialogPrimitive} from '@base-ui/react/dialog';
 import {dialogBaseStyles} from '@shadcn/dialog/dialog-base-styles';
+import {Button} from '@shadcn/button/button';
 import {cn} from '@ui/utils/cn';
 import {cva, type VariantProps} from 'class-variance-authority';
+import {XIcon} from 'lucide-react';
 
 /**
  * A side panel that opens on top of the entire page.
@@ -16,9 +18,15 @@ function Sheet({...props}: DialogPrimitive.Root.Props) {
  * Opt-in: keeps the panel (and any state inside it, like a loaded preview
  * frame) mounted behind its `hidden` popup after close. Off by default, so
  * existing sheets keep tearing down as before.
+ *
+ * `showCloseButton` mirrors Dialog's opt-out close control, but defaults
+ * off here so no existing sheet gains a button it did not ask for.
  */
 type SheetContentProps = DialogPrimitive.Popup.Props &
-  VariantProps<typeof sheetContentVariants> & {keepMounted?: boolean};
+  VariantProps<typeof sheetContentVariants> & {
+    keepMounted?: boolean;
+    showCloseButton?: boolean;
+  };
 
 function SheetTrigger({...props}: DialogPrimitive.Trigger.Props) {
   return <DialogPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
@@ -49,6 +57,7 @@ function SheetContent({
   side = 'right',
   children,
   keepMounted,
+  showCloseButton = false,
   ...props
 }: SheetContentProps) {
   return (
@@ -66,6 +75,21 @@ function SheetContent({
         {...props}
       >
         {children}
+        {showCloseButton && (
+          <DialogPrimitive.Close
+            data-slot="sheet-close"
+            render={
+              <Button
+                variant="ghost"
+                className="absolute inset-e-4 top-4"
+                size="icon-sm"
+              />
+            }
+          >
+            <XIcon />
+            <span className="sr-only">Close</span>
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
   );

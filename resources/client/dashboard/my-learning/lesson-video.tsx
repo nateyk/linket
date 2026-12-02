@@ -20,16 +20,13 @@ import {buildPrivacyEmbedUrl} from '@app/courses/video-player/privacy-embed-url'
 import {Button} from '@shadcn/button/button';
 import {Empty} from '@shadcn/empty/empty';
 import {Trans} from '@ui/i18n/trans';
-import {ChevronRightIcon, VideoOffIcon} from 'lucide-react';
-import {Link} from 'react-router';
+import {VideoOffIcon} from 'lucide-react';
 
 export function LessonVideo({
   title,
   videoUrl,
   fileUrl,
   posterUrl,
-  nextLessonHref,
-  nextLessonTitle,
   onShowOverview,
 }: {
   title: string;
@@ -41,8 +38,6 @@ export function LessonVideo({
   // field in LessonData, so the course cover is the poster — when
   // the course has no cover this is null and no poster is shown.
   posterUrl?: string | null;
-  nextLessonHref?: string | null;
-  nextLessonTitle?: string | null;
   onShowOverview?: () => void;
 }) {
   if (fileUrl) {
@@ -104,26 +99,12 @@ export function LessonVideo({
       </Empty.Header>
       <Empty.Content>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {nextLessonHref ? (
-            <Button render={<Link to={nextLessonHref} />}>
-              <Trans message="Continue to next lesson" />
-              <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
-            </Button>
-          ) : null}
           {onShowOverview ? (
             <Button variant="outline" onClick={onShowOverview}>
               <Trans message="Read lesson overview" />
             </Button>
           ) : null}
         </div>
-        {nextLessonTitle ? (
-          <p className="text-xs text-muted-foreground">
-            <Trans
-              message="Up next: :title"
-              values={{title: nextLessonTitle}}
-            />
-          </p>
-        ) : null}
       </Empty.Content>
     </Empty.Root>
   );

@@ -133,32 +133,42 @@ export function Component() {
 
   const curriculumPanel = (
     <Card.Root className="gap-0 overflow-hidden py-0 shadow-none">
-      <Card.Header className="border-b py-4">
-        <Card.Title className="flex items-center justify-between text-base">
-          <span className="flex items-center gap-2">
-            <PlayIcon className="size-4 text-primary" />
+      <Card.Header className="border-b px-4 py-4">
+        <Card.Title className="flex items-center justify-between gap-2 text-sm">
+          <span>
             <Trans message="Course curriculum" />
           </span>
-          <span className="text-xs font-normal text-muted-foreground">
-            {course.progress.completed}/{course.progress.total}
+          <span className="text-xs font-normal tabular-nums text-muted-foreground">
+            <Trans
+              message=":count lessons"
+              values={{count: course.progress.total}}
+            />
           </span>
         </Card.Title>
-        <div className="mt-3 flex flex-col gap-1.5">
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <Trans
-              message=":percent% complete"
-              values={{percent: course.progress.percent}}
-            />
-          </div>
-          <Progress.Root
-            value={course.progress.percent}
-            aria-label={course.product.title}
-          >
-            <Progress.Track className="h-1.5">
-              <Progress.Indicator />
-            </Progress.Track>
-          </Progress.Root>
-        </div>
+        <Progress.Root
+          value={course.progress.percent}
+          aria-label="Course progress"
+          className="mt-3"
+        >
+          <Progress.Label className="text-sm font-medium">
+            <Trans message="Your progress" />
+          </Progress.Label>
+          <Progress.Value className="text-sm tabular-nums text-muted-foreground">
+            {(_formattedValue, value) => `${value}%`}
+          </Progress.Value>
+          <Progress.Track className="h-1.5">
+            <Progress.Indicator />
+          </Progress.Track>
+        </Progress.Root>
+        <p className="mt-2 text-xs text-muted-foreground">
+          <Trans
+            message=":completed of :total completed"
+            values={{
+              completed: course.progress.completed,
+              total: course.progress.total,
+            }}
+          />
+        </p>
       </Card.Header>
       <Card.Content className="p-0">
         <div className="max-h-[480px] overflow-y-auto lg:max-h-[calc(100vh-14rem)]">
