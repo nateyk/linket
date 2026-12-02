@@ -1,9 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ $guideLanguage ?? 'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   @include('seo.partials.public-meta', $pageMeta)
+  @foreach ($alternateLanguages ?? [] as $language => $alternateUrl)
+    <link rel="alternate" hreflang="{{ $language }}" href="{{ $alternateUrl }}">
+  @endforeach
   <style>
     body { margin: auto; padding: 0 1.25rem 4rem; max-width: 46rem; color: #172033; font: 1.0625rem/1.65 system-ui, sans-serif; }
     header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; border-bottom: 1px solid #dce1ea; }
@@ -21,7 +24,7 @@
 <body>
   <header>
     <a href="{{ $urls->platform() }}"><strong>Linket</strong></a>
-    <a href="{{ $urls->platform('pricing') }}">Compare plans</a>
+    <a href="{{ $urls->platform('pricing') }}">{{ ($guideLanguage ?? 'en') === 'am' ? 'የዋጋ እቅዶች' : 'Compare plans' }}</a>
   </header>
   <main>
     @yield('content')

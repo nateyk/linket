@@ -286,7 +286,7 @@ class HcContentVisibilitySecurityTest extends TestCase
         $locations = array_map('strval', $xml->xpath('//s:loc'));
         $this->assertSame(array_map(fn ($path) => $urls->platform($path), [
             '', 'pricing', 'contact', 'blog', 'features/about-linket',
-            'features/courses', 'features/downloads', 'features/link-in-bio', 'features/creator-payments', 'hc',
+            'features/courses', 'features/downloads', 'features/link-in-bio', 'features/creator-payments', 'am/features/courses', 'am/features/downloads', 'hc',
         ]), $locations);
         $this->assertCount(0, $xml->xpath('//s:lastmod'));
 
@@ -326,7 +326,7 @@ class HcContentVisibilitySecurityTest extends TestCase
         $this->assertNotContains(HcCategory::class, $models);
         $this->assertSame([
             '', 'pricing', 'contact', 'blog', 'features/about-linket',
-            'features/courses', 'features/downloads', 'features/link-in-bio', 'features/creator-payments',
+            'features/courses', 'features/downloads', 'features/link-in-bio', 'features/creator-payments', 'am/features/courses', 'am/features/downloads',
         ], $generator->eligiblePaths());
     }
 

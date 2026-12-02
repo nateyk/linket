@@ -27,6 +27,9 @@ Route::get('features/about-linket', \App\Core\Seo\AboutLinketController::class);
 Route::get('features/{guide}', \App\Core\Seo\CreatorGuideController::class)
     ->whereIn('guide', array_keys(config('creator-guides')));
 
+Route::get('am/features/{guide}', \App\Core\Seo\CreatorGuideController::class)
+    ->whereIn('guide', array_keys(config('creator-guides-am')))
+    ->defaults('locale', 'am');
 Route::get('robots.txt', [SitemapDiscoveryController::class, 'robots']);
 Route::get('sitemap.xml', [SitemapDiscoveryController::class, 'index']);
 Route::get('storage/sitemaps/{name}.xml', [SitemapDiscoveryController::class, 'legacy'])
