@@ -33,21 +33,25 @@ export function LandingPage() {
     : null;
 
   const anchors = buildSectionAnchors(sections);
+  const renderedSections = sections.map((section, index) => (
+    <Fragment key={index}>
+      <div id={anchors[index]}>
+        <Section config={section} index={index} />
+      </div>
+      {heroAdSlotIndex === index && adSlotAfterHero && (
+        <AdHost slot={adSlotAfterHero} className="px-8" />
+      )}
+    </Fragment>
+  ));
 
   return (
     <div>
       <Header sections={sections} anchors={anchors} />
       <DefaultMetaTags />
-      {sections.map((section, index) => (
-        <Fragment key={index}>
-          <div id={anchors[index]}>
-            <Section config={section} index={index} />
-          </div>
-          {heroAdSlotIndex === index && adSlotAfterHero && (
-            <AdHost slot={adSlotAfterHero} className="px-8" />
-          )}
-        </Fragment>
-      ))}
+      <main>
+        {renderedSections.filter((_, index) => sections[index].name !== 'footer')}
+      </main>
+      {renderedSections.filter((_, index) => sections[index].name === 'footer')}
     </div>
   );
 }

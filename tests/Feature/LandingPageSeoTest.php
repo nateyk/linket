@@ -119,6 +119,9 @@ class LandingPageSeoTest extends TestCase
         $xpath = new \DOMXPath($document);
         $this->assertSame('Linket - Sell Digital Products in Ethiopia', trim($xpath->evaluate('string(/html/head/title)')));
         $this->assertSame(1, $xpath->query('//h1')->length);
+        $this->assertSame(1, $xpath->query('/html/body/main//h1')->length);
+        $this->assertSame(0, $xpath->query('/html/body/main//footer')->length);
+        $this->assertSame('width=device-width, initial-scale=1', $xpath->evaluate('string(/html/head/meta[@name="viewport"]/@content)'));
         $this->assertSame('Sell digital products in Ethiopia', trim($xpath->evaluate('string(//h1)')));
         $this->assertStringContainsString('Sell digital products in Ethiopia with Linket.', $xpath->evaluate('string(/html/head/meta[@name="description"]/@content)'));
         $this->assertSame(app(\App\Core\Seo\CanonicalUrl::class)->platform(), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
