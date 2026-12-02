@@ -13,9 +13,9 @@ class LandingPageSeoTest extends TestCase
 
         $html = view('seo.landing-page.seo-tags')->render();
 
-        $this->assertStringContainsString('<title>Linket - Sell Digital Products in Ethiopia</title>', $html);
+        $this->assertStringContainsString('<title>Linket - Sell Digital Products &amp; Courses in Ethiopia</title>', $html);
         $this->assertStringNotContainsString('URL Shortener', $html);
-        $this->assertStringContainsString('Sell digital products in Ethiopia with Linket.', $html);
+        $this->assertStringContainsString('Sell digital products and online courses, list services, and manage your digital business in Ethiopia.', $html);
         $this->assertStringContainsString('property="og:image"', $html);
         $this->assertStringNotContainsString('og:image:width', $html);
         $this->assertStringContainsString(asset('storage/branding-images/share.png'), $html);
@@ -117,13 +117,16 @@ class LandingPageSeoTest extends TestCase
         $document = new \DOMDocument();
         $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
         $xpath = new \DOMXPath($document);
-        $this->assertSame('Linket - Sell Digital Products in Ethiopia', trim($xpath->evaluate('string(/html/head/title)')));
+        $this->assertSame('Linket - Sell Digital Products & Courses in Ethiopia', trim($xpath->evaluate('string(/html/head/title)')));
         $this->assertSame(1, $xpath->query('//h1')->length);
         $this->assertSame(1, $xpath->query('/html/body/main//h1')->length);
         $this->assertSame(0, $xpath->query('/html/body/main//footer')->length);
         $this->assertSame('width=device-width, initial-scale=1', $xpath->evaluate('string(/html/head/meta[@name="viewport"]/@content)'));
-        $this->assertSame('Sell digital products in Ethiopia', trim($xpath->evaluate('string(//h1)')));
-        $this->assertStringContainsString('Sell digital products in Ethiopia with Linket.', $xpath->evaluate('string(/html/head/meta[@name="description"]/@content)'));
+        $this->assertSame('Build a storefront for your digital business', trim($xpath->evaluate('string(//h1)')));
+        $description = $xpath->evaluate('string(/html/head/meta[@name="description"]/@content)');
+        $this->assertStringContainsString('manage your digital business in Ethiopia.', $description);
+        $this->assertSame($description, $xpath->evaluate('string(/html/head/meta[@property="og:description"]/@content)'));
+        $this->assertSame($description, $xpath->evaluate('string(/html/head/meta[@name="twitter:description"]/@content)'));
         $this->assertSame(app(\App\Core\Seo\CanonicalUrl::class)->platform(), $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
     }
 

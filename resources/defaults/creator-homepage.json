@@ -2,14 +2,14 @@
   "sections": [
     {
       "name": "hero-split-with-screenshot",
-      "title": "Sell digital products in Ethiopia",
-      "description": "Create your storefront for ebooks, digital downloads, courses and services. Share your link and manage your creator business without coding.",
-      "badge": "Made for creators in Ethiopia",
+      "title": "Build a storefront for your digital business",
+      "description": "Sell digital products, teach online courses, and offer services from your own storefront. Set up your shop without code and share it wherever your customers are.",
+      "badge": "Built for Ethiopia",
       "presentation": "creator",
       "showSearchBarSlot": false,
       "buttons": [
         {
-          "label": "Create your free storefront",
+          "label": "Create your storefront",
           "action": "/register",
           "type": "route",
           "variant": "default",
@@ -44,13 +44,13 @@
     {
       "name": "features-grid",
       "title": "From your first idea to your first sale",
-      "description": "Three simple steps to bring your digital work online and reach your next customer.",
+      "description": "Start with one offer and give people a place to buy it or ask about your services.",
       "badge": "How Linket works",
       "mutedBg": true,
       "features": [
         {
-          "title": "Create your storefront",
-          "description": "Set up your page, add your products, and make it yours.",
+          "title": "Publish your first offer",
+          "description": "Set up your storefront and add a product, course, or service.",
           "image": {
             "src": "images/landing/creator-storefront.svg",
             "width": 1280,
@@ -58,8 +58,8 @@
           }
         },
         {
-          "title": "Share your link",
-          "description": "Let people discover your products from social media, Telegram, or anywhere.",
+          "title": "Bring customers to your store",
+          "description": "Share your storefront on social media, in Telegram, or with customers directly.",
           "image": {
             "src": "images/landing/creator-hero.svg",
             "width": 1280,
@@ -68,7 +68,7 @@
         },
         {
           "title": "Sell and manage orders",
-          "description": "Eligible buyers check out with Chapa. Follow confirmed sales and orders in one place.",
+          "description": "Track orders in your dashboard. Buyers can pay for eligible digital products through Chapa.",
           "image": {
             "src": "images/landing/creator-checkout.svg",
             "width": 1280,
@@ -80,9 +80,9 @@
     },
     {
       "name": "feature-with-screenshot",
-      "title": "Not just a bio page. Your own corner of the internet.",
-      "description": "Build a storefront that reflects your brand, looks great on mobile, and gives your audience one place to explore your products and connect with you.",
-      "badge": "A storefront that's yours",
+      "title": "Give your business a home online",
+      "description": "Show customers who you are, what you offer, and how to get in touch from a storefront you can make your own.",
+      "badge": "Your storefront",
       "presentation": "creator",
       "wrapIconsInBg": false,
       "imageSize": "lg",
@@ -101,7 +101,7 @@
         {
           "icon": "stores",
           "title": "Sell from your own page",
-          "description": "Keep your products alongside your profile and links instead of sending buyers away."
+          "description": "Display products, courses, services, and your profile together."
         },
         {
           "icon": "insights",
@@ -114,29 +114,29 @@
     },
     {
       "name": "features-grid",
-      "title": "Sell more than just downloads",
-      "description": "Ebooks, digital downloads, courses, and creative services—all from your own storefront.",
-      "badge": "What you can sell",
+      "title": "What you can sell and offer",
+      "description": "Start with something you already make or know how to do.",
+      "badge": "Products and services",
       "features": [
         {
           "icon": "stores",
           "title": "Ebooks and guides",
-          "description": "Publish useful guides and digital reading materials."
+          "description": "Publish an original recipe ebook, revision guide, or workbook."
         },
         {
           "icon": "links",
           "title": "Digital downloads",
-          "description": "Offer templates, files, and creative resources."
+          "description": "Sell useful files such as budget templates, design assets, or sewing patterns."
         },
         {
           "icon": "date",
-          "title": "Courses and learning",
-          "description": "Share your knowledge with course content and lessons."
+          "title": "Online courses",
+          "description": "Turn your expertise into lessons customers can follow online."
         },
         {
           "icon": "settings",
-          "title": "Creator services",
-          "description": "Let customers discover your skills and request your services."
+          "title": "Services",
+          "description": "List tutoring, photography, consulting, or other services and receive inquiries."
         }
       ],
       "presentation": "catalog"
@@ -178,16 +178,16 @@
     },
     {
       "name": "features-grid",
-      "title": "Everything you need to create and grow",
-      "description": "Your storefront is the beginning. Keep the everyday tools for running your creator business together.",
-      "badge": "Creator business tools",
+      "title": "Run your storefront from one dashboard",
+      "description": "Update your offers, track sales, and see how visitors engage with your storefront.",
+      "badge": "Business tools",
       "maxColumns": 3,
       "iconsOnTop": false,
       "features": [
         {
           "icon": "stores",
           "title": "Storefront builder",
-          "description": "Design your profile, organize links, and showcase your work."
+          "description": "Customize your profile and decide how customers discover your offers."
         },
         {
           "icon": "insights",
@@ -196,8 +196,8 @@
         },
         {
           "icon": "links",
-          "title": "Short links and QR codes",
-          "description": "Share products and content across online and offline channels."
+          "title": "Storefront sharing",
+          "description": "Use shareable links and QR codes to bring people to your storefront and products."
         },
         {
           "icon": "settings",
@@ -226,17 +226,17 @@
     {
       "name": "pricing",
       "title": "Start free. Grow at your own pace.",
-      "description": "Compare Free and Pro features, publishing limits, and current subscription prices. Eligible paid digital products use Chapa checkout."
+      "description": "Compare Free and Pro features, publishing limits, and current subscription prices."
     },
     {
       "name": "faq",
       "title": "Questions before you get started",
-      "description": "A few useful details about selling with Linket.",
+      "description": "Learn what you can offer, how payments work, and how to start.",
       "variant": "bordered",
       "questions": [
         {
-          "question": "What can I sell on Linket?",
-          "answer": "Publish eligible ebooks, guides, templates, courses, digital downloads, and creator services from your storefront."
+          "question": "What can I sell or offer on Linket?",
+          "answer": "Sell eligible digital products such as ebooks, templates, downloads, and courses. List services separately so customers can send you an inquiry."
         },
         {
           "question": "How do customers pay me?",
@@ -244,7 +244,7 @@
         },
         {
           "question": "Can I start for free?",
-          "answer": "Yes. The Free plan lets you begin publishing. Current product and storefront limits are shown in the pricing comparison."
+          "answer": "Yes. You can start with the Free plan and no upfront subscription fee. Check the pricing page for current limits and fees."
         },
         {
           "question": "Does Linket take a commission?",
@@ -254,8 +254,8 @@
     },
     {
       "name": "cta-simple-centered",
-      "title": "Make something worth sharing. We'll help you sell it.",
-      "description": "Give your next customer one simple place to find everything you create.",
+      "title": "Open your storefront",
+      "description": "Start with a product, a course, or a service you already know how to deliver.",
       "buttons": [
         {
           "label": "Create your storefront",

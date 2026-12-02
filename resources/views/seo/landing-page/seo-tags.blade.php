@@ -2,6 +2,7 @@
     $platform = app(\App\Core\Seo\CanonicalUrl::class)->platform();
     $root = rtrim($platform, '/').'/';
     $brand = settings('branding.site_name') ?: 'Linket';
+    $description = 'Build your storefront with '.$brand.'. Sell digital products and online courses, list services, and manage your digital business in Ethiopia.';
     $customImage = settings('branding.social_image');
     $organization = $root.'#organization';
     $schema = \Common\Core\Prerender\SafeJsonLd::encode([
@@ -13,6 +14,7 @@
                 'name' => $brand,
                 'url' => $platform,
                 'logo' => $root.'images/linket-icon.png',
+                'description' => $description,
             ],
             [
                 '@type' => 'WebSite',
@@ -25,8 +27,8 @@
     ]);
 @endphp
 @include('seo.partials.public-meta', [
-    'title' => $brand . ' - Sell Digital Products in Ethiopia',
-    'description' => 'Create your online storefront for ebooks, digital downloads, courses and services. Sell digital products in Ethiopia with ' . $brand . '.',
+    'title' => $brand.' - Sell Digital Products & Courses in Ethiopia',
+    'description' => $description,
     'canonical' => $platform,
     'image' => $customImage ? asset($customImage) : $root.'images/linket-share.png',
 ])
