@@ -100,7 +100,50 @@ jobs:
               for url in shard_urls[:4]:
                   shard = audit(urlsplit(url).path, 'google')
                   report(shard)
-                  for sample in shard.get('locations', [])[:1]:
+                  for sample in shard.get('locations', [])[:4]:
                       if sample.startswith(ROOT + '/'):
-                          report(audit(urlsplit(sample).path, 'google'))
+                          page = audit(urlsplit(sample).path, 'google')
+                          report(page)
+                          image = next(iter(page.get('metadata', {}).get('og:image', [])), '')
+                          if image.startswith('/storage/link-images/'):
+                              report(audit(image, 'facebook'))
           PY
+      - name: Measure mobile pages in Chrome
+        shell: bash
+        run: |
+          cd /tmp
+          npm install --ignore-scripts playwright-core
+          node <<'JS'
+          const {chromium} = require('playwright-core');
+          (async () => {
+            const browser = await chromium.launch({channel:'chrome'});
+            for (const [path, width] of [['/', 390], ['/', 320], ['/pricing', 390], ['/novalife', 390]]) {
+              const page = await browser.newPage({viewport:{width, height:844}, isMobile:true, deviceScaleFactor:2});
+              await page.addInitScript(() => {
+                window.seoTiming = {lcp: null, cls: 0};
+                new PerformanceObserver(l => {
+                  for (const e of l.getEntries()) window.seoTiming.lcp = Math.round(e.startTime);
+                }).observe({type:'largest-contentful-paint', buffered:true});
+                new PerformanceObserver(l => {
+                  for (const e of l.getEntries()) if (!e.hadRecentInput) window.seoTiming.cls += e.value;
+                }).observe({type:'layout-shift', buffered:true});
+              });
+              try {
+                const response = await page.goto('https://linket.agrigebeya.com' + path,{waitUntil:'load',timeout:22000});
+                await page.waitForTimeout(2500);
+                const state = await page.evaluate(() => {
+                  const nav = performance.getEntriesByType('navigation')[0];
+                  let overflow = document.documentElement.scrollWidth > innerWidth;
+                  return {heading:document.querySelector('h1')?.textContent.trim(), finalUrl:location.href, overflow, viewport:innerWidth,
+                    ttfbMs:Math.round(nav.responseStart), lcpMs:window.seoTiming.lcp, cls:Number(window.seoTiming.cls.toFixed(3)),
+                    mainLandmarks:document.querySelectorAll('main, [role="main"]').length};
+                });
+                console.log('SEO_MOBILE ' + JSON.stringify({path,width,status:response.status(),...state}));
+              } catch (error) {
+                console.log('SEO_MOBILE ' + JSON.stringify({path,width,error:String(error).slice(0,160)}));
+              }
+              await page.close();
+            }
+            await browser.close();
+          })().catch(err => { console.error(err.message); process.exitCode = 1; });
+          JS
