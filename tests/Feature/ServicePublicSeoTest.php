@@ -71,6 +71,11 @@ class ServicePublicSeoTest extends TestCase
 
             $schema = json_decode($xpath->evaluate('string(/html/head/script[@type="application/ld+json"])'), true, flags: JSON_THROW_ON_ERROR);
             $this->assertSame($canonical, $schema['url']);
+            $cover = $service->cover;
+            $expectedImage = app(\App\Core\Seo\CanonicalUrl::class)->platform('storage/link-images/'.$cover->file_name);
+            $this->assertSame($expectedImage, $xpath->evaluate('string(/html/head/meta[@property="og:image"]/@content)'));
+            $this->assertSame($expectedImage, $xpath->evaluate('string(/html/head/meta[@name="twitter:image"]/@content)'));
+            $this->assertSame($expectedImage, $schema['image']);
         }
     }
 
@@ -187,13 +192,11 @@ class ServicePublicSeoTest extends TestCase
             'mime' => 'image/jpeg',
             'extension' => 'jpg',
             'type' => 'image',
+            'upload_type' => 'linkImages',
             'workspace_id' => $workspace->id,
             'owner_id' => $creator->id,
             'public' => true,
         ]);
-
-        // A deterministic URL keeps the JSON-LD assertion stable.
-        FileEntry::query()->whereKey($cover->id)->update(['path' => 'https://cdn.test/cover.jpg']);
 
         $service = CreatorService::query()->create([
             'workspace_id' => $workspace->id,
