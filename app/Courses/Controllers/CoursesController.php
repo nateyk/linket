@@ -48,6 +48,7 @@ class CoursesController extends Controller
     {
         $this->assertOwner($course, $request);
         $data = $request->validate([
+            ...\App\Core\Seo\ProductSearchOverrides::rules(),
             'title' => 'sometimes|string|max:160',
             'description' => 'sometimes|nullable|string|max:20000',
             'learning_outcomes' => 'sometimes|array',
@@ -74,6 +75,8 @@ class CoursesController extends Controller
                 ->only([
                     'title',
                     'description',
+                    'seo_title',
+                    'seo_description',
                     'learning_outcomes',
                     'price_cents',
                     'cover_file_entry_id',
