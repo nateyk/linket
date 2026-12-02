@@ -11,7 +11,22 @@
     <a href="{{ collect($sections ?? [])->contains('name', 'pricing') ? '#pricing-section' : '/pricing' }}">Pricing</a>
     <a href="/contact">Contact</a>
   </nav>
+  @php
+    $seen = [];
+  @endphp
   @foreach ($sections ?? [] as $section)
+    @php
+      $label = ($section['title'] ?? '') ?: (($section['badge'] ?? '') ?: $section['name']);
+      $normalized = \Normalizer::normalize(mb_strtolower($label), \Normalizer::FORM_KD);
+      $normalized = preg_replace('/[\x{0300}-\x{036f}]/u', '', $normalized);
+      $slug = trim(preg_replace('/[^a-z0-9]+/', '-', $normalized), '-');
+      $anchor = $section['name'] === 'pricing' ? '' : $slug;
+      for ($suffix = 2; $anchor !== '' && isset($seen[$anchor]); $suffix++) {
+          $anchor = $slug.'-'.$suffix;
+      }
+      $seen[$anchor] = true;
+    @endphp
+    <div @if ($anchor !== '') id="{{ $anchor }}" @endif>
         @if ($section['name'] === 'hero-split-with-screenshot' ||
           $section['name'] === 'hero-with-background-image' ||
           $section['name'] === 'hero-simple-centered')
@@ -108,15 +123,8 @@
             @endforeach
           </section>
         @elseif ($section['name'] === 'footer')
-          <footer>
-            @if (isset($section['title']))
-              <div>{{ $section['title'] }}</div>
-            @endif
-
-            @if (isset($section['description']))
-              <p>{{ $section['description'] }}</p>
-            @endif
-          </footer>
+          @include ('seo.landing-page.footer')
         @endif
+    </div>
   @endforeach
 @endsection

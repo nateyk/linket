@@ -194,4 +194,32 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringNotContainsString('Legacy commission', $html);
         $this->assertStringNotContainsString('Internal plan', $html);
     }
+
+    public function test_public_footer_links_and_duplicate_section_anchors(): void
+    {
+        settings()->set('menus', [[
+            'id' => 'legal',
+            'positions' => ['footer-secondary'],
+            'items' => [
+                ['action' => '/privacy', 'label' => 'Privacy'],
+                ['action' => '/internal', 'label' => 'Private', 'roles' => ['admin']],
+                ['action' => 'javascript:alert(1)', 'label' => 'Unsafe'],
+            ],
+        ]]);
+
+        $html = view('seo.landing-page.prerender', [
+            'htmlBaseUri' => url('/'),
+            'sections' => [
+                ['name' => 'faq', 'title' => 'Café FAQ'],
+                ['name' => 'faq', 'title' => 'Cafe FAQ'],
+                ['name' => 'footer'],
+            ],
+        ])->render();
+
+        $this->assertStringContainsString('id="cafe-faq"', $html);
+        $this->assertStringContainsString('id="cafe-faq-2"', $html);
+        $this->assertStringContainsString('href="/privacy">Privacy', $html);
+        $this->assertStringNotContainsString('href="/internal"', $html);
+        $this->assertStringNotContainsString('href="javascript:', $html);
+    }
 }
