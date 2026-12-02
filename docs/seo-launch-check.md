@@ -12,8 +12,14 @@ Point the same command at the primary domain after it serves Linket and its site
 python3 scripts/release/seo-smoke.py https://link.et
 ```
 
-Use repeated `--page` arguments for actual public storefront, product, course or service paths. After the Amharic guides ship, add `--page /am/features/courses --page /am/features/downloads`.
+Use repeated `--page` arguments for actual public storefront, product, course or service paths. After the Amharic guides ship, add `--localized-guides` to check both language versions, reciprocal alternates and sitemap entries. Add `--noindex-page /my-portal` to verify that the anonymous portal shell sends a noindex directive.
 
-The command checks anonymous HTML with browser, search and social user agents. It checks status, title, canonical, metadata parity, noindex, JSON-LD syntax and the sitemap index. Use public examples whose pages should be indexable. Run Search Console Rich Results and share-card checks separately. This command checks image URL format in the HTML. Fetch the actual image anonymously to verify its status, content type and dimensions.
+Run the checker fixtures without network access.
+
+```sh
+python3 -m unittest discover -s scripts/release -p test_seo_smoke.py
+```
+
+The command checks anonymous HTML with browser, search and social user agents. It checks status, title, canonical, metadata parity, noindex, JSON-LD syntax the sitemap index, its static URL list, and the sitemap reference in robots.txt. Use public examples whose pages should be indexable. Run Search Console Rich Results and share-card checks separately. This command checks image URL format in the HTML. Fetch the actual image anonymously to verify its status, content type and dimensions.
 
 Save the output with the origin, date and release SHA in the SEO tracker. An older test build can legitimately lack routes or assets added in a later release. Treat each missing item as a version or rollout check before opening a new code issue. Submit only the intended production sitemap to webmaster tools. A hosting placeholder or a failed check is a failed baseline. A pass is evidence of an HTTP check at the time of the run.
