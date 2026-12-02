@@ -3,6 +3,7 @@
 namespace App\Storefront\Controllers;
 
 use App\Biolinks\Resources\BiolinkResource;
+use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\ProductMetadata;
 use App\Payments\ChapaPaymentFulfillment;
 use App\Storefront\Actions\RecordProductView;
@@ -12,6 +13,7 @@ use App\Storefront\PublicDigitalProducts;
 use App\Storefront\Resources\PublicDigitalProductResource;
 use App\Storefront\Resources\PublicStorefrontOrderResource;
 use Common\Core\Rendering\RendersClientSideApp;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
@@ -42,6 +44,17 @@ class PublicDigitalProductPageController extends Controller
                 ],
             ],
         ]);
+    }
+
+    public function redirectAlias(string $storeSlug, DigitalProduct $digitalProduct): RedirectResponse
+    {
+        $public = app(PublicDigitalProducts::class);
+        $store = $public->findBiolink($storeSlug);
+        abort_if($store->password, 404);
+        $product = $public->product($store, $digitalProduct);
+        $canonical = app(CanonicalUrl::class)->product((new BiolinkResource($store))->resolve(), $product->id);
+
+        return redirect()->away($canonical, 301)->header('Cache-Control', 'no-store');
     }
 
     public function success(Request $request, string $storeSlug, int $digitalProduct, string $order)
