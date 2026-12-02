@@ -46,7 +46,9 @@ class CustomDomainSitemap
             'domain_id' => $store->domain_id,
             'domain' => ['host' => $domain->host],
         ];
-        yield $this->urls->storefront($data);
+        if (!StorefrontMetadata::hiddenFromSearch($store)) {
+            yield $this->urls->storefront($data);
+        }
 
         foreach ($store->digitalProducts()->publiclyListed()
             ->where('digital_products.user_id', $store->user_id)

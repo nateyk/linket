@@ -53,16 +53,33 @@ class StorePreviewPrerenderTest extends TestCase
         $store = $this->previewBiolink();
         $store->forceFill([
             'builder_mode' => 'creator_profile',
-            'profile_config' => ['display_name' => 'Mela Studio', 'bio' => 'Digital art lessons'],
+            'profile_config' => ['seo_entity' => 'Person', 'display_name' => 'Mela Studio', 'bio' => 'Digital art lessons'],
         ])->save();
         ActiveWorkspace::clearCache();
         $path = '/'.$store->back_half;
 
         foreach ([$this->withBrowserAgent($path), $this->withCrawlerAgent($path)] as $response) {
             $response->assertOk()->assertSee('<title>Mela Studio</title>', false)
+                ->assertSee('"@type":"Person"', false)
                 ->assertSee('property="og:description" content="Digital art lessons"', false);
         }
         $this->withCrawlerAgent($path.'?preview=1')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_search_opt_out_keeps_the_store_public_for_both_agents(): void
+    {
+        $store = $this->previewBiolink();
+        $store->forceFill([
+            'builder_mode' => 'creator_profile',
+            'profile_config' => ['seo_entity' => 'Person', 'seo_title' => 'Art & Design', 'seo_noindex' => true],
+        ])->save();
+        ActiveWorkspace::clearCache();
+        $path = '/'.$store->back_half;
+        foreach ([$this->withCrawlerAgent($path), $this->withBrowserAgent($path)] as $response) {
+            $response->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertDontSee('"@type":"ProfilePage"', false)
+                ->assertSee('<title>Art &amp; Design</title>', false);
+        }
     }
 
     public function test_password_store_does_not_publish_profile_meta_tags(): void
@@ -195,6 +212,7 @@ class StorePreviewPrerenderTest extends TestCase
 
             return $store;
         };
+        $unlisted = $makeStore(['builder_mode' => 'creator_profile', 'profile_config' => ['seo_noindex' => true]]);
         $private = $makeStore(['password' => 'protected']);
         $expired = $makeStore(['expires_at' => now()->subDay()]);
         $future = $makeStore(['activates_at' => now()->addDay()]);
@@ -236,7 +254,7 @@ class StorePreviewPrerenderTest extends TestCase
 
         $urls = app(\App\Core\Seo\CanonicalUrl::class);
         $this->assertContains($urls->platform($public->back_half), $locations);
-        foreach ([$private, $expired, $future, $archived, $custom, $reserved, $quota, $collision] as $excluded) {
+        foreach ([$unlisted, $private, $expired, $future, $archived, $custom, $reserved, $quota, $collision] as $excluded) {
             $this->assertNotContains($urls->platform($excluded->back_half), $locations);
         }
     }

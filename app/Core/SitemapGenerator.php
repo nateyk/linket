@@ -92,7 +92,8 @@ class SitemapGenerator extends BaseSitemapGenerator
         $eligibility = app(StorefrontSitemapEligibility::class);
 
         return match (true) {
-            $model instanceof Biolink => $eligibility->allows($model),
+            $model instanceof Biolink => !\App\Core\Seo\StorefrontMetadata::hiddenFromSearch($model)
+                && $eligibility->allows($model),
             $model instanceof CreatorService => $model->store !== null && $eligibility->allows($model->store),
             default => true,
         };
