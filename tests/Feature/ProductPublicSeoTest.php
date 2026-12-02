@@ -25,6 +25,7 @@ class ProductPublicSeoTest extends TestCase
 
     public function test_crawler_gets_prerendered_product_page(): void
     {
+        config(['services.chapa.secret' => 'platform-sec-test']);
         [$biolink, $product] = $this->visibleProduct();
         ActiveWorkspace::clearCache();
 
@@ -54,6 +55,7 @@ class ProductPublicSeoTest extends TestCase
 
     public function test_canonical_and_social_metadata_match_for_browser_and_crawler(): void
     {
+        config(['services.chapa.secret' => 'platform-sec-test']);
         [$biolink, $product] = $this->visibleProduct();
         ActiveWorkspace::clearCache();
         $canonical = app(\App\Core\Seo\CanonicalUrl::class)->storefront([
@@ -78,6 +80,22 @@ class ProductPublicSeoTest extends TestCase
             $schema = json_decode($xpath->evaluate('string(/html/head/script[@type="application/ld+json"])'), true, flags: JSON_THROW_ON_ERROR);
             $this->assertSame($canonical, $schema['url']);
             $this->assertSame($canonical, $schema['offers']['url']);
+        }
+    }
+
+    public function test_blocked_checkout_has_no_offer_in_browser_or_crawler_metadata(): void
+    {
+        config(['services.chapa.secret' => '']);
+        settings()->save(['billing.chapa.enable' => false]);
+        [$biolink, $product] = $this->visibleProduct();
+        ActiveWorkspace::clearCache();
+
+        foreach (['', '?_escaped_fragment_='] as $query) {
+            $response = $this->get("/{$biolink->back_half}/products/{$product->id}".$query);
+            $response->assertOk();
+            $schema = $this->decodeJsonLd($response->getContent());
+            $this->assertSame('Product', $schema['@type']);
+            $this->assertArrayNotHasKey('offers', $schema);
         }
     }
 
