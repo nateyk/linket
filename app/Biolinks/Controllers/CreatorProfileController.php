@@ -38,7 +38,7 @@ class CreatorProfileController extends Controller
         );
 
         $validated = $request->validated() + Arr::only($biolink->profile_config ?? [], [
-            'seo_title', 'seo_description', 'seo_image', 'seo_noindex',
+            'seo_entity', 'seo_title', 'seo_description', 'seo_image', 'seo_noindex',
         ]);
         if (isset($validated['seo_noindex'])) {
             $validated['seo_noindex'] = (bool) $validated['seo_noindex'];

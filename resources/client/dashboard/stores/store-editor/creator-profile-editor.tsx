@@ -1024,6 +1024,7 @@ function normalizeProfileValues(
     bio: values.bio?.trim() || '',
     about_html: values.about_html || '',
     avatar_url: values.avatar_url || '',
+    seo_entity: values.seo_entity ?? '',
     seo_title: values.seo_title ?? '',
     seo_description: values.seo_description ?? '',
     seo_image: values.seo_image ?? '',

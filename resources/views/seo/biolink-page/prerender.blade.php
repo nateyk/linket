@@ -14,6 +14,14 @@
         <p>{{ $storeMeta['summary'] }}</p>
     @endif
 
+    @if (!empty($storeSchema['mentions']))
+        <ul>
+            @foreach ($storeSchema['mentions']['itemListElement'] as $entry)
+                <li><a href="{{ $entry['url'] }}">{{ $entry['name'] }}</a></li>
+            @endforeach
+        </ul>
+    @endif
+
     <ul>
         @foreach ($data['content'] as $item)
             @if ($item['model_type'] === 'link')

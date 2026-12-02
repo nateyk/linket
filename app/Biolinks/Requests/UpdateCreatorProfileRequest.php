@@ -41,6 +41,7 @@ class UpdateCreatorProfileRequest extends FormRequest
         return [
             'display_name' => ['required', 'string', 'max:80'],
             'profile_title' => ['nullable', 'string', 'max:120'],
+            'seo_entity' => ['sometimes', 'nullable', 'in:Person,Organization'],
             'seo_title' => ['sometimes', 'nullable', 'string', 'max:80'],
             'seo_description' => ['sometimes', 'nullable', 'string', 'max:200'],
             'seo_noindex' => ['sometimes', 'boolean'],

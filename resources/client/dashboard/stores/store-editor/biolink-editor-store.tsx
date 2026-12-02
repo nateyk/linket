@@ -244,6 +244,7 @@ function sameProfileConfigs(
     first.bio !== second.bio ||
     first.about_html !== second.about_html ||
     first.avatar_url !== second.avatar_url ||
+    first.seo_entity !== second.seo_entity ||
     first.seo_title !== second.seo_title ||
     first.seo_description !== second.seo_description ||
     first.seo_image !== second.seo_image ||

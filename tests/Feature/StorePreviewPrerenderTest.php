@@ -53,13 +53,14 @@ class StorePreviewPrerenderTest extends TestCase
         $store = $this->previewBiolink();
         $store->forceFill([
             'builder_mode' => 'creator_profile',
-            'profile_config' => ['display_name' => 'Mela Studio', 'bio' => 'Digital art lessons'],
+            'profile_config' => ['seo_entity' => 'Person', 'display_name' => 'Mela Studio', 'bio' => 'Digital art lessons'],
         ])->save();
         ActiveWorkspace::clearCache();
         $path = '/'.$store->back_half;
 
         foreach ([$this->withBrowserAgent($path), $this->withCrawlerAgent($path)] as $response) {
             $response->assertOk()->assertSee('<title>Mela Studio</title>', false)
+                ->assertSee('"@type":"Person"', false)
                 ->assertSee('property="og:description" content="Digital art lessons"', false);
         }
         $this->withCrawlerAgent($path.'?preview=1')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -70,12 +71,13 @@ class StorePreviewPrerenderTest extends TestCase
         $store = $this->previewBiolink();
         $store->forceFill([
             'builder_mode' => 'creator_profile',
-            'profile_config' => ['seo_title' => 'Art & Design', 'seo_noindex' => true],
+            'profile_config' => ['seo_entity' => 'Person', 'seo_title' => 'Art & Design', 'seo_noindex' => true],
         ])->save();
         ActiveWorkspace::clearCache();
         $path = '/'.$store->back_half;
         foreach ([$this->withCrawlerAgent($path), $this->withBrowserAgent($path)] as $response) {
             $response->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertDontSee('"@type":"ProfilePage"', false)
                 ->assertSee('<title>Art &amp; Design</title>', false);
         }
     }

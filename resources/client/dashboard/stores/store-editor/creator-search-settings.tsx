@@ -50,6 +50,17 @@ export function CreatorSearchSettings({
           />
           <Field.Error />
         </HookForm.Field>
+        <label className="grid gap-2 text-sm font-medium">
+          <Trans message="Profile type for search engines" />
+          <select
+            className="h-10 w-full rounded-md border bg-background px-3 text-foreground"
+            {...form.register('seo_entity')}
+          >
+            <option value="">Unspecified</option>
+            <option value="Person">Individual</option>
+            <option value="Organization">Organization</option>
+          </select>
+        </label>
         <HookForm.Field name="seo_noindex">
           <Field.Label><Trans message="Hide storefront from search engines" /></Field.Label>
           <Switch />

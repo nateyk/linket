@@ -238,6 +238,9 @@ class FallbackRouteController extends Controller
         if ($linkeable->password && ($data['pageName'] ?? null) === 'biolink-page') {
             unset($data['pageName']);
         }
+        if (!$privatePage && !$noIndexStore && $linkeable instanceof \App\Stores\Models\Store) {
+            $data = app(\App\Core\Seo\StorefrontSchema::class)->attach($linkeable, $data);
+        }
         // A rotator has no stable selected destination to index.
         if ($linkeable instanceof Folder && $linkeable->rotator) {
             $privatePage = true;
