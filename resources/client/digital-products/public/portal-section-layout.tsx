@@ -1,3 +1,4 @@
+import {StaticPageTitle, type TitleMetaTagChildren} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import type {ReactNode} from 'react';
 
@@ -7,12 +8,16 @@ export function PortalSectionLayout({
   children,
   headerRightContent,
 }: {
-  title: ReactNode;
+  // The title is both the tab title (StaticPageTitle) and the H1, so it
+  // must be a valid child for both: a string or a <Trans> element. A bare
+  // MessageDescriptor (valid for the tab title alone) cannot render as H1.
+  title: TitleMetaTagChildren & ReactNode;
   children: ReactNode;
   headerRightContent?: ReactNode;
 }) {
   return (
     <DashboardLayout.MainSection>
+      <StaticPageTitle>{title}</StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle>

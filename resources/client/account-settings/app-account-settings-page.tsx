@@ -10,6 +10,7 @@ import {SocialLoginPanel} from '@common/auth/ui/account-settings/social-login-pa
 import {TwoFactorPanel} from '@common/auth/ui/account-settings/two-factor-panel';
 import {ConfirmPasswordDialogProvider} from '@common/auth/ui/confirm-password/confirm-password-dialog';
 import {useAuth} from '@common/auth/use-auth';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {DashboardLayoutContext} from '@common/ui/dashboard/dashboard-layout-context';
 import {Sidebar} from '@common/ui/dashboard/sidebar';
@@ -71,23 +72,33 @@ function AppNavbar() {
 export function GeneralSettingsPanel() {
   const query = useSuspenseQuery(getAccountSettingsOptions());
   return (
-    <AccountSettingsPageLayout title={<Trans message="General" />}>
-      <BasicInfoPanel user={query.data.data} />
-      <SocialLoginPanel user={query.data.data} />
-      <LocalizationPanel user={query.data.data} />
-      <DangerZonePanel />
-    </AccountSettingsPageLayout>
+    <>
+      <StaticPageTitle>
+        <Trans message="General" />
+      </StaticPageTitle>
+      <AccountSettingsPageLayout title={<Trans message="General" />}>
+        <BasicInfoPanel user={query.data.data} />
+        <SocialLoginPanel user={query.data.data} />
+        <LocalizationPanel user={query.data.data} />
+        <DangerZonePanel />
+      </AccountSettingsPageLayout>
+    </>
   );
 }
 
 export function SecuritySettingsPanel() {
   const query = useSuspenseQuery(getAccountSettingsOptions());
   return (
-    <AccountSettingsPageLayout title={<Trans message="Security" />}>
-      <ChangePasswordPanel />
-      <TwoFactorPanel user={query.data.data} />
-      <SessionsPanel />
-    </AccountSettingsPageLayout>
+    <>
+      <StaticPageTitle>
+        <Trans message="Security" />
+      </StaticPageTitle>
+      <AccountSettingsPageLayout title={<Trans message="Security" />}>
+        <ChangePasswordPanel />
+        <TwoFactorPanel user={query.data.data} />
+        <SessionsPanel />
+      </AccountSettingsPageLayout>
+    </>
   );
 }
 

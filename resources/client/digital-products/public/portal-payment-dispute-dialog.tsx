@@ -84,7 +84,7 @@ export function PortalPaymentDisputeDialog({
                     <Button
                       size="sm"
                       variant="outline"
-                      render={<Link to="/my-portal/tickets" />}
+                      render={<Link to="/myportal/tickets" />}
                     >
                       <Trans message="View support requests" />
                     </Button>

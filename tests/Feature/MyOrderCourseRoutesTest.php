@@ -12,20 +12,20 @@ class MyOrderCourseRoutesTest extends TestCase
         $uris = collect(Route::getRoutes()->getRoutesByMethod()['GET'])
             ->map(fn ($route) => $route->uri());
 
-        $this->assertContains('my-portal/courses/{courseId}', $uris);
-        $this->assertContains('my-portal/courses/{courseId}/lessons/{lessonId}', $uris);
+        $this->assertContains('myportal/courses/{courseId}', $uris);
+        $this->assertContains('myportal/courses/{courseId}/lessons/{lessonId}', $uris);
         $this->assertNotContains('dashboard/my-courses', $uris);
         $this->assertNotContains('dashboard/learn/{courseId}', $uris);
 
-        $this->get('/my-portal/courses/1')->assertOk();
-        $this->get('/my-portal/courses/1/lessons/2')->assertOk();
-        $this->get('/my-order')->assertRedirect('/my-portal');
+        $this->get('/myportal/courses/1')->assertOk();
+        $this->get('/myportal/courses/1/lessons/2')->assertOk();
+        $this->get('/my-order')->assertRedirect('/myportal');
     }
 
     public function test_private_client_shells_are_not_indexable_or_cacheable(): void
     {
         foreach ([
-            '/my-portal', '/my-portal/purchases', '/my-portal/courses/1/lessons/2',
+            '/myportal', '/myportal/purchases', '/myportal/courses/1/lessons/2',
             '/dashboard', '/admin', '/agent/conversations', '/account-settings/security',
             '/checkout/1/2', '/login', '/register', '/forgot-password',
             '/notifications/settings', '/link-pages/1/preview',
@@ -67,16 +67,24 @@ class MyOrderCourseRoutesTest extends TestCase
 
     public function test_misspelled_portal_address_redirects_with_its_query(): void
     {
-        $this->get('/my-protal?section=orders')->assertRedirect('/my-portal?section=orders');
+        $this->get('/my-protal?section=orders')->assertRedirect('/myportal?section=orders');
+    }
+
+    public function test_legacy_my_portal_slug_redirects_to_myportal(): void
+    {
+        $this->get('/my-portal')->assertRedirect('/myportal', 308);
+        $this->get('/my-portal?section=orders')->assertRedirect('/myportal?section=orders', 308);
+        $this->get('/my-portal/courses/1/lessons/2')->assertRedirect('/myportal/courses/1/lessons/2', 308);
+        $this->get('/my-portal/tickets')->assertRedirect('/myportal/tickets', 308);
     }
 
     public function test_bookmarked_portal_pages_are_served_by_the_application(): void
     {
         foreach (['downloads/sample-order', 'audio/sample-order', 'tickets', 'tickets/new', 'tickets/42'] as $path) {
-            $route = Route::getRoutes()->match(\Illuminate\Http\Request::create("/my-portal/{$path}"));
+            $route = Route::getRoutes()->match(\Illuminate\Http\Request::create("/myportal/{$path}"));
 
             $this->assertSame(\Common\Core\Controllers\HomeController::class.'@render', $route->getActionName());
-            $this->get("/my-portal/{$path}")->assertOk();
+            $this->get("/myportal/{$path}")->assertOk();
         }
     }
 }

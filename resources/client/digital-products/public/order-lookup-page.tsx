@@ -15,8 +15,8 @@ export function Component() {
   if (
     !forceRecovery &&
     (location.pathname.endsWith('/purchases') ||
-      location.pathname === '/my-portal' ||
-      location.pathname === '/my-portal/')
+      location.pathname === '/myportal' ||
+      location.pathname === '/myportal/')
   ) {
     return <MyPortalLibrary mode="guest" />;
   }

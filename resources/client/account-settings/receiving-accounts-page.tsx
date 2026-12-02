@@ -1,5 +1,6 @@
 import {AccountSettingsPageLayout} from '@app/account-settings/account-settings-page-layout';
 import {apiClient} from '@common/http/query-client';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
@@ -396,7 +397,11 @@ export function Component() {
   };
 
   return (
-    <AccountSettingsPageLayout
+    <>
+      <StaticPageTitle>
+        <Trans message="Payout accounts" />
+      </StaticPageTitle>
+      <AccountSettingsPageLayout
       title={
         <span className="flex items-center gap-1.5 font-semibold">
           <Trans message="Payout accounts" />
@@ -630,5 +635,6 @@ export function Component() {
         </Dialog.Portal>
       </Dialog.Root>
     </AccountSettingsPageLayout>
+    </>
   );
 }

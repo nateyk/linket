@@ -1,4 +1,5 @@
 import {apiClient} from '@common/http/query-client';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {StatusBadge} from '@app/dashboard/digital-products/digital-products-page';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
@@ -176,6 +177,9 @@ export function Component() {
 
   return (
     <DashboardLayout.MainSection>
+      <StaticPageTitle>
+        <Trans message="My Services" />
+      </StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle render={<h1 />}>

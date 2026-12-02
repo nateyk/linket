@@ -1,5 +1,6 @@
 import {AccountSettingsPageLayout} from '@app/account-settings/account-settings-page-layout';
 import {AccountSettingsPanel} from '@common/auth/ui/account-settings/account-settings-panel';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {WorkspacePayoutsPage} from '@common/workspace/workspace-page/workspace-payouts-page';
 import {listWorkspacesOptions} from '@common/workspace/workspace-queries';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
@@ -36,7 +37,11 @@ export function Component() {
   };
 
   return (
-    <AccountSettingsPageLayout title={<Trans message="Receiving accounts" />}>
+    <>
+      <StaticPageTitle>
+        <Trans message="Receiving accounts" />
+      </StaticPageTitle>
+      <AccountSettingsPageLayout title={<Trans message="Receiving accounts" />}>
       <div className="rounded-card-sm border border-border p-4">
         <h2 className="font-semibold"><Trans message="Direct receiving accounts" /></h2>
         <p className="text-sm text-muted-foreground"><Trans message="Add and manage the accounts buyers use for direct payments." /></p>
@@ -93,5 +98,6 @@ export function Component() {
         </AccountSettingsPanel>
       )}
     </AccountSettingsPageLayout>
+    </>
   );
 }

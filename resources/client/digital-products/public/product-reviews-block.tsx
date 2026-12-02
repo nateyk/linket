@@ -248,7 +248,7 @@ export function ProductReviewsBlock({
       >
         <Trans message="Verified buyers can leave a review from" />{' '}
         <Link
-          to="/my-portal"
+          to="/myportal"
           className="font-medium text-[var(--biolink-accent,var(--color-primary))] underline-offset-4 hover:underline"
         >
           <Trans message="My Portal" />

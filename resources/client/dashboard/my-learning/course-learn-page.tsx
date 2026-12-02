@@ -1,4 +1,5 @@
 import {fetchPortalCourseLearn} from '@app/digital-products/public/my-portal-api';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {MyPortalShell} from '@app/digital-products/public/my-portal-shell';
 import {Alert} from '@shadcn/alert/alert';
 import {Avatar} from '@shadcn/avatar/avatar';
@@ -101,7 +102,7 @@ export function Component() {
         </Alert.Root>
         <Button
           className="w-fit"
-          render={<Link to="/my-portal?section=courses" />}
+          render={<Link to="/myportal?section=courses" />}
         >
           <Trans message="Back to My courses" />
         </Button>
@@ -122,8 +123,8 @@ export function Component() {
       );
     })?.id;
   const continueTo = continueLessonId
-    ? `/my-portal/courses/${course.id}/lessons/${continueLessonId}`
-    : `/my-portal/courses/${course.id}`;
+    ? `/myportal/courses/${course.id}/lessons/${continueLessonId}`
+    : `/myportal/courses/${course.id}`;
   const outcomes = (course.product.learning_outcomes ?? []).filter(Boolean);
   const isComplete =
     course.progress.percent === 100 ||
@@ -177,10 +178,11 @@ export function Component() {
 
   return (
     <MyPortalShell wide>
+      <StaticPageTitle>{course.product.title}</StaticPageTitle>
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-4">
           <Link
-            to="/my-portal?section=courses"
+            to="/myportal?section=courses"
             className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />

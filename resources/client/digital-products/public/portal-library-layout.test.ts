@@ -47,3 +47,21 @@ describe('portal library dashboard shell isolation', () => {
     expect(orderLookup).toContain('MyPortalLibrary');
   });
 });
+
+describe('portal home is labelled My Portal', () => {
+  test('library home section and sidebar label the /myportal destination My Portal', () => {
+    // The URL stays /myportal; only the navigation label changes, so the
+    // section key remains 'overview' internally.
+    expect(library).toContain(`activeSection === 'overview' ? (`);
+    expect(library).toContain('<Trans message="My Portal" />');
+    expect(library).not.toContain('<Trans message="Overview" />');
+    expect(sidebar).toContain(`section: 'overview',`);
+    expect(sidebar).toContain(`label: 'My Portal',`);
+    expect(sidebar).not.toContain(`label: 'Overview',`);
+  });
+
+  test('portal sections title the browser tab with the section title', () => {
+    expect(section).toContain('StaticPageTitle');
+    expect(section).toContain('<StaticPageTitle>{title}</StaticPageTitle>');
+  });
+});
