@@ -176,7 +176,7 @@ class SitemapGenerator extends BaseSitemapGenerator
     {
         $paths = ['', 'pricing', 'contact', 'blog', 'features/about-linket'];
 
-        foreach (array_keys(config('creator-guides')) as $guide) {
+        foreach (array_keys(config('creator-guides') + config('feature-pages')) as $guide) {
             $paths[] = 'features/'.$guide;
         }
 

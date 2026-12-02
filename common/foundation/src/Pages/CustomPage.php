@@ -17,6 +17,8 @@ class CustomPage extends BaseModel
 
     const PAGE_TYPE = 'default';
     const MODEL_TYPE = 'customPage';
+    public const FEATURE_TYPE = 'feature';
+    public const FEATURE_SLUG_PREFIX = 'linket-feature-';
 
     protected $guarded = [];
 
@@ -31,6 +33,13 @@ class CustomPage extends BaseModel
     protected function slug(): Attribute
     {
         return Attribute::make(set: fn(string $value) => slugify($value));
+    }
+
+    public function featureSlug(): ?string
+    {
+        return $this->type === self::FEATURE_TYPE
+            ? Str::after($this->slug, self::FEATURE_SLUG_PREFIX)
+            : null;
     }
 
     public function user(): BelongsTo

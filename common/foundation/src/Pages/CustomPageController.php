@@ -67,6 +67,14 @@ class CustomPageController extends Controller
             ->orWhere('id', $id)
             ->firstOrFail();
 
+        if ($slug = $page->featureSlug()) {
+            if (request()->routeIs('public.custom-page')) {
+                return redirect()->route('feature-page', ['feature' => $slug], 301);
+            }
+
+            Gate::authorize('update', $page);
+        }
+
         Gate::authorize('show', $page);
 
         return $this->clientSideOrPrerenderedResponse([
@@ -129,6 +137,7 @@ class CustomPageController extends Controller
                 Rule::unique('custom_pages')->ignore($page->id),
             ],
             'slug' => [
+                Rule::excludeIf($page->type === CustomPage::FEATURE_TYPE),
                 'nullable',
                 'string',
                 'min:3',

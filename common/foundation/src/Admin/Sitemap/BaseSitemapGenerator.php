@@ -40,7 +40,9 @@ class BaseSitemapGenerator
         $index = [];
 
         $queries = array_merge(
-            [app(CustomPage::class)->select(['id', 'title', 'slug', 'updated_at'])],
+            [app(CustomPage::class)
+                ->where('type', '!=', CustomPage::FEATURE_TYPE)
+                ->select(['id', 'title', 'slug', 'updated_at'])],
             $this->getAppQueries(),
         );
 

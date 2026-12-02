@@ -1,13 +1,16 @@
+import featureLinks from '@app/landing/feature-page-links.json';
 import {message} from '@ui/i18n/message';
 import type {MessageDescriptor} from '@ui/i18n/message-descriptor';
-import type {LucideIcon} from 'lucide-react';
 import {
   BarChart3Icon,
   BookOpenIcon,
+  BriefcaseBusinessIcon,
   CompassIcon,
   CreditCardIcon,
+  DownloadIcon,
   LayersIcon,
   LifeBuoyIcon,
+  type LucideIcon,
   MessageSquareIcon,
   NewspaperIcon,
   SparklesIcon,
@@ -31,133 +34,83 @@ export type HeaderSubItem = {
   isRoute?: boolean;
 };
 
+export type HeaderMenuSection = {
+  id: string;
+  label?: MessageDescriptor;
+  items: HeaderSubItem[];
+};
+
 export type HeaderNavGroup = {
   id: string;
   label: MessageDescriptor;
   href?: string;
   isRoute?: boolean;
-  columns?: 1 | 2;
-  items?: HeaderSubItem[];
+  menu?: HeaderMenuSection[];
 };
 
-const DEFAULT_ANCHORS = {
-  storefront: '/#not-just-a-bio-page-your-own-corner-of-the-internet',
-  catalog: '/#sell-more-than-just-downloads',
-  checkout: '/#a-clearer-path-from-checkout-to-confirmed-orders',
-  tools: '/#everything-you-need-to-create-and-grow',
-  journey: '/#from-your-first-idea-to-your-first-sale',
-  stories: '/#real-creators-real-storefronts',
-} as const;
+const featureIcons: Record<string, LucideIcon> = {
+  downloads: DownloadIcon,
+  courses: BookOpenIcon,
+  services: BriefcaseBusinessIcon,
+  'storefront-builder': StoreIcon,
+  'creator-payments': CreditCardIcon,
+  insights: BarChart3Icon,
+};
 
-function findAnchor(
-  sections: HeaderSectionInput[],
-  anchors: (string | undefined)[],
-  predicate: (section: HeaderSectionInput) => boolean,
-): {href: string; index: number} | null {
-  const index = sections.findIndex(
-    (section, idx) => Boolean(anchors[idx]) && predicate(section),
-  );
-  if (index === -1 || !anchors[index]) {
-    return null;
-  }
-  return {href: `#${anchors[index]}`, index};
+function featureItems(group: keyof typeof featureLinks): HeaderSubItem[] {
+  return featureLinks[group].map(({slug, label, description}) => ({
+    id: slug,
+    label: message(label),
+    description: message(description),
+    href: `/features/${slug}`,
+    icon: featureIcons[slug] ?? LayersIcon,
+  }));
 }
 
 export function buildHeaderNavItems(
   sections: HeaderSectionInput[] = [],
   anchors: (string | undefined)[] = [],
 ): HeaderNavGroup[] {
-  const hasSections = sections.length > 0;
   const matchedIndices = new Set<number>();
 
-  const pickHref = (
-    predicate: (section: HeaderSectionInput) => boolean,
-    fallback: string,
-  ) => {
-    if (!hasSections) return fallback;
-    const match = findAnchor(sections, anchors, predicate);
-    if (match) {
-      matchedIndices.add(match.index);
-      return match.href;
-    }
-    return fallback;
+  const findSection = (predicate: (section: HeaderSectionInput) => boolean) => {
+    const index = sections.findIndex(
+      (section, index) => Boolean(anchors[index]) && predicate(section),
+    );
+    if (index === -1) return;
+    matchedIndices.add(index);
+    return `#${anchors[index]}`;
   };
 
-  const storefrontHref = pickHref(
+  findSection(
     s =>
       s.name === 'feature-with-screenshot' &&
       (s.mediaVariant === 'browser' ||
         Boolean(s.title?.toLowerCase().includes('storefront')) ||
         Boolean(s.title?.toLowerCase().includes('bio page'))),
-    DEFAULT_ANCHORS.storefront,
   );
-  const catalogHref = pickHref(
-    s => s.name === 'features-grid' && s.presentation === 'catalog',
-    DEFAULT_ANCHORS.catalog,
-  );
-  const checkoutHref = pickHref(
+  findSection(s => s.name === 'features-grid' && s.presentation === 'catalog');
+  findSection(
     s =>
       s.name === 'feature-with-screenshot' &&
       (s.mediaVariant === 'checkout' ||
         Boolean(s.title?.toLowerCase().includes('checkout'))),
-    DEFAULT_ANCHORS.checkout,
   );
-  const toolsHref = pickHref(
+  findSection(
     s =>
       s.name === 'features-grid' &&
       s.presentation !== 'journey' &&
       s.presentation !== 'catalog',
-    DEFAULT_ANCHORS.tools,
   );
-  const journeyHref = pickHref(
-    s => s.name === 'features-grid' && s.presentation === 'journey',
-    DEFAULT_ANCHORS.journey,
-  );
-  const storiesHref = pickHref(
-    s => s.name === 'creator-stories',
-    DEFAULT_ANCHORS.stories,
-  );
+  const journeyHref =
+    findSection(
+      s => s.name === 'features-grid' && s.presentation === 'journey',
+    ) ?? '/#from-your-first-idea-to-your-first-sale';
+  const storiesHref =
+    findSection(s => s.name === 'creator-stories') ??
+    '/#real-creators-real-storefronts';
 
-  const productItems: HeaderSubItem[] = [
-    {
-      id: 'storefront-builder',
-      label: message('Storefront Builder'),
-      description: message(
-        'Design your link-in-bio page and showcase everything you make.',
-      ),
-      href: storefrontHref,
-      icon: StoreIcon,
-    },
-    {
-      id: 'digital-products-courses',
-      label: message('Digital Products & Courses'),
-      description: message(
-        'Sell ebooks, downloads, templates, courses, and creator services.',
-      ),
-      href: catalogHref,
-      icon: BookOpenIcon,
-    },
-    {
-      id: 'chapa-checkout-payouts',
-      label: message('Chapa Checkout & Payouts'),
-      description: message(
-        'Accept verified Chapa payments and follow creator withdrawals.',
-      ),
-      href: checkoutHref,
-      icon: CreditCardIcon,
-    },
-    {
-      id: 'links-qr-insights',
-      label: message('Links, QR & Insights'),
-      description: message(
-        'Share short links and QR codes while tracking audience engagement.',
-      ),
-      href: toolsHref,
-      icon: BarChart3Icon,
-    },
-  ];
-
-  // Preserve any extra admin-configured feature sections not covered by the core 4 cards.
+  const extraItems: HeaderSubItem[] = [];
   sections.forEach((section, index) => {
     if (matchedIndices.has(index) || !anchors[index]) return;
     if (
@@ -166,16 +119,24 @@ export function buildHeaderNavItems(
     ) {
       return;
     }
-    const labelText = section.title || section.badge || 'Feature';
-    productItems.push({
+    extraItems.push({
       id: `section-${index}-${anchors[index]}`,
-      label: message(labelText),
+      label: message(section.title || section.badge || 'Feature'),
       href: `#${anchors[index]}`,
       icon: LayersIcon,
     });
   });
 
-  const resourceItems: HeaderSubItem[] = [
+  const features: HeaderMenuSection[] = [
+    {id: 'sell', label: message('Sell'), items: featureItems('sell')},
+    {id: 'grow', label: message('Grow'), items: featureItems('grow')},
+  ];
+
+  if (extraItems.length) {
+    features.push({id: 'more', label: message('More'), items: extraItems});
+  }
+
+  const resources: HeaderSubItem[] = [
     {
       id: 'how-it-works',
       label: message('How It Works'),
@@ -223,17 +184,11 @@ export function buildHeaderNavItems(
   const pricingOnLanding = sections.some(s => s.name === 'pricing');
 
   return [
-    {
-      id: 'product',
-      label: message('Product'),
-      columns: 2,
-      items: productItems,
-    },
+    {id: 'product', label: message('Features'), menu: features},
     {
       id: 'resources',
       label: message('Resources'),
-      columns: 1,
-      items: resourceItems,
+      menu: [{id: 'resources', items: resources}],
     },
     {
       id: 'pricing',
