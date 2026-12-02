@@ -10,6 +10,8 @@ final class ApprovedContentSnapshot
      * @return array{
      *     title: string,
      *     description: ?string,
+     *     seo_title: ?string,
+     *     seo_description: ?string,
      *     learning_outcomes: ?array,
      *     price_cents: int,
      *     currency: string,
@@ -28,6 +30,8 @@ final class ApprovedContentSnapshot
         return [
             'title' => $product->title,
             'description' => $product->description,
+            'seo_title' => $product->seo_title,
+            'seo_description' => $product->seo_description,
             'learning_outcomes' => $product->learning_outcomes,
             'price_cents' => $product->price_cents,
             'currency' => $product->currency,
