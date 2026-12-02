@@ -89,7 +89,8 @@ import {
   ProductSampleFields,
   sampleSectionKind,
 } from './product-sample-fields';
-import {ProductSearchSettings, productSearchPayload} from './product-search-settings';
+import {ProductSearchSettings} from './product-search-settings';
+import {productSearchPayload} from './product-search-text';
 import {ProductFormField} from './product-form-field';
 import {ProductFormProgress} from './product-form-progress';
 import {focusProductAuthoringStep, ProductAuthoringSteps, PRODUCT_AUTHORING_STEP_ORDER, productAuthoringStepForErrors, type NonCourseProductType, type ProductAuthoringStep} from './product-authoring-steps';
