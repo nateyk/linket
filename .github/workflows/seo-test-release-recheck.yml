@@ -11,7 +11,7 @@ jobs:
       - name: Find the completed main CI build and its artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: 83f2cbb84694742dbaf8d20c6665e2e49e883922
+          RELEASE_SHA: ae021f514e5e6ecf13d94e49d7a64a996c65c60a
         run: |
           set -euo pipefail
           gh run list --repo "$GITHUB_REPOSITORY" --commit "$RELEASE_SHA" --branch main --event push --json databaseId,workflowName,status,conclusion,url
