@@ -2718,7 +2718,8 @@ function CourseSettingsDialog({
     course.product.description ?? '',
   );
   const [searchText, setSearchText] = useState<ProductSearchText>(() => ({
-    seoNoindex: course.product.seo_noindex ?? false,    seoTitle: course.product.seo_title ?? '',
+    seoNoindex: course.product.seo_noindex ?? false,
+    seoTitle: course.product.seo_title ?? '',
     seoDescription: course.product.seo_description ?? '',
   }));
   const [coverUrl, setCoverUrl] = useState(course.product.cover?.url ?? '');
@@ -2748,7 +2749,11 @@ function CourseSettingsDialog({
   useEffect(() => {
     setTitle(course.product.title);
     setDescription(course.product.description ?? '');
-    setSearchText({seoNoindex: course.product.seo_noindex ?? false, seoTitle: course.product.seo_title ?? '', seoDescription: course.product.seo_description ?? ''});
+    setSearchText({
+      seoNoindex: course.product.seo_noindex ?? false,
+      seoTitle: course.product.seo_title ?? '',
+      seoDescription: course.product.seo_description ?? '',
+    });
     setCoverUrl(course.product.cover?.url ?? '');
     setCoverFileId(course.product.cover?.id ?? null);
     setRequireSeq(course.require_sequential_completion);
@@ -2773,7 +2778,11 @@ function CourseSettingsDialog({
   const reset = () => {
     setTitle(course.product.title);
     setDescription(course.product.description ?? '');
-    setSearchText({seoNoindex: course.product.seo_noindex ?? false, seoTitle: course.product.seo_title ?? '', seoDescription: course.product.seo_description ?? ''});
+    setSearchText({
+      seoNoindex: course.product.seo_noindex ?? false,
+      seoTitle: course.product.seo_title ?? '',
+      seoDescription: course.product.seo_description ?? '',
+    });
     setCoverUrl(course.product.cover?.url ?? '');
     setCoverFileId(course.product.cover?.id ?? null);
     setRequireSeq(course.require_sequential_completion);

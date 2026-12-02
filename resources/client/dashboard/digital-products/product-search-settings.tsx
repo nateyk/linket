@@ -61,12 +61,13 @@ export function ProductSearchSettings({
         </Field.Root>
         <Field.Root invalid={Boolean(errors?.seo_noindex)}>
           <div className="flex items-center justify-between gap-3">
-            <Field.Label htmlFor={id + '-noindex'}>
+            <Field.Label htmlFor={id + '-noindex'} id={id + '-noindex-label'}>
               <Trans message="Hide this page from search engines" />
             </Field.Label>
             <Switch
               id={id + '-noindex'}
               checked={Boolean(value.seoNoindex)}
+              aria-labelledby={id + '-noindex-label'}
               aria-describedby={id + '-noindex-description'}
               onCheckedChange={seoNoindex => onChange({...value, seoNoindex})}
             />
