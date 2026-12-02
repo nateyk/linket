@@ -24,8 +24,31 @@ class CreatorGuideTest extends TestCase
         }
     }
 
+    public function test_localized_guides_have_reciprocal_alternates_and_self_canonicals(): void
+    {
+        $urls = app(CanonicalUrl::class);
+        foreach (config('creator-guides-am') as $slug => $guide) {
+            $english = $urls->platform('features/'.$slug);
+            $amharic = $urls->platform('am/features/'.$slug);
+
+            $this->get($english)->assertOk()
+                ->assertSee('rel="canonical" href="'.$english.'"', false)
+                ->assertSee('hreflang="en" href="'.$english.'"', false)
+                ->assertSee('hreflang="am" href="'.$amharic.'"', false);
+            $this->get($amharic, ['User-Agent' => 'Googlebot'])->assertOk()
+                ->assertSee('<html lang="am">', false)
+                ->assertSee('<h1>'.e($guide['title']).'</h1>', false)
+                ->assertSee('rel="canonical" href="'.$amharic.'"', false)
+                ->assertSee('hreflang="en" href="'.$english.'"', false)
+                ->assertSee('hreflang="am" href="'.$amharic.'"', false);
+        }
+
+        $this->get($urls->platform('am/features/creator-payments'))->assertNotFound();
+    }
+
     public function test_guides_are_not_served_on_store_domains(): void
     {
         $this->get('https://store.example.test/features/downloads')->assertNotFound();
+        $this->get('https://store.example.test/am/features/downloads')->assertNotFound();
     }
 }
