@@ -193,6 +193,7 @@ class ServicePublicSeoTest extends TestCase
             'extension' => 'jpg',
             'type' => 'image',
             'upload_type' => 'linkImages',
+            'backend_id' => 'local',
             'workspace_id' => $workspace->id,
             'owner_id' => $creator->id,
             'public' => true,
