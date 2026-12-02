@@ -1,0 +1,106 @@
+name: Audit public Linket test host
+on: pull_request
+permissions: {}
+jobs:
+  audit:
+    if: github.head_ref == 'seo/test-host-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Record anonymous HTTP and crawler responses
+        shell: bash
+        run: |
+          python - <<'PY'
+          import concurrent.futures, json, re
+          from html.parser import HTMLParser
+          from urllib.error import HTTPError
+          from urllib.parse import urlsplit
+          from urllib.request import urlopen, Request
+          from xml.etree import ElementTree
+
+          ROOT = 'https://linket.agrigebeya.com'
+          LIMIT = 2 * 1024 * 1024
+          UB = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          SEARCH = {'chrome': UB, 'google': 'Googlebot/2.1 (+http://www.google.com/bot.html)', 'bing': 'bingbot/2.0', 'openai': 'OAI-SearchBot/1.0', 'facebook': 'facebookexternalhit/1.1'}
+
+          class Page(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.meta, self.canonical, self.schemas = {}, [], []
+                  self.capture = None
+                  self.title = ''
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == 'meta':
+                      key = a.get('name') or a.get('property')
+                      if key in ('description', 'robots','og:title','og:description','og:url','og:image','twitter:card'):
+                          self.meta.setdefault(key, []).append(a.get('content'))
+                  if tag == 'link' and a.get('rel') == 'canonical':
+                      self.canonical.append(a.get('href'))
+                  if tag == 'title' or tag == 'script' and a.get('type') == 'application/ld+json':
+                      self.capture = (tag, [])
+              def handle_data(self, data):
+                  if self.capture:
+                      self.capture[1].append(data)
+              def handle_endtag(self, tag):
+                  if not self.capture or self.capture[0] != tag:
+                      return
+                  value = ''.join(self.capture[1]).strip()
+                  self.capture = None
+                  if tag == 'title':
+                      self.title = value
+                  else:
+                      try:
+                          data = json.loads(value)
+                          nodes = data if isinstance(data, list) else data.get('@graph', [data])
+                          self.schemas.extend(d.get('@type') for d in nodes if isinstance(d, dict))
+                      except (ValueError, AttributeError, TypeError):
+                          self.schemas.append('invalid JSON-LD')
+
+          def audit(path, name='chrome'):
+              row = {'path': path, 'agent': name}
+              try:
+                  try:
+                      r = urlopen(Request(ROOT + path, headers={'User-Agent': SEARCH[name]}), timeout=12)
+                  except HTTPError as e:
+                      r = e
+                  with r:
+                      content = r.read(LIMIT + 1)
+                      row.update(status=r.status, final=r.url, mime=r.headers.get_content_type(), robots=r.headers.get('X-Robots-Tag'))
+                  if row['mime'] == 'text/html':
+                      p = Page()
+                      p.feed(content.decode('utf-8','replace'))
+                      row.update(title=p.title, canonical=p.canonical, metadata=p.meta, schema=p.schemas)
+                  if path == '/robots.txt':
+                      row['directives'] = [line for line in content.decode('utf-8', 'replace').splitlines() if re.match(r'^(?:Sitemap|User-agent|Allow|Disallow):', line, re.I)][:25]
+                  if path.endswith('.xml'):
+                      try:
+                          tree = ElementTree.fromstring(content)
+                          row.update(xml=tree.tag.rsplit('}',1)[-1], count=sum(1 for _ in tree.findall('.//{*}loc')))
+                          row['locations'] = [a.text or '' for a in tree.findall('.//{*}loc')][:150]
+                      except ElementTree.ParseError:
+                          row['xml'] = 'invalid'
+                  if row['mime'] == 'image/png' and content.startswith(b'\x89PNG\r\n\x1a\n'):
+                      row['dimensions'] = [int.from_bytes(content[i:i+4],'big') for i in (16,20)]
+              except Exception as e:
+                  row['error'] = type(e).__name__ + ': ' + str(e)[:120]
+              return row
+
+          def report(row):
+              print('SEO_AUDIT', json.dumps({k:v for k,v in row.items() if k != 'locations'}, ensure_ascii=False))
+
+          paths = ['/', '/pricing','/features/about-linket','/features/courses','/features/downloads','/am/features/courses','/robots.txt','/sitemap.xml','/sitemap-static-urls-sitemap.xml','/images/linket-share.png','/my-portal','/linket-seo-audit-missing-20261202']
+          requested = [(p, 'chrome') for p in paths] + [('/', n) for n in SEARCH if n != 'chrome']
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              results = list(pool.map(lambda pair: audit(*pair), requested))
+              for result in results:
+                  report(result)
+              index = next(row for row in results if row['path'] == '/sitemap.xml')
+              shard_urls = [u for u in index.get('locations', []) if u.startswith(ROOT + '/sitemap-') and re.search(r'(?:biolinks|stores|digital-products|creator-services)', u)]
+              for url in shard_urls[:4]:
+                  shard = audit(urlsplit(url).path, 'google')
+                  report(shard)
+                  for sample in shard.get('locations', [])[:1]:
+                      if sample.startswith(ROOT + '/'):
+                          report(audit(urlsplit(sample).path, 'google'))
+          PY
