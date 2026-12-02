@@ -90,6 +90,7 @@ import {
   sampleSectionKind,
 } from './product-sample-fields';
 import {ProductSearchSettings} from './product-search-settings';
+import {ProductEditorSection} from './product-editor-section';
 import {productSearchPayload} from './product-search-text';
 import {ProductFormField} from './product-form-field';
 import {ProductFormProgress} from './product-form-progress';
@@ -182,12 +183,14 @@ function NonCourseAuthoringLayout({
   completed,
   activeStep,
   onSelect,
+  search,
   children,
 }: {
   type: NonCourseProductType;
   completed: Record<ProductAuthoringStep, boolean>;
   activeStep: ProductAuthoringStep;
   onSelect: (step: ProductAuthoringStep) => void;
+  search: ReactNode;
   children: ReactNode;
 }) {
   const index = PRODUCT_AUTHORING_STEP_ORDER.indexOf(activeStep);
@@ -202,6 +205,13 @@ function NonCourseAuthoringLayout({
       <ProductAuthoringSteps type={type} active={activeStep} completed={completed} onSelect={onSelect} />
       <div className="flex min-w-0 flex-col gap-4">
         {children}
+        <ProductEditorSection
+          id="product-search-settings"
+          title={<Trans message="Search and sharing" />}
+          active={activeStep === 'search'}
+        >
+          {search}
+        </ProductEditorSection>
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-4">
           {previous ? (
             <Button type="button" size="sm" variant="outline" className="min-h-11"
@@ -788,6 +798,7 @@ function DigitalProductForm() {
     files: isSectionComplete('files'),
     pricing: isSectionComplete('pricing'),
     storefront: biolinkIds.length > 0,
+    search: Boolean(state.seoTitle || state.seoDescription || state.seoNoindex),
   };
   const canSubmit =
     !product || product.status === 'draft' || product.status === 'rejected';
@@ -804,7 +815,6 @@ function DigitalProductForm() {
   };
 
   const detailsFields = (
-    <>
     <DetailsPanel
       productType={effectiveFileType}
       title={title}
@@ -826,7 +836,11 @@ function DigitalProductForm() {
       validateField={validateField}
       hidePricing={effectiveFileType !== 'course'}
     />
+  );
+
+  const searchFields = (
     <ProductSearchSettings
+      inputId="product-search"
       value={{
         seoNoindex: state.seoNoindex ?? false,
         seoTitle: state.seoTitle ?? '',
@@ -840,7 +854,6 @@ function DigitalProductForm() {
       productId={product?.id}
       errors={fieldErrors}
     />
-    </>
   );
 
   const pricingFields = (
@@ -1221,6 +1234,7 @@ function DigitalProductForm() {
               completed={nonCourseStepsCompleted}
               activeStep={activeNonCourseStep}
               onSelect={selectNonCourseStep}
+              search={searchFields}
             >
               <DigitalProductEditor
                 activeStep={activeNonCourseStep}
@@ -1237,6 +1251,7 @@ function DigitalProductForm() {
               completed={nonCourseStepsCompleted}
               activeStep={activeNonCourseStep}
               onSelect={selectNonCourseStep}
+              search={searchFields}
             >
               <EbookEditor
                 activeStep={activeNonCourseStep}
@@ -1253,6 +1268,7 @@ function DigitalProductForm() {
               completed={nonCourseStepsCompleted}
               activeStep={activeNonCourseStep}
               onSelect={selectNonCourseStep}
+              search={searchFields}
             >
               <AudioEditor
                 activeStep={activeNonCourseStep}

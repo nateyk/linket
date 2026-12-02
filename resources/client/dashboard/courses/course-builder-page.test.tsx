@@ -136,7 +136,7 @@ describe('course builder mobile navigation', () => {
     );
   });
 
-  test('moves all secondary actions into the accessible phone menu', () => {
+  test('keeps preview and analytics in the phone menu and settings in the builder tabs', () => {
     const source = fs.readFileSync(
       path.resolve(
         'resources/client/dashboard/courses/course-builder-page.tsx',
@@ -151,10 +151,9 @@ describe('course builder mobile navigation', () => {
     expect(menu).toMatch(
       /<Dropdown\.Item\s+onClick=\{\(\) =>\s*window\.open\([\s\S]*?<Trans message="Preview" \/>/,
     );
-    expect(menu).toContain(
-      '<Dropdown.Item onClick={() => setSettingsOpen(true)}>',
-    );
-    expect(menu).toContain('<Trans message="Configure" />');
+    expect(source).toContain('<Trans message="Course settings" />');
+    expect(source).toContain('<Trans message="Search and sharing" />');
+    expect(source).not.toContain('CourseSettingsDialog');
     expect(menu).toMatch(
       /<Dropdown\.Item\s+render=\{[\s\S]*?<Link\s+to=\{`\/dashboard\/items\/\$\{productId\}\/course\/analytics`\}[\s\S]*?\}\s*>[\s\S]*?Analytics/,
     );
@@ -252,65 +251,31 @@ describe('course settings and builder polish', () => {
     expect(source).toContain('<CourseSettingsCoverField');
     expect(source).toContain('Course Name');
     expect(source).toContain('Collapsible');
-    expect(source).toContain('max-w-2xl');
+    expect(source).toContain('max-w-3xl');
   });
 
-  test('uses a bottom Drawer for phone settings and a Dialog on desktop', () => {
+  test('keeps settings and curriculum mounted in inline dashboard tabs', () => {
     const source = fs.readFileSync(
-      path.resolve(
-        'resources/client/dashboard/courses/course-builder-page.tsx',
-      ),
+      path.resolve('resources/client/dashboard/courses/course-builder-page.tsx'),
       'utf8',
     );
-
-    expect(source).toContain("import {Drawer} from '@shadcn/drawer/drawer'");
-    expect(source).toContain('<Drawer.Root');
-    expect(source).toContain('position="bottom"');
-    expect(source).toContain('className="lg:hidden"');
-    expect(source).toContain('<Dialog.Root');
-    expect(source).toContain(
-      'className="hidden max-h-[85vh] flex-col gap-0 p-0 sm:max-w-2xl lg:flex"',
-    );
-    expect(source).toContain('<Drawer.Body>');
-    expect(source).toContain('<Drawer.Footer');
+    expect(source).toMatch(/<Tabs.Panel[\s\S]*?value="curriculum"\s*keepMounted/);
+    expect(source).toContain('<Tabs.Panel value="settings" keepMounted');
+    expect(source).toContain('<Tabs.Panel value="search" keepMounted');
+    expect(source).not.toContain('<Drawer.Root');
   });
 
-  test('guards dirty settings dismissal with a discard confirmation', () => {
+  test('keeps entered settings available when a save fails and prevents overlapping saves', () => {
     const source = fs.readFileSync(
-      path.resolve(
-        'resources/client/dashboard/courses/course-builder-page.tsx',
-      ),
+      path.resolve('resources/client/dashboard/courses/course-builder-page.tsx'),
       'utf8',
     );
-
-    expect(source).toContain(
-      'const [discardOpen, setDiscardOpen] = useState(false)',
-    );
-    expect(source).toContain('const isDirty =');
-    expect(source).toContain('if (!nextOpen && isDirty)');
-    expect(source).toContain('<Trans message="Discard changes?" />');
-  });
-
-  test('guards settings saves and leaves the form open on failure', () => {
-    const source = fs.readFileSync(
-      path.resolve(
-        'resources/client/dashboard/courses/course-builder-page.tsx',
-      ),
-      'utf8',
-    );
-    const settingsDialog = source.slice(
-      source.indexOf('function CourseSettingsDialog'),
-      source.indexOf('function DeleteCourseItemDialog'),
-    );
-
-    expect(settingsDialog).toContain(
-      'const [saving, setSaving] = useState(false)',
-    );
-    expect(settingsDialog).toContain('if (!nextOpen && saving) return;');
-    expect(settingsDialog).toMatch(
-      /const save = async \(\) => \{[\s\S]*?if \(saving\) return;[\s\S]*?setSaving\(true\);[\s\S]*?try \{[\s\S]*?await apiClient\.put\([\s\S]*?biolink_ids: biolinkIds,[\s\S]*?toast\.positive\('Settings saved'\);[\s\S]*?onOpenChange\(false\);[\s\S]*?onSaved\(\);[\s\S]*?\} catch \(e: any\) \{[\s\S]*?toast\.danger\(e\.message \?\? 'Unable to save settings'\);[\s\S]*?\} finally \{[\s\S]*?setSaving\(false\);/,
-    );
-    expect(settingsDialog.match(/disabled=\{saving\}/g)).toHaveLength(6);
+    expect(source).toContain('if (!course || publishing || settingsSaveInFlight.current) return;');
+    expect(source).toContain('settingsSaveInFlight.current = true');
+    expect(source).toContain('settingsSaveInFlight.current = false');
+    expect(source).toContain('if (!saved) return;');
+    expect(source).toContain("toast.positive('Settings saved')");
+    expect(source).toContain('toast.danger(getApiErrorMessage(error))');
   });
 
   test('replaces browser confirmation with a pending-aware AlertDialog', () => {
@@ -612,7 +577,7 @@ describe('builder rhythm and loading conventions', () => {
   test('labels icon-only buttons and flags button icons', () => {
     expect(source).toContain('aria-label="Delete chapter"');
     expect(source).toContain('<EyeIcon data-icon="inline-start" />');
-    expect(source).toContain('<SettingsIcon data-icon="inline-start" />');
+    expect(source).toContain('aria-label="Course actions"');
   });
 
   test('saves show spinner state instead of label swapping', () => {

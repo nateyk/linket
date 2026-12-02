@@ -6,6 +6,7 @@ export const PRODUCT_AUTHORING_STEP_ORDER = [
   'files',
   'pricing',
   'storefront',
+  'search',
 ] as const;
 
 export type ProductAuthoringStep = (typeof PRODUCT_AUTHORING_STEP_ORDER)[number];
@@ -17,18 +18,21 @@ const TARGET_IDS: Record<NonCourseProductType, Record<ProductAuthoringStep, stri
     files: 'digital-product-files',
     pricing: 'digital-product-pricing',
     storefront: 'digital-product-storefront',
+    search: 'product-search-settings',
   },
   ebook: {
     details: 'ebook-information',
     files: 'ebook-private-files',
     pricing: 'ebook-pricing',
     storefront: 'ebook-storefront',
+    search: 'product-search-settings',
   },
   audio: {
     details: 'audio-information',
     files: 'audio-private-files',
     pricing: 'audio-pricing',
     storefront: 'audio-storefront',
+    search: 'product-search-settings',
   },
 };
 
@@ -45,6 +49,9 @@ export function productAuthoringStepForErrors(
   }
   if (first === 'price_cents' || first === 'currency' || first === 'billing_mode') {
     return 'pricing';
+  }
+  if (first === 'seo_title' || first === 'seo_description' || first === 'seo_noindex') {
+    return 'search';
   }
   return 'details';
 }
@@ -71,13 +78,14 @@ export function ProductAuthoringSteps({
     {id: 'files', title: trans({message: 'Files & sample'}), description: trans({message: 'Buyer files & sample.'})},
     {id: 'pricing', title: trans({message: 'Price'}), description: trans({message: 'Free or paid price.'})},
     {id: 'storefront', title: trans({message: 'Storefront'}), description: trans({message: 'Storefront placement.'})},
+    {id: 'search', title: trans({message: 'Search and sharing'}), description: trans({message: 'Search visibility and previews.'})},
   ] as const;
 
   return (
     <CreatorSteps
       ariaLabel={trans({message: 'Product creation steps'})}
       testId="product-authoring-steps"
-      columns="grid-cols-4"
+      columns="grid-cols-5"
       steps={steps}
       active={active}
       completed={completed}

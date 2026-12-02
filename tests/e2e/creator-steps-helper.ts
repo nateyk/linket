@@ -14,7 +14,10 @@ export async function selectCreatorStep(
     return;
   }
 
-  const step = page.getByRole('button', {name: `${label}, step ${index} of 4`});
+  const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const step = page.getByRole('button', {
+    name: new RegExp(`^${escapedLabel}, step ${index} of \\d+$`),
+  });
   await step.click();
   await expect(step).toHaveAttribute('aria-current', 'step');
 }

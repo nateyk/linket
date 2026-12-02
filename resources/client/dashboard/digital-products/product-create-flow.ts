@@ -118,7 +118,11 @@ export function buildCreateUrl(state: WizardState): string | null {
 
 export function firstInvalidFieldId(
   fieldErrors: Record<string, string>,
-): 'product-title' | 'product-price' | 'product-files' | 'product-samples' | null {
+): string | null {
+  const first = Object.keys(fieldErrors)[0];
+  if (first === 'seo_title') return 'product-search-title';
+  if (first === 'seo_description') return 'product-search-description';
+  if (first === 'seo_noindex') return 'product-search-noindex';
   if (fieldErrors.title) return 'product-title';
   if (fieldErrors.price_cents) return 'product-price';
   if (fieldErrors.sample_file_ids || fieldErrors.sample_titles) {

@@ -242,10 +242,10 @@ for (const scenario of [
       // Make an actual creator edit before resubmitting, not a mocked change.
       approvedTitle = `${scenario.title} — creator revision`;
       if (scenario.type === 'course') {
-        const configure = creator.getByRole('button', {name: 'Configure'});
+        const configure = creator.getByRole('tab', {name: 'Course settings'});
         await expect(configure).toBeVisible();
         await configure.click();
-        const settings = creator.getByRole('dialog', {name: 'Course Settings'});
+        const settings = creator.getByRole('tabpanel', {name: 'Course settings'});
         await expect(settings).toBeVisible();
         await settings.getByRole('textbox', {name: 'Course Name'}).fill(approvedTitle);
         // Linket transports logical PUT via POST + method override.
@@ -256,9 +256,10 @@ for (const scenario of [
           && (response.request().method() === 'PUT'
             || response.request().headers()['x-http-method-override']?.toUpperCase() === 'PUT'),
         );
-        await settings.getByRole('button', {name: 'Save', exact: true}).click();
+        await settings.getByRole('button', {name: 'Save changes', exact: true}).click();
         expect((await updated).status(), 'Real Course settings edit').toBe(200);
-        await expect(settings).toBeHidden();
+        await expect(settings.getByRole('button', {name: 'Save changes'})).toBeDisabled();
+        await creator.getByRole('tab', {name: 'Curriculum'}).click();
       } else {
         await expect(creator.locator('[aria-label="Needs changes"]')).toBeVisible();
         await creator.locator('#product-title').fill(approvedTitle);

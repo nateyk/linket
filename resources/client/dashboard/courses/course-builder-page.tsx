@@ -1,4 +1,5 @@
 import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
+import {getApiErrorMessage, parseApiError} from '@common/http/errors/parsed-api-error';
 import {apiClient} from '@common/http/query-client';
 import {ClearFormatButton} from '@common/text-editor/menubar/clear-format-button';
 import {Divider} from '@common/text-editor/menubar/divider';
@@ -17,7 +18,6 @@ import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Dialog} from '@shadcn/dialog/dialog';
-import {Drawer} from '@shadcn/drawer/drawer';
 import {Dropdown} from '@shadcn/dropdown/dropdown';
 import {Empty} from '@shadcn/empty/empty';
 import {Field} from '@shadcn/forms/field';
@@ -46,7 +46,6 @@ import {Trans} from '@ui/i18n/trans';
 import {useSortable} from '@ui/interactions/dnd/sortable/use-sortable';
 import {toast} from '@ui/toast/toast';
 import {cn} from '@ui/utils/cn';
-import {useMediaQuery} from '@ui/utils/hooks/use-media-query';
 import {
   Collapsible,
   CollapsibleContent,
@@ -64,7 +63,6 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
-  SettingsIcon,
   Trash2Icon,
   TriangleAlertIcon,
   VideoIcon,
@@ -75,12 +73,14 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from 'react';
 import {Link, useParams, useSearchParams} from 'react-router';
+import {ProductEditorSection} from '../digital-products/product-editor-section';
 import {ProductSearchSettings} from '../digital-products/product-search-settings';
 import {productSearchPayload, type ProductSearchText} from '../digital-products/product-search-text';
 import {
@@ -108,7 +108,7 @@ type Course = {
     title: string;
     description?: string | null;
     seo_noindex?: boolean;
-  seo_title?: string | null;
+    seo_title?: string | null;
     seo_description?: string | null;
     learning_outcomes?: string[] | null;
     price_cents: number;
@@ -151,6 +151,8 @@ type LessonResource = {
 };
 
 type Biolink = {id: number; name: string; short_url?: string};
+type CourseSection = 'curriculum' | 'settings' | 'search';
+type SaveCourseSettings = (fields: Record<string, unknown>) => Promise<Course | undefined>;
 
 type PendingDelete =
   | {type: 'chapter'; item: Chapter}
@@ -188,7 +190,10 @@ function CourseBuilder() {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<CourseSection>('curriculum');
+  const [biolinks, setBiolinks] = useState<Biolink[]>([]);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const settingsSaveInFlight = useRef(false);
   const [publishing, setPublishing] = useState(false);
   const [reordering, setReordering] = useState<string>();
   const [moveRequest, setMoveRequest] = useState<{
@@ -233,9 +238,9 @@ function CourseBuilder() {
     }
   };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (showLoading = true) => {
     if (!productId) return;
-    setLoading(true);
+    if (showLoading) setLoading(true);
     try {
       const productRes = await apiClient.get(
         `/api/v1/items/${productId}`,
@@ -246,7 +251,11 @@ function CourseBuilder() {
         throw new Error('Course not found — this product is not a course');
       const res = await apiClient.get(`/api/v1/courses/${courseId}`);
       const payload = res.data.data as Course;
-      setCourse(payload);
+      setCourse(current =>
+        showLoading || !current || current.id !== payload.id
+          ? payload
+          : {...current, chapters: payload.chapters},
+      );
       const lessonId = Number(searchParams.get('lessonId'));
       const requestedLessonId =
         Number.isInteger(lessonId) && lessonId > 0 ? lessonId : null;
@@ -261,15 +270,57 @@ function CourseBuilder() {
       setSelectedLesson(selection?.lesson ?? null);
       setSelectedChapterId(selection?.chapterId ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load course');
+      const message = e instanceof Error ? e.message : 'Failed to load course';
+      if (showLoading) setError(message);
+      else toast.danger(message);
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, [productId, searchParams]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const showSettings = activeSection !== 'curriculum';
+  useEffect(() => {
+    if (!showSettings) return;
+    let ignore = false;
+    void apiClient
+      .get('/api/v1/biolinks?fields_preset=minimal')
+      .then(response => {
+        if (!ignore) setBiolinks(response.data.data ?? []);
+      })
+      .catch(() => {
+        if (!ignore) setBiolinks([]);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [showSettings]);
+
+  const saveCourseSettings: SaveCourseSettings = async fields => {
+    if (!course || publishing || settingsSaveInFlight.current) return;
+    settingsSaveInFlight.current = true;
+    setSavingSettings(true);
+    try {
+      const {data} = await apiClient.put<{data: Course}>(
+        `/api/v1/courses/${course.id}`,
+        fields,
+      );
+      const saved = data.data;
+      // Settings updates must leave the lesson editor and curriculum state mounted.
+      setCourse(current => current?.id === saved.id ? {
+        ...current,
+        product: saved.product,
+        require_sequential_completion: saved.require_sequential_completion,
+      } : current);
+      return saved;
+    } finally {
+      settingsSaveInFlight.current = false;
+      setSavingSettings(false);
+    }
+  };
 
   const addChapter = async () => {
     if (!course) return;
@@ -590,7 +641,7 @@ function CourseBuilder() {
   };
 
   const submit = async () => {
-    if (!course) return;
+    if (!course || settingsSaveInFlight.current) return;
     setPublishing(true);
     try {
       await apiClient.post(
@@ -700,14 +751,6 @@ function CourseBuilder() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <SettingsIcon data-icon="inline-start" />
-              <Trans message="Configure" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
               render={
                 <Link
                   to={`/dashboard/items/${productId}/course/analytics`}
@@ -743,10 +786,6 @@ function CourseBuilder() {
                 <EyeIcon />
                 <Trans message="Preview" />
               </Dropdown.Item>
-              <Dropdown.Item onClick={() => setSettingsOpen(true)}>
-                <SettingsIcon />
-                <Trans message="Configure" />
-              </Dropdown.Item>
               <Dropdown.Item
                 render={
                   <Link
@@ -774,7 +813,7 @@ function CourseBuilder() {
                       size="sm"
                       aria-label="Submit for review"
                       onClick={() => void submit()}
-                      disabled={publishing || !canSubmit || !hasPublishedLesson}
+                      disabled={publishing || savingSettings || !canSubmit || !hasPublishedLesson}
                     >
                       <Trans
                         message={publishing ? 'Submitting...' : 'Submit'}
@@ -802,6 +841,29 @@ function CourseBuilder() {
       </DashboardLayout.SectionHeader>
 
       <DashboardLayout.SectionContent className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
+        <Tabs.Root
+          value={activeSection}
+          onValueChange={(section: CourseSection) => setActiveSection(section)}
+          className="min-h-0 min-w-0 flex-1 gap-0"
+        >
+          <div className="shrink-0 border-b border-border px-2 sm:px-4">
+            <Tabs.List variant="line" className="min-h-11 w-full max-w-lg justify-start">
+              <Tabs.Tab value="curriculum" className="min-w-0 max-sm:px-1.5 max-sm:text-xs max-sm:whitespace-normal">
+                <Trans message="Curriculum" />
+              </Tabs.Tab>
+              <Tabs.Tab value="settings" className="min-w-0 max-sm:px-1.5 max-sm:text-xs max-sm:whitespace-normal">
+                <Trans message="Course settings" />
+              </Tabs.Tab>
+              <Tabs.Tab value="search" className="min-w-0 max-sm:px-1.5 max-sm:text-xs max-sm:whitespace-normal">
+                <Trans message="Search and sharing" />
+              </Tabs.Tab>
+            </Tabs.List>
+          </div>
+          <Tabs.Panel
+            value="curriculum"
+            keepMounted
+            className={cn('min-h-0 overflow-hidden', !showSettings && 'flex flex-col')}
+          >
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           {/* Curriculum */}
           <div
@@ -1198,7 +1260,7 @@ function CourseBuilder() {
                 key={selectedLesson.id}
                 lesson={selectedLesson}
                 chapterId={selectedChapterId}
-                onSaved={load}
+                onSaved={() => void load(false)}
                 onSelectLesson={setSelectedLesson}
                 onBackToCurriculum={() => setMobileSurface('curriculum')}
                 dirtyCheckRef={lessonDirtyCheckRef}
@@ -1220,14 +1282,28 @@ function CourseBuilder() {
             )}
           </div>
         </div>
+          </Tabs.Panel>
+          <Tabs.Panel value="settings" keepMounted className="min-h-0 overflow-y-auto">
+            <CourseSettingsPanel
+              key={course.id}
+              course={course}
+              biolinks={biolinks}
+              saving={savingSettings}
+              onSave={saveCourseSettings}
+            />
+          </Tabs.Panel>
+          <Tabs.Panel value="search" keepMounted className="min-h-0 overflow-y-auto">
+            <CourseSearchPanel
+              key={course.id}
+              course={course}
+              biolinks={biolinks}
+              saving={savingSettings}
+              onSave={saveCourseSettings}
+            />
+          </Tabs.Panel>
+        </Tabs.Root>
       </DashboardLayout.SectionContent>
 
-      <CourseSettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        course={course}
-        onSaved={load}
-      />
       <DeleteCourseItemDialog
         item={pendingDelete}
         deleting={deleting}
@@ -2507,13 +2583,11 @@ function LessonEditor({
 
 type CourseSettingsContentProps = {
   inputId: string;
+  descriptionRevision: number;
   title: string;
   setTitle: (value: string) => void;
   description: string;
   setDescription: (value: string) => void;
-  searchText: ProductSearchText;
-  setSearchText: (value: ProductSearchText) => void;
-  productId: number;
   learningOutcomes: {id: string; text: string}[];
   setLearningOutcomes: (value: {id: string; text: string}[]) => void;
   coverUrl: string;
@@ -2533,13 +2607,11 @@ type CourseSettingsContentProps = {
 
 function CourseSettingsContent({
   inputId,
+  descriptionRevision,
   title,
   setTitle,
   description,
   setDescription,
-  searchText,
-  setSearchText,
-  productId,
   learningOutcomes,
   setLearningOutcomes,
   coverUrl,
@@ -2572,19 +2644,10 @@ function CourseSettingsContent({
       </Field.Root>
 
       <CourseSettingsDescriptionField
+        key={descriptionRevision}
         inputId={inputId}
         value={description}
         onChange={setDescription}
-      />
-
-      <ProductSearchSettings
-        value={searchText}
-        onChange={setSearchText}
-        title={title}
-        description={description}
-        coverUrl={coverUrl}
-        storefront={biolinks.find(store => biolinkIds.includes(store.id))}
-        productId={productId}
       />
 
       <CourseSettingsOutcomesField
@@ -2701,27 +2764,20 @@ function CourseSettingsContent({
   );
 }
 
-function CourseSettingsDialog({
-  open,
-  onOpenChange,
-  course,
-  onSaved,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
+type CourseSettingsPanelProps = {
   course: Course;
-  onSaved: () => void;
-}) {
-  const isDesktop = useMediaQuery('(min-width: 1024px)') ?? false;
+  biolinks: Biolink[];
+  saving: boolean;
+  onSave: SaveCourseSettings;
+};
+
+function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsPanelProps) {
+  const inputId = useId();
+  const [descriptionRevision, setDescriptionRevision] = useState(0);
   const [title, setTitle] = useState(course.product.title);
   const [description, setDescription] = useState(
     course.product.description ?? '',
   );
-  const [searchText, setSearchText] = useState<ProductSearchText>(() => ({
-    seoNoindex: course.product.seo_noindex ?? false,
-    seoTitle: course.product.seo_title ?? '',
-    seoDescription: course.product.seo_description ?? '',
-  }));
   const [coverUrl, setCoverUrl] = useState(course.product.cover?.url ?? '');
   const [coverFileId, setCoverFileId] = useState<number | null>(
     course.product.cover?.id ?? null,
@@ -2729,7 +2785,6 @@ function CourseSettingsDialog({
   const [requireSeq, setRequireSeq] = useState(
     course.require_sequential_completion,
   );
-  const [biolinks, setBiolinks] = useState<Biolink[]>([]);
   const [biolinkIds, setBiolinkIds] = useState(
     course.product.biolink_ids ?? [],
   );
@@ -2742,54 +2797,19 @@ function CourseSettingsDialog({
       text,
     })),
   );
-  const [discardOpen, setDiscardOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [convertToEtb, setConvertToEtb] = useState(false);
 
-  useEffect(() => {
-    setTitle(course.product.title);
-    setDescription(course.product.description ?? '');
-    setSearchText({
-      seoNoindex: course.product.seo_noindex ?? false,
-      seoTitle: course.product.seo_title ?? '',
-      seoDescription: course.product.seo_description ?? '',
-    });
-    setCoverUrl(course.product.cover?.url ?? '');
-    setCoverFileId(course.product.cover?.id ?? null);
-    setRequireSeq(course.require_sequential_completion);
-    setBiolinkIds(course.product.biolink_ids ?? []);
-    setPrice((course.product.price_cents / 100).toFixed(2));
+  const reset = (saved: Course) => {
+    setTitle(saved.product.title);
+    setDescription(saved.product.description ?? '');
+    setDescriptionRevision(current => current + 1);
+    setCoverUrl(saved.product.cover?.url ?? '');
+    setCoverFileId(saved.product.cover?.id ?? null);
+    setRequireSeq(saved.require_sequential_completion);
+    setBiolinkIds(saved.product.biolink_ids ?? []);
+    setPrice((saved.product.price_cents / 100).toFixed(2));
     setConvertToEtb(false);
-    setLearningOutcomes((course.product.learning_outcomes ?? []).map(text => ({
-      id: crypto.randomUUID(),
-      text,
-    })));
-  }, [course]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    void apiClient
-      .get('/api/v1/biolinks?fields_preset=minimal')
-      .then(response => setBiolinks(response.data.data ?? []))
-      .catch(() => setBiolinks([]));
-  }, [open]);
-
-  const reset = () => {
-    setTitle(course.product.title);
-    setDescription(course.product.description ?? '');
-    setSearchText({
-      seoNoindex: course.product.seo_noindex ?? false,
-      seoTitle: course.product.seo_title ?? '',
-      seoDescription: course.product.seo_description ?? '',
-    });
-    setCoverUrl(course.product.cover?.url ?? '');
-    setCoverFileId(course.product.cover?.id ?? null);
-    setRequireSeq(course.require_sequential_completion);
-    setBiolinkIds(course.product.biolink_ids ?? []);
-    setPrice((course.product.price_cents / 100).toFixed(2));
-    setConvertToEtb(false);
-    setLearningOutcomes((course.product.learning_outcomes ?? []).map(text => ({
+    setLearningOutcomes((saved.product.learning_outcomes ?? []).map(text => ({
       id: crypto.randomUUID(),
       text,
     })));
@@ -2805,30 +2825,12 @@ function CourseSettingsDialog({
   const isDirty =
     title !== course.product.title ||
     description !== (course.product.description ?? '') ||
-    Boolean(searchText.seoNoindex) !== Boolean(course.product.seo_noindex) ||
-    searchText.seoTitle !== (course.product.seo_title ?? '') ||
-    searchText.seoDescription !== (course.product.seo_description ?? '') ||
     coverFileId !== (course.product.cover?.id ?? null) ||
     price !== (course.product.price_cents / 100).toFixed(2) ||
+    convertToEtb ||
     requireSeq !== course.require_sequential_completion ||
     hasPlacementChanges ||
     hasOutcomeChanges;
-
-  const requestClose = (nextOpen: boolean) => {
-    if (!nextOpen && saving) return;
-    if (!nextOpen && isDirty) {
-      setDiscardOpen(true);
-      return;
-    }
-    onOpenChange(nextOpen);
-  };
-
-  const discard = () => {
-    if (saving) return;
-    reset();
-    setDiscardOpen(false);
-    onOpenChange(false);
-  };
 
   const save = async () => {
     if (saving) return;
@@ -2840,12 +2842,10 @@ function CourseSettingsDialog({
     }
 
     const cents = Math.round(Number(price || '0') * 100);
-    setSaving(true);
     try {
-      await apiClient.put(`/api/v1/courses/${course.id}`, {
+      const saved = await onSave({
         title: title.trim() || course.product.title,
         description: description.trim() || null,
-        ...productSearchPayload(searchText),
         learning_outcomes: learningOutcomes.map(item => item.text),
         price_cents: Number.isFinite(cents)
           ? cents
@@ -2854,24 +2854,21 @@ function CourseSettingsDialog({
         require_sequential_completion: requireSeq,
         biolink_ids: biolinkIds,
       });
+      if (!saved) return;
+      reset(saved);
       toast.positive('Settings saved');
-      onOpenChange(false);
-      onSaved();
-    } catch (e: any) {
-      toast.danger(e.message ?? 'Unable to save settings');
-    } finally {
-      setSaving(false);
+    } catch (error) {
+      toast.danger(getApiErrorMessage(error));
     }
   };
 
   const contentProps = {
+    inputId,
+    descriptionRevision,
     title,
     setTitle,
     description,
     setDescription,
-    searchText,
-    setSearchText,
-    productId: course.product.id,
     learningOutcomes,
     setLearningOutcomes,
     coverUrl,
@@ -2890,108 +2887,108 @@ function CourseSettingsDialog({
   };
 
   return (
-    <>
-      <Drawer.Root
-        open={open && !isDesktop}
-        onOpenChange={requestClose}
-        position="bottom"
-      >
-        <Drawer.Portal>
-          <Drawer.Backdrop />
-          <Drawer.Content className="lg:hidden">
-            <Drawer.Header>
-              <Drawer.Title>
-                <Trans message="Course Settings" />
-              </Drawer.Title>
-              <Drawer.Description>
-                <Trans message="Manage your course cover image and other settings" />
-              </Drawer.Description>
-            </Drawer.Header>
-            <Drawer.Body>
-              <CourseSettingsContent
-                {...contentProps}
-                inputId="course-name-mobile"
-              />
-            </Drawer.Body>
-            <Drawer.Footer className="border-t pt-4">
-              <Button
-                variant="outline"
-                onClick={() => requestClose(false)}
-                disabled={saving}
-              >
-                <Trans message="Cancel" />
-              </Button>
-              <Button onClick={() => void save()} disabled={saving}>
-                <Trans message={saving ? 'Saving...' : 'Save'} />
-              </Button>
-            </Drawer.Footer>
-          </Drawer.Content>
-        </Drawer.Portal>
-      </Drawer.Root>
-      <Dialog.Root open={open && isDesktop} onOpenChange={requestClose}>
-        <Dialog.Portal>
-          <Dialog.Backdrop />
-          <Dialog.Content className="hidden max-h-[85vh] flex-col gap-0 p-0 sm:max-w-2xl lg:flex">
-            <Dialog.Header className="border-b px-4 pt-4 pb-4 sm:px-6 sm:pt-6">
-              <Dialog.Title>
-                <Trans message="Course Settings" />
-              </Dialog.Title>
-              <Dialog.Description>
-                <Trans message="Manage your course cover image and other settings" />
-              </Dialog.Description>
-            </Dialog.Header>
-            <Dialog.Body className="mx-0 flex-1 px-4 py-5 sm:px-6">
-              <CourseSettingsContent
-                {...contentProps}
-                inputId="course-name-desktop"
-              />
-            </Dialog.Body>
-            <Dialog.Footer className="mx-0 mb-0 border-t px-4 py-4 sm:px-6">
-              <Button
-                variant="outline"
-                onClick={() => requestClose(false)}
-                disabled={saving}
-              >
-                <Trans message="Cancel" />
-              </Button>
-              <Button onClick={() => void save()} disabled={saving}>
-                <Trans message={saving ? 'Saving...' : 'Save'} />
-              </Button>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-      <AlertDialog.Root
-        open={discardOpen}
-        onOpenChange={open => !open && setDiscardOpen(false)}
-      >
-        <AlertDialog.Portal>
-          <AlertDialog.Backdrop />
-          <AlertDialog.Content size="sm">
-            <AlertDialog.Header>
-              <AlertDialog.Title>
-                <Trans message="Discard changes?" />
-              </AlertDialog.Title>
-              <AlertDialog.Description>
-                <Trans message="Your unsaved course settings will be lost." />
-              </AlertDialog.Description>
-            </AlertDialog.Header>
-            <AlertDialog.Footer>
-              <AlertDialog.Cancel disabled={saving}>
-                <Trans message="Keep editing" />
-              </AlertDialog.Cancel>
-              <AlertDialog.Action
-                color="danger"
-                onClick={discard}
-                disabled={saving}
-              >
-                <Trans message="Discard changes" />
-              </AlertDialog.Action>
-            </AlertDialog.Footer>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
-    </>
+    <div className="mx-auto w-full max-w-3xl px-3 py-4 sm:px-6">
+      <ProductEditorSection id={inputId + '-settings'} title={<Trans message="Course settings" />}>
+        <fieldset disabled={saving} className="min-w-0">
+          <CourseSettingsContent {...contentProps} />
+        </fieldset>
+        <CourseSettingsActions
+          dirty={isDirty}
+          saving={saving}
+          onDiscard={() => reset(course)}
+          onSave={() => void save()}
+        />
+      </ProductEditorSection>
+    </div>
+  );
+}
+
+function courseSearchText(course: Course): ProductSearchText {
+  return {
+    seoNoindex: Boolean(course.product.seo_noindex),
+    seoTitle: course.product.seo_title ?? '',
+    seoDescription: course.product.seo_description ?? '',
+  };
+}
+
+function CourseSearchPanel({course, biolinks, saving, onSave}: CourseSettingsPanelProps) {
+  const [searchText, setSearchText] = useState(() => courseSearchText(course));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const saved = courseSearchText(course);
+  const dirty = searchText.seoNoindex !== saved.seoNoindex ||
+    searchText.seoTitle !== saved.seoTitle ||
+    searchText.seoDescription !== saved.seoDescription;
+
+  const save = async () => {
+    setErrors({});
+    try {
+      const updated = await onSave(productSearchPayload(searchText));
+      if (!updated) return;
+      setSearchText(courseSearchText(updated));
+      toast.positive('Search settings saved');
+    } catch (error) {
+      const parsed = parseApiError(error);
+      const messages = Object.fromEntries(
+        Object.entries(parsed.errors).map(([key, value]) => [
+          key,
+          Array.isArray(value) ? value[0] : value,
+        ]).filter(([, value]) => value),
+      );
+      setErrors(messages);
+      if (!Object.keys(messages).length) toast.danger(parsed.message);
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-3xl px-3 py-4 sm:px-6">
+      <ProductEditorSection id="course-search-settings" title={<Trans message="Search and sharing" />}>
+        <fieldset disabled={saving} className="min-w-0">
+          <ProductSearchSettings
+            value={searchText}
+            onChange={value => {
+              setErrors({});
+              setSearchText(value);
+            }}
+            title={course.product.title}
+            description={course.product.description ?? ''}
+            coverUrl={course.product.cover?.url ?? ''}
+            storefront={biolinks.find(store => course.product.biolink_ids?.includes(store.id))}
+            productId={course.product.id}
+            errors={errors}
+          />
+        </fieldset>
+        <CourseSettingsActions
+          dirty={dirty}
+          saving={saving}
+          onDiscard={() => {
+            setErrors({});
+            setSearchText(saved);
+          }}
+          onSave={() => void save()}
+        />
+      </ProductEditorSection>
+    </div>
+  );
+}
+
+function CourseSettingsActions({dirty, saving, onDiscard, onSave}: {
+  dirty: boolean;
+  saving: boolean;
+  onDiscard: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap justify-end gap-2 border-t border-border bg-card py-3">
+      {dirty && (
+        <Button variant="outline" onClick={onDiscard} disabled={saving} className="max-sm:min-h-11">
+          <Trans message="Discard changes" />
+        </Button>
+      )}
+      <Button onClick={onSave} disabled={!dirty || saving} className="max-sm:min-h-11">
+        {saving && <Spinner data-icon="inline-start" />}
+        <Trans message="Save changes" />
+      </Button>
+    </div>
   );
 }
 

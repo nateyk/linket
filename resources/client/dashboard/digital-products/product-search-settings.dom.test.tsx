@@ -24,7 +24,6 @@ function Editor() {
 
 test('saved search settings hydrate and both previews update and fall back as edited', () => {
   const {container} = render(<Editor />);
-  fireEvent.click(screen.getByText('Search and sharing'));
   const visibility = screen.getByRole('switch', {name: 'Hide this page from search engines'});
   expect(visibility.getAttribute('aria-checked')).toBe('false');
   fireEvent.click(visibility);
@@ -51,16 +50,17 @@ test('saved search settings hydrate and both previews update and fall back as ed
   expect(screen.getAllByText('Learn at your own pace', {selector: 'p'})).toHaveLength(2);
 });
 
-test('empty product cover uses the branded illustrative fallback', () => {
+test('uses a branded cover and a short placeholder for a long listing description', () => {
   const {container} = render(<ProductSearchSettings
     value={{seoTitle: '', seoDescription: ''}}
     onChange={() => {}}
     title="Guide"
-    description=""
+    description={`<p>${'Extensive product description. '.repeat(20)}</p>`}
     coverUrl=""
     errors={{seo_title: 'Search title is too long'}}
   />);
-  expect(container.querySelector('details')?.open).toBe(true);
+  expect(screen.getByRole('textbox', {name: 'Search title'})).toBeTruthy();
+  expect(screen.getByRole('textbox', {name: 'Search description'}).getAttribute('placeholder')?.length).toBe(160);
   expect(container.querySelector('img')?.getAttribute('src')).toBe('/images/linket-share.png');
   expect(screen.getByText('Search title is too long')).toBeTruthy();
 });

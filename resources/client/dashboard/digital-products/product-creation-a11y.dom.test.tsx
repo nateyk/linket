@@ -929,23 +929,26 @@ describe('T4 heading hierarchy: sections are h2 under the page h1', () => {
       </QueryClientProvider>,
     );
 
-    // All five sections remain mounted, but only the active stage is visible
+    // All six sections remain mounted, but only the active stage is visible
     // and included in the accessibility tree.
     const sections = await screen.findAllByRole('heading', {level: 2});
     expect(sections).toHaveLength(1);
     expect(sections[0].textContent).toContain('Product details');
-    expect(document.querySelectorAll('[data-slot="product-editor-section"]')).toHaveLength(5);
+    expect(document.querySelectorAll('[data-slot="product-editor-section"]')).toHaveLength(6);
 
     const {h1} = expectHeadingHierarchy();
     expect(h1.textContent).toContain('Edit digital product');
-    const filesStep = screen.getByRole('button', {name: 'Files & sample, step 2 of 4'});
+    const filesStep = screen.getByRole('button', {name: 'Files & sample, step 2 of 5'});
     fireEvent.click(filesStep);
     expect(screen.getAllByRole('heading', {level: 2}).map(h => h.textContent)).toEqual([
       expect.stringContaining('Files buyers receive'),
       expect.stringContaining('Sample PDF'),
     ]);
     expect(screen.queryByRole('heading', {name: 'Product details'})).toBeNull();
-
+    fireEvent.click(screen.getByRole('button', {name: 'Search and sharing, step 5 of 5'}));
+    expect(screen.getByRole('region', {name: 'Search and sharing'})).toBeTruthy();
+    expect(screen.getByRole('textbox', {name: 'Search title'})).toBeTruthy();
+    expect(screen.queryByRole('link', {name: 'All products'})).toBeNull();
   });
 });
 

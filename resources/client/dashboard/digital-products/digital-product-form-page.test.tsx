@@ -515,7 +515,7 @@ describe('product editor compact breadcrumb header', () => {
     'utf8',
   );
 
-  test('shows All products › current page without the Back icon or a large visible H1', () => {
+  test('keeps the breadcrumb header for editing and creation', () => {
     const header = source.split('</DashboardLayout.SectionHeader>')[0];
     expect(header).toContain('<h1 className="sr-only">{pageTitle}</h1>');
     expect(header).toContain('<Breadcrumb.Link to="/dashboard/items">');
