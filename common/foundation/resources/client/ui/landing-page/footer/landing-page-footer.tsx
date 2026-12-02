@@ -26,6 +26,11 @@ export function LandingPageFooter({config: _config}: Props) {
         >
           <h2 className="text-base font-semibold">Creator guides</h2>
           <ul className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+            <li>
+              <a href="/features/about-linket" className="block py-2 text-sm text-primary underline-offset-4 hover:underline focus-visible:underline">
+                About Linket
+              </a>
+            </li>
             {guides.map(guide => (
               <li key={guide.href}>
                 <a

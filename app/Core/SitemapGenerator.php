@@ -174,7 +174,7 @@ class SitemapGenerator extends BaseSitemapGenerator
 
     protected function getStaticUrls(): array
     {
-        $paths = ['', 'pricing', 'contact', 'blog'];
+        $paths = ['', 'pricing', 'contact', 'blog', 'features/about-linket'];
 
         foreach (array_keys(config('creator-guides')) as $guide) {
             $paths[] = 'features/'.$guide;
