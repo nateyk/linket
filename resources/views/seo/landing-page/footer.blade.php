@@ -1,3 +1,15 @@
+@if (!empty($guideLinks))
+  <nav aria-label="Creator guides">
+    <h2>Creator guides</h2>
+    @foreach ($guideLinks as $guide)
+      <a href="{{ $guide['href'] }}">{{ $guide['label'] }}</a>
+    @endforeach
+  </nav>
+@endif
+@php
+  $publicSettings = settings()->getUnflattened();
+  unset($publicSettings['landingPage']);
+@endphp
 <footer>
   @foreach (['footer', 'footer-secondary'] as $position)
     @php
@@ -6,13 +18,16 @@
           ?? $menus->first(fn ($entry) => in_array($position, $entry['positions'] ?? [], true));
     @endphp
     @foreach ($menu['items'] ?? [] as $item)
-      @continue(!empty($item['roles']) || !empty($item['permissions']) || !empty($item['settings']) || !empty($item['subscriptionStatus']))
+      @continue(!empty($item['roles']) || !empty($item['permissions']) || !in_array($item['subscriptionStatus'] ?? '', ['', 'unsubscribed'], true))
       @php
+        $matches = collect($item['settings'] ?? [])->every(
+            fn ($value, $key) => is_scalar($value) && data_get($publicSettings, $key) === $value
+        );
         $action = $item['action'] ?? '';
         $publicLink = preg_match('~^(?:/(?!/)|https?://|#)~i', $action)
             && !preg_match('/[\x00-\x20\x5c{}]/', $action);
       @endphp
-      @if ($publicLink && !empty($item['label']))
+      @if ($matches && $publicLink && !empty($item['label']))
         <a href="{{ $action }}">{{ $item['label'] }}</a>
       @endif
     @endforeach
