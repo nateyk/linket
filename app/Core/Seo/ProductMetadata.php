@@ -11,14 +11,31 @@ final class ProductMetadata
 
     public function publicCover(?FileEntry $cover): ?string
     {
-        if (!$cover || !$cover->public || $cover->password || $cover->upload_type !== 'linkImages'
-            || $cover->type !== 'image' || !in_array(strtolower((string) $cover->mime), [
-                'image/jpeg', 'image/png', 'image/webp', 'image/gif',
-            ], true)) {
+        if (!$cover || !$this->isPublicCover($cover)) {
+            return null;
+        }
+
+        if (!$this->isSupportedImage($cover)) {
             return null;
         }
 
         return $this->stores->image($cover->url);
+    }
+
+    private function isPublicCover(FileEntry $cover): bool
+    {
+        return $cover->public && !$cover->password;
+    }
+
+    private function isSupportedImage(FileEntry $cover): bool
+    {
+        if ($cover->upload_type !== 'linkImages' || $cover->type !== 'image') {
+            return false;
+        }
+
+        return in_array(strtolower((string) $cover->mime), [
+            'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+        ], true);
     }
 
     public function resolve(array $data, ?string $publicCover = null): array
@@ -33,7 +50,7 @@ final class ProductMetadata
         $cover = $this->stores->image($publicCover);
         $image = $cover ?? $storeMeta['image'];
 
-        return [
+        $meta = [
             'title' => $title.' - '.$storeMeta['heading'],
             'description' => $description,
             'canonical' => $canonical,
@@ -41,20 +58,21 @@ final class ProductMetadata
             'image' => $image,
             'cover' => $cover,
             'brandFallback' => $cover === null && $image === $this->urls->platform('images/linket-share.png'),
-            'schema' => $this->schema($product, $store, $storeMeta, $description, $canonical, $cover),
         ];
+        $meta['schema'] = $this->schema($product, $this->identity($store, $storeMeta), $meta);
+
+        return $meta;
     }
 
-    private function schema(array $product, array $store, array $storeMeta, string $description, string $canonical, ?string $cover): array
+    private function schema(array $product, ?array $identity, array $meta): array
     {
         $isCourse = ($product['type'] ?? null) === 'course';
-        $identity = $this->identity($store, $storeMeta);
         $offer = ($product['can_buy'] ?? false) === true ? array_filter([
             '@type' => 'Offer',
             'price' => number_format(($product['price_cents'] ?? 0) / 100, 2, '.', ''),
             'priceCurrency' => strtoupper((string) ($product['currency'] ?? '')),
             'availability' => 'https://schema.org/InStock',
-            'url' => $canonical,
+            'url' => $meta['canonical'],
             'seller' => $isCourse ? null : $identity,
         ]) : null;
 
@@ -62,9 +80,9 @@ final class ProductMetadata
             '@context' => 'https://schema.org',
             '@type' => $isCourse ? 'Course' : 'Product',
             'name' => $product['title'],
-            'description' => $description,
-            'image' => $cover,
-            'url' => $canonical,
+            'description' => $meta['description'],
+            'image' => $meta['cover'],
+            'url' => $meta['canonical'],
             'provider' => $isCourse ? $identity : null,
             'offers' => $offer,
         ]);
