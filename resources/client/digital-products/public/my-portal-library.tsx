@@ -18,7 +18,7 @@ import {
   parseApiError,
 } from '@common/http/errors/parsed-api-error';
 import {useCallback, useEffect, useState} from 'react';
-import {Link, useLocation, useSearchParams} from 'react-router';
+import {Link, Navigate, useLocation, useSearchParams} from 'react-router';
 import {
   DEMO_AUDIO_ORDERS,
   DEMO_DOWNLOAD_ORDERS,
@@ -261,9 +261,23 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
     return <RecoveryRequest onVerified={load} />;
   }
 
+  // Unknown ?section= redirects to the portal home instead of silently
+  // rendering Overview (D10). Placed after the hooks above so hook order
+  // stays stable; the library load may fire once before the redirect.
+  if (activeSection === null) {
+    return <Navigate to="/myportal" replace />;
+  }
+
   if (loading) {
     return (
-      <PortalLibraryLayout>
+      <PortalLibraryLayout
+        nav={{
+          mode,
+          email: portalEmail || auth.user?.email || undefined,
+          activeSection,
+          onSectionChange: setActiveSection,
+        }}
+      >
         <PortalSidebar
           mode={mode}
           email={portalEmail || auth.user?.email || undefined}
@@ -293,7 +307,14 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
   }
 
   return (
-    <PortalLibraryLayout>
+    <PortalLibraryLayout
+      nav={{
+        mode,
+        email: portalEmail || auth.user?.email || undefined,
+        activeSection,
+        onSectionChange: setActiveSection,
+      }}
+    >
       <PortalSidebar
         mode={mode}
         email={portalEmail || auth.user?.email || undefined}

@@ -9,11 +9,20 @@ export const PORTAL_SECTIONS = [
 
 export type PortalSection = (typeof PORTAL_SECTIONS)[number];
 
+/**
+ * Parses the `?section=` query param. Missing or empty means the portal
+ * home ('overview'). A present but unknown value returns `null` so the
+ * caller can redirect to `/myportal` instead of silently rendering
+ * Overview for a destination that does not exist (D10).
+ */
 export function parsePortalSection(
   raw: string | null | undefined,
-): PortalSection {
-  if (raw && (PORTAL_SECTIONS as readonly string[]).includes(raw)) {
+): PortalSection | null {
+  if (!raw) {
+    return 'overview';
+  }
+  if ((PORTAL_SECTIONS as readonly string[]).includes(raw)) {
     return raw as PortalSection;
   }
-  return 'overview';
+  return null;
 }

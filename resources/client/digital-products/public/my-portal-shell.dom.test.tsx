@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import {cleanup, render, screen} from '@testing-library/react';
+import {cleanup, render, screen, within} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, expect, test, vi} from 'vitest';
 import {MyPortalShell} from './my-portal-shell';
@@ -17,6 +17,15 @@ vi.mock('@ui/settings/use-settings', () => ({
   useSettings: () => ({branding: state.branding}),
 }));
 vi.mock('@ui/i18n/trans', () => ({Trans: ({message}: {message: string}) => <>{message}</>}));
+// The shell mounts the portal bottom nav on compact widths.
+vi.mock('@ui/utils/hooks/use-media-query', () => ({useMediaQuery: () => true}));
+vi.mock('@common/auth/use-auth', () => ({
+  auth: {user: null, isLoggedIn: false},
+  useAuth: () => ({user: null, isLoggedIn: false}),
+}));
+vi.mock('@common/auth/requests/use-logout', () => ({
+  useLogout: () => ({mutate: vi.fn()}),
+}));
 
 afterEach(() => {
   cleanup();
@@ -56,11 +65,15 @@ test('shows the site name when no logo is configured', () => {
 });
 
 test('logo links to My Portal, not the public storefront', () => {
-  render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
+  const {container} = render(<MemoryRouter><MyPortalShell>Content</MyPortalShell></MemoryRouter>);
   const logoLink = screen.getByRole('link', {name: 'Linket'});
   expect(logoLink.getAttribute('href')).toBe('/myportal');
   expect(logoLink.closest('header')).not.toBeNull();
-  expect(screen.queryByText('My Portal')).toBeNull();
+  // The header itself names nothing else — "My Portal" now appears in the
+  // bottom nav below it, not in the header.
+  expect(
+    within(container.querySelector('header')!).queryByText('My Portal'),
+  ).toBeNull();
 });
 
 test('header contains only the logo link, with no nav and no Support link', () => {
@@ -89,4 +102,31 @@ test('footer contains a visible Support link to the tickets page', () => {
   expect(support.getAttribute('href')).toBe('/myportal/tickets');
   expect(support.className).not.toContain('hidden');
   expect(support.closest('footer')).not.toBeNull();
+});
+
+test('shell pages render the portal bottom nav on compact widths', async () => {
+  const {container} = render(
+    <MemoryRouter initialEntries={['/myportal/courses/8/lessons/37']}>
+      <MyPortalShell>Content</MyPortalShell>
+    </MemoryRouter>,
+  );
+  const nav = await screen.findByRole('navigation', {
+    name: 'Portal navigation',
+  });
+  // Six tabs: the five library destinations plus Account.
+  expect(nav.querySelectorAll('button')).toHaveLength(6);
+  expect(screen.getByRole('button', {name: 'My Portal'})).toBeTruthy();
+  // The tab's accessible name is the full label; its visible text is the
+  // compact "Audio".
+  expect(screen.getByRole('button', {name: 'Audio library'})).toBeTruthy();
+  expect(screen.getByText('Audio')).toBeTruthy();
+  expect(screen.queryByRole('button', {name: 'Tickets'})).toBeNull();
+  // A lesson page belongs to My courses, and the logo still goes home.
+  expect(
+    screen.getByRole('button', {name: 'My courses'}).getAttribute('aria-current'),
+  ).toBe('page');
+  expect(screen.getByRole('link', {name: 'Linket'}).getAttribute('href')).toBe(
+    '/myportal',
+  );
+  expect(container.querySelector('header nav')).toBeNull();
 });

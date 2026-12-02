@@ -116,13 +116,16 @@ describe('my-portal account sidebar', () => {
   test('uses floating Sidebar primitives isolated from account-settings', () => {
     const sidebar = read('my-portal-sidebar.tsx');
     const shell = read('my-portal-shell.tsx');
+    const navItems = read('portal-nav-items.ts');
     expect(sidebar).toContain('Sidebar.Root');
     expect(sidebar).toContain('PortalSidebar');
-    expect(sidebar).toContain('My Portal');
-    expect(sidebar).toContain('My courses');
-    expect(sidebar).toContain('Downloads');
-    expect(sidebar).toContain('Audio library');
-    expect(sidebar).toContain('Orders');
+    expect(sidebar).toContain('portalLibraryItems(counts)');
+    // Library labels live in the shared nav-items module now.
+    expect(navItems).toContain('My Portal');
+    expect(navItems).toContain('My courses');
+    expect(navItems).toContain('Downloads');
+    expect(navItems).toContain('Audio library');
+    expect(navItems).toContain('Orders');
     expect(sidebar).toContain('Avatar.Root');
     expect(sidebar).not.toContain('@app/account-settings');
     expect(sidebar).not.toContain('Item.Group');
