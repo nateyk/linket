@@ -66,7 +66,7 @@ JSON, true);
         $this->assertSame($customHero, $page['sections'][0]);
         $this->assertSame($customFooter, $page['sections'][2]);
         $this->assertSame('catalog', $page['sections'][1]['presentation']);
-        $this->assertSame('Sell more than just downloads', $page['sections'][1]['title']);
+        $this->assertSame('What you can sell and offer', $page['sections'][1]['title']);
         $this->assertCount(4, $page['sections'][1]['features']);
 
         // Migration must remain idempotent on subsequent deployments.
