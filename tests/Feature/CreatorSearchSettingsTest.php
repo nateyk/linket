@@ -17,17 +17,21 @@ class CreatorSearchSettingsTest extends TestCase
     {
         $owner = $this->createUser();
         $other = $this->createUser();
+        $workspace = $this->createWorkspace($owner);
         $store = $this->createBiolink([
             'user_id' => $owner->id,
-            'workspace_id' => $this->createWorkspace($owner)->id,
+            'workspace_id' => $workspace->id,
             'builder_mode' => Biolink::BUILDER_MODE_CREATOR_PROFILE,
             'profile_config' => [],
         ]);
         $url = "/api/v1/biolinks/{$store->id}/creator-profile";
         $base = [...$this->validProfilePayload(), 'featured_product_ids' => []];
-        $seo = ['seo_entity' => 'Organization', 'seo_title' => 'Lessons', 'seo_description' => 'Study guides', 'seo_image' => '/storage/share.png', 'seo_noindex' => true];
+        $image = $this->createLinkImage($owner, $workspace, 'share.jpg');
+        $foreignImage = $this->createLinkImage($other, $workspace, 'foreign.jpg');
+        $seo = ['seo_entity' => 'Organization', 'seo_title' => 'Lessons', 'seo_description' => 'Study guides', 'seo_image' => "/storage/link-images/{$image->file_name}", 'seo_noindex' => true];
         $this->withoutMiddleware();
-        $this->actingAs($other)->putJson($url, $seo + $base)->assertForbidden();
+        $this->actingAs($other)->putJson($url, ['seo_title' => 'Unauthorized title'] + $base)->assertForbidden();
+        $this->assertSame([], $store->fresh()->profile_config);
         $this->actingAs($owner)->putJson($url, $seo + $base)->assertOk();
         $this->putJson($url, $base)->assertOk();
         $config = $store->fresh()->profile_config;
@@ -37,7 +41,9 @@ class CreatorSearchSettingsTest extends TestCase
         $meta = app(\App\Core\Seo\StorefrontMetadata::class)->resolve($store->fresh()->toArray());
         $this->assertSame('Lessons', $meta['title']);
         $this->assertSame('Study guides', $meta['description']);
-        $this->assertStringEndsWith('/storage/share.png', $meta['image']);
+        $this->assertStringEndsWith($seo['seo_image'], $meta['image']);
+        $this->putJson($url, ['seo_image' => "/storage/link-images/{$foreignImage->file_name}"] + $base)
+            ->assertJsonValidationErrors(['seo_image']);
         $this->putJson($url, ['seo_image' => 'javascript:bad', 'seo_title' => str_repeat('a', 81)] + $base)
             ->assertJsonValidationErrors(['seo_image', 'seo_title']);
         $this->putJson($url, ['seo_title' => null, 'seo_noindex' => false] + $base)->assertOk();
