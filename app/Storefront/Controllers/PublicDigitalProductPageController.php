@@ -3,6 +3,7 @@
 namespace App\Storefront\Controllers;
 
 use App\Biolinks\Resources\BiolinkResource;
+use App\Core\Seo\ProductMetadata;
 use App\Payments\ChapaPaymentFulfillment;
 use App\Storefront\Actions\RecordProductView;
 use App\Storefront\Models\DigitalProduct;
@@ -29,6 +30,7 @@ class PublicDigitalProductPageController extends Controller
             'loader' => 'digitalProductPage',
             'pageName' => 'digital-product',
             'data' => [
+                'productCover' => app(ProductMetadata::class)->publicCover($product->cover),
                 'data' => [
                     'biolink' => (new BiolinkResource($biolink))->resolve(),
                     'appearance' => $biolink->appearance?->config,
