@@ -27,7 +27,14 @@ export function Component() {
   };
 
   return (
-    <PortalLibraryLayout>
+    <PortalLibraryLayout
+      nav={{
+        mode: auth.isLoggedIn ? 'auth' : 'guest',
+        email,
+        activeSection: 'overview',
+        onSectionChange,
+      }}
+    >
       <PortalSidebar
         mode={auth.isLoggedIn ? 'auth' : 'guest'}
         email={email}

@@ -14,8 +14,8 @@ describe('parsePortalSection', () => {
     }
   });
 
-  test('falls back to overview for unknown values', () => {
-    expect(parsePortalSection('wishlist')).toBe('overview');
-    expect(parsePortalSection('COURSES')).toBe('overview');
+  test('returns null for unknown values so the caller can redirect', () => {
+    expect(parsePortalSection('wishlist')).toBeNull();
+    expect(parsePortalSection('COURSES')).toBeNull();
   });
 });

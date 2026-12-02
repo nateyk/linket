@@ -3,9 +3,20 @@ import {Trans} from '@ui/i18n/trans';
 import {useSettings} from '@ui/settings/use-settings';
 import {useIsDarkMode} from '@ui/themes/use-is-dark-mode';
 import {brandingLogoUrl} from '@common/ui/navigation/navbar/branding-logo-url';
+import {auth} from '@common/auth/use-auth';
 import {LifeBuoyIcon} from 'lucide-react';
 import {ReactNode} from 'react';
-import {Link} from 'react-router';
+import {Link, useLocation, useNavigate} from 'react-router';
+import {PortalBottomNavbar} from './portal-bottom-navbar';
+import type {PortalSection} from './portal-section';
+
+function sectionForShellPath(pathname: string): PortalSection {
+  if (pathname.startsWith('/myportal/courses')) return 'courses';
+  if (pathname.startsWith('/myportal/downloads')) return 'downloads';
+  if (pathname.startsWith('/myportal/audio')) return 'audio';
+  if (pathname.startsWith('/myportal/orders')) return 'orders';
+  return 'overview';
+}
 
 export function MyPortalShell({
   children,
@@ -16,11 +27,13 @@ export function MyPortalShell({
 }) {
   const {branding} = useSettings();
   const isDarkMode = useIsDarkMode();
+  const {pathname} = useLocation();
+  const navigate = useNavigate();
   const logo = isDarkMode
     ? branding.logo_light || branding.logo_dark
     : branding.logo_dark || branding.logo_light;
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background">
       <header className="sticky top-0 z-10 border-b border-border bg-background">
         <div className="mx-auto flex w-full max-w-7xl items-center px-4 py-3 sm:px-6 lg:px-8">
           {logo ? (
@@ -52,7 +65,7 @@ export function MyPortalShell({
         {children}
       </div>
 
-      <footer className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
+      <footer className="mx-auto flex w-full max-w-7xl shrink-0 items-center justify-between gap-4 px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
         <span>
           © {new Date().getFullYear()}, {branding.site_name}.
         </span>
@@ -67,6 +80,19 @@ export function MyPortalShell({
           <Trans message="Support" />
         </Link>
       </footer>
+
+      <PortalBottomNavbar
+        mode={auth.isLoggedIn ? 'auth' : 'guest'}
+        email={auth.user?.email || undefined}
+        activeSection={sectionForShellPath(pathname)}
+        onSectionChange={section => {
+          if (section === 'overview') {
+            navigate('/myportal');
+            return;
+          }
+          navigate(`/myportal?section=${section}`);
+        }}
+      />
     </div>
   );
 }

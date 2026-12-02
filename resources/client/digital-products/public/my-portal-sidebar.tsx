@@ -6,43 +6,23 @@ import {Logo} from '@common/ui/navigation/navbar/logo';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {Trans} from '@ui/i18n/trans';
 import {
-  DownloadIcon,
-  GraduationCapIcon,
-  HeadphonesIcon,
-  LayoutGridIcon,
+  LayoutDashboardIcon,
   LifeBuoyIcon,
   LogInIcon,
   LogOutIcon,
   MailIcon,
-  ReceiptIcon,
   SettingsIcon,
   UserPlusIcon,
 } from 'lucide-react';
-import {
-  Fragment,
-  use,
-  type ReactElement,
-  type ReactNode,
-  type SVGProps,
-} from 'react';
+import {Fragment, use, type ReactNode} from 'react';
 import {Link, useLocation} from 'react-router';
+import {portalLibraryItems, type PortalNavCounts} from './portal-nav-items';
 import type {PortalSection} from './portal-section';
 
 /** @deprecated Use PortalSection — kept for older imports. */
 export type PortalNavSection = PortalSection;
 
-export type PortalNavCounts = {
-  courses?: number;
-  downloads?: number;
-  audio?: number;
-};
-
-type LibraryNavItem = {
-  section: PortalSection;
-  label: string;
-  icon: ReactElement<SVGProps<SVGSVGElement>>;
-  count?: number;
-};
+export type {PortalNavCounts};
 
 /**
  * Buyer-library sidebar. Uses the same Sidebar primitives as Account Settings
@@ -73,36 +53,7 @@ export function PortalSidebar({
     ? `/register?email=${encodeURIComponent(displayEmail)}`
     : '/register';
 
-  const libraryItems: LibraryNavItem[] = [
-    {
-      section: 'overview',
-      label: 'My Portal',
-      icon: <LayoutGridIcon aria-hidden />,
-    },
-    {
-      section: 'courses',
-      label: 'My courses',
-      count: counts?.courses,
-      icon: <GraduationCapIcon aria-hidden />,
-    },
-    {
-      section: 'downloads',
-      label: 'Downloads',
-      count: counts?.downloads,
-      icon: <DownloadIcon aria-hidden />,
-    },
-    {
-      section: 'audio',
-      label: 'Audio library',
-      count: counts?.audio,
-      icon: <HeadphonesIcon aria-hidden />,
-    },
-    {
-      section: 'orders',
-      label: 'Orders',
-      icon: <ReceiptIcon aria-hidden />,
-    },
-  ];
+  const libraryItems = portalLibraryItems(counts);
 
   return (
     <Sidebar.Root
@@ -113,7 +64,7 @@ export function PortalSidebar({
       <Sidebar.Header>
         {isMobileMode ? (
           <Sidebar.Item>
-            <Logo color="auto" className="max-w-40" />
+            <Logo color="auto" className="max-w-40" url="/myportal" />
           </Sidebar.Item>
         ) : null}
         <div className="flex flex-col items-center gap-2 px-2 py-3 group-data-[collapsible=icon]:hidden">
@@ -148,39 +99,42 @@ export function PortalSidebar({
           </Sidebar.GroupLabel>
           <Sidebar.GroupContent>
             <Sidebar.Menu>
-              {libraryItems.map(item => (
-                <Fragment key={item.section}>
-                  <Sidebar.MenuItem>
-                    <Sidebar.MenuButton
-                      icon={item.icon}
-                      aria-current={
-                        !ticketsActive && activeSection === item.section
-                          ? 'page'
-                          : undefined
-                      }
-                      rightIcon={
-                        item.count != null ? (
-                          <Sidebar.MenuBadge>{item.count}</Sidebar.MenuBadge>
-                        ) : undefined
-                      }
-                      onClick={() => onSectionChange(item.section)}
-                    >
-                      <Trans message={item.label} />
-                    </Sidebar.MenuButton>
-                  </Sidebar.MenuItem>
-                  {item.section === 'downloads' ? (
+              {libraryItems.map(item => {
+                const ItemIcon = item.icon;
+                return (
+                  <Fragment key={item.section}>
                     <Sidebar.MenuItem>
                       <Sidebar.MenuButton
-                        render={<Link to="/myportal/tickets" />}
-                        icon={<LifeBuoyIcon aria-hidden />}
-                        aria-current={ticketsActive ? 'page' : undefined}
+                        icon={<ItemIcon aria-hidden />}
+                        aria-current={
+                          !ticketsActive && activeSection === item.section
+                            ? 'page'
+                            : undefined
+                        }
+                        rightIcon={
+                          item.count != null ? (
+                            <Sidebar.MenuBadge>{item.count}</Sidebar.MenuBadge>
+                          ) : undefined
+                        }
+                        onClick={() => onSectionChange(item.section)}
                       >
-                        <Trans message="Tickets" />
+                        <Trans message={item.label} />
                       </Sidebar.MenuButton>
                     </Sidebar.MenuItem>
-                  ) : null}
-                </Fragment>
-              ))}
+                    {item.section === 'downloads' ? (
+                      <Sidebar.MenuItem>
+                        <Sidebar.MenuButton
+                          render={<Link to="/myportal/tickets" />}
+                          icon={<LifeBuoyIcon aria-hidden />}
+                          aria-current={ticketsActive ? 'page' : undefined}
+                        >
+                          <Trans message="Tickets" />
+                        </Sidebar.MenuButton>
+                      </Sidebar.MenuItem>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
             </Sidebar.Menu>
           </Sidebar.GroupContent>
         </Sidebar.Group>
@@ -191,6 +145,14 @@ export function PortalSidebar({
           </Sidebar.GroupLabel>
           <Sidebar.GroupContent>
             <Sidebar.Menu>
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton
+                  render={<Link to="/dashboard" />}
+                  icon={<LayoutDashboardIcon aria-hidden />}
+                >
+                  <Trans message="Seller dashboard" />
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton
                   icon={<SettingsIcon aria-hidden />}
