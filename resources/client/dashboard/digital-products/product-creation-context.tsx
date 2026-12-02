@@ -1,4 +1,4 @@
-import {productSearchPayload, type ProductSearchText} from './product-search-settings';
+import {productSearchPayload, type ProductSearchText} from './product-search-text';
 import type {CopyDraftIdentity} from './product-ai-copy-review-state';
 // resources/client/dashboard/digital-products/product-creation-context.tsx
 import {
@@ -92,8 +92,6 @@ export interface ProductCreationActions {
 const EMPTY_STATE: ProductFormState = {
   title: '',
   description: '',
-  seoTitle: '',
-  seoDescription: '',
   price: '',
   coverUrl: '',
   coverFileId: null,
