@@ -15,7 +15,7 @@ jobs:
         with:
           ref: ae021f514e5e6ecf13d94e49d7a64a996c65c60a
           persist-credentials: false
-      - name: Verify sitemap shards and refreshed guide URLs
+      - name: Verify all public sitemap shards after regeneration
         run: |
           python - <<'PY'
           from urllib.request import Request, urlopen
