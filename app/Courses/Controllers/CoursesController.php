@@ -75,6 +75,7 @@ class CoursesController extends Controller
                 ->only([
                     'title',
                     'description',
+                    'seo_noindex',
                     'seo_title',
                     'seo_description',
                     'learning_outcomes',

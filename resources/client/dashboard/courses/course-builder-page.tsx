@@ -107,7 +107,8 @@ type Course = {
     id: number;
     title: string;
     description?: string | null;
-    seo_title?: string | null;
+    seo_noindex?: boolean;
+  seo_title?: string | null;
     seo_description?: string | null;
     learning_outcomes?: string[] | null;
     price_cents: number;
@@ -2717,7 +2718,7 @@ function CourseSettingsDialog({
     course.product.description ?? '',
   );
   const [searchText, setSearchText] = useState<ProductSearchText>(() => ({
-    seoTitle: course.product.seo_title ?? '',
+    seoNoindex: course.product.seo_noindex ?? false,    seoTitle: course.product.seo_title ?? '',
     seoDescription: course.product.seo_description ?? '',
   }));
   const [coverUrl, setCoverUrl] = useState(course.product.cover?.url ?? '');
@@ -2747,7 +2748,7 @@ function CourseSettingsDialog({
   useEffect(() => {
     setTitle(course.product.title);
     setDescription(course.product.description ?? '');
-    setSearchText({seoTitle: course.product.seo_title ?? '', seoDescription: course.product.seo_description ?? ''});
+    setSearchText({seoNoindex: course.product.seo_noindex ?? false, seoTitle: course.product.seo_title ?? '', seoDescription: course.product.seo_description ?? ''});
     setCoverUrl(course.product.cover?.url ?? '');
     setCoverFileId(course.product.cover?.id ?? null);
     setRequireSeq(course.require_sequential_completion);
@@ -2772,7 +2773,7 @@ function CourseSettingsDialog({
   const reset = () => {
     setTitle(course.product.title);
     setDescription(course.product.description ?? '');
-    setSearchText({seoTitle: course.product.seo_title ?? '', seoDescription: course.product.seo_description ?? ''});
+    setSearchText({seoNoindex: course.product.seo_noindex ?? false, seoTitle: course.product.seo_title ?? '', seoDescription: course.product.seo_description ?? ''});
     setCoverUrl(course.product.cover?.url ?? '');
     setCoverFileId(course.product.cover?.id ?? null);
     setRequireSeq(course.require_sequential_completion);
@@ -2795,6 +2796,7 @@ function CourseSettingsDialog({
   const isDirty =
     title !== course.product.title ||
     description !== (course.product.description ?? '') ||
+    Boolean(searchText.seoNoindex) !== Boolean(course.product.seo_noindex) ||
     searchText.seoTitle !== (course.product.seo_title ?? '') ||
     searchText.seoDescription !== (course.product.seo_description ?? '') ||
     coverFileId !== (course.product.cover?.id ?? null) ||

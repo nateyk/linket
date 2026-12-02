@@ -50,6 +50,8 @@ class CustomDomainSitemapTest extends TestCase
 
         $course = $this->course($store, $owner, true);
         $download = $this->download($store, $owner, true);
+        $noindex = $this->download($store, $owner, true);
+        $noindex->update(['pending_review_snapshot' => ['seo_noindex' => true]]);
         $missingFile = $this->download($store, $owner, false);
         $unpublished = $this->course($store, $owner, false);
         $foreignCourse = $this->course($store, $other, true);
@@ -66,6 +68,7 @@ class CustomDomainSitemapTest extends TestCase
 
         $this->assertEqualsCanonicalizing([$differentDomain->host.'/'.$different->back_half], $this->locations($differentDomain));
         $this->assertNotContains($base.'/products/'.$unpublished->id, $locations);
+        $this->assertNotContains($base.'/products/'.$noindex->id, $locations);
         $this->assertNotContains($base.'/products/'.$missingFile->id, $locations);
         $this->assertNotContains($base.'/products/'.$foreignCourse->id, $locations);
         $this->assertNotContains($base.'/services/'.$draft->slug, $locations);
