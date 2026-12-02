@@ -4,10 +4,7 @@ import {Textarea} from '@shadcn/forms/textarea/textarea';
 import {Trans} from '@ui/i18n/trans';
 import {useId} from 'react';
 
-export type ProductSearchText = {
-  seoTitle: string;
-  seoDescription: string;
-};
+import type {ProductSearchText} from './product-search-text';
 
 type Props = {
   value: ProductSearchText;
@@ -22,17 +19,6 @@ type Props = {
 
 function plainText(value: string): string {
   return value.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-}
-
-export function productSearchPayload(value: Partial<ProductSearchText>) {
-  return {
-    ...(value.seoTitle !== undefined
-      ? {seo_title: value.seoTitle.trim() || null}
-      : {}),
-    ...(value.seoDescription !== undefined
-      ? {seo_description: value.seoDescription.trim() || null}
-      : {}),
-  };
 }
 
 export function ProductSearchSettings({
