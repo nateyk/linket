@@ -1,110 +1,62 @@
-name: Verify deployed Linket SEO fixes
+name: Verify Linket after sitemap refresh
 on: pull_request
-permissions: {}
+permissions:
+  contents: read
+concurrency:
+  group: linket-post-sitemap-acceptance
+  cancel-in-progress: true
 jobs:
   audit:
     if: github.head_ref == 'seo/test-release-recheck'
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
-      - name: Check the new routes, media, and portal destination
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          ref: ae021f514e5e6ecf13d94e49d7a64a996c65c60a
+          persist-credentials: false
+      - name: Verify sitemap shards and refreshed guide URLs
         run: |
           python - <<'PY'
-          import json, re
-          from concurrent.futures import ThreadPoolExecutor
-          from html.parser import HTMLParser
           from urllib.request import Request, urlopen
-          from urllib.error import HTTPError
-          from xml.etree import ElementTree
+          from urllib.parse import urlsplit
+          from xml.etree import ElementTree as ET
 
-          ROOT = 'https://linket.agrigebeya.com'
-          AGENTS = {
-              'browser': 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
-              'crawler': 'Googlebot/2.1 (+http://www.google.com/bot.html)',
-          }
+          origin = 'https://linket.agrigebeya.com'
+          ns = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
+          def xml(url, kind):
+              with urlopen(Request(url, headers={'User-Agent': 'Googlebot/2.1'}), timeout=15) as res:
+                  assert res.status == 200
+                  assert res.url == url
+                  assert 'xml' in res.headers.get_content_type()
+                  doc = ET.fromstring(res.read())
+              assert doc.tag == ns + kind
+              return doc
 
-          class Meta(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.meta = {}
-                  self.canonical = []
-                  self.catalog = []
-                  self.headings = []
-                  self.in_heading = False
-              def handle_starttag(self, tag, attrs):
-                  a = dict(attrs)
-                  if tag == 'meta':
-                      name = a.get('name') or a.get('property')
-                      if name: self.meta.setdefault(name, []).append(a.get('content', ''))
-                  if tag == 'link' and a.get('rel') == 'canonical':
-                      self.canonical.append(a.get('href'))
-                  if tag == 'h1': self.in_heading = True
-                  if tag == 'a':
-                      target = a.get('href') or ''
-                      if '/products/' in target or '/services/' in target: self.catalog.append(target)
-              def handle_endtag(self, tag):
-                  if tag == 'h1': self.in_heading = False
-              def handle_data(self, data):
-                  if self.in_heading: self.headings.append(data.strip())
-
-          def request(path, agent):
-              try:
-                  return urlopen(Request(ROOT + path, headers={'User-Agent': AGENTS[agent]}), timeout=15)
-              except HTTPError as exc:
-                  return exc
-
-          def media(url):
-              if not url.startswith(ROOT + '/'):
-                  return {'checked': False}
-              with request(url[len(ROOT):], 'browser') as res:
-                  first = res.read(32)
-                  png = first.startswith(b'\x89PNG\r\n\x1a\n')
-                  dims = [int.from_bytes(first[i:i + 4], 'big') for i in (16, 20)] if png else None
-                  return {'status': res.status, 'mime': res.headers.get_content_type(), 'size': res.headers.get('Content-Length'), 'cache': res.headers.get('Cache-Control'), 'dimensions': dims}
-
-          def schema(html):
-              pattern = r'<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>'
-              out = []
-              for raw in re.findall(pattern, html, re.I | re.S):
-                  try:
-                      document = json.loads(raw)
-                      nodes = document if isinstance(document, list) else document.get('@graph', [document])
-                      out.extend({k: n[k] for k in ['@type', '@id', 'url', 'logo', 'publisher'] if k in n} for n in nodes if isinstance(n, dict))
-                  except (ValueError, AttributeError, TypeError):
-                      out.append({'invalid': True})
-              return out
-
-          def check(task):
-              path, agent = task
-              row = dict(path=path, agent=agent)
-              try:
-                  with request(path, agent) as res:
-                      data = res.read(2 * 1024 * 1024 + 1)
-                      row.update(status=res.status, final=res.url, robots=res.headers.get('X-Robots-Tag'), cache=res.headers.get('Cache-Control'))
-                  if path.endswith('.xml'):
-                      root = ElementTree.fromstring(data)
-                      row['locations'] = [loc.text for loc in root.findall('.//{*}loc')]
-                      return row
-                  page = Meta()
-                  html = data.decode('utf-8', 'replace')
-                  page.feed(html)
-                  row.update(canonical=page.canonical, headings=page.headings, schema=schema(html))
-                  fields = ['robots', 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt', 'og:description', 'twitter:image']
-                  row['meta'] = {k: page.meta[k] for k in fields if k in page.meta}
-                  if path == '/novalife':
-                      row['catalog'] = page.catalog
-                  if path in ['/','/novalife/products/1','/novalife/products/10','/novalife/services/logo-design','/novalife']:
-                      image = next(iter(page.meta.get('og:image', [])), '')
-                      if image: row['image_http'] = media(image)
-                  if path == '/' and agent == 'browser':
-                      row['logo_http'] = media(ROOT + '/images/linket-icon.png')
-              except Exception as exc:
-                  row['error'] = type(exc).__name__ + ': ' + str(exc)[:180]
-              return row
-
-          tasks = [('/', 'browser'), ('/', 'crawler'), ('/myportal','browser'), ('/myportal','crawler'), ('/my-portal','crawler'), ('/novalife?preview=1','crawler'), ('/novalife','crawler'), ('/novalife/products/1','crawler'), ('/novalife/products/10','crawler'), ('/novalife/services/logo-design','crawler'), ('/features/link-in-bio','crawler'), ('/features/creator-payments','crawler'), ('/features/about-linket','crawler'), ('/sitemap-static-urls-sitemap.xml','crawler')]
-          with ThreadPoolExecutor(max_workers=4) as pool:
-              for row in pool.map(check, tasks):
-                  print('LINKET_POSTDEPLOY ' + json.dumps(row, ensure_ascii=False))
+          index = xml(origin+'/sitemap.xml','sitemapindex')
+          shards = [x.text for x in index.findall(f'{ns}sitemap/{ns}loc')]
+          assert origin+'/sitemap-static-urls-sitemap.xml' in shards
+          assert all(url.startswith(origin+'/') for url in shards)
+          for url in shards:
+              doc = xml(url, 'urlset')
+              locations = [x.text for x in doc.findall(f'{ns}url/{ns}loc')]
+              print('SITEMAP_SHARD', url, len(locations))
+              assert all(loc == origin or loc.startswith(origin+'/') for loc in locations)
+              for loc in locations:
+                  parsed = urlsplit(loc)
+                  assert not parsed.query and not parsed.fragment, loc
+                  assert parsed.path.strip('/').split('/')[0] not in {'myportal','my-portal','my-protal','my-order','checkout','login','register','admin','dashboard'}, loc
+              if url.endswith('sitemap-static-urls-sitemap.xml'):
+                  expected = {'/features/about-linket','/features/courses','/features/downloads','/features/link-in-bio','/features/creator-payments','/am/features/courses','/am/features/downloads'}
+                  missing = expected - {urlsplit(loc).path for loc in locations}
+                  print('SITEMAP_MISSING', sorted(missing))
+                  assert not missing
+          print('SITEMAP_PASS', len(shards))
           PY
+      - name: Verify deployed public SEO and canonical My Portal
+        run: |
+          python3 -u scripts/release/seo-smoke.py https://linket.agrigebeya.com \
+            --localized-guides --noindex-page /myportal \
+            --page /features/link-in-bio --page /features/creator-payments \
+            --page /novalife --page /novalife/products/1 --page /novalife/products/10 \
+            --page /novalife/services/logo-design
