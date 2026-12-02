@@ -169,7 +169,16 @@ class LandingPageSeoTest extends TestCase
             'htmlBaseUri' => url('/'),
             'sections' => [['name' => 'pricing']],
             'products' => ['data' => [
-                ['name' => 'Pro', 'description' => 'Courses & downloads'],
+                [
+                    'name' => 'Pro',
+                    'description' => 'Courses & downloads',
+                    'prices' => [
+                        ['amount' => 150, 'interval' => 'month', 'interval_count' => 1],
+                        ['amount' => 1200, 'interval' => 'month', 'interval_count' => 12, 'currency' => 'etb'],
+                    ],
+                    'pricing_features' => ['Analytics', 'Legacy commission'],
+                ],
+                ['name' => 'Upcoming'],
                 ['name' => 'Internal plan', 'hidden' => true],
             ]],
         ])->render();
@@ -178,6 +187,11 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringContainsString('id="pricing-section"', $html);
         $this->assertStringContainsString('<h3>Pro</h3>', $html);
         $this->assertStringContainsString('Courses &amp; downloads', $html);
+        $this->assertStringContainsString('100.00 ETB / month', $html);
+        $this->assertStringContainsString('Billed annually', $html);
+        $this->assertStringContainsString('Price unavailable', $html);
+        $this->assertStringContainsString('Analytics', $html);
+        $this->assertStringNotContainsString('Legacy commission', $html);
         $this->assertStringNotContainsString('Internal plan', $html);
     }
 }

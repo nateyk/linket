@@ -104,10 +104,7 @@
             @endif
             @foreach ($products['data'] ?? [] as $plan)
               @continue(!empty($plan['hidden']))
-              <h3>{{ $plan['name'] }}</h3>
-              @if (!empty($plan['description']))
-                <p>{{ $plan['description'] }}</p>
-              @endif
+              @include ('seo.landing-page.plan')
             @endforeach
           </section>
         @elseif ($section['name'] === 'footer')
