@@ -22,6 +22,9 @@ if (config('app.demo')) {
   Route::post('demo-login', DemoLoginController::class)->withoutMiddleware(PreventRequestForgery::class);
 }
 
+Route::get('features/{guide}', \App\Core\Seo\CreatorGuideController::class)
+    ->whereIn('guide', array_keys(config('creator-guides')));
+
 Route::get('robots.txt', [SitemapDiscoveryController::class, 'robots']);
 Route::get('sitemap.xml', [SitemapDiscoveryController::class, 'index']);
 Route::get('storage/sitemaps/{name}.xml', [SitemapDiscoveryController::class, 'legacy'])

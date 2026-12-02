@@ -58,6 +58,10 @@ class SitemapDiscoveryRefreshTest extends TestCase
         $shard = $controller->shard(Request::create($urls->platform('sitemap-static-urls-sitemap.xml')), 'static-urls-sitemap');
         $this->assertSame(200, $shard->getStatusCode());
         $this->assertFileExists($shard->getFile()->getPathname());
+        $contents = file_get_contents($shard->getFile()->getPathname());
+        foreach (array_keys(config('creator-guides')) as $guide) {
+            $this->assertStringContainsString($urls->platform('features/'.$guide), $contents);
+        }
     }
 
     public function test_root_discovery_routes_are_registered_before_the_storefront_fallback(): void

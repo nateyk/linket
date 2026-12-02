@@ -171,6 +171,10 @@ class SitemapGenerator extends BaseSitemapGenerator
     {
         $paths = ['', 'pricing', 'contact', 'blog'];
 
+        foreach (array_keys(config('creator-guides')) as $guide) {
+            $paths[] = 'features/'.$guide;
+        }
+
         if (app(HcArticlePolicy::class)->index(null)) {
             $paths[] = 'hc';
         }
