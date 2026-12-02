@@ -69,11 +69,11 @@ class ProductPublicSeoTest extends TestCase
             $xpath = new \DOMXPath($document);
 
             $this->assertSame(1, $xpath->query('/html/head/title')->length);
-            $this->assertSame('Test Guide', trim($xpath->evaluate('string(/html/head/title)')));
+            $this->assertSame('Test Guide - Test Storefront', trim($xpath->evaluate('string(/html/head/title)')));
             $this->assertSame(1, $xpath->query('/html/head/link[@rel="canonical"]')->length);
             $this->assertSame($canonical, $xpath->evaluate('string(/html/head/link[@rel="canonical"]/@href)'));
             $this->assertSame($canonical, $xpath->evaluate('string(/html/head/meta[@property="og:url"]/@content)'));
-            $this->assertSame('Test Guide', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
+            $this->assertSame('Test Guide - Test Storefront', $xpath->evaluate('string(/html/head/meta[@name="twitter:title"]/@content)'));
             $this->assertSame(1, $xpath->query('/html/head/meta[@name="description"]')->length);
             $this->assertSame(1, $xpath->query('/html/head/meta[@name="twitter:card"]')->length);
 
