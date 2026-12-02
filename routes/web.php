@@ -67,6 +67,10 @@ Route::get('{linkHash}/img', [LinkImageController::class, 'show']);
 Route::get('{storeSlug}/products/{digitalProduct}', [PublicDigitalProductPageController::class, 'show'])
     ->whereNumber('digitalProduct')
     ->name('digital-products.public.show');
+Route::get('{storeSlug}/products/{digitalProduct}-{slug}', [PublicDigitalProductPageController::class, 'redirectAlias'])
+    ->whereNumber('digitalProduct')
+    ->where('slug', '[a-z0-9][a-z0-9-]{0,159}')
+    ->name('digital-products.public.alias');
 Route::get('{storeSlug}/products/{digitalProduct}/orders/{order}/success', [PublicDigitalProductPageController::class, 'success'])
     ->whereNumber('digitalProduct')
     ->name('digital-products.public.order.success');
