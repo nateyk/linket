@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import {ColorSchemeContext} from '@common/core/color-scheme-provider';
-import {cleanup, render, screen} from '@testing-library/react';
+import {cleanup, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {ReactElement} from 'react';
 import {MemoryRouter} from 'react-router';
@@ -86,11 +86,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Linket landing Header', () => {
-  test('renders structured Product & Resources dropdowns and guest CTAs', () => {
+  test('groups dedicated feature pages and keeps resource links and guest CTAs', () => {
     const sections = [
       {
         name: 'feature-with-screenshot',
-        title: "Not just a bio page. Your own corner of the internet.",
+        title: 'Not just a bio page. Your own corner of the internet.',
         mediaVariant: 'browser',
       },
       {
@@ -105,30 +105,50 @@ describe('Linket landing Header', () => {
     ];
     const anchors = ['storefront-corner', 'sell-more', undefined];
 
-    renderWithProviders(<Header sections={sections} anchors={anchors} />, ['/']);
+    renderWithProviders(<Header sections={sections} anchors={anchors} />, [
+      '/',
+    ]);
 
-    expect(screen.getByRole('button', {name: /Product/i})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Features'})).toBeTruthy();
     expect(screen.getByRole('button', {name: /Resources/i})).toBeTruthy();
-    expect(screen.getByRole('link', {name: 'Pricing'}).getAttribute('href')).toBe(
-      '#pricing-section',
-    );
-    expect(screen.getByRole('link', {name: 'Contact'}).getAttribute('href')).toBe(
-      '/contact',
-    );
     expect(
-      screen.getByRole('link', {name: /Storefront Builder/i}).getAttribute('href'),
-    ).toBe('#storefront-corner');
+      screen.getByRole('link', {name: 'Pricing'}).getAttribute('href'),
+    ).toBe('#pricing-section');
     expect(
-      screen
-        .getByRole('link', {name: /Digital Products & Courses/i})
+      screen.getByRole('link', {name: 'Contact'}).getAttribute('href'),
+    ).toBe('/contact');
+    const sell = within(screen.getByRole('list', {name: 'Sell'}));
+    const grow = within(screen.getByRole('list', {name: 'Grow'}));
+    expect(
+      sell.getByRole('link', {name: /Digital Downloads/i}).getAttribute('href'),
+    ).toBe('/features/downloads');
+    expect(
+      sell.getByRole('link', {name: /Online Courses/i}).getAttribute('href'),
+    ).toBe('/features/courses');
+    expect(
+      sell.getByRole('link', {name: /^Services/i}).getAttribute('href'),
+    ).toBe('/features/services');
+    expect(
+      grow
+        .getByRole('link', {name: /Storefront Builder/i})
         .getAttribute('href'),
-    ).toBe('#sell-more');
+    ).toBe('/features/storefront-builder');
+    expect(
+      grow
+        .getByRole('link', {name: /Checkout & Payouts/i})
+        .getAttribute('href'),
+    ).toBe('/features/creator-payments');
+    expect(
+      grow
+        .getByRole('link', {name: /Storefront Insights/i})
+        .getAttribute('href'),
+    ).toBe('/features/insights');
     expect(
       screen.getByRole('link', {name: /Help Center/i}).getAttribute('href'),
     ).toBe('/hc');
-    expect(screen.getByRole('link', {name: 'Sign in'}).getAttribute('href')).toBe(
-      '/login',
-    );
+    expect(
+      screen.getByRole('link', {name: 'Sign in'}).getAttribute('href'),
+    ).toBe('/login');
     expect(
       screen.getByRole('link', {name: 'Get started'}).getAttribute('href'),
     ).toBe('/register');
@@ -157,7 +177,7 @@ describe('Linket landing Header', () => {
     expect(screen.queryByRole('link', {name: 'Get started'})).toBeNull();
   });
 
-  test('opens half-width mobile drawer with expanded Product section and no footer extra links', async () => {
+  test('opens the mobile drawer with expanded Features and grouped page links', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Header />, ['/']);
 
@@ -174,11 +194,14 @@ describe('Linket landing Header', () => {
     expect(dialog.className).toContain('w-4/5');
     expect(dialog.className).not.toContain('w-full');
 
-    // Product accordion is expanded by default so the mobile drawer is immediately useful.
-    const productTrigger = dialog.querySelector(
-      'button[data-slot="accordion-trigger"]',
-    );
-    expect(productTrigger?.getAttribute('aria-expanded')).toBe('true');
+    const features = within(mobileNav).getByRole('button', {name: 'Features'});
+    expect(features.getAttribute('aria-expanded')).toBe('true');
+    const sell = within(mobileNav).getByRole('list', {name: 'Sell'});
+    expect(
+      within(sell)
+        .getByRole('link', {name: /Online Courses/i})
+        .getAttribute('href'),
+    ).toBe('/features/courses');
 
     // Secondary legal/extra grid was removed as unnecessary mobile clutter.
     expect(screen.queryByRole('link', {name: 'Privacy Policy'})).toBeNull();

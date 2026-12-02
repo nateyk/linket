@@ -35,7 +35,11 @@ export function CustomPageCard({page}: {page: CustomPage}) {
           </a>
         </Item.Title>
         <Item.Description>
-          {page.created_at ? <FormattedDate date={page.created_at} /> : null}
+          {page.type === 'feature' ? (
+            <Trans message="Feature page" />
+          ) : page.created_at ? (
+            <FormattedDate date={page.created_at} />
+          ) : null}
         </Item.Description>
       </Item.Content>
       <Item.Actions>

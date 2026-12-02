@@ -20,11 +20,13 @@
     nav { margin-top: 3rem; border-top: 1px solid #dce1ea; }
     li { margin: .6rem 0; }
   </style>
+  @yield('styles')
 </head>
 <body>
   <header>
-    <a href="{{ $urls->platform() }}"><strong>Linket</strong></a>
-    <a href="{{ $urls->platform('pricing') }}">{{ ($guideLanguage ?? 'en') === 'am' ? 'የዋጋ እቅዶች' : 'Compare plans' }}</a>
+    <a href="{{ $urls->platform() }}">@section('guide-brand')<strong>Linket</strong>@show</a>
+    @yield('guide-navigation')
+    <a href="{{ $urls->platform('pricing') }}">@section('guide-pricing-label'){{ ($guideLanguage ?? 'en') === 'am' ? 'የዋጋ እቅዶች' : 'Compare plans' }}@show</a>
   </header>
   <main>
     @yield('content')

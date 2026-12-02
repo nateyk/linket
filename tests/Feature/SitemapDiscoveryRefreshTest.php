@@ -59,7 +59,7 @@ class SitemapDiscoveryRefreshTest extends TestCase
         $this->assertSame(200, $shard->getStatusCode());
         $this->assertFileExists($shard->getFile()->getPathname());
         $contents = file_get_contents($shard->getFile()->getPathname());
-        foreach (array_keys(config('creator-guides')) as $guide) {
+        foreach (array_keys(config('creator-guides') + config('feature-pages')) as $guide) {
             $this->assertStringContainsString($urls->platform('features/'.$guide), $contents);
         }
     }
