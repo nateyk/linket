@@ -44,4 +44,42 @@ final class ApprovedContentSnapshot
             'sample_durations' => $samples->mapWithKeys(fn ($sample): array => [$sample->file_entry_id => $sample->duration_ms])->all(),
         ];
     }
+
+    public function restore(DigitalProduct $product, array $snapshot): void
+    {
+        $product->update([
+            ...$this->contentAttributes($product, $snapshot),
+            'status' => 'approved',
+            'rejection_reason' => null,
+            'review_requested_at' => null,
+            'review_requested_by' => null,
+            'pending_review_snapshot' => null,
+        ]);
+
+        $fileIds = \Common\Files\FileEntry::query()
+            ->whereIn('id', $snapshot['file_ids'] ?? [])
+            ->where('workspace_id', $product->workspace_id)
+            ->pluck('id')
+            ->all();
+        $product->files()->sync($fileIds);
+
+        if (array_key_exists('sample_file_ids', $snapshot)) {
+            app(DigitalProductMutationService::class)->restoreSamples($product, $snapshot);
+        }
+    }
+
+    private function contentAttributes(DigitalProduct $product, array $snapshot): array
+    {
+        $nullable = ['description', 'learning_outcomes', 'cover_file_entry_id'];
+
+        return [
+            'title' => $snapshot['title'] ?? $product->title,
+            'seo_title' => $snapshot['seo_title'] ?? null,
+            'seo_description' => $snapshot['seo_description'] ?? null,
+            'price_cents' => $snapshot['price_cents'] ?? $product->price_cents,
+            'currency' => $snapshot['currency'] ?? $product->currency,
+            'type' => $snapshot['type'] ?? $product->type,
+            ...\Illuminate\Support\Arr::only($snapshot, $nullable),
+        ];
+    }
 }
