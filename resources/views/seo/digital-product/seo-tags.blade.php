@@ -18,12 +18,12 @@
     'description' => $metaDescription,
     'image' => $data['product']['cover']['url'] ?? null,
     'url' => $canonical,
-    'offers' => [
+    'offers' => ($data['product']['can_buy'] ?? false) === true ? [
         '@type' => 'Offer',
         'price' => $schemaOfferPrice,
         'priceCurrency' => strtoupper((string) ($data['product']['currency'] ?? '')),
         'availability' => 'https://schema.org/InStock',
         'url' => $canonical,
-    ],
+    ] : null,
 ])) !!}
 </script>
