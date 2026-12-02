@@ -71,29 +71,70 @@ return new class extends Migration
             return;
         }
 
-        $changed = false;
-
-        foreach ($menus as &$menu) {
-            if (!isset($menu['items']) || !is_array($menu['items'])) {
-                continue;
-            }
-
-            foreach ($menu['items'] as &$item) {
-                $action = str_replace('\\/', '/', $item['action'] ?? '');
-                $rewrite = $rewrites[$action] ?? null;
-                if ($rewrite && ($item['label'] ?? null) === $rewrite['from']) {
-                    $item['label'] = $rewrite['to'];
-                    $changed = true;
-                }
-            }
-            unset($item);
-        }
-        unset($menu);
-
-        if ($changed) {
+        if ($this->rewriteMenuLabels($menus, $rewrites)) {
             DB::table('settings')
                 ->where('name', 'menus')
                 ->update(['value' => json_encode($menus)]);
         }
+    }
+
+    /**
+     * @param array<int, mixed> $menus
+     * @param array<string, array{from: string, to: string}> $rewrites
+     */
+    private function rewriteMenuLabels(array &$menus, array $rewrites): bool
+    {
+        $changed = false;
+
+        foreach ($menus as &$menu) {
+            if ($this->rewriteMenuItems($menu, $rewrites)) {
+                $changed = true;
+            }
+        }
+        unset($menu);
+
+        return $changed;
+    }
+
+    /**
+     * @param array<string, mixed> $menu
+     * @param array<string, array{from: string, to: string}> $rewrites
+     */
+    private function rewriteMenuItems(array &$menu, array $rewrites): bool
+    {
+        if (!isset($menu['items']) || !is_array($menu['items'])) {
+            return false;
+        }
+
+        $changed = false;
+
+        foreach ($menu['items'] as &$item) {
+            if ($this->rewriteMenuItem($item, $rewrites)) {
+                $changed = true;
+            }
+        }
+        unset($item);
+
+        return $changed;
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     * @param array<string, array{from: string, to: string}> $rewrites
+     */
+    private function rewriteMenuItem(array &$item, array $rewrites): bool
+    {
+        $rewrite = $rewrites[str_replace('\\/', '/', $item['action'] ?? '')] ?? null;
+        if ($rewrite === null) {
+            return false;
+        }
+
+        if (($item['label'] ?? null) !== $rewrite['from']) {
+            return false;
+        }
+
+        $item['label'] = $rewrite['to'];
+
+        return true;
     }
 };
