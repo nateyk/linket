@@ -74,9 +74,7 @@ class FallbackRouteController extends Controller
         }
 
         if ($path === 'pricing') {
-            return $this->clientSideResponse([
-                'data' => ['seoTags' => app(\App\Core\Seo\StaticPublicMetadata::class)->render($path)],
-            ]);
+            return app(\App\Core\Seo\PricingPageController::class)->show();
         }
 
         if ($this->isKnownClientPath($path)) {

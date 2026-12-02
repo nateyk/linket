@@ -1,1 +1,14 @@
 @extends('common::framework')
+
+@section('body-end')
+  @if (isset($publicPricing) || (isset($sections, $products) && $bootstrapData->get('loaders.landingPage')))
+    <noscript>
+      <style>#root { display: none; } body { overflow: auto; }</style>
+      @if (isset($publicPricing))
+        @include ('seo.pricing.content')
+      @else
+        @include ('seo.landing-page.content')
+      @endif
+    </noscript>
+  @endif
+@endsection
