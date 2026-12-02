@@ -25,6 +25,7 @@ class CourseResource extends JsonResource
                     'id' => $this->product->id,
                     'title' => $this->product->title,
                     'description' => $this->product->description,
+                    'seo_noindex' => $this->when($request->user()?->id === $this->product->user_id, fn () => (bool) $this->product->seo_noindex),
                     'seo_title' => $this->when($request->user()?->id === $this->product->user_id, fn () => $this->product->seo_title),
                     'seo_description' => $this->when($request->user()?->id === $this->product->user_id, fn () => $this->product->seo_description),
                     'learning_outcomes' => $this->product->learning_outcomes,

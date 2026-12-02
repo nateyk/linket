@@ -53,9 +53,11 @@ class CustomDomainSitemap
         foreach ($store->digitalProducts()->publiclyListed()
             ->where('digital_products.user_id', $store->user_id)
             ->where('digital_products.workspace_id', $store->workspace_id)
-            ->select('digital_products.id')
+            ->select(['digital_products.id', 'digital_products.seo_noindex', 'digital_products.pending_review_snapshot'])
             ->orderBy('digital_products.id')->cursor() as $product) {
-            yield $this->urls->product($data, $product->id);
+            if (!ProductSearchOverrides::noindex($product)) {
+                yield $this->urls->product($data, $product->id);
+            }
         }
 
         foreach ($store->creatorServices()->published()

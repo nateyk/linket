@@ -8,11 +8,11 @@ import {productSearchPayload} from './product-search-text';
 afterEach(cleanup);
 
 function Editor() {
-  const [value, setValue] = useState({seoTitle: 'Saved search title', seoDescription: ''});
+  const [value, setValue] = useState({seoNoindex: false, seoTitle: 'Saved search title', seoDescription: ''});
   return (
     <ProductSearchSettings
       value={value}
-      onChange={setValue}
+      onChange={next => setValue({...next, seoNoindex: Boolean(next.seoNoindex)})}
       title="Guide"
       description="<p>Learn at your own pace</p>"
       coverUrl="/storage/guide.png"
@@ -25,6 +25,10 @@ function Editor() {
 test('saved search settings hydrate and both previews update and fall back as edited', () => {
   const {container} = render(<Editor />);
   fireEvent.click(screen.getByText('Search and sharing'));
+  const visibility = screen.getByRole('switch', {name: 'Hide this page from search engines'});
+  expect(visibility.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(visibility);
+  expect(visibility.getAttribute('aria-checked')).toBe('true');
   const title = screen.getByLabelText('Search title') as HTMLInputElement;
   const description = screen.getByLabelText('Search description') as HTMLTextAreaElement;
   expect(title.value).toBe('Saved search title');

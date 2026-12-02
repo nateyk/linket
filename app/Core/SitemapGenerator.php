@@ -108,6 +108,10 @@ class SitemapGenerator extends BaseSitemapGenerator
 
         $eligibility = app(StorefrontSitemapEligibility::class);
         $urls = app(CanonicalUrl::class);
+        if (\App\Core\Seo\ProductSearchOverrides::noindex($model)) {
+            return;
+        }
+
         foreach ($model->biolinks as $store) {
             if ($eligibility->allows($store)) {
                 yield $urls->product(['back_half' => $store->back_half, 'domain_id' => $store->domain_id], $model->id);

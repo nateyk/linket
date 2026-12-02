@@ -109,6 +109,7 @@ type Product = {
   id: number;
   title: string;
   description?: string | null;
+  seo_noindex?: boolean;
   seo_title?: string | null;
   seo_description?: string | null;
   price_cents: number;
@@ -458,6 +459,7 @@ function DigitalProductForm() {
           actionsRef.current.hydrate({
             title: item.title,
             description: item.description ?? '',
+            seoNoindex: item.seo_noindex ?? false,
             seoTitle: item.seo_title ?? '',
             seoDescription: item.seo_description ?? '',
             price: (item.price_cents / 100).toFixed(2),
@@ -825,7 +827,11 @@ function DigitalProductForm() {
       hidePricing={effectiveFileType !== 'course'}
     />
     <ProductSearchSettings
-      value={{seoTitle: state.seoTitle ?? '', seoDescription: state.seoDescription ?? ''}}
+      value={{
+        seoNoindex: state.seoNoindex ?? false,
+        seoTitle: state.seoTitle ?? '',
+        seoDescription: state.seoDescription ?? '',
+      }}
       onChange={actions.setSearchText}
       title={title}
       description={description}

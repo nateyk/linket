@@ -19,6 +19,7 @@ class DigitalProductResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
+            'seo_noindex' => (bool) $this->seo_noindex,
             'seo_title' => $this->seo_title,
             'seo_description' => $this->seo_description,
             'learning_outcomes' => $this->learning_outcomes,

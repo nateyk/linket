@@ -1,5 +1,6 @@
 import {Field} from '@shadcn/forms/field';
 import {Input} from '@shadcn/forms/input/input';
+import {Switch} from '@shadcn/forms/switch/switch';
 import {Textarea} from '@shadcn/forms/textarea/textarea';
 import {Trans} from '@ui/i18n/trans';
 import {useId} from 'react';
@@ -31,7 +32,7 @@ export function ProductSearchSettings({
   const searchDescription = plainText(value.seoDescription) ||
     (fallbackDescription.length > 160 ? fallbackDescription.slice(0, 157) + '...' : fallbackDescription);
   const url = storefront?.short_url?.replace(/\/$/, '');
-  const hasErrors = Boolean(errors?.seo_title || errors?.seo_description);
+  const hasErrors = Boolean(errors?.seo_title || errors?.seo_description || errors?.seo_noindex);
 
   return (
     <details className="min-w-0 border-y py-3" open={hasErrors || undefined}>
@@ -57,6 +58,24 @@ export function ProductSearchSettings({
             onChange={e => onChange({...value, seoDescription: e.target.value})} />
           <Field.Description>{Array.from(value.seoDescription).length}/160</Field.Description>
           {errors?.seo_description && <Field.Error>{errors.seo_description}</Field.Error>}
+        </Field.Root>
+        <Field.Root invalid={Boolean(errors?.seo_noindex)}>
+          <div className="flex items-center justify-between gap-3">
+            <Field.Label htmlFor={id + '-noindex'} id={id + '-noindex-label'}>
+              <Trans message="Hide this page from search engines" />
+            </Field.Label>
+            <Switch
+              id={id + '-noindex'}
+              checked={Boolean(value.seoNoindex)}
+              aria-labelledby={id + '-noindex-label'}
+              aria-describedby={id + '-noindex-description'}
+              onCheckedChange={seoNoindex => onChange({...value, seoNoindex})}
+            />
+          </div>
+          <Field.Description id={id + '-noindex-description'}>
+            <Trans message="Anyone with the link can still open the published page. If review is required, the setting takes effect after approval." />
+          </Field.Description>
+          {errors?.seo_noindex && <Field.Error>{errors.seo_noindex}</Field.Error>}
         </Field.Root>
         <div className="grid min-w-0 gap-2 rounded-lg border p-3">
           <p className="text-xs text-muted-foreground"><Trans message="Search preview" /></p>
