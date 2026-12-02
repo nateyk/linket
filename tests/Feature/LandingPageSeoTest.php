@@ -222,4 +222,16 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringNotContainsString('href="/internal"', $html);
         $this->assertStringNotContainsString('href="javascript:', $html);
     }
+
+    public function test_pricing_heading_is_available_without_javascript(): void
+    {
+        $this->withoutVite();
+        $url = app(\App\Core\Seo\CanonicalUrl::class)->platform('pricing');
+        foreach (['Mozilla/5.0', 'Googlebot'] as $agent) {
+            $this->get($url, ['User-Agent' => $agent])
+                ->assertOk()
+                ->assertSee('<h1>Choose the right plan for you</h1>', false)
+                ->assertSee($url);
+        }
+    }
 }
