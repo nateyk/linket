@@ -1,0 +1,63 @@
+name: Linket SEO test-host acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      public_paths:
+        description: "Optional public storefront, product, course or service paths separated by spaces"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    name: Verify launch checker fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run offline regression tests
+        run: python3 -m unittest discover -s scripts/release -p test_seo_smoke.py
+
+  test-host:
+    name: Verify the deployed test host
+    needs: fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      TEST_ORIGIN: https://linket.agrigebeya.com
+      PUBLIC_PATHS: ${{ inputs.public_paths }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Record audit scope
+        shell: bash
+        run: |
+          {
+            printf '### Linket SEO test-host acceptance\n\n'
+            printf 'Target: %s\n\n' "$TEST_ORIGIN"
+            printf 'Checker commit: `%s`\n\n' "$GITHUB_SHA"
+            printf 'See the audit log for each check. The checker commit identifies the audit code. The deployed release SHA is recorded separately in the SEO tracker.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check public SEO responses
+        shell: bash
+        run: |
+          read -r -a paths <<< "$PUBLIC_PATHS"
+          args=(--localized-guides --noindex-page /my-portal)
+          for path in "${paths[@]}"; do
+            args+=("--page=$path")
+          done
+          python3 -u scripts/release/seo-smoke.py "$TEST_ORIGIN" "${args[@]}" | tee seo-test-host.log
+      - name: Upload audit results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: linket-seo-test-host-results
+          path: seo-test-host.log
+          if-no-files-found: ignore
+          retention-days: 14
