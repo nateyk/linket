@@ -1,7 +1,6 @@
 name: Resolve dependency update
 on:
-  push:
-    branches: [seo/homepage-brand]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -15,7 +14,7 @@ jobs:
         with:
           node-version: 24
       - run: |
-          npm view ws@8 version | tail -5
+          npm view ws@latest version dist.integrity
           npm audit fix --package-lock-only --ignore-scripts --omit=dev || true
           git diff --stat
           git diff -- package-lock.json | head -500
