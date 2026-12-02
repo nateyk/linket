@@ -14,6 +14,12 @@ describe('my portal tickets', () => {
       ),
       'utf8',
     );
+    const navItems = fs.readFileSync(
+      path.resolve(
+        'resources/client/digital-products/public/portal-nav-items.ts',
+      ),
+      'utf8',
+    );
     const layout = fs.readFileSync(
       path.resolve(
         'resources/client/digital-products/public/portal-tickets-layout.tsx',
@@ -54,8 +60,10 @@ describe('my portal tickets', () => {
     expect(router).toContain("path: ':conversationId'");
 
     expect(sidebar).toContain('to="/myportal/tickets"');
-    expect(sidebar).toContain("label: 'Downloads'");
-    expect(sidebar).toContain("label: 'Audio library'");
+    expect(sidebar).toContain('portalLibraryItems(counts)');
+    // Library labels live in the shared nav-items module now.
+    expect(navItems).toContain("label: 'Downloads'");
+    expect(navItems).toContain("label: 'Audio library'");
     const afterDownloads = sidebar.slice(
       sidebar.indexOf("item.section === 'downloads'"),
     );
