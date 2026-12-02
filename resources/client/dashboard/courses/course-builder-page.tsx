@@ -81,7 +81,8 @@ import {
   type RefObject,
 } from 'react';
 import {Link, useParams, useSearchParams} from 'react-router';
-import {ProductSearchSettings, productSearchPayload, type ProductSearchText} from '../digital-products/product-search-settings';
+import {ProductSearchSettings} from '../digital-products/product-search-settings';
+import {productSearchPayload, type ProductSearchText} from '../digital-products/product-search-text';
 import {
   CourseSettingsCoverField,
   CourseSettingsDescriptionField,
