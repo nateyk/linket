@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Biolinks\BiolinksQueryBuilder;
 use App\Stores\Resources\StoreResource;
 use App\Storefront\ProductFileFormats;
+use App\Storefront\ProductSettings;
 use Common\Core\Bootstrap\BaseBootstrapData;
 use Common\Workspaces\ActiveWorkspace;
 use Common\Workspaces\Resources\WorkspaceResource;
@@ -37,6 +38,11 @@ class AppBootstrapData extends BaseBootstrapData
 
         // Canonical creator-sellable file formats for the product form.
         $this->data['product_file_formats'] = ProductFileFormats::forFrontend();
+
+        // Canonical price policy for the product form (single source of
+        // truth for the price hint and the client-side save guard; the
+        // server enforces the same policy). Missing limits are null.
+        $this->data['product_price_policy'] = app(ProductSettings::class)->forFrontend();
 
         return $this;
     }

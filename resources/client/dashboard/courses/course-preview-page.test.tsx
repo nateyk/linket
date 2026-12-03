@@ -26,4 +26,52 @@ describe('course preview page', () => {
     expect(preview).toContain('Course curriculum');
     expect(preview).toContain('max-w-3xl');
   });
+
+  test('description is shown as plain text, never raw HTML', () => {
+    const preview = fs.readFileSync(
+      path.resolve(
+        'resources/client/dashboard/courses/course-preview-page.tsx',
+      ),
+      'utf8',
+    );
+
+    // The description is stored as rich text; rendering it raw would show
+    // literal <p>… tags. It must be stripped, like the digital/e-book
+    // customer preview does.
+    expect(preview).toContain('plainText(course.product.description)');
+    expect(preview).not.toContain('{course.product.description}</p>');
+  });
+
+  test('lesson and chapter counts pluralise and the price reads in ETB', () => {
+    const preview = fs.readFileSync(
+      path.resolve(
+        'resources/client/dashboard/courses/course-preview-page.tsx',
+      ),
+      'utf8',
+    );
+
+    expect(preview).not.toContain(':lessons lessons in :chapters chapters');
+    expect(preview).not.toContain("':count total lessons'");
+    expect(preview).toContain('[one :count lesson|other :count lessons]');
+    expect(preview).toContain('[one :count chapter|other :count chapters]');
+    // The edit form prices in ETB; the preview must not switch to "Br".
+    expect(preview).toContain("symbol: 'ETB'");
+    expect(preview).not.toContain('formatMoney(course.product.price_cents');
+  });
+
+  test('one Back to builder action and a disabled Buy now affordance', () => {
+    const preview = fs.readFileSync(
+      path.resolve(
+        'resources/client/dashboard/courses/course-preview-page.tsx',
+      ),
+      'utf8',
+    );
+
+    expect(preview.match(/Back to builder/g)?.length).toBe(1);
+    expect(preview).toContain('<Button disabled');
+    expect(preview).toContain("message=\"Buy now\"");
+    expect(preview).toContain(
+      'Preview only. Buying and downloading are unavailable here.',
+    );
+  });
 });

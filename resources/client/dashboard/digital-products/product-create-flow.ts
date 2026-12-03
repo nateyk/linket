@@ -1,4 +1,5 @@
 import type {ProductType} from './product-type-picker';
+import {getProductPricePolicy, paidPriceError} from './product-price-policy';
 
 export type BillingMode = 'free' | 'paid';
 export type WizardStep = 'type' | 'billing' | 'price';
@@ -59,7 +60,9 @@ export function canContinue(step: WizardStep, state: WizardState): boolean {
   if (step === 'type') return state.type !== null;
   if (step === 'billing') return state.billing !== null;
   const cents = parseEtbToCents(state.price);
-  return cents !== null && cents > 0;
+  // A paid price must also clear the server minimum (bootstrap policy);
+  // with no minimum configured, any amount above ETB 0 passes.
+  return cents !== null && paidPriceError(cents, getProductPricePolicy()) === null;
 }
 
 export interface WizardPrefill {
@@ -106,6 +109,13 @@ export function buildCreateUrl(state: WizardState): string | null {
     state.billing === 'paid' ? parseEtbToCents(state.price) : 0;
   if (cents === null || cents < 0) return null;
   if (state.billing === 'paid' && cents === 0) return null;
+  // Do not prefill a price the form page would reject at save time.
+  if (
+    state.billing === 'paid' &&
+    paidPriceError(cents, getProductPricePolicy()) !== null
+  ) {
+    return null;
+  }
   if (state.type === 'course') {
     return `/dashboard/items/new/course?billing=${state.billing}${
       state.billing === 'paid' ? `&price_cents=${cents}` : ''

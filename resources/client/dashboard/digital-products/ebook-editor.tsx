@@ -45,6 +45,7 @@ export function EbookEditor({
             id="ebook-private-files"
             icon={FileIcon}
             title={<Trans message="Book files" />}
+            required
           >
             {files}
           </ProductEditorSection>

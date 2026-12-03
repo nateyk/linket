@@ -60,7 +60,7 @@ export function ProductSearchSettings({
             <Trans message="Search title" />
           </Field.Label>
           <span className="text-xs tabular-nums text-muted-foreground">
-            {Array.from(value.seoTitle).length}/80
+            {Array.from(searchTitle).length}/80
           </span>
         </div>
         <Input
@@ -78,7 +78,7 @@ export function ProductSearchSettings({
             <Trans message="Search description" />
           </Field.Label>
           <span className="text-xs tabular-nums text-muted-foreground">
-            {Array.from(value.seoDescription).length}/160
+            {Array.from(searchDescription).length}/160
           </span>
         </div>
         <Textarea

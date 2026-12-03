@@ -16,7 +16,7 @@ describe('dedicated Audio editor', () => {
     render(<AudioEditor {...slots} />);
     expect(screen.getAllByRole('heading', {level: 2}).map(h => h.textContent)).toEqual([
       'Audio information',
-      'Full audio files',
+      'Full audio files*',
       'Preview clips (optional)',
       'Price',
       'Storefront placement (optional)',
