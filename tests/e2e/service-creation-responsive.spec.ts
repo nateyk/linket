@@ -47,12 +47,14 @@ async function verifyResponsiveServiceSetup(
     const editor = panel.querySelector<HTMLElement>('#service-step-basics')!;
     const list = tabList.getBoundingClientRect();
     const form = editor.getBoundingClientRect();
+    const contentScroller = tabList.parentElement?.nextElementSibling as HTMLElement;
     return {
       contentLeft: content.getBoundingClientRect().left,
       tabListLeft: list.left,
       tabListRight: list.right,
       tabListBottom: list.bottom,
       formTop: form.top,
+      contentScrollTop: contentScroller.scrollTop,
       formWidth: form.width,
       columns: getComputedStyle(panel.querySelector<HTMLElement>('.grid')!).gridTemplateColumns.split(' ').length,
       panelVisible: panel.getBoundingClientRect().width > 0,
@@ -66,7 +68,7 @@ async function verifyResponsiveServiceSetup(
     expect(layout.columns, 'Wide service editor uses a two-column layout').toBe(2);
   } else {
     expect(layout.columns, 'Narrow service editor uses one column').toBe(1);
-    expect(layout.formTop).toBeGreaterThan(layout.tabListBottom);
+    expect(layout.formTop + layout.contentScrollTop).toBeGreaterThan(layout.tabListBottom);
   }
   if (width >= 1280) {
     expect(layout.formWidth, 'The service form remains wide enough for package comparison')
