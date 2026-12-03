@@ -1,5 +1,4 @@
 import {expect, test, type Locator, type Page, type TestInfo} from '@playwright/test';
-import {selectCreatorStep} from './creator-steps-helper';
 
 /**
  * Authenticated Service Creation QA against the isolated Laravel test server.
@@ -24,81 +23,54 @@ async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
 }
 
-function serviceStepControl(page: Page, width: number): Locator {
-  return width < 1280
-    ? page.locator('[data-slot="creator-steps-mobile"]')
-    : page.getByRole('navigation', {name: 'Service creation steps'});
+function serviceTabs(page: Page): Locator {
+  return page.locator('[data-slot="tabs-list"]');
 }
 
-async function verifyMobileStepControls(page: Page, steps: Locator) {
-  await expect(steps.getByRole('progressbar', {name: 'Service creation steps'}))
-    .toHaveAttribute('aria-valuenow', '25');
-  const picker = steps.getByRole('combobox', {name: 'Jump to step'});
-  await expect(picker).toContainText('Details');
-  await picker.click();
-  for (const label of ['Details', 'Media', 'Packages', 'Settings']) {
-    await expect(page.getByRole('option', {name: label, exact: true})).toBeVisible();
-  }
-  await page.keyboard.press('Escape');
-}
-
-async function verifyDesktopStepControls(steps: Locator) {
-  for (const [i, label] of ['Details', 'Media', 'Packages', 'Settings'].entries()) {
-    await expect(steps.getByRole('button', {name: `${label}, step ${i + 1} of 4`})).toBeVisible();
-  }
-  await expect(steps.getByRole('button', {name: 'Details, step 1 of 4'}))
-    .toHaveAttribute('aria-current', 'step');
-}
-
-async function verifyServiceStepControls(page: Page, steps: Locator, width: number) {
-  await expect(steps).toBeVisible();
-  if (width < 1280) {
-    await verifyMobileStepControls(page, steps);
-    return;
-  }
-  await verifyDesktopStepControls(steps);
+async function selectServiceTab(page: Page, label: 'Details & media' | 'Packages & settings') {
+  const tab = page.getByRole('tab', {name: label, exact: true});
+  await expect(tab).toBeVisible();
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
 async function verifyResponsiveServiceSetup(
   page: Page,
-  steps: Locator,
+  tabs: Locator,
   width: number,
   testInfo: TestInfo,
 ) {
-  // The selected stage is known to be mounted here. Missing DOM owners should
-  // fail the browser test immediately instead of silently skipping layout QA.
-  const layout = await steps.evaluate(navigation => {
-    const content = navigation.closest('[data-slot="section-content"]')!;
-    const basics = document.getElementById('service-step-basics')!;
-    const list = navigation.querySelector('ol');
-    const rail = navigation.getBoundingClientRect();
-    const form = basics.getBoundingClientRect();
+  const layout = await tabs.evaluate(tabList => {
+    const content = tabList.closest('[data-slot="section-content"]')!;
+    const activeTab = tabList.querySelector<HTMLElement>('[aria-selected="true"]')!;
+    const panel = document.getElementById(activeTab.getAttribute('aria-controls')!)!;
+    const editor = panel.querySelector<HTMLElement>('#service-step-basics')!;
+    const list = tabList.getBoundingClientRect();
+    const form = editor.getBoundingClientRect();
     return {
-      gutterLeft: content.getBoundingClientRect().left
-        + Number.parseFloat(getComputedStyle(content).paddingLeft),
-      stepperLeft: rail.left,
-      stepperRight: rail.right,
-      stepperBottom: rail.bottom,
-      formLeft: form.left,
+      contentLeft: content.getBoundingClientRect().left,
+      tabListLeft: list.left,
+      tabListRight: list.right,
+      tabListBottom: list.bottom,
       formTop: form.top,
       formWidth: form.width,
-      columns: list ? getComputedStyle(list).gridTemplateColumns.split(' ').length : null,
+      columns: getComputedStyle(panel.querySelector<HTMLElement>('.grid')!).gridTemplateColumns.split(' ').length,
+      panelVisible: panel.getBoundingClientRect().width > 0,
     };
   });
 
-  expect(Math.abs(layout.stepperLeft - layout.gutterLeft),
-    'Builder rail aligns with the dashboard content gutter').toBeLessThanOrEqual(2);
-  if (width >= 1280) {
-    expect(layout.columns, 'Desktop step navigation uses a vertical rail').toBe(1);
-    expect(layout.formLeft - layout.stepperRight,
-      'Desktop editor starts beside the rail with breathing room').toBeGreaterThanOrEqual(12);
-    expect(layout.formWidth,
-      'The editor still has enough room for a three-tier comparison').toBeGreaterThan(480);
+  expect(layout.panelVisible, 'The selected editor panel is visible').toBe(true);
+  expect(layout.tabListLeft).toBeGreaterThanOrEqual(layout.contentLeft);
+  expect(layout.tabListRight).toBeLessThanOrEqual(width + 1);
+  if (width >= 1024) {
+    expect(layout.columns, 'Wide service editor uses a two-column layout').toBe(2);
   } else {
-    expect(Math.abs(layout.formLeft - layout.stepperLeft),
-      'The phone and tablet editor aligns beneath navigation').toBeLessThanOrEqual(2);
-    expect(layout.formTop - layout.stepperBottom,
-      'The editor follows rather than overlaps the navigation').toBeGreaterThanOrEqual(8);
+    expect(layout.columns, 'Narrow service editor uses one column').toBe(1);
+    expect(layout.formTop).toBeGreaterThan(layout.tabListBottom);
+  }
+  if (width >= 1280) {
+    expect(layout.formWidth, 'The service form remains wide enough for package comparison')
+      .toBeGreaterThan(480);
   }
 
   const setupScreenshot = testInfo.outputPath(`service-setup-${width}px.png`);
@@ -155,19 +127,24 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
 
       const heading = page.getByRole('heading', {name: 'Create a service', level: 1});
       await expect(heading).toBeVisible();
-      const steps = serviceStepControl(page, viewport.width);
-      await verifyServiceStepControls(page, steps, viewport.width);
+      const tabs = serviceTabs(page);
+      await expect(tabs).toBeVisible();
+      const detailTab = page.getByRole('tab', {name: 'Details & media', exact: true});
+      const packagesTab = page.getByRole('tab', {name: 'Packages & settings', exact: true});
+      await expect(detailTab).toHaveAttribute('aria-selected', 'true');
+      await expect(packagesTab).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'Basics'})).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'Media and links'})).toBeVisible();
 
-      await verifyResponsiveServiceSetup(page, steps, viewport.width, testInfo);
+      await verifyResponsiveServiceSetup(page, tabs, viewport.width, testInfo);
 
       await verifyServiceBreadcrumb(page);
 
-      // Moving between stages is local-only and retains unsaved details.
+      // Switching tabs is local-only and retains unsaved details.
       await page.locator('#title').fill('E2E preview draft');
-      await selectCreatorStep(page, 'Media', 2);
-      await expect(page.getByRole('heading', {name: 'Media and links'})).toBeVisible();
-      await selectCreatorStep(page, 'Packages', 3);
+      await selectServiceTab(page, 'Packages & settings');
       await expect(page.getByRole('heading', {name: 'Packages'})).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'FAQ'})).toBeVisible();
 
       // The outer Packages panel owns the visual surface. Inner tier choices,
       // details and features must not become their own cards again.
@@ -210,50 +187,15 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
         contentType: 'image/png',
       });
 
-      await selectCreatorStep(page, 'Settings', 4);
-      await expect(page.getByRole('heading', {name: 'FAQ'})).toBeVisible();
-      await selectCreatorStep(page, 'Details', 1);
+      await selectServiceTab(page, 'Details & media');
       await expect(page.locator('#title')).toHaveValue('E2E preview draft');
-      await selectCreatorStep(page, 'Packages', 3);
+      await selectServiceTab(page, 'Packages & settings');
       await expect(page.getByRole('region', {name: 'Basic package details'})
         .getByRole('textbox', {name: 'Delivery days'})).toHaveValue('5');
       await expect(page.getByRole('checkbox', {name: 'Include Vector source files in Standard'}))
         .toHaveAttribute('aria-checked', 'true');
-      await selectCreatorStep(page, 'Details', 1);
-      // Capture scroll ownership if this assertion fails. Do not scroll the
-      // page from the test: that would conceal a real navigation regression.
-      if (viewport.width === 320) {
-        const layout = await steps.evaluate(navigation => {
-          const ancestors: Array<Record<string, string | number>> = [];
-          let current: Element | null = navigation;
-          while (current && ancestors.length < 12) {
-            const rect = current.getBoundingClientRect();
-            const style = getComputedStyle(current);
-            ancestors.push({
-              tag: current.tagName,
-              slot: current.getAttribute('data-slot') ?? '',
-              overflowY: style.overflowY,
-              top: Math.round(rect.top),
-              bottom: Math.round(rect.bottom),
-              scrollTop: current.scrollTop,
-              scrollHeight: current.scrollHeight,
-              clientHeight: current.clientHeight,
-            });
-            current = current.parentElement;
-          }
-          return {
-            focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName,
-            viewportHeight: window.innerHeight,
-            windowScrollY: window.scrollY,
-            documentScrollTop: document.scrollingElement?.scrollTop,
-            ancestors,
-          };
-        });
-        console.info('SERVICE_STEP_SCROLL_DIAGNOSTIC', JSON.stringify(layout));
-      }
-      // A stage change must return the creator to visible navigation, even
-      // after the previous long form has been scrolled.
-      await expect(steps).toBeInViewport({ratio: 0.5});
+      await selectServiceTab(page, 'Details & media');
+      await expect(tabs).toBeInViewport({ratio: 0.5});
       await expect(page.getByRole('heading', {name: 'Basics'})).toBeInViewport();
 
       const horizontalOverflow = await page.evaluate(() =>
