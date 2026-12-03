@@ -5,6 +5,7 @@ namespace App\Storefront\Controllers;
 use App\Models\User;
 use App\Storefront\Actions\SanitizeProductDescription;
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
 use App\Storefront\ProductReviewHistory;
@@ -238,7 +239,7 @@ class AdminDigitalProductsController extends Controller
                 $byCreator[$creator->id]['items'][] = [
                     'id' => $result['product']->id,
                     'title' => $result['product']->title,
-                    'event' => $result['event'],
+                    'event' => $result['review']->event,
                 ];
             }
         }
@@ -289,46 +290,33 @@ class AdminDigitalProductsController extends Controller
      * Apply one moderation decision under a row lock. Returns null when the
      * product is missing or not actionable, so bulk calls can skip it.
      */
-    private function applyDecision(int $id, bool $approve, ?string $reason, User $actor, bool $notify = true): ?DigitalProduct
+    private function applyDecision(int $id, bool $approve, ?string $reason, User $actor): ?DigitalProduct
     {
-        $result = $this->decide($id, $approve, $reason, $actor);
+        $result = $this->decide($id, $approve, $reason, $actor, notifyCreator: true);
 
         if ($result === null) {
             return null;
         }
 
-        if ($notify) {
-            try {
-                $result['product']->creator?->notify(
-                    new ProductModerationNotification($result['product']->id, $result['event'], $reason),
-                );
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::error('Failed to queue product moderation notification', [
-                    'product_id' => $result['product']->id,
-                    'event' => $result['event'],
-                    'message' => $e->getMessage(),
-                ]);
-            }
-        }
+        $this->sendReviewNotification($result['product'], $result['review']);
 
         return $result['product'];
     }
 
     private function applyReReview(int $id, string $reason, User $actor): ?DigitalProduct
     {
-        $product = DB::transaction(function () use ($id, $reason, $actor): ?DigitalProduct {
-            $locked = DigitalProduct::query()
+        $result = DB::transaction(function () use ($id, $reason, $actor): ?array {
+            $product = DigitalProduct::query()
                 ->with('creator')
                 ->whereKey($id)
                 ->lockForUpdate()
                 ->first();
 
-            if (!$locked || $locked->status !== 'approved' || $locked->review_requested_at !== null) {
+            if (!$product || $product->status !== 'approved' || $product->review_requested_at !== null) {
                 return null;
             }
 
-            $from = $locked->status;
-            $locked->update([
+            $product->update([
                 'status' => 'pending_approval',
                 'rejection_reason' => $reason,
                 'review_requested_at' => null,
@@ -336,41 +324,54 @@ class AdminDigitalProductsController extends Controller
                 'pending_review_snapshot' => null,
             ]);
 
-            app(ProductReviewHistory::class)->record(
-                $locked,
+            $history = app(ProductReviewHistory::class);
+            $review = $history->record(
+                $product,
                 're_review',
-                $from,
+                'approved',
                 'pending_approval',
                 $actor,
                 'admin',
                 $reason,
             );
+            $history->queueCreatorInbox($review);
 
-            return $locked;
+            return ['product' => $product, 'review' => $review];
         });
 
-        if ($product === null) {
+        if ($result === null) {
             return null;
         }
 
+        $this->sendReviewNotification($result['product'], $result['review']);
+
+        return $result['product'];
+    }
+
+    private function sendReviewNotification(DigitalProduct $product, DigitalProductReviewEvent $review): void
+    {
         try {
-            $product->creator?->notify(new ProductModerationNotification($product->id, 're_review', $reason));
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to queue product re-review notification', [
+            $product->creator?->notify(ProductModerationNotification::fromReview($review));
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Log::error('Failed to queue product moderation notification', [
                 'product_id' => $product->id,
-                'message' => $e->getMessage(),
+                'review_event_id' => $review->id,
+                'exception_type' => $exception::class,
             ]);
         }
-
-        return $product;
     }
 
     /**
-     * @return array{product: DigitalProduct, event: string}|null
+     * @return array{product: DigitalProduct, review: DigitalProductReviewEvent}|null
      */
-    private function decide(int $id, bool $approve, ?string $reason, User $actor): ?array
-    {
-        return DB::transaction(function () use ($id, $approve, $reason, $actor): ?array {
+    private function decide(
+        int $id,
+        bool $approve,
+        ?string $reason,
+        User $actor,
+        bool $notifyCreator = false,
+    ): ?array {
+        return DB::transaction(function () use ($id, $approve, $reason, $actor, $notifyCreator): ?array {
             $product = DigitalProduct::query()
                 ->with('creator')
                 ->whereKey($id)
@@ -386,70 +387,60 @@ class AdminDigitalProductsController extends Controller
                 return null;
             }
 
-            $from = $product->status;
-
-            if ($approve) {
-                $event = $isUpdate ? 'update_approved' : 'approved';
-
-                $product->update([
-                    'status' => 'approved',
-                    'approved_at' => now(),
-                    'rejection_reason' => null,
-                    'review_requested_at' => null,
-                    'review_requested_by' => null,
-                    'pending_review_snapshot' => null,
-                ]);
-
-                app(ProductReviewHistory::class)->record(
-                    $product,
-                    $event,
-                    $from,
-                    'approved',
-                    $actor,
-                    'admin',
-                );
-            } else {
-                $snapshot = $product->pending_review_snapshot;
-
-                if ($isUpdate && is_array($snapshot)) {
-                    $event = 'update_reverted';
-
-                    app(\App\Storefront\ApprovedContentSnapshot::class)->restore($product, $snapshot);
-
-                    app(ProductReviewHistory::class)->record(
-                        $product,
-                        $event,
-                        $from,
-                        'approved',
-                        $actor,
-                        'admin',
-                        $reason,
-                        ['restored' => array_keys($snapshot)],
-                    );
-                } else {
-                    $event = $isUpdate ? 'update_rejected' : 'rejected';
-
-                    $product->update([
-                        'status' => 'rejected',
-                        'rejection_reason' => $reason,
-                        'review_requested_at' => null,
-                        'review_requested_by' => null,
-                        'pending_review_snapshot' => null,
-                    ]);
-
-                    app(ProductReviewHistory::class)->record(
-                        $product,
-                        $event,
-                        $from,
-                        'rejected',
-                        $actor,
-                        'admin',
-                        $reason,
-                    );
-                }
+            $review = $this->recordDecision($product, $isUpdate, $approve, $reason, $actor);
+            if ($notifyCreator) {
+                app(ProductReviewHistory::class)->queueCreatorInbox($review);
             }
 
-            return ['product' => $product, 'event' => $event];
+            return ['product' => $product, 'review' => $review];
         });
+    }
+
+    private function recordDecision(
+        DigitalProduct $product,
+        bool $isUpdate,
+        bool $approve,
+        ?string $reason,
+        User $actor,
+    ): DigitalProductReviewEvent {
+        $from = $product->status;
+        $snapshot = $product->pending_review_snapshot;
+        $meta = [];
+
+        if ($approve) {
+            $event = $isUpdate ? 'update_approved' : 'approved';
+            $product->update([
+                'status' => 'approved',
+                'approved_at' => now(),
+                'rejection_reason' => null,
+                'review_requested_at' => null,
+                'review_requested_by' => null,
+                'pending_review_snapshot' => null,
+            ]);
+        } elseif ($isUpdate && is_array($snapshot)) {
+            $event = 'update_reverted';
+            app(\App\Storefront\ApprovedContentSnapshot::class)->restore($product, $snapshot);
+            $meta['restored'] = array_keys($snapshot);
+        } else {
+            $event = $isUpdate ? 'update_rejected' : 'rejected';
+            $product->update([
+                'status' => 'rejected',
+                'rejection_reason' => $reason,
+                'review_requested_at' => null,
+                'review_requested_by' => null,
+                'pending_review_snapshot' => null,
+            ]);
+        }
+
+        return app(ProductReviewHistory::class)->record(
+            $product,
+            $event,
+            $from,
+            $product->status,
+            $actor,
+            'admin',
+            $reason,
+            $meta,
+        );
     }
 }

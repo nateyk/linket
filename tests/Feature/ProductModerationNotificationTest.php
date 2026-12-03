@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutboxMessage;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
@@ -13,6 +15,7 @@ use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\Models\Workspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use App\Mail\ReactEmailMailable;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -27,12 +30,16 @@ class ProductModerationNotificationTest extends TestCase
         parent::tearDown();
     }
 
-    public function testApprovingNotifiesCreatorOnMailAndDatabaseChannels(): void
+    public function testApprovalQueuesMailAndPersistsAnIdempotentCreatorInboxDelivery(): void
     {
         Notification::fake();
         $admin = $this->createAdmin();
         [$creator, $workspace] = $this->creatorContext();
-        $product = $this->product($workspace, $creator, ['status' => 'pending_approval']);
+        $product = $this->product($workspace, $creator, [
+            'status' => 'pending_approval',
+            'type' => 'course',
+            'title' => 'Economics & trade',
+        ]);
 
         $this->stateful()->actingAs($admin)
             ->postJson("/api/v1/admin/items/{$product->id}/approve")
@@ -45,9 +52,80 @@ class ProductModerationNotificationTest extends TestCase
                 return $notification->productId === $product->id
                     && $notification->event === 'approved'
                     && in_array('mail', $channels, true)
-                    && in_array('database', $channels, true);
+                    && !in_array('database', $channels, true);
             },
         );
+
+        $review = $product->reviewEvents()->sole();
+        $this->assertSame($admin->id, (int) $review->actor_id);
+        $this->assertSame('approved', $review->to_status);
+        $this->assertEquals([
+            'creator_id' => $creator->id,
+            'title' => 'Economics & trade',
+            'type' => 'course',
+        ], $review->notification_snapshot);
+
+        $message = NotificationOutboxMessage::query()
+            ->where('event_type', NotificationEventType::ProductModerationDecided->value)
+            ->where('aggregate_id', $review->id)
+            ->sole();
+        $this->assertSame($creator->id, $message->recipient_id);
+        $this->assertNull($message->processed_at);
+
+        $product->update(['title' => 'Later title']);
+        $this->stateful()->actingAs($admin)
+            ->postJson("/api/v1/admin/items/{$product->id}/approve")
+            ->assertUnprocessable();
+
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $notice = $creator->notifications()->sole();
+        $this->assertSame($message->id, $notice->id);
+        $this->assertStringContainsString('Economics &amp; trade', $notice->data['lines'][0]['content']);
+        $this->assertStringEndsWith("/dashboard/items/{$product->id}/course", $notice->data['mainAction']['action']);
+        $this->assertSame('delivered', $message->fresh()->outcome);
+    }
+
+    public function testOutboxSkipsDeliveryWhenOwnershipChanges(): void
+    {
+        Notification::fake();
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        [$otherCreator] = $this->creatorContext();
+        $product = $this->product($workspace, $creator, ['status' => 'pending_approval']);
+
+        $this->stateful()->actingAs($admin)
+            ->postJson("/api/v1/admin/items/{$product->id}/approve")
+            ->assertOk();
+        $message = NotificationOutboxMessage::query()
+            ->where('event_type', NotificationEventType::ProductModerationDecided->value)
+            ->where('aggregate_id', $product->reviewEvents()->sole()->id)
+            ->sole();
+
+        $product->update(['user_id' => $otherCreator->id]);
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->assertSame('skipped', $message->fresh()->outcome);
+        $this->assertFalse($creator->notifications()->whereKey($message->id)->exists());
+        $this->assertFalse($otherCreator->notifications()->whereKey($message->id)->exists());
+    }
+
+    public function testModerationRollsBackWhenItsNotificationEventCannotBeRecorded(): void
+    {
+        Notification::fake();
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $product = $this->product($workspace, $creator, ['status' => 'pending_approval']);
+        Event::listen('eloquent.creating: '.NotificationOutboxMessage::class, function (): void {
+            throw new \RuntimeException('Synthetic outbox write failure');
+        });
+
+        $this->stateful()->actingAs($admin)
+            ->postJson("/api/v1/admin/items/{$product->id}/approve")
+            ->assertServerError();
+
+        $this->assertSame('pending_approval', $product->fresh()->status);
+        $this->assertFalse($product->reviewEvents()->exists());
+        Notification::assertNotSentTo($creator, ProductModerationNotification::class);
     }
 
     public function testRejectingAndUpdateOutcomesNotifyWithTheRightEvent(): void
@@ -190,6 +268,7 @@ class ProductModerationNotificationTest extends TestCase
             ->postJson("/api/v1/admin/items/{$product->id}/approve")
             ->assertOk();
 
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
         $this->assertSame(1, $creator->notifications()->count());
         $this->assertSame(
             ProductModerationNotification::class,

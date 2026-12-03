@@ -18,10 +18,12 @@ class DigitalProductReviewEvent extends Model
         'to_status',
         'reason',
         'meta',
+        'notification_snapshot',
     ];
 
     protected $casts = [
         'meta' => 'array',
+        'notification_snapshot' => 'array',
         'created_at' => 'datetime',
     ];
 
