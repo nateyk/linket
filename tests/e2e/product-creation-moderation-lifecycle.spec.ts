@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {expect, test, type BrowserContext, type Page} from '@playwright/test';
+import {openProductPreview} from './creator-steps-helper';
 
 type ReviewType = 'digital' | 'ebook' | 'audio' | 'course';
 
@@ -335,7 +336,7 @@ for (const scenario of [
       } else {
         await expect(creator.locator('[aria-label="Approved"]')).toBeVisible();
         await expect(creator.locator('#product-title')).toHaveValue(approvedTitle);
-        await creator.getByRole('button', {name: 'Preview', exact: true}).click();
+        await openProductPreview(creator);
         const preview = creator.getByRole('dialog', {name: 'Customer preview'});
         await expect(preview).toBeVisible();
         await expect(preview.getByRole('button', {name: 'Buy now'})).toBeDisabled();

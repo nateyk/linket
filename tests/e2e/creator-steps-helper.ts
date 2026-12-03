@@ -1,4 +1,4 @@
-import {expect, type Page} from '@playwright/test';
+import {expect, type Locator, type Page} from '@playwright/test';
 
 /** Navigate using the control visible at the current viewport size. */
 export async function selectCreatorStep(
@@ -38,4 +38,22 @@ export async function selectCreatorStep(
   const sectionHeading = page.getByRole('heading', {name: sectionName});
   await expect(sectionHeading).toBeVisible();
   await sectionHeading.scrollIntoViewIfNeeded();
+}
+
+export async function openProductPreview(page: Page): Promise<Locator> {
+  const actions = page.getByRole('button', {name: 'Product actions'});
+  const usesCourseSetupPage = new URL(page.url()).pathname.endsWith('/new/course');
+  const usesMobileProductActions =
+    !usesCourseSetupPage &&
+    (await page.evaluate(() => window.matchMedia('(max-width: 1023px)').matches));
+  if (usesMobileProductActions) {
+    await expect(actions).toBeVisible();
+    await actions.click();
+    await page.getByRole('menuitem', {name: 'Preview', exact: true}).click();
+    return actions;
+  }
+
+  const preview = page.getByRole('button', {name: 'Preview', exact: true});
+  await preview.click();
+  return preview;
 }

@@ -1,23 +1,5 @@
 import {expect, test, type Locator, type Page, type TestInfo} from '@playwright/test';
-import {selectCreatorStep} from './creator-steps-helper';
-
-async function openProductPreview(page: Page): Promise<Locator> {
-  const actions = page.getByRole('button', {name: 'Product actions'});
-  const usesCourseSetupPage = new URL(page.url()).pathname.endsWith('/new/course');
-  const usesMobileProductActions =
-    !usesCourseSetupPage &&
-    (await page.evaluate(() => window.matchMedia('(max-width: 1023px)').matches));
-  if (usesMobileProductActions) {
-    await expect(actions).toBeVisible();
-    await actions.click();
-    await page.getByRole('menuitem', {name: 'Preview', exact: true}).click();
-    return actions;
-  }
-
-  const preview = page.getByRole('button', {name: 'Preview', exact: true});
-  await preview.click();
-  return preview;
-}
+import {openProductPreview, selectCreatorStep} from './creator-steps-helper';
 
 async function openProductPreviewWithKeyboard(page: Page): Promise<Locator> {
   const actions = page.getByRole('button', {name: 'Product actions'});
