@@ -1,4 +1,4 @@
-import {expect, test, type Locator, type Page} from '@playwright/test';
+import {expect, test, type Locator, type Page, type TestInfo} from '@playwright/test';
 import {selectCreatorStep} from './creator-steps-helper';
 
 async function openProductPreview(page: Page): Promise<Locator> {
@@ -89,6 +89,85 @@ async function verifyProductStageVisibility(
   }
 }
 
+async function verifyProductBreadcrumb(
+  page: Page,
+  heading: RegExp,
+  type: string,
+  width: number,
+) {
+  // The creator header is a compact breadcrumb, not a separate large
+  // visible H1. Measure the actual current-page crumb and its container.
+  const breadcrumb = page.locator('[data-slot="section-header"] [data-slot="breadcrumb"]');
+  const currentPage = breadcrumb.locator('[data-slot="breadcrumb-page"]');
+  await expect(breadcrumb).toBeVisible();
+  if (width > 640) {
+    await expect(
+      breadcrumb.getByRole('link', {name: 'All products'})
+        .or(breadcrumb.getByRole('button', {name: 'More breadcrumbs'}))
+        .first(),
+    ).toBeVisible();
+  }
+  await expect(currentPage).toHaveText(heading);
+  if (width <= 375) {
+    const clipping = await currentPage.evaluate(node => {
+      const nav = node.closest('[data-slot="breadcrumb"]');
+      if (!nav) throw new Error('Missing breadcrumb container');
+      const label = node.getBoundingClientRect();
+      const frame = nav.getBoundingClientRect();
+      return {
+        clippedByNav: Math.max(0, label.right - frame.right),
+        textOverflow: getComputedStyle(node).textOverflow,
+      };
+    });
+    // Ellipsis is intentional: a long title must not move the actions.
+    expect(clipping.textOverflow).toBe('ellipsis');
+    expect(clipping.clippedByNav, `${type} breadcrumb is clipped by header at ${width}px`)
+      .toBeLessThanOrEqual(1);
+  }
+}
+
+async function verifyNoProductOverflow(
+  page: Page,
+  type: string,
+  width: number,
+  testInfo: TestInfo,
+) {
+  const overflow = await page.evaluate(() =>
+    Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  );
+  if (overflow > 1) {
+    const offenders = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      return [...document.querySelectorAll<HTMLElement>('*')]
+        .map(el => {
+          const rect = el.getBoundingClientRect();
+          return {
+            tag: el.tagName.toLowerCase(),
+            role: el.getAttribute('role'),
+            slot: el.getAttribute('data-slot'),
+            className: typeof el.className === 'string' ? el.className.slice(0, 170) : '',
+            right: Math.round(rect.right),
+            width: Math.round(rect.width),
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+            text: (el.textContent ?? '').replace(/\\s+/g, ' ').slice(0, 75),
+          };
+        })
+        .filter(x => x.right > width + 1 && x.width > 0)
+        .sort((a, b) => b.right - a.right)
+        .slice(0, 18);
+    });
+    console.log('HORIZONTAL_OVERFLOW', JSON.stringify({type: type, viewport: width, overflow, offenders}));
+    const overflowCapture = testInfo.outputPath(`${type}-${width}px-overflow.png`);
+    await page.screenshot({path: overflowCapture, fullPage: true});
+    await testInfo.attach(`${type} mobile overflow ${width}px`, {
+      path: overflowCapture,
+      contentType: 'image/png',
+    });
+  }
+  expect(overflow, `${type} must not overflow at ${width}px`).toBeLessThanOrEqual(1);
+}
+
 test.describe('product creation responsive evidence', () => {
   test.skip(
     process.env.LINKET_ISOLATED_E2E !== '1',
@@ -158,70 +237,8 @@ test.describe('product creation responsive evidence', () => {
         await expect(heading).toBeVisible();
         await verifyProductStageVisibility(page, item.type, item.details, item.section);
 
-        // The creator header is a compact breadcrumb, not a separate large
-        // visible H1. Measure the actual current-page crumb and its container.
-        const breadcrumb = page.locator('[data-slot="section-header"] [data-slot="breadcrumb"]');
-        const currentPage = breadcrumb.locator('[data-slot="breadcrumb-page"]');
-        await expect(breadcrumb).toBeVisible();
-        if (viewport.width > 640) {
-          await expect(
-            breadcrumb.getByRole('link', {name: 'All products'})
-              .or(breadcrumb.getByRole('button', {name: 'More breadcrumbs'}))
-              .first(),
-          ).toBeVisible();
-        }
-        await expect(currentPage).toHaveText(item.heading);
-        if (viewport.width <= 375) {
-          const clipping = await currentPage.evaluate(node => {
-            const nav = node.closest('[data-slot="breadcrumb"]');
-            if (!nav) throw new Error('Missing breadcrumb container');
-            const label = node.getBoundingClientRect();
-            const frame = nav.getBoundingClientRect();
-            return {
-              clippedByNav: Math.max(0, label.right - frame.right),
-              textOverflow: getComputedStyle(node).textOverflow,
-            };
-          });
-          // Ellipsis is intentional: a long title must not move the actions.
-          expect(clipping.textOverflow).toBe('ellipsis');
-          expect(clipping.clippedByNav, `${item.type} breadcrumb is clipped by header at ${viewport.width}px`)
-            .toBeLessThanOrEqual(1);
-        }
-
-        const overflow = await page.evaluate(() =>
-          Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
-        );
-        if (overflow > 1) {
-          const offenders = await page.evaluate(() => {
-            const width = document.documentElement.clientWidth;
-            return [...document.querySelectorAll<HTMLElement>('*')]
-              .map(el => {
-                const rect = el.getBoundingClientRect();
-                return {
-                  tag: el.tagName.toLowerCase(),
-                  role: el.getAttribute('role'),
-                  slot: el.getAttribute('data-slot'),
-                  className: typeof el.className === 'string' ? el.className.slice(0, 170) : '',
-                  right: Math.round(rect.right),
-                  width: Math.round(rect.width),
-                  scrollWidth: el.scrollWidth,
-                  clientWidth: el.clientWidth,
-                  text: (el.textContent ?? '').replace(/\\s+/g, ' ').slice(0, 75),
-                };
-              })
-              .filter(x => x.right > width + 1 && x.width > 0)
-              .sort((a, b) => b.right - a.right)
-              .slice(0, 18);
-          });
-          console.log('HORIZONTAL_OVERFLOW', JSON.stringify({type: item.type, viewport: viewport.width, overflow, offenders}));
-          const overflowCapture = testInfo.outputPath(`${item.type}-${viewport.width}px-overflow.png`);
-          await page.screenshot({path: overflowCapture, fullPage: true});
-          await testInfo.attach(`${item.type} mobile overflow ${viewport.width}px`, {
-            path: overflowCapture,
-            contentType: 'image/png',
-          });
-        }
-        expect(overflow, `${item.type} must not overflow at ${viewport.width}px`).toBeLessThanOrEqual(1);
+        await verifyProductBreadcrumb(page, item.heading, item.type, viewport.width);
+        await verifyNoProductOverflow(page, item.type, viewport.width, testInfo);
 
         if (item.type !== 'course') {
           const previewOpener = await openProductPreview(page);
