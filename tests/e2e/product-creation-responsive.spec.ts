@@ -3,7 +3,12 @@ import {selectCreatorStep} from './creator-steps-helper';
 
 async function openProductPreview(page: Page): Promise<Locator> {
   const actions = page.getByRole('button', {name: 'Product actions'});
-  if (await actions.isVisible()) {
+  const usesCourseSetupPage = new URL(page.url()).pathname.endsWith('/new/course');
+  const usesMobileProductActions =
+    !usesCourseSetupPage &&
+    (await page.evaluate(() => window.matchMedia('(max-width: 1023px)').matches));
+  if (usesMobileProductActions) {
+    await expect(actions).toBeVisible();
     await actions.click();
     await page.getByRole('menuitem', {name: 'Preview', exact: true}).click();
     return actions;
@@ -16,7 +21,12 @@ async function openProductPreview(page: Page): Promise<Locator> {
 
 async function openProductPreviewWithKeyboard(page: Page): Promise<Locator> {
   const actions = page.getByRole('button', {name: 'Product actions'});
-  if (await actions.isVisible()) {
+  const usesCourseSetupPage = new URL(page.url()).pathname.endsWith('/new/course');
+  const usesMobileProductActions =
+    !usesCourseSetupPage &&
+    (await page.evaluate(() => window.matchMedia('(max-width: 1023px)').matches));
+  if (usesMobileProductActions) {
+    await expect(actions).toBeVisible();
     await actions.press('Enter');
     await page.getByRole('menuitem', {name: 'Preview', exact: true}).press('Enter');
     return actions;
