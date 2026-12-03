@@ -75,6 +75,7 @@ import {
 import {Link, useLocation, useNavigate, useParams, useSearchParams} from 'react-router';
 import {isUncertainMutationOutcome} from './request-outcome';
 import {parseWizardPrefill, firstInvalidFieldId, parseEtbToCents, priceForBillingMode, resolveCreateType, type BillingMode} from './product-create-flow';
+import {formatEtbAmount, getProductPricePolicy, paidPriceError} from './product-price-policy';
 import {DigitalProductEditor} from './digital-product-editor';
 import {EbookEditor} from './ebook-editor';
 import {AudioEditor} from './audio-editor';
@@ -290,9 +291,13 @@ function DigitalProductForm() {
         });
       }
       if (field === 'price') {
+        // The price input only renders for paid billing, so validate
+        // against the real server policy, not a hardcoded ETB 0: a paid
+        // price below the minimum is invalid here, not only at save.
         const cents = Math.round(Number(value) * 100);
-        if (!Number.isFinite(cents) || cents < 0) {
-          setFieldErrors(current => ({...current, price_cents: 'Invalid price'}));
+        const policyError = paidPriceError(cents, getProductPricePolicy());
+        if (policyError !== null) {
+          setFieldErrors(current => ({...current, price_cents: policyError}));
         } else {
           setFieldErrors(current => {
             const next = {...current};
@@ -450,41 +455,67 @@ function DigitalProductForm() {
       const priceCents = effectiveBilling === 'free' ? 0 : Math.round(Number(price) * 100);
       const effectiveType = product?.type ?? productType ?? 'digital';
       const isCourse = effectiveType === 'course';
+      // The real price policy comes from the server (bootstrap data) —
+      // never a hardcoded ETB 0. A null minimum means "no minimum".
+      const pricePolicy = getProductPricePolicy();
+      const missingTitle = !title.trim();
+      const missingBilling = !effectiveBilling;
+      const freeNotAllowed =
+        effectiveBilling === 'free' && !pricePolicy.freeProductsAllowed;
+      const priceError =
+        freeNotAllowed
+          ? 'Free products are not allowed on this platform.'
+          : effectiveBilling === 'paid'
+            ? paidPriceError(priceCents, pricePolicy)
+            : null;
+      const missingFile = !isCourse && !files.length;
 
-      if (
-        !title.trim() ||
-        !effectiveBilling ||
-        !Number.isFinite(priceCents) ||
-        priceCents < 0 ||
-        (effectiveBilling === 'paid' && priceCents <= 0) ||
-        (!isCourse && !files.length)
-      ) {
-        if (isCourse) {
-          setOpenSection(
-            !title.trim() || !effectiveBilling || !Number.isFinite(priceCents) ||
-            priceCents < 0 || (effectiveBilling === 'paid' && priceCents <= 0)
-              ? 'details'
-              : 'files',
-          );
-        } else {
-          const focusId = !title.trim()
-            ? 'product-title'
-            : !effectiveBilling || !Number.isFinite(priceCents) || priceCents < 0 ||
-                (effectiveBilling === 'paid' && priceCents <= 0)
-              ? 'product-price'
+      if (missingTitle || missingBilling || priceError !== null || missingFile) {
+        // Inline errors on the failing sections, so the seller sees the
+        // problem where they have to fix it — not only in the top alert.
+        setFieldErrors(current => {
+          const next = {...current};
+          if (missingTitle) next.title = 'Title is required';
+          else delete next.title;
+          if (priceError !== null) next.price_cents = priceError;
+          else delete next.price_cents;
+          if (missingFile) {
+            next.file_ids = 'Add one downloadable file before saving.';
+          } else delete next.file_ids;
+          return next;
+        });
+        // Open the first failing section, then focus its field. Two
+        // animation frames: the accordion must open and commit before
+        // focus can land inside it (course path); on the non-course
+        // editors the sections are already mounted, so this is a no-op.
+        const focusId = missingTitle
+          ? 'product-title'
+          : priceError !== null
+            ? 'product-price'
+            : missingFile
+              ? 'product-files'
               : undefined;
-          if (focusId) {
-            requestAnimationFrame(() => document.getElementById(focusId)?.focus({preventScroll: false}));
-          }
+        setOpenSection(
+          missingTitle || priceError !== null ? 'details' : 'files',
+        );
+        if (focusId) {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              document
+                .getElementById(focusId)
+                ?.focus({preventScroll: false}),
+            ),
+          );
         }
+        // One failure per message, naming only what is actually missing —
+        // never the old conflated sentence that blamed title, price and
+        // file together when only one of them was missing.
         setError(
-          !effectiveBilling
+          missingBilling
             ? 'Choose Free access or Paid before saving.'
-            : effectiveBilling === 'paid' && priceCents <= 0
-              ? 'Enter an amount greater than ETB 0.'
-              : isCourse
-                ? 'Add a title and a valid price.'
-                : 'Add a title, a price of ETB 0 or more, and one downloadable file.',
+            : missingTitle
+              ? 'Add a title before saving.'
+              : priceError ?? 'Add one downloadable file before saving.',
         );
         return;
       }
@@ -1423,6 +1454,9 @@ function DigitalProductForm() {
               {searchFields}
             </Dialog.Body>
             <Dialog.Footer className="-mx-4 -mb-4 px-4 pb-4 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
+              <p className="me-auto text-sm text-muted-foreground">
+                <Trans message="Changes are kept in this form. Save the draft to apply them." />
+              </p>
               <Dialog.CloseButton render={<Button variant="outline" />}>
                 <Trans message="Done" />
               </Dialog.CloseButton>
@@ -1666,6 +1700,10 @@ function PricingFields({
   errors,
   validateField,
 }: PricingFieldsProps) {
+  // The real minimum comes from the server (bootstrap data). A null
+  // minimum means "no minimum" — the hint must never claim ETB 0.
+  const pricePolicy = getProductPricePolicy();
+  const minPrice = pricePolicy.minPriceCents;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -1683,7 +1721,13 @@ function PricingFields({
       ) : billingMode === 'paid' ? (
       <ProductFormField
         label="Price"
-        description={condensed ? undefined : "One-time price in ETB."}
+        description={
+          condensed
+            ? undefined
+            : minPrice !== null
+              ? `One-time price in ETB. Minimum ${formatEtbAmount(minPrice)}.`
+              : 'One-time price in ETB.'
+        }
         error={errors.price_cents}
         htmlFor="product-price"
         required
@@ -1699,7 +1743,7 @@ function PricingFields({
             aria-errormessage={errors.price_cents ? "product-price-error" : undefined}
             type="number"
             inputMode="decimal"
-            min="0"
+            min={minPrice !== null ? (minPrice / 100).toFixed(2) : '0'}
             step="0.01"
             value={price}
             onChange={event => onPriceChange(event.target.value)}

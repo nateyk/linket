@@ -4,9 +4,10 @@ import {Alert} from '@shadcn/alert/alert';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
-import {formatMoney} from '@ui/i18n/format-money';
+import {formatMoneyWithOptions} from '@ui/i18n/format-money';
 import {Trans} from '@ui/i18n/trans';
 import {ProductCover} from '@ui/product-cover';
+import {stripTags} from '@ui/utils/string/strip-tags';
 import {ArrowLeftIcon, CheckIcon, EyeIcon, GraduationCapIcon} from 'lucide-react';
 import {useCallback, useEffect, useState} from 'react';
 import {useNavigate, useParams} from 'react-router';
@@ -28,6 +29,15 @@ type CoursePreview = {
     lessons: Array<{id: number; title: string; status: 'draft' | 'published'}>;
   }>;
 };
+
+// Descriptions are stored as rich text; the buyer-facing preview shows
+// plain text, like the digital/e-book customer preview (product-preview.tsx),
+// so HTML tags never leak onto the page.
+function plainText(value: string): string {
+  return stripTags(value.replace(/<\/?(?:p|div|li|br|h[1-6])\b[^>]*>/gi, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function ChapterSkeleton() {
   return (
@@ -103,7 +113,11 @@ export function Component() {
                 <EyeIcon data-icon="inline-start" /><Trans message="Preview mode" />
               </Badge>
               <span className="text-lg font-semibold text-primary sm:ml-auto">
-                {formatMoney(course.product.price_cents, course.product.currency)}
+                {formatMoneyWithOptions(course.product.price_cents, {
+                  currency: course.product.currency,
+                  symbol: 'ETB',
+                  symbolPosition: 'before',
+                })}
               </span>
             </div>
 
@@ -118,13 +132,15 @@ export function Component() {
                   <div>
                     <h1 className="truncate text-2xl font-semibold tracking-tight">{course.product.title}</h1>
                     <p className="text-sm text-muted-foreground">
-                      <Trans message=":lessons lessons in :chapters chapters" values={{lessons: course.chapters.reduce((a, c) => a + c.lessons.length, 0), chapters: course.chapters.length}} />
+                      <Trans message="[one :count lesson|other :count lessons]" values={{count: course.chapters.reduce((a, c) => a + c.lessons.length, 0)}} />
+                      {' · '}
+                      <Trans message="[one :count chapter|other :count chapters]" values={{count: course.chapters.length}} />
                     </p>
                   </div>
                 </div>
               </div>
               {course.product.description && (
-                <p className="whitespace-pre-wrap text-muted-foreground mt-2">{course.product.description}</p>
+                <p className="whitespace-pre-wrap text-muted-foreground mt-2">{plainText(course.product.description)}</p>
               )}
               {course.product.learning_outcomes && course.product.learning_outcomes.length > 0 && (
                 <section className="flex flex-col gap-2 mt-4 pt-4 border-t">
@@ -141,11 +157,20 @@ export function Component() {
               )}
             </section>
 
+            <div className="mt-6 flex flex-col gap-2 border-t pt-4">
+              <Button disabled className="w-fit">
+                <Trans message="Buy now" />
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                <Trans message="Preview only. Buying and downloading are unavailable here." />
+              </p>
+            </div>
+
             <section className="mt-6 flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold"><Trans message="Course curriculum" /></h2>
                 <Badge variant="secondary" className="text-xs">
-                  <Trans message=":count total lessons" values={{count: course.chapters.reduce((a, c) => a + c.lessons.length, 0)}} />
+                  <Trans message="[one :count total lesson|other :count total lessons]" values={{count: course.chapters.reduce((a, c) => a + c.lessons.length, 0)}} />
                 </Badge>
               </div>
               {course.chapters.length === 0 ? (
@@ -163,7 +188,7 @@ export function Component() {
                           <span className="text-xs font-mono text-muted-foreground">{chapterIndex + 1}</span>
                           <h3 className="text-sm font-medium">{chapter.title}</h3>
                           <span className="ml-auto text-xs text-muted-foreground">
-                            <Trans message=":count lessons" values={{count: chapter.lessons.length}} />
+                            <Trans message="[one :count lesson|other :count lessons]" values={{count: chapter.lessons.length}} />
                           </span>
                         </div>
                       </div>
@@ -186,13 +211,10 @@ export function Component() {
               )}
             </section>
 
-            <div className="mt-8 flex items-center justify-between gap-3 pt-4 border-t">
+            <div className="mt-8 border-t pt-4">
               <p className="text-sm text-muted-foreground">
                 <Trans message="This is a preview. Learners will see this layout when enrolled." />
               </p>
-              <Button size="sm" variant="outline" onClick={() => navigate(`/dashboard/items/${productId}/course`)}>
-                <ArrowLeftIcon data-icon="inline-start" /><Trans message="Back to builder" />
-              </Button>
             </div>
           </div>
         )}

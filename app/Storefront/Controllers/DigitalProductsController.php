@@ -141,6 +141,11 @@ class DigitalProductsController extends Controller
         );
 
         $policy = app(ProductSettings::class);
+        // A draft may hold a sub-minimum price (draft saves skip the price
+        // policy so keystroke autosaves never 422). Submission is the
+        // backstop: a product below the minimum, or a free product when
+        // free products are disabled, cannot go to review/live.
+        $policy->enforcePricePolicy((int) $digitalProduct->price_cents);
         $wasApproved = $digitalProduct->approved_at !== null;
 
         if ($digitalProduct->isCourse()) {

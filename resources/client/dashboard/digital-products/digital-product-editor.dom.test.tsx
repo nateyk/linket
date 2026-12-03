@@ -18,7 +18,7 @@ describe('dedicated Digital Product editor', () => {
     render(<DigitalProductEditor {...contents} />);
     expect(screen.getAllByRole('heading', {level: 2}).map(h => h.textContent)).toEqual([
       'Product details',
-      'Files buyers receive',
+      'Files buyers receive*',
       'Sample PDF (optional)',
       'Price',
       'Storefront placement (optional)',

@@ -25,7 +25,7 @@ import {prettyBytes} from '@ui/utils/files/pretty-bytes';
 import {UploadedFile} from '@ui/utils/files/uploaded-file';
 import {FileInputType} from '@ui/utils/files/file-input-config';
 import {MoreVerticalIcon, RotateCcwIcon, UploadIcon} from 'lucide-react';
-import {useCallback, useRef, useState, type CSSProperties} from 'react';
+import {useCallback, useEffect, useRef, useState, type CSSProperties} from 'react';
 
 interface CroppedImageSelectorProps {
   value: string | null | undefined;
@@ -58,17 +58,20 @@ interface CroppedImageSelectorProps {
 function useCroppedUpload({
   onChange,
   uploadType,
-}: Pick<CroppedImageSelectorProps, 'onChange' | 'uploadType'>) {
+  onUploadError,
+}: Pick<CroppedImageSelectorProps, 'onChange' | 'uploadType'> & {
+  onUploadError?: () => void;
+}) {
   const {uploadFile, uploadStatus, percentage} = useActiveUpload();
   const isUploading = uploadStatus === 'inProgress';
 
   const uploadCroppedFile = useCallback(
-    (file: File) => {
+    (file: File): boolean => {
       const restrictions = restrictionsFromConfig({uploadType});
       const error = validateEncodedImage(new UploadedFile(file), restrictions);
       if (error) {
         toast.danger(error);
-        return;
+        return false;
       }
 
       uploadFile(file, {
@@ -77,10 +80,14 @@ function useCroppedUpload({
         showToastOnBackendError: true,
         restrictions,
         onSuccess: entry => onChange(entry.url, entry),
-        onError: m => m && toast.danger(m),
+        onError: m => {
+          onUploadError?.();
+          if (m) toast.danger(m);
+        },
       });
+      return true;
     },
-    [onChange, uploadFile, uploadType],
+    [onChange, onUploadError, uploadFile, uploadType],
   );
 
   return {uploadCroppedFile, isUploading, percentage};
@@ -105,10 +112,43 @@ export function CroppedImageSelector({
   const [cropOpen, setCropOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Optimistic local preview: the cropped blob URL, shown the moment
+  // Apply crop fires so the slot never sits empty (first cover) or stale
+  // (re-crop) while the upload round-trips. Deliberately local to this
+  // component — it must never go through onChange/setCover, or autosave
+  // would persist a blob URL and wipe cover_file_entry_id to null.
+  const [optimisticPreview, setOptimisticPreview] = useState<string | null>(null);
+  const optimisticPreviewRef = useRef<string | null>(null);
+  useEffect(() => {
+    optimisticPreviewRef.current = optimisticPreview;
+  }, [optimisticPreview]);
+  useEffect(
+    () => () => {
+      if (optimisticPreviewRef.current) {
+        URL.revokeObjectURL(optimisticPreviewRef.current);
+      }
+    },
+    [],
+  );
+  const clearOptimisticPreview = useCallback(() => {
+    if (optimisticPreviewRef.current) {
+      URL.revokeObjectURL(optimisticPreviewRef.current);
+      optimisticPreviewRef.current = null;
+    }
+    setOptimisticPreview(null);
+  }, []);
   const {uploadCroppedFile, isUploading, percentage} = useCroppedUpload({
     onChange,
     uploadType,
+    onUploadError: clearOptimisticPreview,
   });
+
+  // Once the server URL lands, the local blob preview has done its job.
+  useEffect(() => {
+    if (optimisticPreview && value && value !== optimisticPreview) {
+      clearOptimisticPreview();
+    }
+  }, [value, optimisticPreview, clearOptimisticPreview]);
 
   const handleFileSelect = useCallback((file: File) => {
     setPendingFile(file);
@@ -125,9 +165,13 @@ export function CroppedImageSelector({
   );
 
   const handleCrop = useCallback(
-    (_preview: string, croppedFile?: File) => {
-      if (croppedFile) {
-        uploadCroppedFile(croppedFile);
+    (preview: string, croppedFile?: File) => {
+      if (!croppedFile) return;
+      // Only show the optimistic preview (and close the dialog) once the
+      // upload actually starts — a validation failure keeps the dialog
+      // open so the seller can retry.
+      if (uploadCroppedFile(croppedFile)) {
+        if (preview) setOptimisticPreview(preview);
         setCropOpen(false);
         setPendingFile(null);
       }
@@ -173,6 +217,10 @@ export function CroppedImageSelector({
   const effectiveCropRadius =
     cropRadius ?? (shape === 'circle' ? '9999px' : undefined);
 
+  // The optimistic blob preview stands in for the server URL until the
+  // upload response lands — the slot shows the new crop immediately.
+  const displayValue = optimisticPreview ?? value;
+
   return (
     <>
       <input
@@ -185,7 +233,7 @@ export function CroppedImageSelector({
         disabled={isUploading}
       />
 
-      {value ? (
+      {displayValue ? (
         <div
           className={cn(
             'group relative overflow-hidden',
@@ -195,7 +243,7 @@ export function CroppedImageSelector({
           style={aspectBoxStyle}
         >
           <img
-            src={value}
+            src={displayValue}
             alt=""
             className={cn('size-full', previewCls, previewClassName)}
           />
@@ -284,13 +332,26 @@ export function CroppedImageSelector({
           <div className="flex size-7 items-center justify-center rounded-full bg-muted">
             <UploadIcon className="size-3.5 text-muted-foreground" />
           </div>
-          <span className="text-sm font-medium text-foreground">
-            <Trans message="Select file to upload or drag-and-drop file" />
-          </span>
-          {placeholderVariant === 'dropzone' && (
-            <span className="text-xs text-muted-foreground">
-              <Trans message="Preferred region will be cropped" />
-            </span>
+          {isUploading ? (
+            <>
+              <span className="text-sm font-medium text-foreground">
+                <Trans message="Uploading…" />
+              </span>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {Math.min(100, Math.round(percentage))}%
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-sm font-medium text-foreground">
+                <Trans message="Select file to upload or drag-and-drop file" />
+              </span>
+              {placeholderVariant === 'dropzone' && (
+                <span className="text-xs text-muted-foreground">
+                  <Trans message="Preferred region will be cropped" />
+                </span>
+              )}
+            </>
           )}
         </button>
       )}

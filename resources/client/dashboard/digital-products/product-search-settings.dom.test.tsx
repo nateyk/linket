@@ -73,3 +73,27 @@ test('serialization preserves omitted fields and explicitly clears blank overrid
     seo_description: null,
   });
 });
+
+test('counters count what search will show, not just what was typed', () => {
+  // With no explicit SEO text, the fields show the product title and
+  // description as placeholders and the previews use them — the counters
+  // used to read 0/80 and 0/160 in exactly this state.
+  render(
+    <ProductSearchSettings
+      value={{seoTitle: '', seoDescription: ''}}
+      onChange={() => {}}
+      title="Guide"
+      description="<p>Learn at your own pace</p>"
+      coverUrl=""
+      storefront={{name: 'Mela'}}
+    />,
+  );
+  expect(screen.getByText('12/80')).toBeTruthy();
+  expect(screen.getByText('22/160')).toBeTruthy();
+});
+
+test('counters follow the typed value once it replaces the fallback', () => {
+  render(<Editor />);
+  expect(screen.getByText('18/80')).toBeTruthy();
+  expect(screen.getByText('22/160')).toBeTruthy();
+});

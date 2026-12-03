@@ -49,6 +49,7 @@ export function DigitalProductEditor({
             id="digital-product-files"
             icon={FileIcon}
             title={<Trans message="Files buyers receive" />}
+            required
           >
             {files}
           </ProductEditorSection>

@@ -41,6 +41,17 @@ declare module '@ui/bootstrap-data/bootstrap-data' {
       'digital' | 'ebook' | 'audio' | 'course',
       {extensions: string[]; accept: string; hint: string}
     >;
+    /**
+     * Canonical price policy, served from
+     * App\Storefront\ProductSettings. Null limits mean unlimited —
+     * never ETB 0. Optional so older cached pages keep working;
+     * consumers must fall back to "no minimum" when absent.
+     */
+    product_price_policy?: {
+      min_price_cents: number | null;
+      max_price_cents: number | null;
+      free_products_allowed: boolean;
+    };
     loaders?: {
       landingPage?: {
         products: ListProducts200;

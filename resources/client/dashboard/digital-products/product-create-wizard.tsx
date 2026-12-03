@@ -30,6 +30,7 @@ import {
 import type {ProductType} from './product-type-picker';
 import {ProductTypePicker} from './product-type-picker';
 import {ProductFormProgress} from './product-form-progress';
+import {getProductPricePolicy, paidPriceError} from './product-price-policy';
 
 export const STEP_META: Record<
   WizardStep,
@@ -209,7 +210,10 @@ export function WizardStepBody({wizard}: {wizard: ProductCreateWizard}) {
 function PriceField({wizard}: {wizard: ProductCreateWizard}) {
   const [touched, setTouched] = useState(false);
   const cents = parseEtbToCents(wizard.price);
-  const invalid = cents === null || cents <= 0;
+  const pricePolicy = getProductPricePolicy();
+  const priceError =
+    cents === null ? 'Enter an amount greater than ETB 0.' : paidPriceError(cents, pricePolicy);
+  const invalid = priceError !== null;
   const showError = touched && invalid;
   return (
     <Field.Root invalid={showError}>
@@ -223,7 +227,7 @@ function PriceField({wizard}: {wizard: ProductCreateWizard}) {
         <InputGroupInput
           id="wizard-price"
           type="number"
-          min="0"
+          min={pricePolicy.minPriceCents !== null ? (pricePolicy.minPriceCents / 100).toFixed(2) : '0'}
           step="0.01"
           value={wizard.price}
           onChange={event => {
@@ -238,7 +242,7 @@ function PriceField({wizard}: {wizard: ProductCreateWizard}) {
       </InputGroup>
       {showError && (
         <Field.Error>
-          <Trans message="Enter an amount greater than ETB 0." />
+          {priceError}
         </Field.Error>
       )}
     </Field.Root>

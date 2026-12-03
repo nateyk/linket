@@ -16,7 +16,7 @@ describe('dedicated E-book editor', () => {
     render(<EbookEditor {...slots} />);
     expect(screen.getAllByRole('heading', {level: 2}).map(h => h.textContent)).toEqual([
       'Book information',
-      'Book files',
+      'Book files*',
       'Sample pages (optional)',
       'Price',
       'Storefront placement (optional)',

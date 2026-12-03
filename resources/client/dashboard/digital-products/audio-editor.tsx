@@ -45,6 +45,7 @@ export function AudioEditor({
             id="audio-private-files"
             icon={FileAudioIcon}
             title={<Trans message="Full audio files" />}
+            required
           >
             {files}
           </ProductEditorSection>

@@ -9,6 +9,8 @@ interface ProductEditorSectionProps {
   children: ReactNode;
   footer?: ReactNode;
   active?: boolean;
+  /** Renders the same red required marker as ProductFormField. */
+  required?: boolean;
 }
 
 /** Shared two-column workspace for non-course product editors. */
@@ -43,6 +45,7 @@ export function ProductEditorSection({
   children,
   footer,
   active = true,
+  required = false,
 }: ProductEditorSectionProps) {
   return (
     <section
@@ -68,6 +71,11 @@ export function ProductEditorSection({
                 />
               )}
               <span className="min-w-0 truncate">{title}</span>
+              {required && (
+                <span aria-hidden="true" className="shrink-0 text-destructive">
+                  *
+                </span>
+              )}
             </h2>
           </Card.Title>
           {description && <Card.Description>{description}</Card.Description>}
