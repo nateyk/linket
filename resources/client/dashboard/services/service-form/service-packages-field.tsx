@@ -235,6 +235,9 @@ export function ServicePackagesField({
 
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
+      <p className="text-xs font-medium tabular-nums text-muted-foreground">
+        <Trans message=":count of 3 enabled" values={{count: enabledCount}} />
+      </p>
       <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label={trans({message: 'Package tiers'})}>
         {TIERS.map((tier, index) => {
           const slot = slots[index];

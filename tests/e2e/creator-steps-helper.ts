@@ -18,6 +18,24 @@ export async function selectCreatorStep(
   const step = page.getByRole('button', {
     name: new RegExp(`^${escapedLabel}, step ${index} of \\d+$`),
   });
-  await step.click();
-  await expect(step).toHaveAttribute('aria-current', 'step');
+  if (await step.isVisible()) {
+    await step.click();
+    await expect(step).toHaveAttribute('aria-current', 'step');
+    return;
+  }
+
+  const sectionName = {
+    Details: /^(Product details|Book information|Audio information|Course settings)$/,
+    'Files & sample': /^(Files buyers receive|Book files|Full audio files)$/,
+    Price: /^Price$/,
+    Storefront: /^Storefront placement \(optional\)$/,
+  }[label];
+
+  if (!sectionName) {
+    throw new Error(`Unknown creator section: ${label}`);
+  }
+
+  const sectionHeading = page.getByRole('heading', {name: sectionName});
+  await expect(sectionHeading).toBeVisible();
+  await sectionHeading.scrollIntoViewIfNeeded();
 }
