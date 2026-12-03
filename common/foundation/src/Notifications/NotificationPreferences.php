@@ -48,12 +48,19 @@ final class NotificationPreferences
             return false;
         }
 
-        if (($subscription['user_type'] ?? null) === 'agent' &&
-            !$user->isAgent() && $user->type !== 'admin' && !$user->hasPermission('admin')) {
+        if (($subscription['user_type'] ?? null) === 'agent' && !self::canReceiveAgentNotifications($user)) {
             return false;
         }
 
         return collect($subscription['permissions'] ?? [])
             ->every(fn (string $permission) => $user->hasPermission($permission));
+    }
+
+    private static function canReceiveAgentNotifications(User $user): bool
+    {
+        return match (true) {
+            $user->type === 'admin', $user->isAgent() => true,
+            default => $user->hasPermission('admin'),
+        };
     }
 }
