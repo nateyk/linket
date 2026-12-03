@@ -3,6 +3,7 @@
 namespace App\Storefront\Notifications;
 
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Telegram\Support\TelegramNotificationChannels;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
@@ -21,19 +22,31 @@ class ProductModerationNotification extends Notification implements ShouldQueue
     /** @var array<int, int> */
     public array $backoff = [60, 300, 900];
 
+    /** @var array{creator_id: int, title: string, type: string}|null */
+    private ?array $reviewSnapshot = null;
+
     public function __construct(
         public int $productId,
         public string $event,
         public ?string $reason = null,
     ) {
         $this->onQueue('default');
+        $this->afterCommit();
+    }
+
+    public static function fromReview(DigitalProductReviewEvent $review): self
+    {
+        $notification = new self($review->digital_product_id, $review->event, $review->reason);
+        $notification->reviewSnapshot = $review->notification_snapshot;
+
+        return $notification;
     }
 
     public function via(object $notifiable): array
     {
         return TelegramNotificationChannels::append(
             $notifiable,
-            ['mail', 'database'],
+            $this->reviewSnapshot === null ? ['mail', 'database'] : ['mail'],
             TelegramNotificationPreferences::PRODUCT_MODERATION,
         );
     }
@@ -56,7 +69,10 @@ class ProductModerationNotification extends Notification implements ShouldQueue
             return false;
         }
 
-        return DigitalProduct::whereKey($this->productId)->exists();
+        return DigitalProduct::query()
+            ->whereKey($this->productId)
+            ->where('user_id', $notifiable->id)
+            ->exists();
     }
 
     public function toMail(object $notifiable): ReactEmailMailable
@@ -154,6 +170,14 @@ class ProductModerationNotification extends Notification implements ShouldQueue
 
     private function product(): ?DigitalProduct
     {
+        if ($this->reviewSnapshot !== null) {
+            return (new DigitalProduct)->forceFill([
+                'id' => $this->productId,
+                'title' => $this->reviewSnapshot['title'],
+                'type' => $this->reviewSnapshot['type'],
+            ]);
+        }
+
         return DigitalProduct::query()->find($this->productId);
     }
 

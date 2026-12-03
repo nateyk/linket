@@ -5,6 +5,9 @@ namespace App\Notifications;
 use App\Kyc\Models\KycVerification;
 use App\Kyc\Notifications\KycPendingAdminNotification;
 use App\Models\User;
+use App\Storefront\Models\DigitalProduct;
+use App\Storefront\Models\DigitalProductReviewEvent;
+use App\Storefront\Notifications\ProductModerationNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use LogicException;
@@ -62,6 +65,7 @@ final class NotificationOutbox
         $recipient = User::query()->with('roles')->find($message->recipient_id);
         $notification = $recipient ? match ($message->event_type) {
             NotificationEventType::KycReviewRequested => $this->kycReviewNotification($message, $recipient),
+            NotificationEventType::ProductModerationDecided => $this->productModerationNotification($message, $recipient),
         } : null;
 
         if ($notification && $recipient) {
@@ -88,6 +92,24 @@ final class NotificationOutbox
         $verification = KycVerification::query()->find($message->aggregate_id);
 
         return $verification?->isPending() ? new KycPendingAdminNotification($verification) : null;
+    }
+
+    private function productModerationNotification(
+        NotificationOutboxMessage $message,
+        User $recipient,
+    ): ?ProductModerationNotification {
+        $review = DigitalProductReviewEvent::query()->find($message->aggregate_id);
+        if (!$review || ($review->notification_snapshot['creator_id'] ?? null) !== $recipient->id) {
+            return null;
+        }
+
+        $productId = DigitalProduct::query()
+            ->whereKey($review->digital_product_id)
+            ->where('user_id', $recipient->id)
+            ->lockForUpdate()
+            ->value('id');
+
+        return $productId !== null ? ProductModerationNotification::fromReview($review) : null;
     }
 
     private function delayRetry(string $id): void
