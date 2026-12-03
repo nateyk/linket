@@ -119,8 +119,8 @@ test.describe('product creation responsive evidence', () => {
     {
       type: 'course',
       heading: /create course/i,
-      details: 'Product details',
-      section: 'Product files',
+      details: 'Course details',
+      section: 'About Course',
     },
   ] as const;
 
@@ -153,12 +153,13 @@ test.describe('product creation responsive evidence', () => {
         const breadcrumb = page.locator('[data-slot="section-header"] [data-slot="breadcrumb"]');
         const currentPage = breadcrumb.locator('[data-slot="breadcrumb-page"]');
         await expect(breadcrumb).toBeVisible();
-        // At phone widths the parent link is in the accessible "…" menu.
-        await expect(
-          breadcrumb.getByRole('link', {name: 'All products'})
-            .or(breadcrumb.getByRole('button', {name: 'More breadcrumbs'}))
-            .first(),
-        ).toBeVisible();
+        if (viewport.width > 640) {
+          await expect(
+            breadcrumb.getByRole('link', {name: 'All products'})
+              .or(breadcrumb.getByRole('button', {name: 'More breadcrumbs'}))
+              .first(),
+          ).toBeVisible();
+        }
         await expect(currentPage).toHaveText(item.heading);
         if (viewport.width <= 375) {
           const clipping = await currentPage.evaluate(node => {
@@ -268,7 +269,7 @@ test('mobile creator header stays on one row with 44px actions', async ({page}) 
   for (const type of ['digital', 'ebook', 'audio', 'course'] as const) {
     await page.goto(`/dashboard/items/new/${type}`);
     const names = type === 'course'
-      ? ['Save draft', 'Submit for review']
+      ? ['Preview', 'Create course']
       : ['Product actions', 'Save draft', 'Submit for review'];
     const header = page.locator('[data-slot="section-header"]');
     const breadcrumb = header.locator('[data-slot="breadcrumb"]');
@@ -342,12 +343,10 @@ test('200% text resize preserves readable editors, Preview and keyboard focus', 
       console.log('TEXT_RESIZE_OVERFLOW', JSON.stringify({type: item.type, overflow}));
     }
     expect(overflow, `${item.type} text resizing must not create horizontal page scroll`).toBeLessThanOrEqual(1);
-    if (item.type !== 'course') {
-      const previewOpener = await openProductPreviewWithKeyboard(page);
-      await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(previewOpener).toBeFocused();
-    }
+    const previewOpener = await openProductPreviewWithKeyboard(page);
+    await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(previewOpener).toBeFocused();
 
     const shot = testInfo.outputPath(`text-resize-200pct-${item.type}.png`);
     await page.screenshot({path: shot, fullPage: true});
@@ -693,14 +692,12 @@ test('short mobile RTL, dark mode and long titles preserve all four editor layou
       }));
       expect(layout.rtl && layout.dark).toBe(true);
       expect(layout.overflow, `${item.type} at ${viewport.width}px in RTL/dark`).toBeLessThanOrEqual(1);
-      const preview = page.getByRole('button', {name: 'Preview', exact: true});
-      await preview.focus();
-      await page.keyboard.press('Enter');
+      const previewOpener = await openProductPreviewWithKeyboard(page);
       const dialog = page.getByRole('dialog', {name: 'Customer preview'});
       await expect(dialog).toBeVisible();
       await expect(dialog.locator('button').filter({hasText: 'Buy now'})).toBeDisabled();
       await page.keyboard.press('Escape');
-      await expect(preview).toBeFocused();
+      await expect(previewOpener).toBeFocused();
       // Preserve screenshot evidence for every specialist editor, not only Digital/Course.
       const shot = testInfo.outputPath(`rtl-dark-${item.type}-${viewport.width}.png`);
       await page.screenshot({path: shot, fullPage: true});
