@@ -53,14 +53,16 @@ export function ProductSearchSettings({
   const url = storefront?.short_url?.replace(/\/$/, '');
 
   return (
-    <div className="@container grid min-w-0 gap-5">
-      <p className="text-sm text-muted-foreground">
-        <Trans message="Leave the title or description blank to use your listing details. Changes follow your listing’s review settings." />
-      </p>
+    <div className="@container grid min-w-0 gap-4">
       <Field.Root invalid={Boolean(errors?.seo_title)}>
-        <Field.Label htmlFor={id + '-title'}>
-          <Trans message="Search title" />
-        </Field.Label>
+        <div className="flex items-center justify-between gap-2">
+          <Field.Label htmlFor={id + '-title'}>
+            <Trans message="Search title" />
+          </Field.Label>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {Array.from(value.seoTitle).length}/80
+          </span>
+        </div>
         <Input
           id={id + '-title'}
           value={value.seoTitle}
@@ -68,15 +70,17 @@ export function ProductSearchSettings({
           placeholder={fallbackTitle}
           onChange={e => onChange({...value, seoTitle: e.target.value})}
         />
-        <Field.Description>
-          {Array.from(value.seoTitle).length}/80
-        </Field.Description>
         {errors?.seo_title && <Field.Error>{errors.seo_title}</Field.Error>}
       </Field.Root>
       <Field.Root invalid={Boolean(errors?.seo_description)}>
-        <Field.Label htmlFor={id + '-description'}>
-          <Trans message="Search description" />
-        </Field.Label>
+        <div className="flex items-center justify-between gap-2">
+          <Field.Label htmlFor={id + '-description'}>
+            <Trans message="Search description" />
+          </Field.Label>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {Array.from(value.seoDescription).length}/160
+          </span>
+        </div>
         <Textarea
           id={id + '-description'}
           value={value.seoDescription}
@@ -85,9 +89,6 @@ export function ProductSearchSettings({
           placeholder={defaultDescription}
           onChange={e => onChange({...value, seoDescription: e.target.value})}
         />
-        <Field.Description>
-          {Array.from(value.seoDescription).length}/160
-        </Field.Description>
         {errors?.seo_description && (
           <Field.Error>{errors.seo_description}</Field.Error>
         )}
@@ -106,13 +107,13 @@ export function ProductSearchSettings({
           />
         </div>
         <Field.Description id={id + '-noindex-description'}>
-          <Trans message="Anyone with the link can still open the published page. If review is required, the setting takes effect after approval." />
+          <Trans message="Anyone with the link can still open the published page." />
         </Field.Description>
         {errors?.seo_noindex && <Field.Error>{errors.seo_noindex}</Field.Error>}
       </Field.Root>
       <div className="grid min-w-0 items-start gap-3 @lg:grid-cols-2">
-        <div className="grid min-w-0 gap-2 rounded-card-sm border border-border p-3">
-          <p className="text-xs text-muted-foreground">
+        <div className="grid min-w-0 gap-1.5 rounded-card-sm bg-muted/30 p-3 ring-1 ring-border/75">
+          <p className="text-xs font-medium text-muted-foreground">
             <Trans message="Search preview" />
           </p>
           {url && productId && (
@@ -123,12 +124,12 @@ export function ProductSearchSettings({
           <p className="text-sm font-semibold break-words text-primary">
             {searchTitle}
           </p>
-          <p className="text-sm break-words text-muted-foreground">
+          <p className="line-clamp-3 text-xs break-words text-muted-foreground">
             {searchDescription}
           </p>
         </div>
-        <div className="min-w-0 rounded-card-sm border border-border p-3">
-          <p className="mb-2 text-xs text-muted-foreground">
+        <div className="min-w-0 rounded-card-sm bg-muted/30 p-3 ring-1 ring-border/75">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
             <Trans message="Sharing preview" />
           </p>
           <img
@@ -140,14 +141,11 @@ export function ProductSearchSettings({
           <p className="mt-2 text-sm font-semibold break-words">
             {searchTitle}
           </p>
-          <p className="text-sm break-words text-muted-foreground">
+          <p className="line-clamp-2 text-xs break-words text-muted-foreground">
             {searchDescription}
           </p>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        <Trans message="Search engines and social platforms may display your listing differently." />
-      </p>
     </div>
   );
 }

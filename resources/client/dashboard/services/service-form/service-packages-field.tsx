@@ -234,12 +234,8 @@ export function ServicePackagesField({
   };
 
   return (
-    <div className="min-w-0 space-y-4">
-      <p className="text-xs font-medium tabular-nums text-muted-foreground">
-        <Trans message=":count of 3 enabled" values={{count: enabledCount}} />
-      </p>
-
-      <div className="grid min-w-0 grid-cols-3 gap-2" role="group" aria-label={trans({message: 'Package tiers'})}>
+    <div className="flex min-w-0 flex-col gap-3.5">
+      <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label={trans({message: 'Package tiers'})}>
         {TIERS.map((tier, index) => {
           const slot = slots[index];
           const tierName = trans(tier.label);
@@ -253,36 +249,42 @@ export function ServicePackagesField({
               key={tier.key}
               aria-label={tier.name + ' package'}
               className={cn(
-                'min-w-0 rounded-input border border-border px-2 py-2.5 transition-colors motion-reduce:transition-none sm:px-3',
+                'flex min-w-0 flex-col gap-1 rounded-input border border-border p-2.5 transition-colors motion-reduce:transition-none',
                 selectedIndex === index && 'border-primary/50 bg-primary/5',
                 tierHasError && 'border-destructive',
               )}
             >
-              <button
-                type="button"
-                aria-pressed={selectedIndex === index}
-                aria-label={trans({message: 'Edit :name package', values: {name: tierName}})}
-                onClick={() => setSelectedIndex(index)}
-                className="flex min-h-10 w-full min-w-0 flex-col justify-start gap-1 rounded-input text-start outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <span className={cn('text-sm font-semibold', !item ? 'text-muted-foreground' : 'text-foreground', selectedIndex === index && 'text-foreground')}>
-                  {tierName}
-                </span>
-                <span className="min-w-0 break-words text-xs leading-4 text-muted-foreground tabular-nums">
-                  {!item ? <Trans message="Not offered" /> :
-                    priceCents === null ? <Trans message="Quote only" /> :
-                    formatMoney(priceCents, 'ETB')}
-                </span>
-              </button>
-              <div className="mt-1 flex min-h-10 items-center justify-end">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <button
+                  type="button"
+                  aria-pressed={selectedIndex === index}
+                  aria-label={trans({message: 'Edit :name package', values: {name: tierName}})}
+                  onClick={() => setSelectedIndex(index)}
+                  className="min-w-0 flex-1 truncate rounded-input text-start text-sm font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span className={cn(!item ? 'text-muted-foreground' : 'text-foreground', selectedIndex === index && 'text-foreground')}>
+                    {tierName}
+                  </span>
+                </button>
                 <Switch
-                  size="default"
-                  className="focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  size="sm"
+                  className="shrink-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary"
                   checked={Boolean(item)}
                   onCheckedChange={checked => setEnabled(index, checked)}
                   aria-label={trans({message: 'Enable :name package', values: {name: tierName}})}
                 />
               </div>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={() => setSelectedIndex(index)}
+                className="min-w-0 truncate text-start text-xs leading-4 text-muted-foreground tabular-nums"
+              >
+                {!item ? <Trans message="Not offered" /> :
+                  priceCents === null ? <Trans message="Quote only" /> :
+                  formatMoney(priceCents, 'ETB')}
+              </button>
             </section>
           );
         })}
@@ -290,27 +292,22 @@ export function ServicePackagesField({
 
       <section
         aria-label={trans({message: ':name package details', values: {name: trans(selectedTier.label)}})}
-        className="min-w-0 space-y-4"
+        className="flex min-w-0 flex-col gap-3.5"
       >
-        {selectedItem && <header className="flex items-center justify-between gap-3 border-b pb-3">
+        {selectedItem && <header className="flex items-center justify-between gap-3 border-b border-border/60 pb-2">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold">
               <Trans message=":name details" values={{name: trans(selectedTier.label)}} />
             </h3>
             {selectedItem && selectedItem.name.trim().toLowerCase() !== selectedTier.name.toLowerCase() && (
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 <Trans message="Previously: :name" values={{name: selectedItem.name}} />
               </p>
             )}
           </div>
-          {selectedItem && (
-            <p className="shrink-0 text-xs font-medium text-muted-foreground">
-              <Trans message="Editing" />
-            </p>
-          )}
         </header>}
         {selectedItem ? (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-3.5">
             <div className="grid gap-4 sm:grid-cols-2">
               <ServiceFormField
                 name={selectedField + 'price_cents'}

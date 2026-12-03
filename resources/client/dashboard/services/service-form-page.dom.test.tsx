@@ -158,8 +158,8 @@ function mountPage(path: '/dashboard/services/new' | '/dashboard/services/3/edit
 
 /** The loading skeleton is replaced once the stores + service GETs settle. */
 async function waitForForm() {
-  await screen.findByRole('navigation', {name: 'Service creation steps'});
-  return screen.findByRole('button', {name: 'Details, step 1 of 4'});
+  await screen.findByRole('tab', {name: 'Details & media'});
+  return screen.findByRole('tab', {name: 'Packages & settings'});
 }
 
 function titleInput(): HTMLInputElement {
@@ -185,56 +185,23 @@ describe('the service form shell', () => {
     mountPage('/dashboard/services/new');
     await waitForForm();
 
-    // The real Breadcrumb collapses parent links under jsdom's zero-width
-    // measurements. The current crumb and navigation contract still render.
     expect(document.querySelector('[data-slot="breadcrumb"]')).not.toBeNull();
     expect(document.querySelector('[data-slot="breadcrumb-page"]')?.textContent).toBe('Create a service');
     expect(screen.queryByRole('button', {name: 'Back to services'})).toBeNull();
     expect(
       screen.getByRole('heading', {level: 1, name: /Create a service/}),
     ).toBeTruthy();
-    expect(screen.getByRole('navigation', {name: 'Service creation steps'})).toBeTruthy();
-    expect(screen.getAllByText('Step 1 of 4').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('tab', {name: 'Details & media'}).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', {name: 'Packages & settings'}).getAttribute('aria-selected')).toBe('false');
     expect(screen.getByRole('button', {name: 'Preview'})).toBeTruthy();
-    // The form owns the width; preview is available only on demand.
     expect(screen.queryByRole('complementary', {name: 'Service preview'})).toBeNull();
     expect(screen.queryByRole('dialog', {name: 'Customer preview'})).toBeNull();
-    const steps = screen.getByRole('navigation', {name: 'Service creation steps'});
-    expect(steps.className).toContain('hidden');
-    expect(steps.className).toContain('xl:border-e');
-    expect(steps.className).not.toContain('rounded-card border bg-card');
-    expect(steps.querySelectorAll('ol > li button > span[aria-hidden="true"]')).toHaveLength(4);
-    expect(screen.getByRole('heading', {name: 'Service setup', level: 2})).toBeTruthy();
-    expect(steps.parentElement?.className).toContain('xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]');
-    expect(steps.parentElement?.className).not.toContain('mx-auto');
-    expect(steps.querySelector('ol')?.className).toContain('grid-cols-1');
-    expect(steps.querySelector('ol')?.className).not.toContain('grid-cols-4');
-    expect(screen.queryByText('Move between steps anytime. Use Save draft to keep your changes.')).toBeNull();
-    expect(steps.querySelectorAll('li > [data-slot="separator"]')).toHaveLength(3);
-    expect(steps.querySelector('li > [data-slot="separator"]')?.className)
-      .toContain('top-8 bottom-0');
-    expect(steps.querySelectorAll('ol > li')).toHaveLength(4);
-    const mobileBar = screen.getByRole('progressbar', {name: 'Service creation steps'});
-    expect(mobileBar.getAttribute('aria-valuenow')).toBe('25');
-    expect(mobileBar.querySelector('[data-slot="progress-indicator"]')?.className).toContain('bg-primary');
-    const selected = screen.getByRole('button', {name: 'Details, step 1 of 4'});
-    expect(selected.getAttribute('data-step-state')).toBe('current');
-    expect(selected.querySelector('[aria-hidden="true"]')?.className).toContain('bg-primary');
-    expect(selected.getAttribute('data-step-complete')).toBe('false');
-    expect(selected.getAttribute('data-slot')).toBe('button');
-    expect(selected.className).toContain('rounded-card-sm');
-    expect(selected.className).not.toContain('border-primary/40');
-    expect(steps.querySelector('[data-slot="creator-step-title"]')).not.toBeNull();
-    expect(steps.querySelector('[data-slot="creator-step-description"]')?.className)
-      .toContain('block');
-    expect(steps.querySelectorAll('[data-slot="creator-step-connector"]')).toHaveLength(0);
-    const basicsHeader = screen.getByRole('heading', {name: 'Basics'}).closest('header');
-    expect(basicsHeader?.className).toContain('border-b');
-    expect(basicsHeader?.className).toContain('border-border');
-    expect(basicsHeader?.className).toContain('py-3');
-    expect(basicsHeader?.parentElement?.className).toContain('rounded-card-sm');
-    expect(basicsHeader?.nextElementSibling?.className).toContain('pt-4');
-    expect(basicsHeader?.querySelector('span[aria-hidden="true"]')).toBeNull();
+    expect(screen.queryByRole('navigation', {name: 'Service creation steps'})).toBeNull();
+    expect(screen.getByRole('heading', {name: 'Basics'})).toBeTruthy();
+    expect(screen.getByRole('heading', {name: 'Media and links'})).toBeTruthy();
+    const basicsCard = screen.getByRole('heading', {name: 'Basics'}).closest('[data-slot="card"]');
+    expect(basicsCard?.className).toContain('rounded-card');
+    expect(basicsCard?.className).toContain('ring-1 ring-foreground/10');
     expect(screen.queryByText('Name the offer and describe it in one clear line.')).toBeNull();
     expect(screen.getByRole('button', {name: 'About Basics'})).toBeTruthy();
     const titleField = titleInput().closest('[data-slot="field"]');
@@ -242,7 +209,6 @@ describe('the service form shell', () => {
     expect(titleField?.className).toContain('outline-primary');
     expect(titleField?.className).toContain('gap-2');
     expect(screen.queryByText('A clear name, for example Logo design.')).toBeNull();
-    // Step changes are announced once by the page-level status region.
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
@@ -255,7 +221,7 @@ describe('the service form shell', () => {
     expect(await screen.findByText('Name the offer and describe it in one clear line.')).toBeTruthy();
     await user.keyboard('{Escape}');
 
-    await user.click(screen.getByRole('button', {name: 'Packages, step 3 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
     expect(screen.queryByText('Offer clear packages, or let customers request a quote.')).toBeNull();
     await user.click(screen.getByRole('button', {name: 'About Packages'}));
     expect(await screen.findByText('Offer clear packages, or let customers request a quote.')).toBeTruthy();
@@ -266,10 +232,10 @@ describe('the service form shell', () => {
     mountPage('/dashboard/services/new');
     const loading = screen.getByText('Loading service editor').closest('[role="status"]');
     expect(loading?.getAttribute('aria-busy')).toBe('true');
-    expect(loading?.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(10);
+    expect(loading?.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(6);
     expect(loading?.querySelectorAll('.h-72, .h-48')).toHaveLength(0);
     expect(loading?.querySelector('div[aria-hidden="true"]')?.className)
-      .toContain('xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]');
+      .toContain('lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]');
   });
 
   test('package, FAQ and contact length guidance matches the Laravel contract', async () => {
@@ -277,13 +243,12 @@ describe('the service form shell', () => {
     mountPage('/dashboard/services/new');
     await waitForForm();
 
-    await user.click(screen.getByRole('button', {name: 'Packages, step 3 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
     await user.click(screen.getByRole('switch', {name: 'Enable Basic package'}));
     await user.click(screen.getByRole('button', {name: 'Add package description'}));
     expect(screen.getByRole('textbox', {name: 'Package description'}).getAttribute('maxlength')).toBe('3000');
     expect(screen.getByText('0/3000')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
     await user.click(screen.getByRole('button', {name: 'FAQ'}));
     await user.click(screen.getByRole('button', {name: 'Add FAQ'}));
     expect(screen.getByRole('textbox', {name: 'Answer'}).getAttribute('maxlength')).toBe('3000');
@@ -298,7 +263,7 @@ describe('the service form shell', () => {
     mountPage('/dashboard/services/new');
     await waitForForm();
 
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
     const faq = screen.getByRole('button', {name: 'FAQ'});
     const buyerQuestions = screen.getByRole('button', {name: 'Questions for buyers'});
     const contacts = screen.getByRole('button', {name: 'Contact buttons'});
@@ -319,7 +284,7 @@ describe('the service form shell', () => {
     mountPage('/dashboard/services/new');
     await waitForForm();
 
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
     await user.click(screen.getByRole('button', {name: 'Questions for buyers'}));
     const add = screen.getByRole('button', {name: 'Add question'});
     for (let index = 0; index < 3; index += 1) {
@@ -331,13 +296,11 @@ describe('the service form shell', () => {
     expect(first.getAttribute('maxlength')).toBe('160');
     await user.type(first, 'What is your deadline?');
 
-    await user.click(screen.getByRole('button', {name: 'Details, step 1 of 4'}));
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Details & media'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
     expect(screen.getByRole('textbox', {name: 'Question 1'})).toHaveProperty(
       'value', 'What is your deadline?',
     );
-    expect(screen.getByRole('button', {name: 'Settings, step 4 of 4'})
-      .getAttribute('data-step-complete')).toBe('true');
     expect(api.post).not.toHaveBeenCalled();
     expect(api.put).not.toHaveBeenCalled();
 
@@ -349,7 +312,7 @@ describe('the service form shell', () => {
     const user = userEvent.setup();
     mountPage('/dashboard/services/new');
     await waitForForm();
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
 
     await user.click(screen.getByRole('button', {name: 'FAQ'}));
     const addFaq = screen.getByRole('button', {name: 'Add FAQ'});
@@ -368,66 +331,28 @@ describe('the service form shell', () => {
     expect(screen.getByText('Maximum 6 contact buttons reached.')).toBeTruthy();
   }, 15_000);
 
-  test('all four service stages are accessible, navigable and retain unsaved fields', async () => {
+  test('both service tabs are accessible, navigable and retain unsaved fields', async () => {
     const user = userEvent.setup();
     mountPage('/dashboard/services/new');
     await waitForForm();
 
-    STEP_TITLES.forEach((title, index) => {
-      expect(screen.getByRole('button', {name: `${title}, step ${index + 1} of 4`})).toBeTruthy();
-    });
-    expect(screen.getByRole('button', {name: 'Details, step 1 of 4'}).getAttribute('aria-current')).toBe('step');
+    expect(screen.getByRole('tab', {name: 'Details & media'}).getAttribute('aria-selected')).toBe('true');
     await user.type(titleInput(), 'Custom brand consulting');
     const descriptionEditor = document.getElementById('description');
     expect(descriptionEditor).not.toBeNull();
-
-    const navigation = screen.getByRole('navigation', {name: 'Service creation steps'});
-    const scroller = navigation.closest('[data-slot="section-content"]') as HTMLDivElement;
-    expect(scroller).toBeTruthy();
-    // The stage may be scrolled far down in the previous form; its own scroll
-    // owner must reset after React commits the next stage, not in a stale rAF.
-    scroller.scrollTop = 320;
-    const mediaStep = screen.getByRole('button', {name: 'Media, step 2 of 4'});
-    mediaStep.focus();
-    await user.keyboard('{Enter}');
-    expect(document.activeElement).toBe(mediaStep);
-    expect(scroller.scrollTop).toBe(0);
-    expect(screen.getByRole('button', {name: 'Media, step 2 of 4'}).getAttribute('aria-current')).toBe('step');
-    expect(screen.getByRole('button', {name: 'Details, step 1 of 4'}).getAttribute('data-step-state')).toBe('previous');
-    expect(screen.getByRole('button', {name: 'Details, step 1 of 4'}).getAttribute('data-step-complete')).toBe('true');
-    expect(screen.getByRole('button', {name: 'Details, step 1 of 4'})
-      .querySelector('span[aria-hidden="true"]')?.className).toContain('bg-positive');
-    expect(screen.queryByRole('textbox', {name: 'Title'})).toBeNull();
-    expect(document.getElementById('description')).toBe(descriptionEditor);
     expect(screen.getByRole('heading', {name: 'Media and links'})).toBeTruthy();
 
-    await user.click(screen.getByRole('button', {name: 'Packages, step 3 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
+    expect(screen.getByRole('tab', {name: 'Packages & settings'}).getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('description')).toBe(descriptionEditor);
     expect(screen.getByRole('heading', {name: 'Packages'})).toBeTruthy();
-
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
     expect(screen.getByRole('heading', {name: 'FAQ'})).toBeTruthy();
     expect(screen.getByRole('heading', {name: 'Contact buttons'})).toBeTruthy();
 
-    scroller.scrollTop = 280;
-    await user.click(screen.getByRole('button', {name: 'Details, step 1 of 4'}));
-    expect(scroller.scrollTop).toBe(0);
+    await user.click(screen.getByRole('tab', {name: 'Details & media'}));
     expect(titleInput().value).toBe('Custom brand consulting');
     expect(api.post).not.toHaveBeenCalled();
     expect(api.put).not.toHaveBeenCalled();
-  });
-
-  test('Continue and Back move through the same stage sequence', async () => {
-    const user = userEvent.setup();
-    mountPage('/dashboard/services/new');
-    await waitForForm();
-
-    await user.click(screen.getByRole('button', {name: 'Continue'}));
-    const mediaStep = screen.getByRole('button', {name: 'Media, step 2 of 4'});
-    expect(mediaStep.getAttribute('aria-current')).toBe('step');
-    expect(document.activeElement).toBe(mediaStep);
-    await user.click(screen.getByRole('button', {name: 'Back'}));
-    expect(screen.getByRole('button', {name: 'Details, step 1 of 4'}).getAttribute('aria-current')).toBe('step');
-    expect(api.post).not.toHaveBeenCalled();
   });
 
   test('edit preview does not emit duplicate React key warnings', async () => {
@@ -541,7 +466,7 @@ describe('saving', () => {
     mountPage('/dashboard/services/new');
     await waitForForm();
     await user.type(titleInput(), 'Consulting');
-    await user.click(screen.getByRole('button', {name: 'Packages, step 3 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
     await user.click(screen.getByRole('switch', {name: 'Enable Basic package'}));
 
     const delivery = screen.getByRole('textbox', {name: 'Delivery days'});
@@ -555,8 +480,8 @@ describe('saving', () => {
       screen.getByText('Delivery days must be a whole number from 0 to 365.'),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', {name: 'Packages, step 3 of 4'}).getAttribute('aria-current'),
-    ).toBe('step');
+      screen.getByRole('tab', {name: 'Packages & settings'}).getAttribute('aria-selected'),
+    ).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(delivery));
   });
 
@@ -564,7 +489,7 @@ describe('saving', () => {
     const user = userEvent.setup();
     mountPage('/dashboard/services/new');
     await waitForForm();
-    await user.click(screen.getByRole('button', {name: 'Packages, step 3 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
     await user.click(screen.getByRole('switch', {name: 'Enable Basic package'}));
 
     api.post.mockRejectedValueOnce(
@@ -601,7 +526,7 @@ describe('saving', () => {
     await waitForForm();
     await user.type(titleInput(), 'Brand strategy');
     await user.type(screen.getByRole('textbox', {name: 'Skills'}), 'A very long skill name that exceeds the server limit');
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
 
     api.post.mockRejectedValueOnce(
       new AxiosError(
@@ -626,19 +551,19 @@ describe('saving', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', {name: 'Details, step 1 of 4'}).getAttribute('aria-current'),
-      ).toBe('step'),
+        screen.getByRole('tab', {name: 'Details & media'}).getAttribute('aria-selected'),
+      ).toBe('true'),
     );
     expect(screen.getByText('Each skill may not be greater than 40 characters.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('skills')));
   }, 15_000);
 
-  test('gallery validation opens Media and shows the error on the gallery field', async () => {
+  test('gallery validation opens Details & media and shows the error on the gallery field', async () => {
     const user = userEvent.setup();
     mountPage('/dashboard/services/new');
     await waitForForm();
     await user.type(titleInput(), 'Portfolio review');
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
 
     api.post.mockRejectedValueOnce(
       new AxiosError(
@@ -663,23 +588,19 @@ describe('saving', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', {name: 'Media, step 2 of 4'}).getAttribute('aria-current'),
-      ).toBe('step'),
+        screen.getByRole('tab', {name: 'Details & media'}).getAttribute('aria-selected'),
+      ).toBe('true'),
     );
     expect(screen.getByText('Select an image from this workspace.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('gallery')));
   });
 
-  test('server URL validation opens Media and focuses the invalid field', async () => {
+  test('server URL validation opens Details & media and focuses the invalid field', async () => {
     const user = userEvent.setup();
     mountPage('/dashboard/services/new');
     await waitForForm();
     await user.type(titleInput(), 'Consulting with demo');
-    await user.click(screen.getByRole('button', {name: 'Settings, step 4 of 4'}));
-
-    const navigation = screen.getByRole('navigation', {name: 'Service creation steps'});
-    const scroller = navigation.closest('[data-slot="section-content"]') as HTMLDivElement;
-    scroller.scrollTop = 260;
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
 
     api.post.mockRejectedValueOnce(
       new AxiosError(
@@ -704,11 +625,10 @@ describe('saving', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', {name: 'Media, step 2 of 4'}).getAttribute('aria-current'),
-      ).toBe('step'),
+        screen.getByRole('tab', {name: 'Details & media'}).getAttribute('aria-selected'),
+      ).toBe('true'),
     );
     expect(screen.getByText('Enter a valid video URL.')).toBeTruthy();
-    expect(scroller.scrollTop).toBe(0);
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('video_url')));
   });
 

@@ -25,17 +25,16 @@ describe('dedicated E-book editor', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
-  test('uses the common creator panel padding and an inset heading divider', () => {
+  test('uses the native shadcn Card surface and header divider', () => {
     render(<EbookEditor {...slots} />);
     const section = screen.getByRole('region', {name: 'Book information'});
     expect(section.getAttribute('data-slot')).toBe('product-editor-section');
-    expect(section.className).toContain('rounded-card-sm');
-    expect(section.className).toContain('p-4 sm:p-5');
+    const card = section.querySelector('[data-slot="card"]');
+    expect(card?.className).toContain('rounded-card');
+    expect(card?.className).toContain('ring-1 ring-foreground/10');
     const heading = within(section).getByRole('heading', {level: 2});
-    const header = heading.closest('header') ?? heading;
-    expect(header.className).toContain('border-b');
-    expect(header.className).toContain('pb-3');
-    expect(header.className).toContain('mb-4');
+    const header = heading.closest('[data-slot="card-header"]');
+    expect(header?.className).toContain('border-b');
   });
 
   test('supports PDF or EPUB without repeating instructions in a help popover', () => {

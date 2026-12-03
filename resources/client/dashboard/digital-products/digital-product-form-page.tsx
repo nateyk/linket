@@ -29,6 +29,8 @@ import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Badge} from '@shadcn/badge/badge';
 import {Breadcrumb} from '@shadcn/breadcrumb/breadcrumb';
 import {Button} from '@shadcn/button/button';
+import {Card} from '@shadcn/card/card';
+import {Dialog} from '@shadcn/dialog/dialog';
 import {Dropdown} from '@shadcn/dropdown/dropdown';
 import {Checkbox} from '@shadcn/forms/checkbox/checkbox';
 import {
@@ -47,8 +49,6 @@ import {FormattedBytes} from '@ui/i18n/formatted-bytes';
 import {
   CheckIcon,
   ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   Clock3Icon,
   FileArchiveIcon,
   FileIcon,
@@ -57,7 +57,9 @@ import {
   GraduationCapIcon,
   HeadphonesIcon,
   Link2Icon,
+  MoreHorizontalIcon,
   SaveIcon,
+  SearchIcon,
   SendIcon,
   Trash2Icon,
   TriangleAlertIcon,
@@ -65,7 +67,6 @@ import {
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -90,11 +91,9 @@ import {
   sampleSectionKind,
 } from './product-sample-fields';
 import {ProductSearchSettings} from './product-search-settings';
-import {ProductEditorSection} from './product-editor-section';
 import {productSearchPayload} from './product-search-text';
 import {ProductFormField} from './product-form-field';
 import {ProductFormProgress} from './product-form-progress';
-import {focusProductAuthoringStep, ProductAuthoringSteps, PRODUCT_AUTHORING_STEP_ORDER, productAuthoringStepForErrors, type NonCourseProductType, type ProductAuthoringStep} from './product-authoring-steps';
 import {
   ProductFormSection,
   type ProductSetupSection,
@@ -177,68 +176,8 @@ const SECTION_META: Record<
   },
 };
 
-/** Only the active stage is displayed; the editors keep their hidden panels mounted. */
-function NonCourseAuthoringLayout({
-  type,
-  completed,
-  activeStep,
-  onSelect,
-  search,
-  children,
-}: {
-  type: NonCourseProductType;
-  completed: Record<ProductAuthoringStep, boolean>;
-  activeStep: ProductAuthoringStep;
-  onSelect: (step: ProductAuthoringStep) => void;
-  search: ReactNode;
-  children: ReactNode;
-}) {
-  const index = PRODUCT_AUTHORING_STEP_ORDER.indexOf(activeStep);
-  const previous = PRODUCT_AUTHORING_STEP_ORDER[index - 1];
-  const next = PRODUCT_AUTHORING_STEP_ORDER[index + 1];
-
-  return (
-    <div
-      className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] xl:gap-6"
-      data-testid="product-authoring-layout"
-    >
-      <ProductAuthoringSteps type={type} active={activeStep} completed={completed} onSelect={onSelect} />
-      <div className="flex min-w-0 flex-col gap-4">
-        {children}
-        <ProductEditorSection
-          id="product-search-settings"
-          title={<Trans message="Search and sharing" />}
-          active={activeStep === 'search'}
-        >
-          {search}
-        </ProductEditorSection>
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-4">
-          {previous ? (
-            <Button type="button" size="sm" variant="outline" className="min-h-11"
-              onClick={() => onSelect(previous)}>
-              <ChevronLeftIcon className="size-4 rtl:rotate-180" data-icon="inline-start" aria-hidden="true" />
-              <Trans message="Previous step" />
-            </Button>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              <Trans message="Continue through each step, then save your draft." />
-            </span>
-          )}
-          {next ? (
-            <Button type="button" size="sm" className="ms-auto min-h-11"
-              onClick={() => onSelect(next)}>
-              <Trans message="Continue" />
-              <ChevronRightIcon className="size-4 rtl:rotate-180" data-icon="inline-end" aria-hidden="true" />
-            </Button>
-          ) : (
-            <span className="ms-auto text-xs text-muted-foreground">
-              <Trans message="Ready to save or submit for review" />
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+function hasSeoErrors(errors: Record<string, string> | undefined): boolean {
+  return Boolean(errors?.seo_title || errors?.seo_description || errors?.seo_noindex);
 }
 
 export function Component() {
@@ -307,27 +246,12 @@ function DigitalProductForm() {
   const [convertToEtb, setConvertToEtb] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [seoOpen, setSeoOpen] = useState(() =>
+    hasSeoErrors(routeRecovery?.productSubmissionErrors),
+  );
   const [openSection, setOpenSection] = useState<ProductSetupSection | null>(
     'details',
   );
-  const [activeNonCourseStep, setActiveNonCourseStep] = useState<ProductAuthoringStep>(
-    () => productAuthoringStepForErrors(routeRecovery?.productSubmissionErrors ?? {}),
-  );
-  const pendingNonCourseStep = useRef<ProductAuthoringStep | null>(null);
-  const pendingNonCourseErrorField = useRef<string | null>(null);
-
-  const selectNonCourseStep = useCallback((step: ProductAuthoringStep, focusField?: string) => {
-    if (step === activeNonCourseStep) {
-      const target = focusField;
-      requestAnimationFrame(() => {
-        if (target) document.getElementById(target)?.focus({preventScroll: false});
-      });
-      return;
-    }
-    pendingNonCourseStep.current = step;
-    pendingNonCourseErrorField.current = focusField ?? null;
-    setActiveNonCourseStep(step);
-  }, [activeNonCourseStep]);
 
   // Auto-save only runs for drafts: the approved→draft revert is promised to
   // the user as an explicit Save action (the warning banner below), so
@@ -397,17 +321,6 @@ function DigitalProductForm() {
     | 'ebook'
     | 'audio'
     | 'course';
-  useLayoutEffect(() => {
-    if (pendingNonCourseStep.current !== activeNonCourseStep) return;
-    pendingNonCourseStep.current = null;
-    const invalidField = pendingNonCourseErrorField.current;
-    pendingNonCourseErrorField.current = null;
-    if (invalidField) {
-      requestAnimationFrame(() => document.getElementById(invalidField)?.focus({preventScroll: false}));
-    } else if (effectiveFileType !== 'course') {
-      focusProductAuthoringStep(effectiveFileType, activeNonCourseStep);
-    }
-  }, [activeNonCourseStep, effectiveFileType]);
 
   const fileCapability =
     getBootstrapData()?.product_file_formats?.[effectiveFileType];
@@ -554,11 +467,15 @@ function DigitalProductForm() {
               : 'files',
           );
         } else {
-          selectNonCourseStep(
-            !title.trim() ? 'details' :
-              !effectiveBilling || !Number.isFinite(priceCents) || priceCents < 0 ||
-              (effectiveBilling === 'paid' && priceCents <= 0) ? 'pricing' : 'files',
-          );
+          const focusId = !title.trim()
+            ? 'product-title'
+            : !effectiveBilling || !Number.isFinite(priceCents) || priceCents < 0 ||
+                (effectiveBilling === 'paid' && priceCents <= 0)
+              ? 'product-price'
+              : undefined;
+          if (focusId) {
+            requestAnimationFrame(() => document.getElementById(focusId)?.focus({preventScroll: false}));
+          }
         }
         setError(
           !effectiveBilling
@@ -577,7 +494,9 @@ function DigitalProductForm() {
         !convertToEtb
       ) {
         if (isCourse) setOpenSection('details');
-        else selectNonCourseStep('pricing');
+        else {
+          requestAnimationFrame(() => document.getElementById('product-price')?.focus({preventScroll: false}));
+        }
         setError(
           'Enter the correct ETB price and confirm the currency conversion before saving this product.',
         );
@@ -692,11 +611,11 @@ function DigitalProductForm() {
                 ? 'previews'
                 : validationErrors.file_ids ? 'files' : 'details',
             );
-            if (focusId) {
-              requestAnimationFrame(() => document.getElementById(focusId)?.focus({preventScroll: false}));
-            }
-          } else {
-            selectNonCourseStep(productAuthoringStepForErrors(validationErrors), focusId ?? undefined);
+          } else if (hasSeoErrors(validationErrors)) {
+            setSeoOpen(true);
+          }
+          if (focusId) {
+            requestAnimationFrame(() => document.getElementById(focusId)?.focus({preventScroll: false}));
           }
         }
       } finally {
@@ -720,7 +639,6 @@ function DigitalProductForm() {
       files,
       samples,
       navigate,
-      selectNonCourseStep,
       effectiveBilling,
       price,
       product,
@@ -793,13 +711,6 @@ function DigitalProductForm() {
 
   const progressSections: ProductSetupSection[] = ['details', 'files', 'pricing'];
   const completedSections = progressSections.filter(isSectionComplete).length;
-  const nonCourseStepsCompleted: Record<ProductAuthoringStep, boolean> = {
-    details: isSectionComplete('details'),
-    files: isSectionComplete('files'),
-    pricing: isSectionComplete('pricing'),
-    storefront: biolinkIds.length > 0,
-    search: Boolean(state.seoTitle || state.seoDescription || state.seoNoindex),
-  };
   const canSubmit =
     !product || product.status === 'draft' || product.status === 'rejected';
   const unavailable = !!productId && (!product || String(product.id) !== productId);
@@ -913,55 +824,210 @@ function DigitalProductForm() {
     />
   );
 
+  const statusBadge =
+    !loading && !unavailable && product && product.status !== 'draft'
+      ? (() => {
+          const reviewState = resolveProductReviewState(
+            product.status,
+            product.has_pending_update === true,
+          );
+          if (reviewState === 'approved') {
+            return (
+              <Badge
+                variant="positive"
+                className="shrink-0"
+                aria-label={trans({message: 'Approved'})}
+              >
+                <CheckIcon data-icon="inline-start" aria-hidden="true" />
+                <Trans message="Approved" />
+              </Badge>
+            );
+          }
+          if (reviewState === 'approved_update_review') {
+            return (
+              <Badge
+                variant="warning"
+                className="shrink-0"
+                aria-label={trans({message: 'Approved · update under review'})}
+              >
+                <Clock3Icon data-icon="inline-start" aria-hidden="true" />
+                <Trans message="Approved · update under review" />
+              </Badge>
+            );
+          }
+          if (reviewState === 'pending_approval') {
+            return (
+              <Badge
+                variant="warning"
+                className="shrink-0"
+                aria-label={trans({message: 'In review'})}
+              >
+                <Clock3Icon data-icon="inline-start" aria-hidden="true" />
+                <Trans message="In review" />
+              </Badge>
+            );
+          }
+          if (reviewState === 'rejected') {
+            return (
+              <Badge
+                variant="destructive"
+                className="shrink-0"
+                aria-label={trans({message: 'Needs changes'})}
+              >
+                <TriangleAlertIcon data-icon="inline-start" aria-hidden="true" />
+                <Trans message="Needs changes" />
+              </Badge>
+            );
+          }
+          if (reviewState === 'archived') {
+            return (
+              <Badge
+                variant="secondary"
+                className="shrink-0"
+                aria-label={trans({message: 'Archived'})}
+              >
+                <Trans message="Archived" />
+              </Badge>
+            );
+          }
+          return null;
+        })()
+      : null;
+
+  const saveIndicator =
+    !loading &&
+    !unavailable &&
+    (effectiveFileType === 'course' || !!product || saving || creationUncertain) ? (
+      <span
+        role="status"
+        aria-live="polite"
+        className="sr-only shrink-0 text-xs text-muted-foreground sm:not-sr-only"
+      >
+        {saving ? (
+          <Trans message="Saving changes..." />
+        ) : creationUncertain ? (
+          <Trans message="Creation outcome unconfirmed" />
+        ) : !product ? (
+          <Trans message="Not saved yet" />
+        ) : product.status === 'draft' && aiCopySaveConflict ? (
+          <Trans message="Product changed — AI copy was not saved." />
+        ) : product.status === 'draft' && autoSaveState === 'saving' ? (
+          <Trans message="Saving draft..." />
+        ) : product.status === 'draft' && autoSaveState === 'failed' ? (
+          <Trans message="Autosave failed. Changes are still on this page." />
+        ) : dirty ? (
+          <Trans message="Unsaved changes" />
+        ) : product.status === 'draft' ? (
+          <Trans message="Draft saved" />
+        ) : (
+          <Trans message="No unsaved changes" />
+        )}
+      </span>
+    ) : null;
+
   return (
     <DashboardLayout.MainSection>
-      <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2 max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0">
+      <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:gap-2 max-lg:py-2 max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-0">
         <DashboardLayout.SidebarToggle />
         <h1 className="sr-only">{pageTitle}</h1>
-        <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-0 max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
-          <Breadcrumb.Item>
-            <Breadcrumb.Link to="/dashboard/items">
-              <Trans message="All products" />
-            </Breadcrumb.Link>
-          </Breadcrumb.Item>
-          <Breadcrumb.Separator />
-          <Breadcrumb.Item className="max-sm:min-w-0">
-            <Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">{pageTitle}</Breadcrumb.Page>
-          </Breadcrumb.Item>
-        </Breadcrumb.Root>
-        <div className="ms-auto flex shrink-0 items-center gap-2 max-sm:ms-0 max-sm:gap-1">
-          {effectiveFileType !== 'course' && (
-            <Button
-              variant="outline"
-              size="sm" className="max-lg:size-11 max-lg:px-0"
-              aria-label={trans({message: 'Preview'})}
-              onClick={() => setPreviewOpen(true)}
-            >
-              <EyeIcon className="size-4" aria-hidden="true" />
-              <span className="max-lg:hidden"><Trans message="Preview" /></span>
-            </Button>
-          )}
-          {/* P2 (crit3-A): the text labels collapse below 1024px
-              (max-lg:hidden), leaving icon-only buttons with no accessible
-              name. aria-labels match the visible text via trans() — the
-              same pattern the course setup page uses. */}
-          {product && (
-            <Button
-              variant="ghost"
-              size="sm" className="max-lg:size-11 max-lg:px-0"
-              disabled={saving}
-              aria-label={trans({message: 'Delete'})}
-              onClick={() => setDeleteDialogOpen(true)}
-            >
-              <Trash2Icon className="size-4" />
-              <span className="max-lg:hidden">
+        <div className="me-auto flex min-w-0 flex-1 items-center gap-2.5">
+          <Breadcrumb.Root className="w-auto min-w-0 text-xl max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
+            <Breadcrumb.Item className="max-sm:hidden">
+              <Breadcrumb.Link to="/dashboard/items">
+                <Trans message="All products" />
+              </Breadcrumb.Link>
+            </Breadcrumb.Item>
+            <Breadcrumb.Separator className="max-sm:hidden" />
+            <Breadcrumb.Item className="max-sm:min-w-0">
+              <Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">
+                {pageTitle}
+              </Breadcrumb.Page>
+            </Breadcrumb.Item>
+          </Breadcrumb.Root>
+          {statusBadge}
+          {saveIndicator}
+        </div>
+        <div className="ms-auto flex shrink-0 items-center gap-2 max-sm:ms-0 max-sm:gap-1.5">
+          <div className="hidden items-center gap-2 lg:flex">
+            {effectiveFileType !== 'course' && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={trans({message: 'SEO'})}
+                onClick={() => setSeoOpen(true)}
+              >
+                <SearchIcon data-icon="inline-start" aria-hidden="true" />
+                <Trans message="SEO" />
+              </Button>
+            )}
+            {effectiveFileType !== 'course' && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={trans({message: 'Preview'})}
+                onClick={() => setPreviewOpen(true)}
+              >
+                <EyeIcon data-icon="inline-start" aria-hidden="true" />
+                <Trans message="Preview" />
+              </Button>
+            )}
+            {product && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                disabled={saving}
+                aria-label={trans({message: 'Delete'})}
+                onClick={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2Icon data-icon="inline-start" aria-hidden="true" />
                 <Trans message="Delete" />
-              </span>
-            </Button>
+              </Button>
+            )}
+          </div>
+          {(effectiveFileType !== 'course' || product) && (
+            <Dropdown.Root>
+              <Dropdown.Trigger
+                render={
+                  <Button
+                    aria-label={trans({message: 'Product actions'})}
+                    size="icon-sm"
+                    variant="outline"
+                    className="size-11 lg:hidden"
+                  >
+                    <MoreHorizontalIcon aria-hidden="true" />
+                  </Button>
+                }
+              />
+              <Dropdown.Content align="end">
+                {effectiveFileType !== 'course' && (
+                  <Dropdown.Item onClick={() => setSeoOpen(true)}>
+                    <SearchIcon aria-hidden="true" />
+                    <Trans message="SEO" />
+                  </Dropdown.Item>
+                )}
+                {effectiveFileType !== 'course' && (
+                  <Dropdown.Item onClick={() => setPreviewOpen(true)}>
+                    <EyeIcon aria-hidden="true" />
+                    <Trans message="Preview" />
+                  </Dropdown.Item>
+                )}
+                {product && (
+                  <Dropdown.Item
+                    disabled={saving}
+                    onClick={() => setDeleteDialogOpen(true)}
+                  >
+                    <Trash2Icon aria-hidden="true" />
+                    <Trans message="Delete" />
+                  </Dropdown.Item>
+                )}
+              </Dropdown.Content>
+            </Dropdown.Root>
           )}
           <Button
             variant="outline"
-            size="sm" className="max-lg:size-11 max-lg:px-0"
+            size="sm"
+            className="max-sm:size-11 max-sm:px-0"
             disabled={saving || submitting || unavailable || creationUncertain || submissionRecovery === 'uncertain'}
             aria-label={
               saving
@@ -975,7 +1041,7 @@ function DigitalProductForm() {
             ) : (
               <SaveIcon className="size-4" aria-hidden="true" />
             )}
-            <span className="max-lg:hidden">
+            <span className="max-sm:hidden">
               {saving ? (
                 <Trans message="Saving..." />
               ) : (
@@ -984,7 +1050,8 @@ function DigitalProductForm() {
             </span>
           </Button>
           <Button
-            size="sm" className="max-lg:size-11 max-lg:px-0"
+            size="sm"
+            className="max-sm:size-11 max-sm:px-0"
             disabled={saving || submitting || unavailable || !canSubmit || creationUncertain || submissionRecovery === 'uncertain'}
             aria-label={
               submitting
@@ -998,7 +1065,7 @@ function DigitalProductForm() {
             ) : (
               <SendIcon className="size-4" aria-hidden="true" />
             )}
-            <span className="max-lg:hidden">
+            <span className="max-sm:hidden">
               {submitting ? (
                 <Trans message="Submitting..." />
               ) : (
@@ -1010,92 +1077,8 @@ function DigitalProductForm() {
       </DashboardLayout.SectionHeader>
 
       <DashboardLayout.SectionContent className="overflow-y-auto">
-        <div className={effectiveFileType !== 'course' ? 'mx-auto w-full max-w-5xl py-4 sm:py-5' : 'mx-auto w-full max-w-6xl py-4 sm:py-5'}>
-          {!loading && !unavailable && (effectiveFileType === 'course' || !!product || saving || creationUncertain) && (
-            <span role="status" aria-live="polite" className="sr-only">
-              {saving ? (
-                <Trans message="Saving changes..." />
-              ) : creationUncertain ? (
-                <Trans message="Creation outcome unconfirmed" />
-              ) : !product ? (
-                <Trans message="Not saved yet" />
-              ) : product.status === 'draft' && aiCopySaveConflict ? (
-                <Trans message="Product changed — AI copy was not saved." />
-              ) : product.status === 'draft' && autoSaveState === 'saving' ? (
-                <Trans message="Saving draft..." />
-              ) : product.status === 'draft' && autoSaveState === 'failed' ? (
-                <Trans message="Autosave failed. Changes are still on this page." />
-              ) : dirty ? (
-                <Trans message="Unsaved changes" />
-              ) : product.status === 'draft' ? (
-                <Trans message="Draft saved" />
-              ) : (
-                <Trans message="No unsaved changes" />
-              )}
-            </span>
-          )}
-          <div className="mb-4 flex flex-col gap-3 empty:hidden">
-          {!loading && !unavailable && product && product.status !== 'draft' && (() => {
-            const reviewState = resolveProductReviewState(
-              product.status,
-              product.has_pending_update === true,
-            );
-            if (reviewState === 'approved') {
-              return (
-                <Badge
-                  variant="positive"
-                  aria-label={trans({message: 'Approved'})}
-                >
-                  <CheckIcon data-icon="inline-start" aria-hidden="true" />
-                  <Trans message="Approved" />
-                </Badge>
-              );
-            }
-            if (reviewState === 'approved_update_review') {
-              return (
-                <Badge
-                  variant="warning"
-                  aria-label={trans({message: 'Approved · update under review'})}
-                >
-                  <Clock3Icon data-icon="inline-start" aria-hidden="true" />
-                  <Trans message="Approved · update under review" />
-                </Badge>
-              );
-            }
-            if (reviewState === 'pending_approval') {
-              return (
-                <Badge
-                  variant="warning"
-                  aria-label={trans({message: 'In review'})}
-                >
-                  <Clock3Icon data-icon="inline-start" aria-hidden="true" />
-                  <Trans message="In review" />
-                </Badge>
-              );
-            }
-            if (reviewState === 'rejected') {
-              return (
-                <Badge
-                  variant="destructive"
-                  aria-label={trans({message: 'Needs changes'})}
-                >
-                  <TriangleAlertIcon data-icon="inline-start" aria-hidden="true" />
-                  <Trans message="Needs changes" />
-                </Badge>
-              );
-            }
-            if (reviewState === 'archived') {
-              return (
-                <Badge
-                  variant="secondary"
-                  aria-label={trans({message: 'Archived'})}
-                >
-                  <Trans message="Archived" />
-                </Badge>
-              );
-            }
-            return null;
-          })()}
+        <div className="mx-auto w-full max-w-6xl py-3 sm:py-4">
+          <div className="mb-3 flex flex-col gap-2.5 empty:hidden">
           {!loading && !unavailable && product?.status === 'draft' && autoSaveState === 'failed' && dirty && (
             <Alert.Root variant="warning" role="alert" fillStyle="subtleFill">
               <TriangleAlertIcon aria-hidden="true" />
@@ -1229,56 +1212,29 @@ function DigitalProductForm() {
               <NonCourseEditorSkeleton />
             )
           ) : unavailable ? null : effectiveFileType === 'digital' ? (
-            <NonCourseAuthoringLayout
-              type="digital"
-              completed={nonCourseStepsCompleted}
-              activeStep={activeNonCourseStep}
-              onSelect={selectNonCourseStep}
-              search={searchFields}
-            >
-              <DigitalProductEditor
-                activeStep={activeNonCourseStep}
-                details={detailsFields}
-                files={privateFileFields}
-                sample={sampleFields}
-                pricing={pricingFields}
-                storefront={storefrontFields}
-              />
-            </NonCourseAuthoringLayout>
+            <DigitalProductEditor
+              details={detailsFields}
+              files={privateFileFields}
+              sample={sampleFields}
+              pricing={pricingFields}
+              storefront={storefrontFields}
+            />
           ) : effectiveFileType === 'ebook' ? (
-            <NonCourseAuthoringLayout
-              type="ebook"
-              completed={nonCourseStepsCompleted}
-              activeStep={activeNonCourseStep}
-              onSelect={selectNonCourseStep}
-              search={searchFields}
-            >
-              <EbookEditor
-                activeStep={activeNonCourseStep}
-                details={detailsFields}
-                files={privateFileFields}
-                sample={sampleFields}
-                pricing={pricingFields}
-                storefront={storefrontFields}
-              />
-            </NonCourseAuthoringLayout>
+            <EbookEditor
+              details={detailsFields}
+              files={privateFileFields}
+              sample={sampleFields}
+              pricing={pricingFields}
+              storefront={storefrontFields}
+            />
           ) : effectiveFileType === 'audio' ? (
-            <NonCourseAuthoringLayout
-              type="audio"
-              completed={nonCourseStepsCompleted}
-              activeStep={activeNonCourseStep}
-              onSelect={selectNonCourseStep}
-              search={searchFields}
-            >
-              <AudioEditor
-                activeStep={activeNonCourseStep}
-                details={detailsFields}
-                files={privateFileFields}
-                sample={sampleFields}
-                pricing={pricingFields}
-                storefront={storefrontFields}
-              />
-            </NonCourseAuthoringLayout>
+            <AudioEditor
+              details={detailsFields}
+              files={privateFileFields}
+              sample={sampleFields}
+              pricing={pricingFields}
+              storefront={storefrontFields}
+            />
           ) : (
             <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem] xl:gap-6">
               <div className="flex min-w-0 flex-col gap-4">
@@ -1451,6 +1407,30 @@ function DigitalProductForm() {
         <ProductPreview buyerOnly />
       </ProductPreviewDialog>
 
+      <Dialog.Root open={seoOpen} onOpenChange={setSeoOpen}>
+        <Dialog.Portal>
+          <Dialog.Backdrop />
+          <Dialog.Content className="gap-3 p-4 sm:max-w-xl sm:gap-4 sm:p-5">
+            <Dialog.Header>
+              <Dialog.Title>
+                <Trans message="Search and sharing" />
+              </Dialog.Title>
+              <Dialog.Description>
+                <Trans message="Control how this product appears in search results and link previews." />
+              </Dialog.Description>
+            </Dialog.Header>
+            <Dialog.Body className="-mx-4 max-h-[70dvh] min-h-0 overflow-y-auto px-4 sm:-mx-5 sm:px-5">
+              {searchFields}
+            </Dialog.Body>
+            <Dialog.Footer className="-mx-4 -mb-4 px-4 pb-4 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
+              <Dialog.CloseButton render={<Button variant="outline" />}>
+                <Trans message="Done" />
+              </Dialog.CloseButton>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
       <AlertDialog.Root
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
@@ -1501,8 +1481,8 @@ function DigitalProductForm() {
 type ProductDetailsCopy = {
   titleLabel: string;
   titlePlaceholder: string;
-  titleDescription: string;
-  descriptionHint: string;
+  titleDescription?: string;
+  descriptionHint?: string;
   coverLabel: string;
   coverHint: string;
 };
@@ -1511,26 +1491,20 @@ const PRODUCT_DETAILS_COPY: Record<'digital' | 'ebook' | 'audio' | 'course', Pro
   digital: {
     titleLabel: 'Product title',
     titlePlaceholder: 'My digital guide',
-    titleDescription: 'Shown on your storefront and checkout.',
-    descriptionHint: 'Summarize what buyers receive.',
     coverLabel: 'Cover image',
-    coverHint: 'JPG, PNG, or WebP · 16:9 recommended.',
+    coverHint: 'JPG, PNG, or WebP · 16:9',
   },
   ebook: {
     titleLabel: 'Book title',
     titlePlaceholder: 'e.g. Modern Ethiopian Coffee Guide',
-    titleDescription: 'Shown to readers on your storefront.',
-    descriptionHint: 'Summarize the book and format.',
     coverLabel: 'Book cover',
-    coverHint: 'JPG, PNG, or WebP · 16:9 recommended.',
+    coverHint: 'JPG, PNG, or WebP · 16:9',
   },
   audio: {
     titleLabel: 'Audio title',
     titlePlaceholder: 'e.g. Morning Focus Soundscapes',
-    titleDescription: 'Track, podcast, or collection name.',
-    descriptionHint: 'Describe tracks or runtime.',
     coverLabel: 'Cover artwork',
-    coverHint: 'JPG, PNG, or WebP · 16:9 recommended.',
+    coverHint: 'JPG, PNG, or WebP · 16:9',
   },
   course: {
     titleLabel: 'Product title',
@@ -2040,32 +2014,18 @@ function BioPagesPanel({
 
 /* ── Skeleton ─── */
 
-/** Match the 4-step rail + single active section layout to prevent layout shift. */
+/** Match the two-column editor layout to prevent layout shift. */
 function NonCourseEditorSkeleton() {
   return (
     <div
       role="status"
       aria-busy="true"
       data-testid="non-course-editor-skeleton"
-      className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] xl:gap-6"
+      className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-6"
     >
       <span className="sr-only"><Trans message="Loading product editor" /></span>
-      <div
-        aria-hidden="true"
-        className="grid grid-cols-4 gap-2 border-b border-border/60 pb-3 xl:grid-cols-1 xl:gap-5 xl:border-b-0 xl:border-e xl:pb-0 xl:pe-4"
-      >
-        {Array.from({length: 4}, (_, index) => (
-          <div key={index} className="flex flex-col items-center gap-1.5 xl:flex-row xl:items-start xl:gap-3">
-            <Skeleton className="size-8 shrink-0 rounded-full" />
-            <div className="hidden flex-1 flex-col gap-1.5 xl:flex">
-              <Skeleton className="h-3.5 w-24 rounded-input" />
-              <Skeleton className="h-3 w-36 rounded-input" />
-            </div>
-          </div>
-        ))}
-      </div>
       <div aria-hidden="true" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-4 rounded-card-sm border border-border/75 bg-card p-4 sm:p-5">
+        <div className="flex flex-col gap-4 rounded-card bg-card p-5 ring-1 ring-foreground/10">
           <div className="flex flex-col gap-1.5 border-b border-border/60 pb-3">
             <Skeleton className="h-5 w-40 rounded-input" />
             <Skeleton className="h-3.5 w-64 max-w-full rounded-input" />
@@ -2079,6 +2039,21 @@ function NonCourseEditorSkeleton() {
             <Skeleton className="h-44 w-full rounded-input" />
           </div>
           <Skeleton className="aspect-video w-full max-w-lg rounded-input" />
+        </div>
+        <div className="flex flex-col gap-3 rounded-card bg-card p-5 ring-1 ring-foreground/10">
+          <Skeleton className="h-5 w-36 rounded-input" />
+          <Skeleton className="h-24 w-full rounded-input" />
+        </div>
+      </div>
+      <div aria-hidden="true" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 rounded-card bg-card p-5 ring-1 ring-foreground/10">
+          <Skeleton className="h-5 w-24 rounded-input" />
+          <Skeleton className="h-10 w-full rounded-input" />
+          <Skeleton className="h-10 w-full rounded-input" />
+        </div>
+        <div className="flex flex-col gap-3 rounded-card bg-card p-5 ring-1 ring-foreground/10">
+          <Skeleton className="h-5 w-40 rounded-input" />
+          <Skeleton className="h-10 w-full rounded-input" />
         </div>
       </div>
     </div>
