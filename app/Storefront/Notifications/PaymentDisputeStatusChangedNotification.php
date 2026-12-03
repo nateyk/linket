@@ -57,6 +57,10 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
+        if ($this->audience === 'admin' && !$notifiable->fresh()?->can('admin.access')) {
+            return false;
+        }
+
         if ($channel === 'telegram' && ! TelegramNotificationChannels::isAvailableFor(
             $notifiable,
             TelegramNotificationPreferences::PAYMENT_DISPUTES,

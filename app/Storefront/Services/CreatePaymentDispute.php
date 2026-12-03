@@ -166,7 +166,7 @@ final class CreatePaymentDispute
         }
 
         $admins = User::query()
-            ->whereHas('permissions', fn ($q) => $q->where('name', 'admin.access'))
+            ->whereHasPermission('admin.access')
             ->get();
 
         if ($admins->isNotEmpty()) {

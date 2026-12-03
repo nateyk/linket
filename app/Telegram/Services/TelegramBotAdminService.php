@@ -14,7 +14,7 @@ final class TelegramBotAdminService
 
     public function reply(int $chatId, string $text): void
     {
-        if ($chatId <= 0 || $text === '') {
+        if ($chatId <= 0 || $text === '' || !\App\Telegram\Support\TelegramSettings::isOperational()) {
             return;
         }
 

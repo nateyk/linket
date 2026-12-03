@@ -2,6 +2,7 @@
 
 namespace Common\Notifications\Resources;
 
+use App\Kyc\Notifications\KycPendingAdminNotification;
 use Dedoc\Scramble\Attributes\SchemaName;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Notifications\DatabaseNotification;
@@ -14,6 +15,12 @@ class NotificationResource extends JsonResource
 {
     public function toArray($request)
     {
+        $data = $this->data;
+        if ($this->type === KycPendingAdminNotification::class) {
+            // Historical review alerts included the document number on a second line.
+            $data['lines'] = array_slice($data['lines'] ?? [], 0, 1);
+        }
+
         return [
             'id' => $this->id,
             'type' => $this->type,
@@ -46,7 +53,7 @@ class NotificationResource extends JsonResource
              *         }>
              *     }
              */
-            'data' => $this->data,
+            'data' => $data,
             'read_at' => $this->read_at,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

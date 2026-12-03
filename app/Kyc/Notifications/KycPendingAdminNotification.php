@@ -31,21 +31,11 @@ class KycPendingAdminNotification extends Notification
             ],
             'lines' => [
                 [
-                    'content' => __('New KYC verification request from :name.', [
+                    'content' => e(__('New KYC verification request from :name.', [
                         'name' => $user?->name ?? __('Unknown user'),
-                    ]),
+                    ])),
                     'icon' => 'kyc',
                     'type' => 'primary',
-                ],
-                [
-                    'content' => __(':type · :number', [
-                        'type' => $this->kycVerification->document_type ===
-                            KycVerification::DOCUMENT_TYPE_PASSPORT
-                            ? __('Passport')
-                            : __('National ID'),
-                        'number' => $this->kycVerification->document_number,
-                    ]),
-                    'type' => 'secondary',
                 ],
             ],
         ];

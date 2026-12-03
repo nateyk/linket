@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Conversations\Agent\Actions\ConversationsAssigner;
+use App\Conversations\Agent\Notifications\Ticketing\Assigned\ConvesationAssignedNotMeNotif;
 use App\Conversations\Agent\Notifications\Ticketing\ConversationCreatedNotif;
 use App\Conversations\Customer\Actions\CreateTicketAsCustomer;
 use App\Conversations\Events\ConversationCreated;
 use App\Conversations\Events\ConversationMessageCreated;
 use App\Conversations\Events\ConversationsAssignedToAgent;
 use App\Conversations\Listeners\SendReplyCreatedNotif;
+use App\Conversations\Listeners\SendTicketsAssignedNotif;
 use App\Conversations\Agent\Notifications\Ticketing\Messages\Customer\CustomerRepliedToUnassignedConversationNotif;
 use App\Conversations\Models\ConversationItem;
 use App\Conversations\Events\ConversationsUpdated;
@@ -46,7 +48,7 @@ class CreatorOwnedTicketNotificationIsolationTest extends TestCase
         foreach ([$owner, $platformAgent] as $user) {
             $user->notificationSubscriptions()->create([
                 'notif_id' => ConversationCreatedNotif::NOTIF_ID,
-                'channels' => ['database'],
+                'channels' => ['browser' => true],
             ]);
         }
 
@@ -115,7 +117,7 @@ class CreatorOwnedTicketNotificationIsolationTest extends TestCase
         foreach ([$owner, $platformAgent] as $user) {
             $user->notificationSubscriptions()->create([
                 'notif_id' => CustomerRepliedToUnassignedConversationNotif::NOTIF_ID,
-                'channels' => ['database'],
+                'channels' => ['browser' => true],
             ]);
         }
 
@@ -153,6 +155,53 @@ class CreatorOwnedTicketNotificationIsolationTest extends TestCase
 
         $this->assertSame($owned->id, $result->id);
         $this->assertNull($result->fresh()->assignee_id);
+    }
+
+    public function test_mixed_assignment_sends_only_platform_tickets_to_authorized_staff(): void
+    {
+        Notification::fake();
+        $reviewer = User::factory()->create(['type' => 'agent']);
+        $reviewer->permissions()->attach(Permission::query()->firstOrCreate(['name' => 'conversations.update']));
+        $formerReviewer = User::factory()->create(['type' => 'agent']);
+        foreach ([$reviewer, $formerReviewer] as $user) {
+            $user->notificationSubscriptions()->create([
+                'notif_id' => ConvesationAssignedNotMeNotif::NOTIF_ID,
+                'channels' => ['browser' => true],
+            ]);
+        }
+
+        $customer = User::factory()->create();
+        $assignee = User::factory()->create(['type' => 'agent']);
+        $platform = Conversation::query()->create([
+            'user_id' => $customer->id,
+            'assignee_id' => $assignee->id,
+            'type' => 'ticket',
+        ]);
+        $platform->items()->create([
+            'type' => 'message',
+            'body' => 'Platform ticket text',
+            'author' => Conversation::AUTHOR_USER,
+            'user_id' => $customer->id,
+        ]);
+        $owned = Conversation::query()->create([
+            'user_id' => $customer->id,
+            'support_owner_id' => User::factory()->create()->id,
+            'type' => 'ticket',
+        ]);
+
+        (new SendTicketsAssignedNotif())->handle(
+            new ConversationsAssignedToAgent(collect([$owned, $platform])),
+        );
+
+        Notification::assertSentTo(
+            $reviewer,
+            ConvesationAssignedNotMeNotif::class,
+            fn ($notice) => str_contains(
+                $notice->toArray($reviewer)['mainAction']['action'],
+                "/agent/conversations/{$platform->id}?",
+            ),
+        );
+        Notification::assertNotSentTo($formerReviewer, ConvesationAssignedNotMeNotif::class);
     }
 
     public function test_platform_agent_cannot_bulk_delete_creator_ticket(): void

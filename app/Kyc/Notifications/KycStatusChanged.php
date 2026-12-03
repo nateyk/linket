@@ -44,9 +44,9 @@ class KycStatusChanged extends Notification
                         'type' => 'secondary',
                     ]
                     : [
-                        'content' => __('Reason: :reason', [
+                        'content' => e(__('Reason: :reason', [
                             'reason' => $this->rejectionReason ?? __('No reason provided.'),
-                        ]),
+                        ])),
                         'type' => 'secondary',
                     ],
             ],

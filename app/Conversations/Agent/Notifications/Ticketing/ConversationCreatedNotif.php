@@ -13,6 +13,11 @@ class ConversationCreatedNotif extends BaseConversationNotification
 
     public function __construct(protected Conversation $conversation) {}
 
+    protected function conversationIds(): array
+    {
+        return [$this->conversation->id];
+    }
+
     protected function lines(User $notifiable): array
     {
         $lines = [$this->firstLine()];

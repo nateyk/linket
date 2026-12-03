@@ -2,11 +2,13 @@
 
 namespace Common\Notifications\Controllers;
 
+use App\Models\User;
 use Common\API\ExcludeRoutesFromPublicDocs;
+use Common\Notifications\NotificationPreferences;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @tags Notifications
@@ -24,65 +26,23 @@ class NotificationSubscriptionsController extends Controller
      *
      * @operationId listNotificationSubscriptions
      */
-    public function index()
+    public function index(Request $request)
     {
-        $user = Auth::user();
+        $user = $request->user();
+        $config = NotificationPreferences::forUser($user);
+        $config['user_selections'] = $user->notificationSubscriptions()
+            ->whereIn('notif_id', NotificationPreferences::ids($config))
+            ->get()
+            ->map(function ($subscription) use ($config) {
+                $subscription->channels = NotificationPreferences::channels(
+                    $subscription->channels ?? [],
+                    $config['available_channels'],
+                );
 
-        $response = $this->getConfig();
+                return $subscription;
+            });
 
-        // filter out notifications user does not have permission for
-        $response['subscriptions'] = collect($response['subscriptions'])
-            ->map(function ($group) use ($user) {
-                $group['subscriptions'] = collect($group['subscriptions'])
-                    ->filter(function ($subscription) use ($user) {
-                        if (!isset($subscription['permissions'])) {
-                            return true;
-                        }
-                        $hasPermissions = collect(
-                            $subscription['permissions'] ?? [],
-                        )->every(
-                            fn($permission) => $user->hasPermission(
-                                $permission,
-                            ),
-                        );
-                        $userTypeMatches =
-                            !isset($subscription['user_type']) ||
-                            $user->type === 'admin' ||
-                            $user->type === $subscription['user_type'];
-                        return $hasPermissions && $userTypeMatches;
-                    })
-                    ->values()
-                    ->toArray();
-                return $group;
-            })
-            ->filter(fn($group) => count($group['subscriptions']))
-            ->values()
-            ->toArray();
-
-        $subs = $user->notificationSubscriptions;
-        $response['user_selections'] = $subs;
-
-        /**
-         * @var array{
-         *     available_channels: array<int, string>,
-         *     subscriptions: array<int, array{
-         *         group_name: string,
-         *         subscriptions: array<int, array{
-         *             name: string,
-         *             notif_id: string,
-         *             permissions?: array<int, string>
-         *         }>
-         *     }>,
-         *     user_selections: array<int, array{
-         *         id?: int,
-         *         name: string,
-         *         notif_id: string,
-         *         permissions?: array<int, string>,
-         *         channels: array<string, bool>
-         *     }>
-         * } $response
-         */
-        return response()->json($response);
+        return response()->json($config);
     }
 
     /**
@@ -92,58 +52,41 @@ class NotificationSubscriptionsController extends Controller
      */
     public function update(Request $request)
     {
-        $user = $request->user();
-
         $data = $request->validate([
-            'selections' => 'present|array',
-            'selections.*.notif_id' => 'required|string',
-            /**
-             * @var array<string, bool>
-             */
+            'selections' => 'present|array|list',
+            'selections.*.notif_id' => 'required|string|distinct',
             'selections.*.channels' => 'required|array',
+            'selections.*.channels.*' => 'required|boolean:strict',
         ]);
 
-        $allConfig = collect($this->getConfig()['subscriptions'])->flatMap(
-            fn($group) => $group['subscriptions'],
-        );
+        DB::transaction(function () use ($request, $data): void {
+            $user = User::query()->lockForUpdate()->findOrFail($request->user()->id);
+            $config = NotificationPreferences::forUser($user);
+            $allowedIds = NotificationPreferences::ids($config);
 
-        foreach ($data['selections'] as $selection) {
-            // check if user has permissions to subscribe to this notification
-            $config = $allConfig->firstWhere(
-                'notif_id',
-                $selection['notif_id'],
-            );
-            if (isset($config['permissions'])) {
-                $hasAllPermissions = collect($config['permissions'])->every(
-                    fn($permission) => $user->hasPermission($permission),
+            foreach ($data['selections'] as $index => $selection) {
+                abort_unless(in_array($selection['notif_id'], $allowedIds, true), 403);
+
+                $channels = NotificationPreferences::channels(
+                    $selection['channels'],
+                    $config['available_channels'],
                 );
-                if (!$hasAllPermissions) {
-                    return $this->error(
-                        'You do not have permission to subscribe to one of these notifications.',
-                        [],
-                        403,
-                    );
+                if ($channels !== $selection['channels']) {
+                    throw ValidationException::withMessages([
+                        "selections.{$index}.channels" => __('Choose a supported notification channel.'),
+                    ]);
                 }
-            }
 
-            $subscription = $user
-                ->notificationSubscriptions()
-                ->firstOrNew(['notif_id' => $selection['notif_id']]);
-            $newChannels = $subscription['channels'];
-            // can update state of all channels at once or only a single channel
-            foreach ($selection['channels'] as $newChannel => $isSubscribed) {
-                $newChannels[$newChannel] = $isSubscribed;
+                $subscription = $user->notificationSubscriptions()
+                    ->firstOrNew(['notif_id' => $selection['notif_id']]);
+                $subscription->channels = array_replace(
+                    NotificationPreferences::channels($subscription->channels ?? [], $config['available_channels']),
+                    $channels,
+                );
+                $subscription->save();
             }
-            $subscription->fill(['channels' => $newChannels])->save();
-        }
+        });
 
         return response()->noContent();
-    }
-
-    private function getConfig()
-    {
-        return File::getRequire(
-            resource_path('defaults/notification-settings.php'),
-        );
     }
 }

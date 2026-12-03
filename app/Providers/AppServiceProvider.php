@@ -105,6 +105,16 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Event::listen(FileUploaded::class, ConvertUploadedLinkImageToWebp::class);
+        Event::listen(
+            \Illuminate\Notifications\Events\NotificationSending::class,
+            function (\Illuminate\Notifications\Events\NotificationSending $event): ?bool {
+                if ($event->channel === 'telegram' && !\App\Telegram\Support\TelegramSettings::isOperational()) {
+                    return false;
+                }
+
+                return null;
+            },
+        );
         Event::listen(\Illuminate\Notifications\Events\NotificationSent::class,
             fn (\Illuminate\Notifications\Events\NotificationSent $event) => app(\App\Telegram\Listeners\TelegramDeliveryMonitor::class)->sent($event));
         Event::listen(\Illuminate\Notifications\Events\NotificationFailed::class,
@@ -283,6 +293,7 @@ class AppServiceProvider extends ServiceProvider
         Scramble::ignoreDefaultRoutes();
 
         $this->commands([
+            \App\Console\Commands\DrainNotificationOutbox::class,
             ResetDemoSite::class,
             SeedDemoData::class,
             SeedSupportDemoData::class,

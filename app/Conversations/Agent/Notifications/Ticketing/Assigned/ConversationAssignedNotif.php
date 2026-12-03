@@ -18,6 +18,11 @@ class ConversationAssignedNotif extends BaseConversationNotification
         protected ?User $assignee = null,
     ) {}
 
+    protected function conversationIds(): array
+    {
+        return $this->conversations->pluck('id')->all();
+    }
+
     protected function image(): string|null
     {
         return $this->assigner?->image;

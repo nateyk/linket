@@ -13,8 +13,11 @@ class SendTicketsAssignedNotif
 {
     public function handle(ConversationsAssignedToAgent $event): void
     {
-        $conversation = $event->conversations->first()->load('assignee');
-        if ($conversation->support_owner_id !== null) {
+        $conversations = $event->conversations->filter(
+            fn ($conversation) => $conversation->support_owner_id === null,
+        );
+        $conversation = $conversations->first()?->load('assignee');
+        if (!$conversation) {
             return;
         }
 
@@ -35,7 +38,7 @@ class SendTicketsAssignedNotif
                 Notification::send(
                     $user,
                     new ConversationAssignedNotif(
-                        $event->conversations,
+                        $conversations,
                         $assigner,
                     ),
                 );
@@ -50,7 +53,7 @@ class SendTicketsAssignedNotif
             Notification::send(
                 $users,
                 new ConvesationAssignedNotMeNotif(
-                    $event->conversations,
+                    $conversations,
                     $assigner,
                     $conversation->assignee,
                 ),
