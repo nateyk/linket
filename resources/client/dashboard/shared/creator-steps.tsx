@@ -63,7 +63,7 @@ export function CreatorSteps<Id extends string>({
     <>
       <div
         data-slot="creator-steps-mobile"
-        className="flex min-w-0 flex-col gap-2.5 border-b border-border pb-3.5 xl:hidden"
+        className="flex min-w-0 flex-col gap-2.5 rounded-card bg-card p-3.5 ring-1 ring-foreground/10 lg:hidden"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex min-w-0 items-baseline gap-1.5">
@@ -132,7 +132,7 @@ export function CreatorSteps<Id extends string>({
         aria-label={ariaLabel}
         data-testid={testId}
         data-slot="creator-steps"
-        className="hidden min-w-0 scroll-mt-20 xl:sticky xl:top-4 xl:block xl:self-start xl:border-e xl:pe-4"
+        className="hidden min-w-0 scroll-mt-20 lg:sticky lg:top-4 lg:block lg:self-start lg:border-e lg:border-border/75 lg:pe-5"
       >
         {heading && (
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
@@ -179,10 +179,10 @@ export function CreatorSteps<Id extends string>({
                   })}
                   onClick={() => onSelect(step.id)}
                   className={cn(
-                    'relative z-10 flex h-auto min-h-0 w-full min-w-0 flex-row items-start justify-start gap-3 rounded-card-sm bg-transparent px-0 py-0 ps-11 text-start text-foreground whitespace-normal transition-colors motion-reduce:transition-none',
+                    'relative z-10 flex h-auto min-h-0 w-full min-w-0 flex-row items-start justify-start gap-3 rounded-card-sm bg-transparent px-0 py-1.5 pe-2 ps-11 text-start text-foreground whitespace-normal transition-colors motion-reduce:transition-none',
                     current
-                      ? 'hover:bg-transparent'
-                      : 'hover:bg-muted/40',
+                      ? 'bg-primary/5 hover:bg-primary/10'
+                      : 'hover:bg-muted/50',
                   )}
                 >
                   <span

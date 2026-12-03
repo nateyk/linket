@@ -98,7 +98,7 @@ describe('Service Creation fixed package tiers', () => {
     expect(basicTier.className).toContain('border-primary/50');
     expect(basicTier.className).not.toContain('ring-primary');
     expect(within(basicTier).getByRole('switch', {name: 'Enable Basic package'})
-      .getAttribute('data-size')).toBe('default');
+      .getAttribute('data-size')).toBe('sm');
     expect(screen.getByRole('group', {name: 'Package tiers'}).className).toContain('gap-2');
     expect(screen.getByRole('group', {name: 'Package tiers'}).className).not.toContain('bg-muted/40');
 

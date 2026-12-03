@@ -88,9 +88,11 @@ describe('product preview wiring', () => {
     );
     expect(source).toContain('product.has_pending_update === true');
     expect(source).toContain('This product remains approved while an update is under review.');
-    // No floating icon-only ProductStatus circle in header or body; screen-reader save status stays sr-only.
+    // No floating icon-only ProductStatus circle in header or body; save status remains announced to assistive technology.
     expect(source).not.toContain('<ProductStatus');
-    expect(source).toContain('<span role="status" aria-live="polite" className="sr-only">');
+    expect(source).toContain('role="status"');
+    expect(source).toContain('aria-live="polite"');
+    expect(source).toContain('className="sr-only shrink-0 text-xs text-muted-foreground sm:not-sr-only"');
   });
 
   test('status tones use semantic warning tokens, not raw amber', () => {

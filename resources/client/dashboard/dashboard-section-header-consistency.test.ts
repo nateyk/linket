@@ -51,16 +51,22 @@ describe('dashboard header visual and semantic consistency', () => {
   ])('%s editor uses parent › current-page breadcrumbs instead of a Back icon + large title', (_name, source, route) => {
     expect(source).toContain(_name === 'service'
       ? '<Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-auto max-sm:flex-1 max-sm:overflow-hidden max-sm:text-base max-sm:font-semibold">'
-      : '<Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-0 max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">');
+      : _name === 'digital product'
+        ? '<Breadcrumb.Root className="w-auto min-w-0 text-xl max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">'
+        : '<Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-0 max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">');
     expect(source).toContain(`<Breadcrumb.Link to="${route}">`);
-    expect(source).toContain(_name === 'service'
+    expect(source).toContain(_name === 'service' || _name === 'digital product'
       ? '<Breadcrumb.Separator className="max-sm:hidden" />'
       : '<Breadcrumb.Separator />');
-    expect(source).toContain(_name === 'service'
+    expect(source).toContain(_name === 'service' || _name === 'digital product'
       ? '<Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">'
       : '<Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">');
-    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0');
-    expect(source).toContain('max-sm:ms-0 max-sm:gap-1');
+    expect(source).toContain(_name === 'digital product'
+      ? 'max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-0'
+      : 'max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0');
+    expect(source).toContain(_name === 'digital product'
+      ? 'max-sm:ms-0 max-sm:gap-1.5'
+      : 'max-sm:ms-0 max-sm:gap-1');
     expect(source).toContain('<h1 className="sr-only">');
     expect(source).not.toContain('<DashboardLayout.SectionTitle');
     expect(source).not.toContain('aria-label={trans({message: \'Back to');

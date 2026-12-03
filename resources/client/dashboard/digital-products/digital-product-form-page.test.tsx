@@ -8,12 +8,12 @@ describe('large text responsive header UX-34', () => {
       path.resolve('resources/client/dashboard/digital-products/digital-product-form-page.tsx'),
       'utf8',
     );
-    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1');
-    expect(source).toContain('max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden');
-    expect(source).toContain('<Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">{pageTitle}</Breadcrumb.Page>');
-    expect(source).toContain('max-sm:ms-0 max-sm:gap-1');
-    expect(source).toContain('max-lg:hidden');
-    expect(source).toContain('max-lg:size-11 max-lg:px-0');
+    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5');
+    expect(source).toContain('max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm');
+    expect(source).toContain('<Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">');
+    expect(source).toContain('max-sm:ms-0 max-sm:gap-1.5');
+    expect(source).toContain('max-sm:hidden');
+    expect(source).toContain('max-sm:size-11 max-sm:px-0');
     expect(source).toContain('aria-label={trans({message: \'Preview\'})}');
   });
 });
@@ -321,7 +321,7 @@ describe('product form reassembly', () => {
     expect(source).toContain('<ProductPreview');
     expect(source).toContain('<h1 className="sr-only">{pageTitle}</h1>');
     expect(source).toContain('<Breadcrumb.Root');
-    expect(source).toContain('<Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">{pageTitle}</Breadcrumb.Page>');
+    expect(source).toContain('<Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">');
   });
 
   test('invalid fields carry accessible error state', () => {
@@ -330,12 +330,9 @@ describe('product form reassembly', () => {
   });
 
   test('non-course authoring uses a wider shell without redundant status band', () => {
-    // Ebook/digital/audio use the same wide shell without a second progress bar.
-    // Course keeps its own max-w-6xl grid.
-    expect(source).toContain("effectiveFileType !== 'course' ? 'mx-auto w-full max-w-5xl");
-    expect(source).toContain("effectiveFileType !== 'course' ? 'mx-auto w-full max-w-5xl py-4 sm:py-5' : 'mx-auto w-full max-w-6xl py-4 sm:py-5'");
-    expect(source).not.toContain("effectiveFileType !== 'course' ? 'mx-auto w-full max-w-3xl");
-    expect(source).toContain('data-testid="product-authoring-layout"');
+    // Ebook/digital/audio use the same max-w-6xl shell without a redundant progress bar.
+    expect(source).toContain('mx-auto w-full max-w-6xl py-3 sm:py-4');
+    expect(source).not.toContain('mx-auto w-full max-w-3xl');
     expect(source).not.toContain('data-testid="product-setup-status"');
   });
 });
@@ -346,21 +343,17 @@ describe('non-course editor visual consistency', () => {
     'utf8',
   );
 
-  test('shows one creator step at a time and preserves both optional samples and uploaded file controls', () => {
-    expect(source).toContain('activeStep={activeNonCourseStep}');
-    expect(source).toContain('onSelect={selectNonCourseStep}');
-    expect(source).toContain('const previous = PRODUCT_AUTHORING_STEP_ORDER[index - 1]');
-    expect(source).toContain('const next = PRODUCT_AUTHORING_STEP_ORDER[index + 1]');
-    expect(source).toContain('<Trans message="Previous step" />');
-    expect(source).toContain('<Trans message="Continue" />');
-    expect(source).toContain('productAuthoringStepForErrors(validationErrors)');
+  test('renders dedicated two-column editors and header SEO dialog', () => {
+    expect(source).toContain('<DigitalProductEditor');
+    expect(source).toContain('<EbookEditor');
+    expect(source).toContain('<AudioEditor');
+    expect(source).toContain('<Dialog.Root open={seoOpen} onOpenChange={setSeoOpen}>');
+    expect(source).toContain('aria-label={trans({message: \'SEO\'})}');
     expect(source).not.toContain('sample: samples.length > 0');
   });
 
-  test('non-course uses one step indicator without repeating progress status', () => {
-    expect(source).toContain('data-testid="product-authoring-layout"');
-    expect(source).toContain('<ProductAuthoringSteps');
-    expect(source).toContain('xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]');
+  test('non-course avoids repeating progress status', () => {
+    expect(source).not.toContain('<ProductAuthoringSteps');
     expect(source).not.toContain('data-testid="product-setup-status"');
     expect(source).not.toContain('<Progress.Root');
     expect(source).toContain('<ProductFormProgress');
@@ -520,16 +513,16 @@ describe('product editor compact breadcrumb header', () => {
     expect(header).toContain('<h1 className="sr-only">{pageTitle}</h1>');
     expect(header).toContain('<Breadcrumb.Link to="/dashboard/items">');
     expect(header).toContain('<Trans message="All products" />');
-    expect(header).toContain('<Breadcrumb.Separator />');
-    expect(header).toContain('<Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">{pageTitle}</Breadcrumb.Page>');
+    expect(header).toContain('<Breadcrumb.Separator className="max-sm:hidden" />');
+    expect(header).toContain('<Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">');
     expect(header).not.toContain('ArrowLeftIcon');
     expect(header).not.toContain('<DashboardLayout.SectionTitle');
     expect(header).not.toContain('<ProductStatus');
   });
 
   test('preserves a single canonical header divider, compact mobile layout and non-cluttered review feedback in the body', () => {
-    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1');
-    expect(source).toContain('max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden');
+    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5');
+    expect(source).toContain('max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm');
     expect(source).toContain('product.has_pending_update === true');
     expect(source).toContain("aria-label={trans({message: 'Approved'})}");
     expect(source).not.toContain('<ProductStatus');
@@ -553,11 +546,10 @@ describe('type-specific details copy and layout consistency', () => {
     expect(source).toContain('productType={effectiveFileType}');
   });
 
-  test('uses flex gap-4 and subtle border dividers in authoring layout and skeleton', () => {
+  test('uses flex gap-4 and two-column skeleton in authoring layout', () => {
     expect(source).not.toContain('space-y-4');
     expect(source).toContain('flex min-w-0 flex-col gap-4');
-    expect(source).toContain('border-t border-border/60 pt-4');
-    expect(source).toContain('grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] xl:gap-6');
+    expect(source).toContain('grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-6');
     expect(source).toContain('rounded-input border-input bg-background');
     expect(source).toContain('showHint={!hidePricing}');
   });

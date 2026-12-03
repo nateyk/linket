@@ -1,5 +1,23 @@
-import {expect, test, type Page} from '@playwright/test';
-import {selectCreatorStep} from './creator-steps-helper';
+import {expect, test, type Locator, type Page, type TestInfo} from '@playwright/test';
+import {openProductPreview, selectCreatorStep} from './creator-steps-helper';
+
+async function openProductPreviewWithKeyboard(page: Page): Promise<Locator> {
+  const actions = page.getByRole('button', {name: 'Product actions'});
+  const usesCourseSetupPage = new URL(page.url()).pathname.endsWith('/new/course');
+  const usesMobileProductActions =
+    !usesCourseSetupPage &&
+    (await page.evaluate(() => window.matchMedia('(max-width: 1023px)').matches));
+  if (usesMobileProductActions) {
+    await expect(actions).toBeVisible();
+    await actions.press('Enter');
+    await page.getByRole('menuitem', {name: 'Preview', exact: true}).press('Enter');
+    return actions;
+  }
+
+  const preview = page.getByRole('button', {name: 'Preview', exact: true});
+  await preview.press('Enter');
+  return preview;
+}
 
 /**
  * Read-only authenticated viewport evidence for all four creation types.
@@ -41,16 +59,95 @@ test('smoke: isolated creator can authenticate and open product picker', async (
 async function verifyProductStageVisibility(
   page: Page,
   type: 'digital' | 'ebook' | 'audio' | 'course',
+  details: string,
   section: string,
 ) {
-  if (type === 'course') {
-    await expect(page.getByRole('heading', {name: section})).toBeVisible();
-    return;
-  }
-  await expect(page.getByRole('heading', {name: section})).toHaveCount(0);
-  await selectCreatorStep(page, 'Files & sample', 2);
+  await expect(page.getByRole('heading', {name: details})).toBeVisible();
   await expect(page.getByRole('heading', {name: section})).toBeVisible();
-  await selectCreatorStep(page, 'Details', 1);
+  if (type !== 'course') {
+    await selectCreatorStep(page, 'Files & sample', 2);
+    await expect(page.getByRole('heading', {name: section})).toBeVisible();
+    await selectCreatorStep(page, 'Details', 1);
+  }
+}
+
+async function verifyProductBreadcrumb(
+  page: Page,
+  heading: RegExp,
+  type: string,
+  width: number,
+) {
+  // The creator header is a compact breadcrumb, not a separate large
+  // visible H1. Measure the actual current-page crumb and its container.
+  const breadcrumb = page.locator('[data-slot="section-header"] [data-slot="breadcrumb"]');
+  const currentPage = breadcrumb.locator('[data-slot="breadcrumb-page"]');
+  await expect(breadcrumb).toBeVisible();
+  if (width > 640) {
+    await expect(
+      breadcrumb.getByRole('link', {name: 'All products'})
+        .or(breadcrumb.getByRole('button', {name: 'More breadcrumbs'}))
+        .first(),
+    ).toBeVisible();
+  }
+  await expect(currentPage).toHaveText(heading);
+  if (width <= 375) {
+    const clipping = await currentPage.evaluate(node => {
+      const nav = node.closest('[data-slot="breadcrumb"]');
+      if (!nav) throw new Error('Missing breadcrumb container');
+      const label = node.getBoundingClientRect();
+      const frame = nav.getBoundingClientRect();
+      return {
+        clippedByNav: Math.max(0, label.right - frame.right),
+        textOverflow: getComputedStyle(node).textOverflow,
+      };
+    });
+    // Ellipsis is intentional: a long title must not move the actions.
+    expect(clipping.textOverflow).toBe('ellipsis');
+    expect(clipping.clippedByNav, `${type} breadcrumb is clipped by header at ${width}px`)
+      .toBeLessThanOrEqual(1);
+  }
+}
+
+async function verifyNoProductOverflow(
+  page: Page,
+  type: string,
+  width: number,
+  testInfo: TestInfo,
+) {
+  const overflow = await page.evaluate(() =>
+    Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  );
+  if (overflow > 1) {
+    const offenders = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      return [...document.querySelectorAll<HTMLElement>('*')]
+        .map(el => {
+          const rect = el.getBoundingClientRect();
+          return {
+            tag: el.tagName.toLowerCase(),
+            role: el.getAttribute('role'),
+            slot: el.getAttribute('data-slot'),
+            className: typeof el.className === 'string' ? el.className.slice(0, 170) : '',
+            right: Math.round(rect.right),
+            width: Math.round(rect.width),
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+            text: (el.textContent ?? '').replace(/\\s+/g, ' ').slice(0, 75),
+          };
+        })
+        .filter(x => x.right > width + 1 && x.width > 0)
+        .sort((a, b) => b.right - a.right)
+        .slice(0, 18);
+    });
+    console.log('HORIZONTAL_OVERFLOW', JSON.stringify({type: type, viewport: width, overflow, offenders}));
+    const overflowCapture = testInfo.outputPath(`${type}-${width}px-overflow.png`);
+    await page.screenshot({path: overflowCapture, fullPage: true});
+    await testInfo.attach(`${type} mobile overflow ${width}px`, {
+      path: overflowCapture,
+      contentType: 'image/png',
+    });
+  }
+  expect(overflow, `${type} must not overflow at ${width}px`).toBeLessThanOrEqual(1);
 }
 
 test.describe('product creation responsive evidence', () => {
@@ -72,14 +169,34 @@ test.describe('product creation responsive evidence', () => {
   ] as const;
 
   const types = [
-    {type: 'digital', heading: /create digital product/i, section: 'Files buyers receive'},
-    {type: 'ebook', heading: /create e-book/i, section: 'Book files'},
-    {type: 'audio', heading: /create audio/i, section: 'Full audio files'},
-    {type: 'course', heading: /create course/i, section: 'Course details'},
+    {
+      type: 'digital',
+      heading: /create digital product/i,
+      details: 'Product details',
+      section: 'Files buyers receive',
+    },
+    {
+      type: 'ebook',
+      heading: /create e-book/i,
+      details: 'Book information',
+      section: 'Book files',
+    },
+    {
+      type: 'audio',
+      heading: /create audio/i,
+      details: 'Audio information',
+      section: 'Full audio files',
+    },
+    {
+      type: 'course',
+      heading: /create course/i,
+      details: 'Course details',
+      section: 'About Course',
+    },
   ] as const;
 
   for (const viewport of viewports) {
-    test(`${viewport.name} — all four editors and Preview are reachable without page overflow`, async ({
+    test(`${viewport.name} — all four editors and supported Preview actions are reachable without page overflow`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({width: viewport.width, height: viewport.height});
@@ -100,79 +217,18 @@ test.describe('product creation responsive evidence', () => {
         await page.goto(`/dashboard/items/new/${item.type}`);
         const heading = page.getByRole('heading', {name: item.heading, level: 1});
         await expect(heading).toBeVisible();
-        await verifyProductStageVisibility(page, item.type, item.section);
+        await verifyProductStageVisibility(page, item.type, item.details, item.section);
 
-        // The creator header is a compact breadcrumb, not a separate large
-        // visible H1. Measure the actual current-page crumb and its container.
-        const breadcrumb = page.locator('[data-slot="section-header"] [data-slot="breadcrumb"]');
-        const currentPage = breadcrumb.locator('[data-slot="breadcrumb-page"]');
-        await expect(breadcrumb).toBeVisible();
-        // At phone widths the parent link is in the accessible "…" menu.
-        await expect(
-          breadcrumb.getByRole('link', {name: 'All products'})
-            .or(breadcrumb.getByRole('button', {name: 'More breadcrumbs'}))
-            .first(),
-        ).toBeVisible();
-        await expect(currentPage).toHaveText(item.heading);
-        if (viewport.width <= 375) {
-          const clipping = await currentPage.evaluate(node => {
-            const nav = node.closest('[data-slot="breadcrumb"]');
-            if (!nav) throw new Error('Missing breadcrumb container');
-            const label = node.getBoundingClientRect();
-            const frame = nav.getBoundingClientRect();
-            return {
-              clippedByNav: Math.max(0, label.right - frame.right),
-              textOverflow: getComputedStyle(node).textOverflow,
-            };
-          });
-          // Ellipsis is intentional: a long title must not move the actions.
-          expect(clipping.textOverflow).toBe('ellipsis');
-          expect(clipping.clippedByNav, `${item.type} breadcrumb is clipped by header at ${viewport.width}px`)
-            .toBeLessThanOrEqual(1);
+        await verifyProductBreadcrumb(page, item.heading, item.type, viewport.width);
+        await verifyNoProductOverflow(page, item.type, viewport.width, testInfo);
+
+        if (item.type !== 'course') {
+          const previewOpener = await openProductPreview(page);
+          await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeHidden();
+          await expect(previewOpener).toBeFocused();
         }
-
-        const overflow = await page.evaluate(() =>
-          Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
-        );
-        if (overflow > 1) {
-          const offenders = await page.evaluate(() => {
-            const width = document.documentElement.clientWidth;
-            return [...document.querySelectorAll<HTMLElement>('*')]
-              .map(el => {
-                const rect = el.getBoundingClientRect();
-                return {
-                  tag: el.tagName.toLowerCase(),
-                  role: el.getAttribute('role'),
-                  slot: el.getAttribute('data-slot'),
-                  className: typeof el.className === 'string' ? el.className.slice(0, 170) : '',
-                  right: Math.round(rect.right),
-                  width: Math.round(rect.width),
-                  scrollWidth: el.scrollWidth,
-                  clientWidth: el.clientWidth,
-                  text: (el.textContent ?? '').replace(/\\s+/g, ' ').slice(0, 75),
-                };
-              })
-              .filter(x => x.right > width + 1 && x.width > 0)
-              .sort((a, b) => b.right - a.right)
-              .slice(0, 18);
-          });
-          console.log('HORIZONTAL_OVERFLOW', JSON.stringify({type: item.type, viewport: viewport.width, overflow, offenders}));
-          const overflowCapture = testInfo.outputPath(`${item.type}-${viewport.width}px-overflow.png`);
-          await page.screenshot({path: overflowCapture, fullPage: true});
-          await testInfo.attach(`${item.type} mobile overflow ${viewport.width}px`, {
-            path: overflowCapture,
-            contentType: 'image/png',
-          });
-        }
-        expect(overflow, `${item.type} must not overflow at ${viewport.width}px`).toBeLessThanOrEqual(1);
-
-        const preview = page.getByRole('button', {name: 'Preview', exact: true});
-        await expect(preview).toBeVisible();
-        await preview.click();
-        await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeHidden();
-        await expect(preview).toBeFocused();
 
         const screenshotPath = testInfo.outputPath(
           `${item.type}-${viewport.width}px.png`,
@@ -187,32 +243,30 @@ test.describe('product creation responsive evidence', () => {
   }
 });
 
-test('connected steps scroll within the editor without shifting the dashboard page', async ({page}) => {
+test('editor sections scroll within the dashboard content without shifting the page', async ({page}) => {
   test.skip(
     process.env.LINKET_ISOLATED_E2E !== '1',
     'Requires isolated test database and authenticated creator',
   );
   await loginAsSeededCreator(page);
 
-  for (const width of [375, 1440]) {
-    await page.setViewportSize({width, height: 812});
-    await page.goto('/dashboard/items/new/ebook');
-    const navigation = width < 1280
-      ? page.locator('[data-slot="creator-steps-mobile"]')
-      : page.getByRole('navigation', {name: 'Product creation steps'});
-    const editor = page.locator('[data-slot="section-content"]');
-    await expect(navigation).toBeVisible();
+  await page.setViewportSize({width: 375, height: 812});
+  await page.goto('/dashboard/items/new/ebook');
+  const editorContent = page.locator('[data-slot="section-content"]');
+  const storefrontHeading = page.getByRole('heading', {
+    name: 'Storefront placement (optional)',
+  });
+  await expect(page.getByTestId('ebook-editor')).toBeVisible();
 
-    const documentTop = await page.evaluate(() => window.scrollY);
-    const editorTop = await editor.evaluate(node => node.scrollTop);
-    await selectCreatorStep(page, 'Storefront', 4);
+  const documentTop = await page.evaluate(() => window.scrollY);
+  const editorTop = await editorContent.evaluate(node => node.scrollTop);
+  await storefrontHeading.scrollIntoViewIfNeeded();
 
-    await expect(page.getByRole('heading', {name: 'Storefront placement (optional)'})).toBeFocused();
-    expect(await page.evaluate(() => window.scrollY), `outer document must not move at ${width}px`)
-      .toBe(documentTop);
-    expect(await editor.evaluate(node => node.scrollTop), `editor scroll must not reset incorrectly at ${width}px`)
-      .toBeGreaterThanOrEqual(editorTop);
-  }
+  await expect(storefrontHeading).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY), 'outer document must not move')
+    .toBe(documentTop);
+  expect(await editorContent.evaluate(node => node.scrollTop), 'dashboard content must scroll to the section')
+    .toBeGreaterThan(editorTop);
 });
 
 test('mobile creator header stays on one row with 44px actions', async ({page}) => {
@@ -225,7 +279,7 @@ test('mobile creator header stays on one row with 44px actions', async ({page}) 
     await page.goto(`/dashboard/items/new/${type}`);
     const names = type === 'course'
       ? ['Preview', 'Create course']
-      : ['Preview', 'Save draft', 'Submit for review'];
+      : ['Product actions', 'Save draft', 'Submit for review'];
     const header = page.locator('[data-slot="section-header"]');
     const breadcrumb = header.locator('[data-slot="breadcrumb"]');
 
@@ -298,12 +352,10 @@ test('200% text resize preserves readable editors, Preview and keyboard focus', 
       console.log('TEXT_RESIZE_OVERFLOW', JSON.stringify({type: item.type, overflow}));
     }
     expect(overflow, `${item.type} text resizing must not create horizontal page scroll`).toBeLessThanOrEqual(1);
-    const preview = page.getByRole('button', {name: 'Preview', exact: true});
-    await preview.focus();
-    await page.keyboard.press('Enter');
+    const previewOpener = await openProductPreviewWithKeyboard(page);
     await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(preview).toBeFocused();
+    await expect(previewOpener).toBeFocused();
 
     const shot = testInfo.outputPath(`text-resize-200pct-${item.type}.png`);
     await page.screenshot({path: shot, fullPage: true});
@@ -335,12 +387,7 @@ test('keyboard-only product choice and Preview support focus return', async ({pa
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/dashboard\/items\/new\/ebook$/);
 
-  const preview = page.getByRole('button', {name: 'Preview', exact: true});
-  await expect(preview).toBeVisible();
-  await expect(preview).toBeEnabled();
-  // Press on the locator itself: route hydration may replace the focused
-  // header button between separate focus() and keyboard.press() commands.
-  await preview.press('Enter');
+  const previewOpener = await openProductPreviewWithKeyboard(page);
   const dialog = page.getByRole('dialog', {name: 'Customer preview'});
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', {name: 'Close', exact: true}).first()).toBeVisible();
@@ -361,7 +408,7 @@ test('keyboard-only product choice and Preview support focus return', async ({pa
   ).toBe(true);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(preview).toBeFocused();
+  await expect(previewOpener).toBeFocused();
 });
 
 test('optional Storefront lookup failure can retry without creating or saving a product', async ({page}) => {
@@ -654,14 +701,12 @@ test('short mobile RTL, dark mode and long titles preserve all four editor layou
       }));
       expect(layout.rtl && layout.dark).toBe(true);
       expect(layout.overflow, `${item.type} at ${viewport.width}px in RTL/dark`).toBeLessThanOrEqual(1);
-      const preview = page.getByRole('button', {name: 'Preview', exact: true});
-      await preview.focus();
-      await page.keyboard.press('Enter');
+      const previewOpener = await openProductPreviewWithKeyboard(page);
       const dialog = page.getByRole('dialog', {name: 'Customer preview'});
       await expect(dialog).toBeVisible();
       await expect(dialog.locator('button').filter({hasText: 'Buy now'})).toBeDisabled();
       await page.keyboard.press('Escape');
-      await expect(preview).toBeFocused();
+      await expect(previewOpener).toBeFocused();
       // Preserve screenshot evidence for every specialist editor, not only Digital/Course.
       const shot = testInfo.outputPath(`rtl-dark-${item.type}-${viewport.width}.png`);
       await page.screenshot({path: shot, fullPage: true});

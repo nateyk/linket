@@ -36,7 +36,7 @@ test('shared navigation connects steps and distinguishes current from complete',
   const nav = screen.getByRole('navigation', {name: 'Creator steps'});
   expect(nav.getAttribute('data-slot')).toBe('creator-steps');
   expect(nav.className).toContain('hidden');
-  expect(nav.className).toContain('xl:block');
+  expect(nav.className).toContain('lg:block');
   expect(within(nav).getAllByRole('listitem')).toHaveLength(4);
   expect(nav.querySelector('ol')?.className).toContain('grid-cols-1');
   expect(nav.querySelectorAll('[data-slot="creator-step-connector"]')).toHaveLength(0);
@@ -44,7 +44,7 @@ test('shared navigation connects steps and distinguishes current from complete',
   expect(within(nav).getByText('Step 2 of 4')).toBeTruthy();
 
   const mobileProgress = document.querySelector('[data-slot="creator-steps-mobile"]');
-  expect(mobileProgress?.className).toContain('xl:hidden');
+  expect(mobileProgress?.className).toContain('lg:hidden');
   const progressbar = screen.getByRole('progressbar', {name: 'Creator steps'});
   expect(nav.contains(progressbar)).toBe(false);
   expect(progressbar.getAttribute('aria-valuenow')).toBe('50');

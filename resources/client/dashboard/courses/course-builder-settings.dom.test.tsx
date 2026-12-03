@@ -114,9 +114,9 @@ test('saves course SEO inline, keeps other edits, and sends only SEO fields', as
     target: {value: 'Unsaved course name'},
   });
 
-  await user.click(screen.getByRole('tab', {name: 'Search and sharing'}));
+  await user.click(screen.getByRole('tab', {name: 'SEO'}));
   const search = within(
-    screen.getByRole('tabpanel', {name: 'Search and sharing'}),
+    screen.getByRole('tabpanel', {name: 'SEO'}),
   );
   const title = search.getByRole('textbox', {
     name: 'Search title',
@@ -171,11 +171,11 @@ test('leaves rejected SEO changes in the panel for correction', async () => {
   const user = userEvent.setup();
   mount();
   await user.click(
-    await screen.findByRole('tab', {name: 'Search and sharing'}),
+    await screen.findByRole('tab', {name: 'SEO'}),
   );
 
   const search = within(
-    screen.getByRole('tabpanel', {name: 'Search and sharing'}),
+    screen.getByRole('tabpanel', {name: 'SEO'}),
   );
   const title = search.getByRole('textbox', {
     name: 'Search title',
