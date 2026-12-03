@@ -277,7 +277,11 @@ describe('inline Free or Paid pricing', () => {
     expect(source).toContain('<BillingModePicker');
     expect(source).toContain('effectiveBilling');
     expect(source).toContain('priceForBillingMode(price, mode)');
-    expect(source).toContain("effectiveBilling === 'paid' && priceCents <= 0");
+    // The save guard validates the price against the server policy from
+    // bootstrap data — never a hardcoded ETB 0.
+    expect(source).toContain('paidPriceError(priceCents, pricePolicy)');
+    expect(source).toContain('getProductPricePolicy()');
+    expect(source).not.toContain('a price of ETB 0 or more');
     expect(source).not.toContain("isApproved={product?.status === 'approved'}");
   });
 });

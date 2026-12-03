@@ -309,6 +309,78 @@ class ProductSettingsPricePolicyTest extends TestCase
         $this->assertSame('paid', $fresh->status);
     }
 
+    public function testSubmitEnforcesMinimumPrice(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $file = $this->createFile($creator, $workspace);
+
+        // Created while no minimum is set, so the draft holds ETB 10.
+        $created = $this->stateful()->actingAs($creator)->post(
+            '/api/v1/items',
+            [
+                'title' => 'Cheap Draft',
+                'price_cents' => 1000,
+                'currency' => 'ETB',
+                'file_ids' => [$file->id],
+            ],
+        );
+        $created->assertStatus(201);
+        $productId = $created->json('data.id');
+
+        // Raising the minimum must not let the stale draft through.
+        settings()->save(['product.min_price_cents' => 5000]);
+
+        $tooCheap = $this->stateful()->actingAs($creator)->post(
+            "/api/v1/items/{$productId}/submit",
+        );
+        $tooCheap->assertStatus(422);
+        $tooCheap->assertJsonPath('message', 'The price must be at least 50.00 ETB.');
+        $this->assertSame('draft', DigitalProduct::query()->find($productId)->status);
+
+        // At the floor, submission goes through.
+        $this->stateful()->actingAs($creator)->put(
+            "/api/v1/items/{$productId}",
+            [
+                'title' => 'Cheap Draft',
+                'price_cents' => 5000,
+                'currency' => 'ETB',
+                'file_ids' => [$file->id],
+            ],
+        )->assertStatus(200);
+
+        $this->stateful()->actingAs($creator)->post(
+            "/api/v1/items/{$productId}/submit",
+        )->assertStatus(200);
+    }
+
+    public function testSubmitBlocksFreeProductWhenFreeDisabled(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $file = $this->createFile($creator, $workspace);
+
+        $created = $this->stateful()->actingAs($creator)->post(
+            '/api/v1/items',
+            [
+                'title' => 'Free Draft',
+                'price_cents' => 0,
+                'currency' => 'ETB',
+                'file_ids' => [$file->id],
+            ],
+        );
+        $created->assertStatus(201);
+        $productId = $created->json('data.id');
+
+        settings()->save(['product.allow_free_products' => 0]);
+
+        $blocked = $this->stateful()->actingAs($creator)->post(
+            "/api/v1/items/{$productId}/submit",
+        );
+        $blocked->assertStatus(422);
+        $blocked->assertJsonPath('message', 'Free products are not allowed on this platform.');
+    }
+
     private function stateful(): static
     {
         $csrfToken = 'test-csrf-token';

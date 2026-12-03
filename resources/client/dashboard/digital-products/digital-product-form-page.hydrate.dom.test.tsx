@@ -16,7 +16,8 @@ import {AxiosError} from 'axios';
 import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {createMemoryRouter, RouterProvider} from 'react-router';
-import {beforeAll, beforeEach, expect, test, vi} from 'vitest';
+import {beforeAll, beforeEach, describe, expect, test, vi} from 'vitest';
+import {useBootstrapDataStore} from '@ui/bootstrap-data/bootstrap-data-store';
 import {Component} from './digital-product-form-page';
 
 // jsdom has no layout: ProseMirror queries Range rects while its view mounts
@@ -550,4 +551,57 @@ test('renders accessible review status badges for non-draft products and omits t
     }
     cleanup();
   }
+});
+
+describe('no-file and below-minimum save guard', () => {
+  test('save draft with no file shows an inline Files error and focuses it — nothing is saved', async () => {
+    const user = userEvent.setup();
+    mount();
+    // Draft at ETB 15 with no minimum configured, so the only failure
+    // is the missing downloadable file.
+    await loadProduct({...serverProduct, status: 'draft', files: []});
+    await user.click(screen.getByRole('button', {name: 'Save draft'}));
+
+    await waitFor(() =>
+      expect(document.getElementById('product-files-error')?.textContent).toBe(
+        'Add one downloadable file before saving.',
+      ),
+    );
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe('product-files'),
+    );
+    expect(h.putCalls).toBe(0);
+    cleanup();
+  });
+
+  test('save draft below the bootstrapped minimum blocks with the server wording and focuses the price', async () => {
+    const user = userEvent.setup();
+    useBootstrapDataStore.getState().mergeData({
+      i18n: {active: 'en', locales: []},
+      product_price_policy: {
+        min_price_cents: 10000,
+        max_price_cents: null,
+        free_products_allowed: true,
+      },
+    } as never);
+    try {
+      mount();
+      // ETB 10 with a file present: the only failure is the price.
+      await loadProduct({...serverProduct, status: 'draft', price_cents: 1000});
+      await user.click(screen.getByRole('button', {name: 'Save draft'}));
+
+      await waitFor(() =>
+        expect(document.getElementById('product-price-error')?.textContent).toBe(
+          'The price must be at least ETB 100.00.',
+        ),
+      );
+      await waitFor(() =>
+        expect(document.activeElement?.id).toBe('product-price'),
+      );
+      expect(h.putCalls).toBe(0);
+    } finally {
+      useBootstrapDataStore.setState({data: null} as never);
+    }
+    cleanup();
+  });
 });

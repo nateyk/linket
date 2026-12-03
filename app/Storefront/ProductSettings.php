@@ -25,6 +25,25 @@ final class ProductSettings
         return $this->settingEnabled('product.allow_free_products', true);
     }
 
+    /**
+     * Payload shape served to the frontend via bootstrap data.
+     * Missing limits are null (unlimited), matching minPriceCents() /
+     * maxPriceCents() — the frontend must treat null as "no limit", never
+     * as ETB 0. This is the single source of truth for the price hint and
+     * the client-side save guard; the server still enforces the same
+     * policy in enforcePricePolicy().
+     *
+     * @return array{min_price_cents: int|null, max_price_cents: int|null, free_products_allowed: bool}
+     */
+    public function forFrontend(): array
+    {
+        return [
+            'min_price_cents' => $this->minPriceCents(),
+            'max_price_cents' => $this->maxPriceCents(),
+            'free_products_allowed' => $this->freeProductsAllowed(),
+        ];
+    }
+
     public function addingRequiresReview(): bool
     {
         return $this->settingEnabled('product.adding_requires_review', true);
