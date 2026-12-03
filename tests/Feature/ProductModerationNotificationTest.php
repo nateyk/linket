@@ -14,7 +14,10 @@ use Common\Workspaces\ActiveWorkspace;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\Models\Workspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Contracts\Broadcasting\Broadcaster;
+use Illuminate\Notifications\Events\BroadcastNotificationCreated;
 use App\Mail\ReactEmailMailable;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -107,6 +110,79 @@ class ProductModerationNotificationTest extends TestCase
         $this->assertSame('skipped', $message->fresh()->outcome);
         $this->assertFalse($creator->notifications()->whereKey($message->id)->exists());
         $this->assertFalse($otherCreator->notifications()->whereKey($message->id)->exists());
+    }
+
+    public function testBroadcastRetriesAfterTheInboxHasBeenCommittedWithTheSameId(): void
+    {
+        Notification::fake();
+        config()->set('broadcasting.default', 'reverb');
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $product = $this->product($workspace, $creator, ['status' => 'pending_approval']);
+        $this->stateful()->actingAs($admin)
+            ->postJson("/api/v1/admin/items/{$product->id}/approve")
+            ->assertOk();
+
+        $message = NotificationOutboxMessage::query()->where('aggregate_id', $product->reviewEvents()->sole()->id)->sole();
+        $broadcaster = \Mockery::mock(Broadcaster::class);
+        Broadcast::shouldReceive('connection')->andReturn($broadcaster);
+        $attempt = 0;
+        $broadcaster->shouldReceive('broadcast')->twice()->andReturnUsing(
+            function (array $channels, string $event, array $payload) use ($creator, $message, &$attempt): void {
+                $notice = $creator->notifications()->findOrFail($message->id);
+                $this->assertNotNull($message->fresh()->processed_at);
+                $this->assertSame("private-App.User.{$creator->id}", $channels[0]->name);
+                $this->assertSame(BroadcastNotificationCreated::class, $event);
+                $this->assertSame($notice->id, $payload['id']);
+                $this->assertSame($notice->data['lines'], $payload['lines']);
+                if (++$attempt === 1) {
+                    throw new \RuntimeException('Synthetic broadcast failure');
+                }
+            },
+        );
+
+        $this->artisan('notifications:drain-outbox')->assertFailed();
+        $this->assertTrue($message->fresh()->broadcast_pending);
+        $this->assertSame(1, $creator->notifications()->count());
+        $this->travel(2)->minutes();
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->assertFalse($message->fresh()->broadcast_pending);
+        $this->assertSame(1, $creator->notifications()->count());
+    }
+
+    public function testMixedBulkReviewGroupsOutcomesOnceAndKeepsTheSavedTitles(): void
+    {
+        Notification::fake();
+        settings()->save(['product.updating_requires_review' => 1]);
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $pending = $this->product($workspace, $creator, ['status' => 'pending_approval', 'title' => 'New guide']);
+        $update = $this->editedProduct($workspace, $creator, 'Published guide');
+
+        $ids = [$pending->id, $update->id, $pending->id];
+        $this->stateful()->actingAs($admin)
+            ->postJson('/api/v1/admin/items/bulk-reject', ['ids' => $ids, 'reason' => 'Update the sources'])
+            ->assertOk()->assertJsonPath('rejected', 2);
+        $this->stateful()->actingAs($admin)
+            ->postJson('/api/v1/admin/items/bulk-reject', ['ids' => $ids, 'reason' => 'Update the sources'])
+            ->assertOk()->assertJsonPath('rejected', 0);
+        $this->assertSame('approved', $update->fresh()->status);
+        $pending->update(['title' => 'Renamed after decision']);
+
+        Notification::assertSentToTimes($creator, ProductModerationSummaryNotification::class, 1);
+        $outbox = NotificationOutboxMessage::query()
+            ->where('recipient_id', $creator->id)->where('event_type', NotificationEventType::ProductModerationBatchDecided->value)->sole();
+        $this->assertCount(2, $outbox->review_ids);
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $notice = $creator->notifications()->findOrFail($outbox->id);
+        $lines = array_column($notice->data['lines'], 'content');
+        $this->assertStringContainsString('New guide', $lines[0]);
+        $this->assertStringContainsString('needs changes', $lines[0]);
+        $this->assertStringContainsString('Published guide', $lines[1]);
+        $this->assertStringContainsString('still live', $lines[1]);
+        $this->assertStringEndsWith('/dashboard/items', $notice->data['mainAction']['action']);
     }
 
     public function testModerationRollsBackWhenItsNotificationEventCannotBeRecorded(): void

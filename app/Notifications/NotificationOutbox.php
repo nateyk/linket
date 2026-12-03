@@ -8,6 +8,9 @@ use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Storefront\Notifications\ProductModerationNotification;
+use App\Storefront\Notifications\ProductModerationSummaryNotification;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use LogicException;
@@ -15,7 +18,14 @@ use Throwable;
 
 final class NotificationOutbox
 {
-    public function record(NotificationEventType $type, int $aggregateId, int $recipientId): void
+    public function __construct(private readonly NotificationInboxBroadcaster $broadcaster) {}
+
+    public function record(
+        NotificationEventType $type,
+        int $aggregateId,
+        int $recipientId,
+        ?array $reviewIds = null,
+    ): void
     {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Record notification events in the same transaction as their domain change.');
@@ -25,14 +35,12 @@ final class NotificationOutbox
             'event_type' => $type->value,
             'aggregate_id' => $aggregateId,
             'recipient_id' => $recipientId,
-        ], ['available_at' => now()]);
+        ], ['available_at' => now(), 'review_ids' => $reviewIds]);
     }
 
     public function drain(): int
     {
-        $ids = NotificationOutboxMessage::query()
-            ->whereNull('processed_at')
-            ->where('available_at', '<=', now())
+        $ids = $this->dueMessages()
             ->orderBy('available_at')
             ->orderBy('id')
             ->limit(100)
@@ -42,6 +50,7 @@ final class NotificationOutbox
         foreach ($ids as $id) {
             try {
                 DB::transaction(fn () => $this->deliver($id), 3);
+                DB::transaction(fn () => $this->broadcast($id));
             } catch (Throwable $exception) {
                 $failures++;
                 Log::warning('Notification outbox delivery failed.', [
@@ -58,15 +67,12 @@ final class NotificationOutbox
     private function deliver(string $id): void
     {
         $message = $this->lockPending($id);
-        if (!$message) {
+        if (!$message || $message->processed_at !== null) {
             return;
         }
 
         $recipient = User::query()->with('roles')->find($message->recipient_id);
-        $notification = $recipient ? match ($message->event_type) {
-            NotificationEventType::KycReviewRequested => $this->kycReviewNotification($message, $recipient),
-            NotificationEventType::ProductModerationDecided => $this->productModerationNotification($message, $recipient),
-        } : null;
+        $notification = $recipient ? $this->notificationFor($message, $recipient) : null;
 
         if ($notification && $recipient) {
             $recipient->notifications()->firstOrCreate(
@@ -78,7 +84,36 @@ final class NotificationOutbox
         $message->forceFill([
             'processed_at' => now(),
             'outcome' => $notification ? 'delivered' : 'skipped',
+            'broadcast_pending' => $notification !== null
+                && $message->event_type !== NotificationEventType::KycReviewRequested,
         ])->save();
+    }
+
+    private function notificationFor(NotificationOutboxMessage $message, User $recipient): ?Notification
+    {
+        return match ($message->event_type) {
+            NotificationEventType::KycReviewRequested => $this->kycReviewNotification($message, $recipient),
+            NotificationEventType::ProductModerationBatchDecided => $this->productBatchNotification($message, $recipient),
+            NotificationEventType::ProductModerationDecided,
+            NotificationEventType::ProductReviewRequested,
+            NotificationEventType::ProductAutoPublished => $this->productModerationNotification($message, $recipient),
+        };
+    }
+
+    private function broadcast(string $id): void
+    {
+        $message = $this->lockPending($id);
+        if (!$message?->broadcast_pending) {
+            return;
+        }
+
+        $recipient = User::query()->find($message->recipient_id);
+        $notification = $recipient?->unreadNotifications()->find($id);
+        if ($notification && $this->notificationFor($message, $recipient)?->toDatabase($recipient) == $notification->data) {
+            $this->broadcaster->send($recipient, $notification);
+        }
+
+        $message->forceFill(['broadcast_pending' => false])->save();
     }
 
     private function kycReviewNotification(
@@ -127,10 +162,36 @@ final class NotificationOutbox
 
     private function lockPending(string $id): ?NotificationOutboxMessage
     {
+        return $this->dueMessages()->lockForUpdate()->find($id);
+    }
+
+    private function dueMessages(): Builder
+    {
         return NotificationOutboxMessage::query()
-            ->whereNull('processed_at')
-            ->where('available_at', '<=', now())
+            ->where(fn (Builder $query) => $query->whereNull('processed_at')->orWhere('broadcast_pending', true))
+            ->where('available_at', '<=', now());
+    }
+
+    private function productBatchNotification(
+        NotificationOutboxMessage $message,
+        User $recipient,
+    ): ProductModerationSummaryNotification|ProductModerationNotification|null {
+        $reviews = DigitalProductReviewEvent::query()->whereKey($message->review_ids ?? [])->orderBy('id')->get();
+        $ownedIds = DigitalProduct::query()
+            ->whereKey($reviews->pluck('digital_product_id')->all())
+            ->where('user_id', $recipient->id)
+            ->orderBy('id')
             ->lockForUpdate()
-            ->find($id);
+            ->pluck('id')
+            ->all();
+        $owned = $reviews->filter(fn (DigitalProductReviewEvent $review) =>
+            ($review->notification_snapshot['creator_id'] ?? null) === $recipient->id
+            && in_array($review->digital_product_id, $ownedIds, true));
+
+        return match ($owned->count()) {
+            0 => null,
+            1 => ProductModerationNotification::fromReview($owned->first()),
+            default => ProductModerationSummaryNotification::fromReviews($owned),
+        };
     }
 }

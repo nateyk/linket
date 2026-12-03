@@ -218,70 +218,66 @@ class AdminDigitalProductsController extends Controller
      */
     private function applyBulk(array $ids, bool $approve, ?string $reason, User $actor): array
     {
-        $processed = 0;
-        $skipped = 0;
-        /** @var array<int, array{creator: User, items: array<int, array{id: int, title: string, event: string}>}> $byCreator */
-        $byCreator = [];
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        sort($ids);
+        [$processed, $byCreator] = DB::transaction(
+            fn () => $this->recordBulkDecisions($ids, $approve, $reason, $actor),
+            3,
+        );
 
-        foreach (array_unique($ids) as $id) {
-            $result = $this->decide((int) $id, $approve, $reason, $actor);
-
-            if ($result === null) {
-                $skipped++;
-                continue;
-            }
-
-            $processed++;
-
-            $creator = $result['product']->creator;
-            if ($creator) {
-                $byCreator[$creator->id] ??= ['creator' => $creator, 'items' => []];
-                $byCreator[$creator->id]['items'][] = [
-                    'id' => $result['product']->id,
-                    'title' => $result['product']->title,
-                    'event' => $result['review']->event,
-                ];
-            }
-        }
-
-        // One notification per creator instead of one per product.
         foreach ($byCreator as $entry) {
-            $this->notifyBulkCreator($entry['creator'], $approve, $entry['items'], $reason);
+            $this->notifyBulkCreator($entry['creator'], $entry['reviews']);
         }
 
         return [
             $approve ? 'approved' : 'rejected' => $processed,
-            'skipped' => $skipped,
+            'skipped' => count($ids) - $processed,
         ];
     }
 
-    private function notifyBulkCreator(User $creator, bool $approve, array $items, ?string $reason): void
+    private function recordBulkDecisions(array $ids, bool $approve, ?string $reason, User $actor): array
     {
-        try {
-            if (count($items) === 1) {
-                $creator->notify(new ProductModerationNotification(
-                    $items[0]['id'],
-                    $items[0]['event'],
-                    $reason,
-                ));
-
-                return;
+        $processed = 0;
+        $byCreator = [];
+        foreach ($ids as $id) {
+            $result = $this->decide($id, $approve, $reason, $actor);
+            if ($result === null) {
+                continue;
             }
 
-            $events = array_unique(array_map(fn (array $item): string => $item['event'], $items));
+            $processed++;
+            $creator = $result['product']->creator;
+            if ($creator) {
+                $byCreator[$creator->id] ??= ['creator' => $creator, 'reviews' => collect()];
+                $byCreator[$creator->id]['reviews']->push($result['review']);
+            }
+        }
 
-            $creator->notify(new ProductModerationSummaryNotification(
-                $approve
-                    ? 'approved'
-                    : ($events === ['update_reverted'] ? 'update_reverted' : 'rejected'),
-                array_map(fn (array $item): string => $item['title'], $items),
-                $reason,
-            ));
-        } catch (\Throwable $e) {
+        foreach ($byCreator as $entry) {
+            $history = app(ProductReviewHistory::class);
+            $reviews = $entry['reviews'];
+            if ($reviews->count() === 1) {
+                $history->queueCreatorInbox($reviews->first());
+            } else {
+                $history->queueBatchInbox($entry['creator']->id, $reviews->pluck('id')->all());
+            }
+        }
+
+        return [$processed, $byCreator];
+    }
+
+    private function notifyBulkCreator(User $creator, \Illuminate\Support\Collection $reviews): void
+    {
+        try {
+            $notification = $reviews->count() === 1
+                ? ProductModerationNotification::fromReview($reviews->first())
+                : ProductModerationSummaryNotification::fromReviews($reviews);
+            $creator->notify($notification);
+        } catch (\Throwable $exception) {
             \Illuminate\Support\Facades\Log::error('Failed to queue bulk product moderation notification', [
                 'creator_id' => $creator->id,
-                'count' => count($items),
-                'message' => $e->getMessage(),
+                'count' => $reviews->count(),
+                'exception_type' => $exception::class,
             ]);
         }
     }

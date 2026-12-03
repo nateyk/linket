@@ -124,22 +124,9 @@ final class DigitalProductMutationService
             }
 
             if ($changed !== []) {
-                $queuedReview = $this->queueUpdateReviewIfNeeded($product, $actor, $snapshot);
-                $meta = ['changed' => $changed];
-                if ($queuedReview) {
-                    $meta['review_requested'] = true;
-                }
-
-                app(ProductReviewHistory::class)->record(
-                    $product->fresh(),
-                    'updated',
-                    $product->status,
-                    $product->status,
-                    $actor,
-                    'creator',
-                    null,
-                    $meta,
-                );
+                $queuedReview = array_diff($changed, ['biolink_ids']) !== []
+                    && $this->queueUpdateReviewIfNeeded($product, $actor, $snapshot);
+                app(ProductReviewHistory::class)->recordUpdate($product, $actor, $changed, $queuedReview);
             }
 
             // Increment even for an identical submitted payload: an approved

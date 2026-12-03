@@ -12,6 +12,39 @@ import {
 import {useSettings} from '@ui/settings/use-settings';
 import {useEffect} from 'react';
 
+function rememberNotification(seen: Set<string>, id: string): boolean {
+  if (seen.has(id)) return false;
+  seen.add(id);
+  if (seen.size > 512) {
+    const oldest = seen.values().next().value;
+    if (oldest !== undefined) seen.delete(oldest);
+  }
+  return true;
+}
+
+function showNotification(
+  payload: BroadcastNotification,
+  userId: number,
+  seen: Set<string>,
+) {
+  const current = getBootstrapData().user;
+  if (current?.id !== userId) return;
+  if (payload.id && !rememberNotification(seen, payload.id)) return;
+
+  void queryClient.invalidateQueries({queryKey: notificationsBaseKey});
+  mergeBootstrapData({
+    user: {
+      ...current,
+      unread_notifications_count: (current.unread_notifications_count ?? 0) + 1,
+    },
+  });
+
+  const preview = decodeNotificationText(
+    payload.lines?.[0]?.content?.replace(/<[^>]+>/g, '') ?? '',
+  ).trim();
+  if (preview) toast(preview);
+}
+
 /**
  * Listen for Laravel database-notification broadcasts on App.User.{id}.
  * No-ops when notifications or websockets are disabled, or when the
@@ -34,7 +67,9 @@ export function useUserNotificationListener() {
       return;
     }
 
-    const channelName = `App.User.${user.id}`;
+    const userId = user.id;
+    const channelName = `App.User.${userId}`;
+    const seen = new Set<string>();
     let cancelled = false;
 
     bootEcho().then(echo => {
@@ -42,27 +77,11 @@ export function useUserNotificationListener() {
         return;
       }
 
-      echo.private(channelName).notification((payload: BroadcastNotification) => {
-        queryClient.invalidateQueries({queryKey: notificationsBaseKey});
-
-        const current = getBootstrapData().user;
-        if (current) {
-          mergeBootstrapData({
-            user: {
-              ...current,
-              unread_notifications_count:
-                (current.unread_notifications_count ?? 0) + 1,
-            },
-          });
-        }
-
-        const preview = decodeNotificationText(
-          payload.lines?.[0]?.content?.replace(/<[^>]+>/g, '') ?? '',
-        ).trim();
-        if (preview) {
-          toast(preview);
-        }
-      });
+      echo
+        .private(channelName)
+        .notification((payload: BroadcastNotification) => {
+          if (!cancelled) showNotification(payload, userId, seen);
+        });
     });
 
     return () => {
