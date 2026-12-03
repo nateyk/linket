@@ -30,7 +30,7 @@ test('gives Search and sharing its own step and groups samples with buyer files'
   );
   const nav = screen.getByRole('navigation', {name: 'Product creation steps'});
   expect(nav.className).toContain('hidden');
-  expect(nav.className).toContain('xl:block');
+  expect(nav.className).toContain('lg:block');
   expect(within(nav).getAllByRole('listitem')).toHaveLength(5);
   expect(nav.querySelector('ol')?.className).toContain('grid-cols-1');
   expect(nav.querySelectorAll('[data-slot="separator"]')).toHaveLength(4);

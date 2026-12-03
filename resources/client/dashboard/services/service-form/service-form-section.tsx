@@ -1,5 +1,6 @@
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
+import {Card} from '@shadcn/card/card';
 import {
   Collapsible,
   CollapsibleContent,
@@ -33,9 +34,8 @@ interface ServiceFormSectionProps {
 }
 
 /**
- * Primary stages stay open. Optional settings use the shared disclosure
- * primitive so an empty service does not render three full-size forms.
- * Existing values and validation errors automatically open their section.
+ * Service editor section built on the native shadcn Card primitive.
+ * Optional settings use Collapsible disclosure and expand automatically on error.
  */
 export function ServiceFormSection({
   id,
@@ -55,45 +55,52 @@ export function ServiceFormSection({
     if (hasError) setExpanded(true);
   }, [hasError]);
 
-  const sectionClass = cn(
-    'min-w-0 overflow-hidden rounded-card-sm border border-border bg-card',
-    hasError && 'border-destructive/60',
-  );
-  const contentClass = 'min-w-0 px-4 pt-4 pb-4 sm:px-5 sm:pb-5';
-
   if (collapsible) {
     return (
       <Collapsible open={expanded || hasError} onOpenChange={setExpanded}>
         <section
           id={`service-step-${id}`}
           aria-labelledby={`service-step-${id}-heading`}
-          className={sectionClass}
+          className="min-w-0"
         >
-          <CollapsibleTrigger
-            className="flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-3 text-start hover:bg-muted/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
-            aria-label={title}
-          >
-            <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            <span
-              id={`service-step-${id}-heading`}
-              role="heading"
-              aria-level={2}
-              tabIndex={-1}
-              className="min-w-0 flex-1 text-base leading-6 font-semibold"
-            >
-              {title}
-            </span>
-            {count !== undefined && count > 0 && (
-              <Badge variant="secondary" className="min-w-5 px-1.5">{count}</Badge>
+          <Card.Root
+            size="sm"
+            className={cn(
+              'gap-0 py-0',
+              hasError && 'ring-destructive/60',
             )}
-            <ChevronDownIcon
-              aria-hidden="true"
-              className={cn('size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', (expanded || hasError) && 'rotate-180')}
-            />
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <div className={cn(contentClass, 'border-t border-border')}>{children}</div>
-          </CollapsibleContent>
+          >
+            <CollapsibleTrigger
+              className="flex min-h-11 w-full min-w-0 items-center gap-2.5 px-3.5 py-2.5 text-start hover:bg-muted/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              aria-label={title}
+            >
+              <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <span
+                id={`service-step-${id}-heading`}
+                role="heading"
+                aria-level={2}
+                tabIndex={-1}
+                className="min-w-0 flex-1 text-sm leading-5 font-semibold"
+              >
+                {title}
+              </span>
+              {count !== undefined && count > 0 && (
+                <Badge variant="secondary" className="min-w-5 px-1.5">{count}</Badge>
+              )}
+              <ChevronDownIcon
+                aria-hidden="true"
+                className={cn(
+                  'size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
+                  (expanded || hasError) && 'rotate-180',
+                )}
+              />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <Card.Content className="min-w-0 border-t border-border/60 px-3.5 py-3">
+                {children}
+              </Card.Content>
+            </CollapsibleContent>
+          </Card.Root>
         </section>
       </Collapsible>
     );
@@ -103,37 +110,57 @@ export function ServiceFormSection({
     <section
       id={`service-step-${id}`}
       aria-labelledby={`service-step-${id}-heading`}
-      className={sectionClass}
+      className="min-w-0"
     >
-      <header className="mx-4 flex min-w-0 items-center gap-3 border-b border-border py-3 sm:mx-5 sm:py-4">
-        <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <h2
-          id={`service-step-${id}-heading`}
-          tabIndex={-1}
-          className="min-w-0 flex-1 text-base leading-6 font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {title}
-        </h2>
-        {optional && <Badge variant="ghost" className="shrink-0">{trans({message: 'Optional'})}</Badge>}
-        {count !== undefined && count > 0 && (
-          <Badge variant="secondary" className="min-w-5 shrink-0 px-1.5">{count}</Badge>
-        )}
-        <Popover.Root>
-          <Popover.Trigger
-            render={<Button type="button" variant="ghost" size="icon-sm" className="size-10 shrink-0 text-muted-foreground" />}
-            aria-label={trans({message: 'About :section', values: {section: title}})}
-          >
-            <CircleQuestionMarkIcon className="size-4" aria-hidden="true" />
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-              <Popover.Title className="text-sm">{title}</Popover.Title>
-              <Popover.Description>{description}</Popover.Description>
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
-      </header>
-      <div className={contentClass}>{children}</div>
+      <Card.Root
+        size="sm"
+        className={cn(hasError && 'ring-destructive/60')}
+      >
+        <Card.Header className="flex flex-row items-center gap-2 border-b border-border/60 [.border-b]:pb-3">
+          <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <Card.Title className="min-w-0 flex-1">
+            <h2
+              id={`service-step-${id}-heading`}
+              tabIndex={-1}
+              className="min-w-0 truncate text-sm leading-5 font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {title}
+            </h2>
+          </Card.Title>
+          {optional && (
+            <Badge variant="ghost" className="shrink-0">
+              {trans({message: 'Optional'})}
+            </Badge>
+          )}
+          {count !== undefined && count > 0 && (
+            <Badge variant="secondary" className="min-w-5 shrink-0 px-1.5">
+              {count}
+            </Badge>
+          )}
+          <Popover.Root>
+            <Popover.Trigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-8 shrink-0 text-muted-foreground"
+                />
+              }
+              aria-label={trans({message: 'About :section', values: {section: title}})}
+            >
+              <CircleQuestionMarkIcon className="size-4" aria-hidden="true" />
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content align="end" className="w-72 max-w-[calc(100vw-2rem)]">
+                <Popover.Title className="text-sm">{title}</Popover.Title>
+                <Popover.Description>{description}</Popover.Description>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+        </Card.Header>
+        <Card.Content className="min-w-0">{children}</Card.Content>
+      </Card.Root>
     </section>
   );
 }

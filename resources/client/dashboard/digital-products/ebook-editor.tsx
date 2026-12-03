@@ -1,7 +1,16 @@
 import {Trans} from '@ui/i18n/trans';
+import {
+  BookOpenIcon,
+  EyeIcon,
+  FileIcon,
+  StoreIcon,
+  TagIcon,
+} from 'lucide-react';
 import type {ReactNode} from 'react';
-import type {ProductAuthoringStep} from './product-authoring-steps';
-import {ProductEditorSection} from './product-editor-section';
+import {
+  ProductEditorSection,
+  ProductEditorTwoColumnLayout,
+} from './product-editor-section';
 
 /** Ebook editor: layout only; parent retains saves, uploads and server validation. */
 export interface EbookEditorProps {
@@ -10,62 +19,64 @@ export interface EbookEditorProps {
   sample: ReactNode;
   pricing: ReactNode;
   storefront: ReactNode;
-  activeStep?: ProductAuthoringStep;
 }
 
-export function EbookEditor({details, files, sample, pricing, storefront, activeStep}: EbookEditorProps) {
+export function EbookEditor({
+  details,
+  files,
+  sample,
+  pricing,
+  storefront,
+}: EbookEditorProps) {
   return (
-    <div className="flex min-w-0 flex-col gap-3 sm:gap-4" data-testid="ebook-editor">
-      <ProductEditorSection
-        active={activeStep === undefined || activeStep === 'details'}
-        id="ebook-information"
-        title={<Trans message="Book information" />}
-        description={
-          <Trans message="Book title, description, and cover shown to readers." />
-        }
-      >
-        {details}
-      </ProductEditorSection>
-      <ProductEditorSection
-        active={activeStep === undefined || activeStep === 'files'}
-        id="ebook-private-files"
-        title={<Trans message="Book files" />}
-        description={
-          <Trans message="Private EPUB or PDF files unlocked after purchase." />
-        }
-      >
-        {files}
-      </ProductEditorSection>
-      <ProductEditorSection
-        active={activeStep === undefined || activeStep === 'files'}
-        id="ebook-public-sample"
-        title={<Trans message="Sample pages (optional)" />}
-        description={
-          <Trans message="Optional public PDF sample so readers can preview pages." />
-        }
-      >
-        {sample}
-      </ProductEditorSection>
-      <ProductEditorSection
-        active={activeStep === undefined || activeStep === 'pricing'}
-        id="ebook-pricing"
-        title={<Trans message="Price" />}
-        description={
-          <Trans message="Offer free access or set a book price in ETB." />
-        }
-      >
-        {pricing}
-      </ProductEditorSection>
-      <ProductEditorSection
-        active={activeStep === undefined || activeStep === 'storefront'}
-        id="ebook-storefront"
-        title={<Trans message="Storefront placement (optional)" />}
-        description={
-          <Trans message="Choose which storefronts feature this e-book once approved." />
-        }
-      >
-        {storefront}
-      </ProductEditorSection>
-    </div>
+    <ProductEditorTwoColumnLayout
+      testId="ebook-editor"
+      primary={
+        <>
+          <ProductEditorSection
+            id="ebook-information"
+            icon={BookOpenIcon}
+            title={<Trans message="Book information" />}
+          >
+            {details}
+          </ProductEditorSection>
+
+          <ProductEditorSection
+            id="ebook-private-files"
+            icon={FileIcon}
+            title={<Trans message="Book files" />}
+          >
+            {files}
+          </ProductEditorSection>
+
+          <ProductEditorSection
+            id="ebook-public-sample"
+            icon={EyeIcon}
+            title={<Trans message="Sample pages (optional)" />}
+          >
+            {sample}
+          </ProductEditorSection>
+        </>
+      }
+      secondary={
+        <>
+          <ProductEditorSection
+            id="ebook-pricing"
+            icon={TagIcon}
+            title={<Trans message="Price" />}
+          >
+            {pricing}
+          </ProductEditorSection>
+
+          <ProductEditorSection
+            id="ebook-storefront"
+            icon={StoreIcon}
+            title={<Trans message="Storefront placement (optional)" />}
+          >
+            {storefront}
+          </ProductEditorSection>
+        </>
+      }
+    />
   );
 }

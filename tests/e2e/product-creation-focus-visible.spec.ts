@@ -1,4 +1,4 @@
-import {expect, test, type Page} from '@playwright/test';
+import {expect, test, type Locator, type Page} from '@playwright/test';
 
 /**
  * UX-36 supplementary, non-mutating keyboard focus audit.
@@ -35,22 +35,30 @@ async function signInCreator(page: Page) {
   await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
 }
 
-async function tabToPreview(page: Page) {
-  const preview = page.getByRole('button', {name: 'Preview', exact: true}).first();
-  await expect(preview).toBeVisible();
+async function previewEntryPoint(page: Page): Promise<Locator> {
+  if (new URL(page.url()).pathname.endsWith('/new/course')) {
+    return page.getByRole('button', {name: 'Preview', exact: true});
+  }
+
+  return page.getByRole('button', {name: 'Product actions', exact: true});
+}
+
+async function tabToPreviewEntryPoint(page: Page) {
+  const entryPoint = await previewEntryPoint(page);
+  await expect(entryPoint).toBeVisible();
   // Use real keyboard events, not locator.focus() or DOM programmatic focus:
   // this detects unreachable controls and activates real :focus-visible.
   for (let i = 0; i < 90; i++) {
     await page.keyboard.press('Tab');
-    if (await preview.evaluate(node => node === document.activeElement)) {
-      return preview;
+    if (await entryPoint.evaluate(node => node === document.activeElement)) {
+      return entryPoint;
     }
   }
-  throw new Error('Preview was unreachable after 90 real Tab presses');
+  throw new Error('Preview entry point was unreachable after 90 real Tab presses');
 }
 
-async function focusRingEvidence(page: Page) {
-  return page.getByRole('button', {name: 'Preview', exact: true}).first().evaluate(node => {
+async function focusRingEvidence(entryPoint: Locator) {
+  return entryPoint.evaluate(node => {
     const style = getComputedStyle(node);
     const bounds = node.getBoundingClientRect();
     const elementAtCenter = document.elementFromPoint(
@@ -73,7 +81,7 @@ async function focusRingEvidence(page: Page) {
   });
 }
 
-test('UX-36 real Tab focus visibly outlines Preview on all four editors in both themes', async ({
+test('UX-36 real Tab focus visibly outlines Preview actions on all four editors in both themes', async ({
   page,
 }, testInfo) => {
   requireIsolatedEnvironment();
@@ -89,8 +97,8 @@ test('UX-36 real Tab focus visibly outlines Preview on all four editors in both 
         document.documentElement.classList.toggle('dark', dark);
       }, theme === 'dark');
 
-      const preview = await tabToPreview(page);
-      const evidence = await focusRingEvidence(page);
+      const previewEntry = await tabToPreviewEntryPoint(page);
+      const evidence = await focusRingEvidence(previewEntry);
       expect(evidence.focusVisible, product.id + '/' + theme + ': must use keyboard focus-visible')
         .toBe(true);
       expect(evidence.outlineStyle, product.id + '/' + theme + ': focus outline must be painted')
@@ -116,10 +124,13 @@ test('UX-36 real Tab focus visibly outlines Preview on all four editors in both 
       // The existing product creation matrix already checks the dialog focus
       // trap/Escape/return path; preserve a simple opener sanity assertion.
       await page.keyboard.press('Enter');
+      if (product.id !== 'course') {
+        await page.getByRole('menuitem', {name: 'Preview', exact: true}).press('Enter');
+      }
       await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeHidden();
-      await expect(preview).toBeFocused();
+      await expect(previewEntry).toBeFocused();
     }
   }
 });

@@ -152,7 +152,7 @@ describe('course builder mobile navigation', () => {
       /<Dropdown\.Item\s+onClick=\{\(\) =>\s*window\.open\([\s\S]*?<Trans message="Preview" \/>/,
     );
     expect(source).toContain('<Trans message="Course settings" />');
-    expect(source).toContain('<Trans message="Search and sharing" />');
+    expect(source).toContain('<Trans message="SEO" />');
     expect(source).not.toContain('CourseSettingsDialog');
     expect(menu).toMatch(
       /<Dropdown\.Item\s+render=\{[\s\S]*?<Link\s+to=\{`\/dashboard\/items\/\$\{productId\}\/course\/analytics`\}[\s\S]*?\}\s*>[\s\S]*?Analytics/,

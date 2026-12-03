@@ -54,6 +54,7 @@ import {
 import {
   ArrowLeftIcon,
   BarChart3Icon,
+  BookOpenIcon,
   ChevronDownIcon,
   CopyIcon,
   EyeIcon,
@@ -63,6 +64,10 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
+  SearchIcon,
+  SlidersHorizontalIcon,
+  StoreIcon,
+  TagIcon,
   Trash2Icon,
   TriangleAlertIcon,
   VideoIcon,
@@ -80,7 +85,10 @@ import {
   type RefObject,
 } from 'react';
 import {Link, useParams, useSearchParams} from 'react-router';
-import {ProductEditorSection} from '../digital-products/product-editor-section';
+import {
+  ProductEditorSection,
+  ProductEditorTwoColumnLayout,
+} from '../digital-products/product-editor-section';
 import {ProductSearchSettings} from '../digital-products/product-search-settings';
 import {productSearchPayload, type ProductSearchText} from '../digital-products/product-search-text';
 import {
@@ -855,7 +863,7 @@ function CourseBuilder() {
                 <Trans message="Course settings" />
               </Tabs.Tab>
               <Tabs.Tab value="search" className="min-w-0 max-sm:px-1.5 max-sm:text-xs max-sm:whitespace-normal">
-                <Trans message="Search and sharing" />
+                <Trans message="SEO" />
               </Tabs.Tab>
             </Tabs.List>
           </div>
@@ -2887,18 +2895,174 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-3 py-4 sm:px-6">
-      <ProductEditorSection id={inputId + '-settings'} title={<Trans message="Course settings" />}>
-        <fieldset disabled={saving} className="min-w-0">
-          <CourseSettingsContent {...contentProps} />
-        </fieldset>
-        <CourseSettingsActions
-          dirty={isDirty}
-          saving={saving}
-          onDiscard={() => reset(course)}
-          onSave={() => void save()}
+    <div className="mx-auto w-full max-w-6xl px-3 py-3 sm:px-6 sm:py-4">
+      <fieldset disabled={saving} className="min-w-0">
+        <ProductEditorTwoColumnLayout
+          testId="course-settings-layout"
+          primary={
+            <ProductEditorSection
+              id={inputId + '-settings'}
+              icon={BookOpenIcon}
+              title={<Trans message="Course details" />}
+            >
+              <div className="flex flex-col gap-5">
+                <Field.Root>
+                  <Field.Label htmlFor={inputId}>
+                    <Trans message="Course Name" />
+                  </Field.Label>
+                  <Input
+                    id={inputId}
+                    value={title}
+                    onChange={e => setTitle(e.target.value)}
+                    placeholder="Enter a course name"
+                    maxLength={160}
+                  />
+                </Field.Root>
+
+                <CourseSettingsDescriptionField
+                  key={descriptionRevision}
+                  inputId={inputId}
+                  value={description}
+                  onChange={setDescription}
+                />
+
+                <CourseSettingsOutcomesField
+                  outcomes={learningOutcomes}
+                  onChange={setLearningOutcomes}
+                />
+
+                <CourseSettingsCoverField
+                  value={coverUrl}
+                  onChange={(url, fileId) => {
+                    setCoverUrl(url);
+                    setCoverFileId(fileId);
+                  }}
+                />
+              </div>
+            </ProductEditorSection>
+          }
+          secondary={
+            <>
+              <ProductEditorSection
+                id={inputId + '-pricing'}
+                icon={TagIcon}
+                title={<Trans message="Price" />}
+              >
+                <Field.Root>
+                  <Field.Label htmlFor={`${inputId}-price`}>
+                    <Trans message="Price (ETB)" />
+                  </Field.Label>
+                  <InputGroup>
+                    <InputGroupAddon align="inline-start">
+                      <InputGroupText>ETB</InputGroupText>
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id={`${inputId}-price`}
+                      value={price}
+                      onChange={e => setPrice(e.target.value)}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                    />
+                  </InputGroup>
+                  {course.product.currency.toLowerCase() !== 'etb' && (
+                    <label className="mt-2 flex items-start gap-3 rounded-card-sm border border-border bg-muted/30 p-3 text-sm">
+                      <Checkbox
+                        checked={convertToEtb}
+                        onCheckedChange={value => setConvertToEtb(value === true)}
+                      />
+                      <span>
+                        <span className="block font-medium">
+                          <Trans message="Convert this product price to ETB" />
+                        </span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">
+                          <Trans message="Set the correct Ethiopian birr amount above. Existing sales remain in their original currency." />
+                        </span>
+                      </span>
+                    </label>
+                  )}
+                </Field.Root>
+              </ProductEditorSection>
+
+              <ProductEditorSection
+                id={inputId + '-storefront'}
+                icon={StoreIcon}
+                title={<Trans message="Storefront placement" />}
+              >
+                {!biolinks.length ? (
+                  <p className="text-sm text-muted-foreground">
+                    <Trans message="You can sell this course directly. Create a Storefront later if you want to display it there." />
+                  </p>
+                ) : (
+                  <div className="divide-y">
+                    {biolinks.map(biolink => (
+                      <label
+                        key={biolink.id}
+                        className="flex cursor-pointer items-center gap-3 py-2.5 text-sm transition-colors hover:bg-muted/40"
+                      >
+                        <Checkbox
+                          bindToHookForm={false}
+                          checked={biolinkIds.includes(biolink.id)}
+                          onCheckedChange={checked =>
+                            setBiolinkIds(
+                              checked
+                                ? [...biolinkIds, biolink.id]
+                                : biolinkIds.filter(id => id !== biolink.id),
+                            )
+                          }
+                        />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">
+                            {biolink.name}
+                          </span>
+                          {biolink.short_url && (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {biolink.short_url}
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </ProductEditorSection>
+
+              <ProductEditorSection
+                id={inputId + '-learning'}
+                icon={SlidersHorizontalIcon}
+                title={<Trans message="Learning settings" />}
+                footer={
+                  <CourseSettingsActions
+                    dirty={isDirty}
+                    saving={saving}
+                    onDiscard={() => reset(course)}
+                    onSave={() => void save()}
+                  />
+                }
+              >
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex flex-col gap-0.5">
+                    <label
+                      htmlFor={`${inputId}-require-lesson-completion`}
+                      className="text-sm font-medium"
+                    >
+                      <Trans message="Require students to complete lessons in order" />
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      <Trans message="Students must complete lessons before moving to the next one" />
+                    </p>
+                  </div>
+                  <Switch
+                    id={`${inputId}-require-lesson-completion`}
+                    checked={requireSeq}
+                    onCheckedChange={setRequireSeq}
+                  />
+                </div>
+              </ProductEditorSection>
+            </>
+          }
         />
-      </ProductEditorSection>
+      </fieldset>
     </div>
   );
 }
@@ -2940,8 +3104,23 @@ function CourseSearchPanel({course, biolinks, saving, onSave}: CourseSettingsPan
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-3 py-4 sm:px-6">
-      <ProductEditorSection id="course-search-settings" title={<Trans message="Search and sharing" />}>
+    <div className="mx-auto w-full max-w-5xl px-3 py-3 sm:px-6 sm:py-4">
+      <ProductEditorSection
+        id="course-search-settings"
+        icon={SearchIcon}
+        title={<Trans message="SEO" />}
+        footer={
+          <CourseSettingsActions
+            dirty={dirty}
+            saving={saving}
+            onDiscard={() => {
+              setErrors({});
+              setSearchText(saved);
+            }}
+            onSave={() => void save()}
+          />
+        }
+      >
         <fieldset disabled={saving} className="min-w-0">
           <ProductSearchSettings
             value={searchText}
@@ -2957,15 +3136,6 @@ function CourseSearchPanel({course, biolinks, saving, onSave}: CourseSettingsPan
             errors={errors}
           />
         </fieldset>
-        <CourseSettingsActions
-          dirty={dirty}
-          saving={saving}
-          onDiscard={() => {
-            setErrors({});
-            setSearchText(saved);
-          }}
-          onSave={() => void save()}
-        />
       </ProductEditorSection>
     </div>
   );
@@ -2978,13 +3148,13 @@ function CourseSettingsActions({dirty, saving, onDiscard, onSave}: {
   onSave: () => void;
 }) {
   return (
-    <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap justify-end gap-2 border-t border-border bg-card py-3">
+    <div className="flex w-full flex-wrap justify-end gap-2">
       {dirty && (
-        <Button variant="outline" onClick={onDiscard} disabled={saving} className="max-sm:min-h-11">
+        <Button variant="outline" size="sm" onClick={onDiscard} disabled={saving} className="max-sm:min-h-11">
           <Trans message="Discard changes" />
         </Button>
       )}
-      <Button onClick={onSave} disabled={!dirty || saving} className="max-sm:min-h-11">
+      <Button size="sm" onClick={onSave} disabled={!dirty || saving} className="max-sm:min-h-11">
         {saving && <Spinner data-icon="inline-start" />}
         <Trans message="Save changes" />
       </Button>

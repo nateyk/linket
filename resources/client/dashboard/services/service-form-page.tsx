@@ -10,13 +10,12 @@ import {Input} from '@shadcn/forms/input/input';
 import {Select} from '@shadcn/forms/select/select';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
+import {Tabs} from '@shadcn/tabs/tabs';
 import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {toast} from '@ui/toast/toast';
 import {
-  ArrowRightIcon,
-  ChevronLeftIcon,
   CircleAlertIcon,
   EyeIcon,
   GlobeIcon,
@@ -46,7 +45,6 @@ import {ServiceDescriptionEditor} from './service-form/service-description-edito
 import {ServiceFaqsField} from './service-form/service-faqs-field';
 import {ServiceBuyerQuestionsField} from './service-form/service-buyer-questions-field';
 import {ServiceFormField} from './service-form/service-form-field';
-import {ServiceBuilderSteps, SERVICE_STEP_ORDER, type ServiceBuilderStepId} from './service-form/service-builder-steps';
 import {ServiceFormSection, type ServiceFormSectionId} from './service-form/service-form-section';
 import {ServiceGalleryField} from './service-form/service-gallery-field';
 import {ServicePackagesField} from './service-form/service-packages-field';
@@ -64,10 +62,11 @@ type CategoryOption = {
 
 type CategoriesResponse = {data?: CategoryOption[]};
 
-function stepForSection(section: ServiceFormSectionId): ServiceBuilderStepId {
-  if (section === 'basics') return 'details';
-  if (section === 'faq' || section === 'buyer-questions' || section === 'contact') return 'settings';
-  return section;
+type ServiceTabId = 'details' | 'packages';
+
+function tabForSection(section: ServiceFormSectionId): ServiceTabId {
+  if (section === 'basics' || section === 'media') return 'details';
+  return 'packages';
 }
 
 function sectionForField(field: string): ServiceFormSectionId | null {
@@ -129,9 +128,8 @@ function ServiceFormPage() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [activeStep, setActiveStep] = useState<ServiceBuilderStepId>('details');
+  const [activeTab, setActiveTab] = useState<ServiceTabId>('details');
   const contentScrollerRef = useRef<HTMLDivElement>(null);
-  const pendingStepScrollRef = useRef<ServiceBuilderStepId | null>(null);
   const pendingErrorFocusRef = useRef<string | null>(null);
   const packageDraftCacheRef = useRef<Record<string, ServiceFormPackage>>({});
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -226,67 +224,25 @@ function ServiceFormPage() {
     [form.title, form.short_description, form.cover_url, namedPackages],
   );
 
-  const completedSteps: Record<ServiceBuilderStepId, boolean> = {
-    details: requiredSections.basics,
-    media: requiredSections.media || form.gallery.length > 0 || !!form.video_url.trim() || !!form.live_demo_url.trim(),
-    packages: requiredSections.packages,
-    settings: form.faqs.some(faq => !!faq.question.trim() || !!faq.answer.trim())
-      || form.buyer_questions.some(question => !!question.trim())
-      || form.contact_channels.some(channel => !!channel.value.trim()),
-  };
-
-  const activeStepIndex = SERVICE_STEP_ORDER.indexOf(activeStep);
-  const previousStep = SERVICE_STEP_ORDER[activeStepIndex - 1];
-  const nextStep = SERVICE_STEP_ORDER[activeStepIndex + 1];
-
-  const changeStep = useCallback((step: ServiceBuilderStepId) => {
-    if (step === activeStep) return;
-    // Schedule focus/scroll for the committed new panel, not the old DOM.
-    pendingStepScrollRef.current = step;
-    setActiveStep(step);
-    setAnnouncement(trans({
-      message: 'Step :current of :total',
-      values: {current: SERVICE_STEP_ORDER.indexOf(step) + 1, total: SERVICE_STEP_ORDER.length},
-    }));
-  }, [activeStep, trans]);
+  const changeTab = useCallback((tab: ServiceTabId) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    if (contentScrollerRef.current) contentScrollerRef.current.scrollTop = 0;
+  }, [activeTab]);
 
   useLayoutEffect(() => {
-    const resetStageScroll = () => {
-      if (contentScrollerRef.current) contentScrollerRef.current.scrollTop = 0;
-      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
-    };
-
     const pendingErrorField = pendingErrorFocusRef.current;
-    if (pendingErrorField) {
-      const section = sectionForField(pendingErrorField);
-      const targetStep = section ? stepForSection(section) : null;
+    if (!pendingErrorField) return;
+    const section = sectionForField(pendingErrorField);
+    const targetTab = section ? tabForSection(section) : null;
 
-      // Wait until React has committed the stage that owns the invalid field.
-      if (!targetStep || targetStep === activeStep) {
-        pendingErrorFocusRef.current = null;
-        resetStageScroll();
-        requestAnimationFrame(() => {
-          document.getElementById(pendingErrorField)?.focus();
-        });
-      }
-      return;
+    if (!targetTab || targetTab === activeTab) {
+      pendingErrorFocusRef.current = null;
+      requestAnimationFrame(() => {
+        document.getElementById(pendingErrorField)?.focus();
+      });
     }
-
-    if (pendingStepScrollRef.current !== activeStep) return;
-    pendingStepScrollRef.current = null;
-
-    // SectionContent is the canonical scroll owner for this dashboard screen.
-    // A stage change can shorten the panel and leave its former scroll offset.
-    // Reset that element directly. scrollIntoView also scrolls the window and
-    // the dashboard shell, which pushes the stepper above the visible pane.
-    resetStageScroll();
-
-    // Normal navigation keeps keyboard focus with the selected step. Validation
-    // recovery uses the branch above instead, so the invalid field owns focus.
-    const navigation = document.getElementById('service-builder-steps');
-    navigation?.querySelector<HTMLButtonElement>('button[aria-current="step"]')
-      ?.focus({preventScroll: true});
-  }, [activeStep, fieldErrors]);
+  }, [activeTab, fieldErrors]);
 
   const sectionError = (id: ServiceFormSectionId) =>
     Object.keys(fieldErrors).some(
@@ -307,18 +263,8 @@ function ServiceFormPage() {
       return;
     }
 
-    const targetStep = stepForSection(section);
-    // Always set the derived stage. save() deliberately does not depend on
-    // activeStep, so comparing against its closure can use the stage from the
-    // last form edit rather than the stage currently visible at submit time.
-    setActiveStep(targetStep);
-    setAnnouncement(trans({
-      message: 'Step :current of :total',
-      values: {
-        current: SERVICE_STEP_ORDER.indexOf(targetStep) + 1,
-        total: SERVICE_STEP_ORDER.length,
-      },
-    }));
+    const targetTab = tabForSection(section);
+    setActiveTab(targetTab);
   };
 
   const save = useCallback(
@@ -424,17 +370,13 @@ function ServiceFormPage() {
           return;
         }
         event.preventDefault();
-        const index = SERVICE_STEP_ORDER.indexOf(activeStep);
-        const nextIndex = event.key === 'ArrowDown'
-          ? Math.min(SERVICE_STEP_ORDER.length - 1, index + 1)
-          : Math.max(0, index - 1);
-        changeStep(SERVICE_STEP_ORDER[nextIndex]);
+        changeTab(activeTab === 'details' ? 'packages' : 'details');
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [save, changeStep, activeStep]);
+  }, [save, changeTab, activeTab]);
 
   const remove = async () => {
     if (!serviceId) return;
@@ -493,7 +435,7 @@ function ServiceFormPage() {
         <Button
           variant="ghost"
           size="sm"
-          className="max-lg:size-11 max-lg:px-0"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:size-11 max-lg:px-0"
           disabled={saving || deleting}
           aria-label={trans({message: 'Delete'})}
           onClick={() => setDeleteOpen(true)}
@@ -544,51 +486,30 @@ function ServiceFormPage() {
     return (
       <DashboardLayout.MainSection>
         {renderHeader(null)}
-        <DashboardLayout.SectionContent className="overflow-y-auto">
-          <div className="w-full max-w-6xl py-4 sm:py-5" role="status" aria-busy="true">
+        <DashboardLayout.SectionContent className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
+          <div className="shrink-0 border-b border-border px-2 sm:px-4">
+            <div className="flex min-h-11 items-center gap-4 px-2">
+              <Skeleton className="h-4 w-28 rounded-input" />
+              <Skeleton className="h-4 w-36 rounded-input" />
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6" role="status" aria-busy="true">
             <span className="sr-only"><Trans message="Loading service editor" /></span>
-            <div
-              aria-hidden="true"
-              className="grid min-w-0 items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] xl:gap-6"
-            >
-              <div className="min-w-0 space-y-4 border-b pb-4 xl:border-b-0 xl:border-e xl:pe-4">
-                <div className="flex items-center justify-between gap-3">
-                  <Skeleton className="h-5 w-28 rounded-input" />
-                  <Skeleton className="h-4 w-16 rounded-input" />
+            <div className="mx-auto w-full max-w-6xl py-3 sm:py-4">
+              <div
+                aria-hidden="true"
+                className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-5"
+              >
+                <div className="flex flex-col gap-3.5 rounded-card bg-card p-4 ring-1 ring-foreground/10">
+                  <Skeleton className="h-5 w-32 rounded-input" />
+                  <Skeleton className="h-9 w-full rounded-input" />
+                  <Skeleton className="h-9 w-full rounded-input" />
+                  <Skeleton className="h-32 w-full rounded-input" />
                 </div>
-                <div className="grid grid-cols-4 gap-2 xl:grid-cols-1 xl:gap-3">
-                  {SERVICE_STEP_ORDER.map(step => (
-                    <div key={step} className="flex min-w-0 flex-col items-center gap-2 py-2 xl:flex-row xl:gap-3">
-                      <Skeleton className="size-8 shrink-0 rounded-full" />
-                      <Skeleton className="h-4 w-full max-w-16 rounded-input xl:max-w-28" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="min-w-0 space-y-4">
-                <div className="min-w-0 rounded-card border bg-card p-4 sm:p-5">
-                  <div className="mb-6 flex items-center justify-between gap-4">
-                    <Skeleton className="h-5 w-32 rounded-input" />
-                    <Skeleton className="size-8 rounded-full" />
-                  </div>
-                  <div className="space-y-5">
-                    <div className="space-y-2">
-                      <Skeleton className="h-4 w-24 rounded-input" />
-                      <Skeleton className="h-9 w-full rounded-input" />
-                    </div>
-                    <div className="space-y-2">
-                      <Skeleton className="h-4 w-36 rounded-input" />
-                      <Skeleton className="h-9 w-full rounded-input" />
-                    </div>
-                    <div className="space-y-2">
-                      <Skeleton className="h-4 w-28 rounded-input" />
-                      <Skeleton className="h-32 w-full rounded-input" />
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between border-t pt-4">
-                  <Skeleton className="h-9 w-28 rounded-button" />
-                  <Skeleton className="h-9 w-24 rounded-button" />
+                <div className="flex flex-col gap-3.5 rounded-card bg-card p-4 ring-1 ring-foreground/10">
+                  <Skeleton className="h-5 w-32 rounded-input" />
+                  <Skeleton className="aspect-video w-full rounded-input" />
+                  <Skeleton className="h-9 w-full rounded-input" />
                 </div>
               </div>
             </div>
@@ -656,56 +577,63 @@ function ServiceFormPage() {
     <DashboardLayout.MainSection>
       {renderHeader(renderActions())}
 
-      <DashboardLayout.SectionContent
-        ref={contentScrollerRef}
-        className="overflow-y-auto [overflow-anchor:none]"
-      >
-        <div className="w-full max-w-6xl py-4 sm:py-5">
-          {creationUncertain && (
-            <Alert.Root role="alert" variant="warning" fillStyle="subtleFill" className="mb-5">
-              <CircleAlertIcon />
-              <Alert.Description className="flex flex-col items-start gap-2">
-                <Trans message="We could not confirm whether the service was created. Check My Services before creating it again." />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  nativeButton={false}
-                  render={<Link to="/dashboard/services" />}
-                >
-                  <Trans message="Check My Services" />
-                </Button>
-              </Alert.Description>
-            </Alert.Root>
-          )}
-          {error && (
-            <Alert.Root variant="destructive" fillStyle="subtleFill" className="mb-5">
-              <CircleAlertIcon />
-              <Alert.Description>{error}</Alert.Description>
-            </Alert.Root>
-          )}
+      <DashboardLayout.SectionContent className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
+        <Tabs.Root
+          value={activeTab}
+          onValueChange={value => changeTab(value as ServiceTabId)}
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-0"
+        >
+          <div className="shrink-0 border-b border-border px-2 sm:px-4">
+            <Tabs.List variant="line" className="min-h-11 w-full max-w-lg justify-start">
+              <Tabs.Tab value="details" className="min-w-0 max-sm:px-2 max-sm:text-xs">
+                <Trans message="Details & media" />
+              </Tabs.Tab>
+              <Tabs.Tab value="packages" className="min-w-0 max-sm:px-2 max-sm:text-xs">
+                <Trans message="Packages & settings" />
+              </Tabs.Tab>
+            </Tabs.List>
+          </div>
+          <div
+            ref={contentScrollerRef}
+            className="min-h-0 flex-1 overflow-y-auto px-3 sm:px-6 [overflow-anchor:none]"
+          >
+            <div className="mx-auto w-full max-w-6xl py-3 sm:py-4">
+              {creationUncertain && (
+                <Alert.Root role="alert" variant="warning" fillStyle="subtleFill" className="mb-4">
+                  <CircleAlertIcon />
+                  <Alert.Description className="flex flex-col items-start gap-2">
+                    <Trans message="We could not confirm whether the service was created. Check My Services before creating it again." />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      nativeButton={false}
+                      render={<Link to="/dashboard/services" />}
+                    >
+                      <Trans message="Check My Services" />
+                    </Button>
+                  </Alert.Description>
+                </Alert.Root>
+              )}
+              {error && (
+                <Alert.Root variant="destructive" fillStyle="subtleFill" className="mb-4">
+                  <CircleAlertIcon />
+                  <Alert.Description>{error}</Alert.Description>
+                </Alert.Root>
+              )}
 
-          <div className="grid min-w-0 items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] xl:gap-6">
-            <ServiceBuilderSteps
-              active={activeStep}
-              onSelect={changeStep}
-              completed={completedSteps}
-            />
-
-            <div className="min-w-0 space-y-4 sm:space-y-5">
-              {/* Keep the rich-text editor mounted between steps. Unmounting and
-                  remounting it can restore editor focus/selection after the
-                  navigator changes, moving both document and panel scroll. */}
-              <div hidden={activeStep !== 'details'} inert={activeStep !== 'details'}>
-                <ServiceFormSection
-                  id="basics"
-                  icon={PenLineIcon}
-                  title={trans({message: 'Basics'})}
-                  description={trans({
-                    message: 'Name the offer and describe it in one clear line.',
-                  })}
-                  isComplete={requiredSections.basics}
-                  hasError={sectionError('basics')}
-                >
+              <Tabs.Panel value="details" keepMounted className="min-w-0 p-0">
+                <div className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-5">
+                  <div className="flex min-w-0 flex-col gap-3.5">
+                    <ServiceFormSection
+                      id="basics"
+                      icon={PenLineIcon}
+                      title={trans({message: 'Basics'})}
+                      description={trans({
+                        message: 'Name the offer and describe it in one clear line.',
+                      })}
+                      isComplete={requiredSections.basics}
+                      hasError={sectionError('basics')}
+                    >
                   <div className="flex flex-col gap-4">
                     <ServiceFormField
                       name="store_id"
@@ -907,8 +835,8 @@ function ServiceFormPage() {
                     </ServiceFormField>
                   </div>
                 </ServiceFormSection>
-              </div>
-              {activeStep === 'media' && (
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-3.5 lg:sticky lg:top-4">
                 <ServiceFormSection
                   id="media"
                   icon={ImagesIcon}
@@ -970,8 +898,13 @@ function ServiceFormPage() {
                     </div>
                   </div>
                 </ServiceFormSection>
-              )}
-              {activeStep === 'packages' && (
+                  </div>
+                </div>
+              </Tabs.Panel>
+
+              <Tabs.Panel value="packages" keepMounted className="min-w-0 p-0">
+                <div className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-5">
+                  <div className="flex min-w-0 flex-col gap-3.5">
                 <ServiceFormSection
                   id="packages"
                   icon={LayersIcon}
@@ -991,9 +924,8 @@ function ServiceFormPage() {
                     onChange={packages => update('packages', packages)}
                   />
                 </ServiceFormSection>
-              )}
-              {activeStep === 'settings' && (
-                <div className="space-y-4 sm:space-y-5">
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-3.5 lg:sticky lg:top-4">
                   <ServiceFormSection
                   id="faq"
                   icon={MessageSquareQuoteIcon}
@@ -1055,51 +987,12 @@ function ServiceFormPage() {
                   <p className="px-1 text-xs leading-5 text-muted-foreground">
                     <Trans message="Customers request a quote and agree contracts directly with you. Linket never receives service payments." />
                   </p>
+                  </div>
                 </div>
-              )}
-
-              <div className="flex flex-nowrap items-center justify-between gap-2 border-t pt-4 sm:pt-5">
-                {previousStep ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11"
-                    onClick={() => changeStep(previousStep)}
-                  >
-                    <ChevronLeftIcon className="size-4" aria-hidden="true" />
-                    <Trans message="Back" />
-                  </Button>
-                ) : (
-                  <span aria-hidden="true" />
-                )}
-                {nextStep ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="ms-auto min-h-11"
-                    onClick={() => changeStep(nextStep)}
-                  >
-                    <Trans message="Continue" />
-                    <ArrowRightIcon className="size-4" aria-hidden="true" />
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="ms-auto min-h-11"
-                    aria-label={trans({message: 'Preview before publishing'})}
-                    onClick={() => setPreviewOpen(true)}
-                  >
-                    <EyeIcon className="size-4" aria-hidden="true" />
-                    <Trans message="Preview" />
-                  </Button>
-                )}
-              </div>
+              </Tabs.Panel>
             </div>
           </div>
-        </div>
+        </Tabs.Root>
       </DashboardLayout.SectionContent>
 
       <span className="sr-only" role="status">
