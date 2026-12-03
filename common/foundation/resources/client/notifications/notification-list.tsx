@@ -3,12 +3,11 @@ import {NotificationData} from '@app/gen/schemas/notification-data';
 import {SiteConfigContext} from '@common/core/settings/site-config-context';
 import {NotificationLine} from '@common/notifications/notification-line';
 import {markNotificationsAsReadOptions} from '@common/notifications/notifications-queries';
+import {notificationActionPath} from '@common/notifications/safe-notification-content';
 import {useNavigate} from '@common/ui/navigation/use-navigate';
 import {Button, LinkButton} from '@shadcn/button/button';
 import {useMutation} from '@tanstack/react-query';
 import {MixedImage} from '@ui/images/mixed-image';
-import {useSettings} from '@ui/settings/use-settings';
-import {isAbsoluteUrl} from '@ui/utils/urls/is-absolute-url';
 import clsx from 'clsx';
 import {DownloadIcon, UserRoundPlus, UsersRound} from 'lucide-react';
 import React, {ComponentProps, JSXElementConstructor, use} from 'react';
@@ -62,27 +61,28 @@ export function NotificationListItem({
   const markAsRead = useMutation(markNotificationsAsReadOptions());
   const navigate = useNavigate();
   const mainAction = notification.data.mainAction;
+  const actionPath = notificationActionPath(mainAction?.action);
 
   const showUnreadIndicator = !notification.data.image && !notification.read_at;
 
   return (
     <div
-      onClick={() => {
+      onClick={event => {
         if (!markAsRead.isPending && !notification.read_at) {
           markAsRead.mutate({ids: [notification.id]});
         }
-        if (mainAction?.action) {
-          if (isAbsoluteUrl(mainAction.action)) {
-            window.open(mainAction.action, '_blank')?.focus();
+        if (actionPath && !(event.target as Element).closest('a, button')) {
+          if (actionPath.startsWith('/csv/download/')) {
+            window.location.assign(actionPath);
           } else {
-            navigate(mainAction.action);
+            navigate(actionPath);
           }
         }
       }}
       className={clsx(
         'relative flex items-start gap-3.5 bg-muted px-8 py-5',
         !isLast && 'border-b',
-        mainAction?.action && 'cursor-pointer',
+        actionPath && 'cursor-pointer',
         !notification.read_at
           ? 'bg-background hover:bg-primary/10'
           : 'hover:bg-muted/50',
@@ -125,7 +125,6 @@ interface ButtonActionsProps {
   ) => void;
 }
 function ButtonActions({notification, onActionClick}: ButtonActionsProps) {
-  const {base_url} = useSettings();
   if (!notification.data.buttonActions) return null;
 
   // if there's no action handler provided, assume action is internal url and render a link
@@ -136,13 +135,16 @@ function ButtonActions({notification, onActionClick}: ButtonActionsProps) {
         const color = index === 0 ? 'primary' : undefined;
 
         if (!onActionClick) {
+          const actionPath = notificationActionPath(action.action);
+          if (!actionPath) return null;
+
           return (
             <LinkButton
               key={index}
               size="xs"
               variant={variant}
               color={color}
-              to={action.action.replace(base_url, '')}
+              to={actionPath}
             >
               {action.label}
             </LinkButton>

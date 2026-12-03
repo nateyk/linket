@@ -1,5 +1,9 @@
 import {Notification} from '@app/gen/schemas/notification';
 import {NotificationData} from '@app/gen/schemas/notification-data';
+import {
+  decodeNotificationText,
+  notificationActionPath,
+} from '@common/notifications/safe-notification-content';
 import {FormattedRelativeTime} from '@ui/i18n/formatted-relative-time';
 import {MixedImage} from '@ui/images/mixed-image';
 import clsx from 'clsx';
@@ -20,7 +24,8 @@ export function NotificationLine({
 }: Props) {
   const isPrimary = line.type === 'primary' || index === 0;
   const Icon = iconRenderer || DefaultIconRenderer;
-  const Element = line.action ? 'a' : 'div';
+  const action = notificationActionPath(line.action?.action);
+  const Element = action ? 'a' : 'div';
 
   return (
     <>
@@ -28,19 +33,18 @@ export function NotificationLine({
         key={index}
         className={clsx(
           'flex items-center gap-2',
-          line.action && 'hover:underline',
+          action && 'hover:underline',
           isPrimary
             ? 'mnarktext-foreground text-sm whitespace-nowrap'
             : 'mt-1.5 text-xs text-muted-foreground',
         )}
-        href={line.action?.action}
-        title={line.action?.label}
+        href={action}
+        title={action && line.action?.label}
       >
         {line.icon && <Icon icon={line.icon} />}
-        <div
-          className="overflow-hidden text-ellipsis"
-          dangerouslySetInnerHTML={{__html: line.content}}
-        />
+        <div className="overflow-hidden text-ellipsis">
+          {decodeNotificationText(line.content)}
+        </div>
       </Element>
       {index === 0 && (
         <time className="text-xs text-muted-foreground">

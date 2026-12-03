@@ -126,7 +126,7 @@ test('subscribes to App.User.{id}, invalidates inbox, bumps unread, and toasts p
     expect(handlers.length).toBeGreaterThan(0);
   });
   handlers.at(-1)!({
-    lines: [{content: '<b>Payout approved</b>'}],
+    lines: [{content: '<b>Payout approved</b> for the creator&#039;s account'}],
   });
 
   expect(invalidateQueries).toHaveBeenCalledWith({
@@ -138,7 +138,7 @@ test('subscribes to App.User.{id}, invalidates inbox, bumps unread, and toasts p
       unread_notifications_count: 3,
     }),
   });
-  expect(toast).toHaveBeenCalledWith('Payout approved');
+  expect(toast).toHaveBeenCalledWith("Payout approved for the creator's account");
 
   unmount();
   await vi.waitFor(() => {

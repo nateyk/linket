@@ -7,6 +7,7 @@ use Common\API\ExcludeRoutesFromPublicDocs;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @tags Notifications
@@ -46,10 +47,16 @@ class NotificationController extends Controller
     public function markAsRead(Request $request)
     {
         $data = $request->validate([
-            'ids' => 'array|required_without:markAllAsUnread',
-            'ids.*' => 'string',
-            'markAllAsUnread' => 'boolean|required_without:ids',
+            'ids' => 'sometimes|array|min:1|max:100',
+            'ids.*' => 'required|string',
+            'markAllAsUnread' => 'sometimes|boolean',
         ]);
+
+        if (!isset($data['ids']) && !$request->boolean('markAllAsUnread')) {
+            throw ValidationException::withMessages([
+                'ids' => __('Select notifications or explicitly mark all as read.'),
+            ]);
+        }
 
         Auth::user()
             ->unreadNotifications()

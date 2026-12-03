@@ -19,6 +19,11 @@ class ConversationReactEmailTest extends TestCase
         $agent = new User(['name' => 'Ada', 'email' => 'ada@example.test']);
         $notification = new class extends BaseConversationNotification
         {
+            protected function conversationIds(): array
+            {
+                return [1];
+            }
+
             protected function mainAction(): array
             {
                 return ['label' => 'View conversation', 'action' => 'https://example.test/agent/conversations/1'];

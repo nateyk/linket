@@ -1,5 +1,6 @@
 import {BroadcastNotification} from '@common/notifications/database-notification';
 import {notificationsBaseKey} from '@common/notifications/notifications-queries';
+import {decodeNotificationText} from '@common/notifications/safe-notification-content';
 import {queryClient} from '@common/http/query-client';
 import {useAuth} from '@common/auth/use-auth';
 import {bootEcho} from '@app/dashboard/websockets/boot-echo';
@@ -55,9 +56,9 @@ export function useUserNotificationListener() {
           });
         }
 
-        const preview = payload.lines?.[0]?.content
-          ?.replace(/<[^>]+>/g, '')
-          .trim();
+        const preview = decodeNotificationText(
+          payload.lines?.[0]?.content?.replace(/<[^>]+>/g, '') ?? '',
+        ).trim();
         if (preview) {
           toast(preview);
         }

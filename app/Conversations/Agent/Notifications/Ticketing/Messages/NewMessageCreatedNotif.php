@@ -16,6 +16,11 @@ abstract class NewMessageCreatedNotif extends BaseConversationNotification
         protected ConversationItem $message,
     ) {}
 
+    protected function conversationIds(): array
+    {
+        return [$this->conversation->id];
+    }
+
     protected function mainAction(): array
     {
         return [
@@ -28,13 +33,15 @@ abstract class NewMessageCreatedNotif extends BaseConversationNotification
 
     protected function lines(User $notifiable): array
     {
-        return [
-            $this->firstLine($notifiable),
-            Str::limit(
+        $lines = [$this->firstLine($notifiable)];
+        if ($this->message->type !== ConversationItem::NOTE_TYPE) {
+            $lines[] = Str::limit(
                 strip_tags(str_replace('&nbsp;', '', $this->message->body)),
                 150,
-            ),
-        ];
+            );
+        }
+
+        return $lines;
     }
 
     protected function firstLine(User $notifiable): string

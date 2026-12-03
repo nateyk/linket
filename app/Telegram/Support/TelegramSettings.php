@@ -37,13 +37,12 @@ final class TelegramSettings
 
     public static function isOperational(): bool
     {
-        if ((bool) self::get('enabled') && filled(self::get('token'))) {
-            return true;
-        }
+        $config = self::stored() + config('services.telegram', []);
 
-        return filled(self::get('token'))
-            && filled(self::get('webhook_secret'))
-            && ltrim((string) self::get('bot_username'), '@') !== '';
+        return ($config['enabled'] ?? false) === true
+            && filled($config['token'] ?? null)
+            && filled($config['webhook_secret'] ?? null)
+            && ltrim((string) ($config['bot_username'] ?? ''), '@') !== '';
     }
 
     /** @param array<string, mixed> $data */

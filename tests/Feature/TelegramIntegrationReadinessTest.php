@@ -23,7 +23,7 @@ class TelegramIntegrationReadinessTest extends TestCase
         ]);
     }
 
-    public function test_saved_bot_credentials_make_telegram_available_when_the_enabled_flag_is_off(): void
+    public function test_saved_bot_credentials_cannot_override_the_off_switch(): void
     {
         config()->set('services.telegram.enabled', false);
         config()->set('services.telegram.token', null);
@@ -43,15 +43,25 @@ class TelegramIntegrationReadinessTest extends TestCase
             ->actingAs($user)
             ->getJson('/api/v1/integrations/telegram')
             ->assertOk()
-            ->assertJsonPath('telegram.enabled', true)
+            ->assertJsonPath('telegram.enabled', false)
             ->assertJsonPath('telegram.connected', false)
             ->assertJsonPath('telegram.bot_username', 'linketnotifybot');
 
+        $this->stateful()
+            ->actingAs($user)
+            ->postJson('/api/v1/integrations/telegram/connect')
+            ->assertStatus(503);
+
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'synthetic_saved_secret')
+            ->postJson('/integrations/telegram/webhook', ['update_id' => 990_221])
+            ->assertNotFound();
+        Http::assertNothingSent();
+
+        \App\Telegram\Support\TelegramSettings::update(['enabled' => true]);
         $connect = $this->stateful()
             ->actingAs($user)
             ->postJson('/api/v1/integrations/telegram/connect')
             ->assertCreated();
-
         $this->assertStringStartsWith(
             'https://t.me/linketnotifybot?start=',
             (string) $connect->json('telegram.connect_url'),

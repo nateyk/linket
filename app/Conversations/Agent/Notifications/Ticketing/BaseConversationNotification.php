@@ -4,7 +4,9 @@ namespace App\Conversations\Agent\Notifications\Ticketing;
 
 use App\Mail\ReactEmailMailable;
 use App\Mail\ReactEmailMessage;
+use App\Conversations\Models\Conversation;
 use App\Models\User;
+use Common\Notifications\NotificationPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -25,41 +27,56 @@ abstract class BaseConversationNotification extends Notification implements
     abstract protected function mainAction(): array;
     abstract protected function image(): string|null;
     abstract protected function lines(User $notifiable): array;
+    abstract protected function conversationIds(): array;
 
     public function via(User $notifiable): array
     {
-        $channels = [];
+        $notifiable->loadMissing('roles');
+        $ids = $this->conversationIds();
+        $conversations = Conversation::query()->whereKey($ids)->get();
+        if ($conversations->isEmpty() || $conversations->count() !== count($ids)
+            || !$conversations->every(fn (Conversation $conversation) => $notifiable->can('update', $conversation))) {
+            return [];
+        }
 
-        if (
-            $sub = $notifiable->notificationSubscriptions
-                ->where('notif_id', static::NOTIF_ID)
-                ->first()
-        ) {
-            foreach (array_filter($sub->channels) as $channel => $isSelected) {
-                if ($channel === 'browser') {
-                    $channels = array_merge($channels, [
-                        'database',
-                        'broadcast',
-                    ]);
-                } elseif ($channel === 'email') {
-                    $channels[] = 'mail';
-                } elseif ($channel === 'slack') {
-                    // check if slack is configured, otherwise it will throw an error
-                    if (
-                        config(
-                            'services.slack.notifications.bot_user_oauth_token',
-                        ) &&
-                        config('services.slack.notifications.channel')
-                    ) {
-                        $channels[] = 'slack';
-                    }
-                } else {
-                    $channels[] = $channel;
-                }
-            }
+        $hasPlatformTicket = $conversations->contains(
+            fn (Conversation $conversation) => $conversation->support_owner_id === null,
+        );
+        if ($hasPlatformTicket && !in_array(
+            static::NOTIF_ID,
+            NotificationPreferences::ids(NotificationPreferences::forUser($notifiable)),
+            true,
+        )) {
+            return [];
+        }
+
+        $selection = $notifiable->notificationSubscriptions()
+            ->where('notif_id', static::NOTIF_ID)
+            ->first()?->channels ?? [];
+
+        $channels = [];
+        if (($selection['browser'] ?? false) === true) {
+            $channels = ['database', 'broadcast'];
+        }
+        if (($selection['email'] ?? false) === true) {
+            $channels[] = 'mail';
+        }
+        if (($selection['slack'] ?? false) === true
+            && $hasPlatformTicket
+            && $conversations->every(fn (Conversation $conversation) => $conversation->support_owner_id === null)
+            && config('services.slack.notifications.bot_user_oauth_token')
+            && config('services.slack.notifications.channel')) {
+            $channels[] = 'slack';
         }
 
         return $channels;
+    }
+
+    public function shouldSend(User $notifiable, string $channel): bool
+    {
+        $recipient = $notifiable->fresh();
+
+        return $recipient !== null && in_array($channel, $this->via($recipient), true);
     }
 
     public function toMail(User $notifiable): ReactEmailMailable
@@ -105,7 +122,7 @@ abstract class BaseConversationNotification extends Notification implements
             'image' => $this->image(),
             'mainAction' => $this->mainAction(),
             'lines' => array_map(
-                fn($line) => ['content' => $line],
+                fn($line) => ['content' => e($line)],
                 $this->lines($notifiable),
             ),
         ];

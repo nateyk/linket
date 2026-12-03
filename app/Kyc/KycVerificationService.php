@@ -3,12 +3,13 @@
 namespace App\Kyc;
 
 use App\Kyc\Models\KycVerification;
-use App\Kyc\Notifications\KycPendingAdminNotification;
 use App\Kyc\Notifications\KycStatusChanged;
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutbox;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -21,42 +22,48 @@ class KycVerificationService
         KycVerification::DOCUMENT_TYPE_PASSPORT => ['passport'],
     ];
 
+    public function __construct(private readonly NotificationOutbox $outbox) {}
+
     public function submit(User $user, array $data): KycVerification
     {
-        if ($user->isKycVerified() || $user->isKycPending()) {
-            throw ValidationException::withMessages([
-                'status' => __('You already have a verification request being processed.'),
-            ]);
-        }
-
+        $this->assertSubmittable($user);
         $this->validateSubmission($data);
 
         $documentType = $data['document_type'];
         $documents = [];
-        foreach (self::DOCUMENT_KEYS[$documentType] as $key) {
-            $documents[$key] = $this->storeDocument($user, $data["{$key}_file"]);
+        try {
+            foreach (self::DOCUMENT_KEYS[$documentType] as $key) {
+                $documents[$key] = $this->storeDocument($user, $data["{$key}_file"]);
+            }
+            if (settings('kyc.selfie_verification', true)) {
+                $documents['selfie'] = $this->storeDocument($user, $data['selfie_file']);
+            }
+
+            return DB::transaction(function () use ($user, $documentType, $documents, $data): KycVerification {
+                $creator = User::query()->lockForUpdate()->findOrFail($user->id);
+                $this->assertSubmittable($creator);
+
+                $verification = KycVerification::create([
+                    'user_id' => $creator->id,
+                    'document_type' => $documentType,
+                    'document_number' => trim($data['document_number']),
+                    'documents' => $documents,
+                    'status' => KycVerification::STATUS_PENDING,
+                ]);
+
+                $creator->kyc_status = KycVerification::STATUS_PENDING;
+                $creator->save();
+
+                foreach (User::query()->whereHasPermission('admin.access')->pluck('users.id') as $reviewerId) {
+                    $this->outbox->record(NotificationEventType::KycReviewRequested, $verification->id, $reviewerId);
+                }
+
+                return $verification;
+            }, 3);
+        } catch (\Throwable $exception) {
+            Storage::disk(self::DISK)->delete(array_values($documents));
+            throw $exception;
         }
-        if (settings('kyc.selfie_verification', true)) {
-            $documents['selfie'] = $this->storeDocument($user, $data['selfie_file']);
-        }
-
-        $kycVerification = KycVerification::create([
-            'user_id' => $user->id,
-            'document_type' => $documentType,
-            'document_number' => trim($data['document_number']),
-            'documents' => $documents,
-            'status' => KycVerification::STATUS_PENDING,
-        ]);
-
-        $user->kyc_status = KycVerification::STATUS_PENDING;
-        $user->save();
-
-        Notification::send(
-            User::query()->whereHasPermission('admin')->get(),
-            new KycPendingAdminNotification($kycVerification),
-        );
-
-        return $kycVerification;
     }
 
     public function approve(KycVerification $kycVerification, User $reviewer): KycVerification
@@ -155,6 +162,15 @@ class KycVerificationService
         if (!$kycVerification->isPending()) {
             throw ValidationException::withMessages([
                 'status' => __('This verification request can no longer be changed.'),
+            ]);
+        }
+    }
+
+    private function assertSubmittable(User $user): void
+    {
+        if ($user->isKycVerified() || $user->isKycPending()) {
+            throw ValidationException::withMessages([
+                'status' => __('You already have a verification request being processed.'),
             ]);
         }
     }

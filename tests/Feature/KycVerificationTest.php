@@ -6,6 +6,7 @@ use App\Kyc\Models\KycVerification;
 use App\Kyc\Notifications\KycPendingAdminNotification;
 use App\Kyc\Notifications\KycStatusChanged;
 use App\Models\User;
+use App\Notifications\NotificationOutboxMessage;
 use App\Storefront\PayoutRequestService;
 use Common\Permissions\Models\Permission;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -70,7 +71,19 @@ class KycVerificationTest extends TestCase
             Storage::disk('local')->assertExists($path);
         }
 
-        Notification::assertSentTo($admin, KycPendingAdminNotification::class);
+        $event = NotificationOutboxMessage::query()
+            ->where('aggregate_id', $verification->id)
+            ->where('recipient_id', $admin->id)
+            ->firstOrFail();
+
+        $this->assertNull($event->processed_at);
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+
+        $notice = $admin->notifications()->whereKey($event->id)->sole();
+        $this->assertSame(KycPendingAdminNotification::class, $notice->type);
+        $this->assertStringNotContainsString('ID-123456', json_encode($notice->data));
+        $this->assertSame('delivered', $event->fresh()->outcome);
     }
 
     public function testPassportSubmissionOnlyRequiresPassportDocument(): void

@@ -78,6 +78,12 @@ final class AdminTelegramIntegrationController extends Controller
     {
         $this->authorize();
 
+        if (! \App\Telegram\Support\TelegramSettings::isOperational()) {
+            throw ValidationException::withMessages([
+                'telegram' => __('Enable Telegram before sending a test notification.'),
+            ]);
+        }
+
         if (! $request->user()->telegramConnection()->exists()) {
             throw ValidationException::withMessages([
                 'telegram' => __('Connect Telegram to this admin account before sending a test notification.'),
@@ -122,7 +128,7 @@ final class AdminTelegramIntegrationController extends Controller
         $operational = \App\Telegram\Support\TelegramSettings::isOperational();
 
         return [
-            'enabled' => (bool) \App\Telegram\Support\TelegramSettings::get('enabled') || $operational,
+            'enabled' => (bool) \App\Telegram\Support\TelegramSettings::get('enabled'),
             'ready' => $operational,
             'bot_token_configured' => $tokenConfigured,
             'webhook_secret_configured' => $secretConfigured,

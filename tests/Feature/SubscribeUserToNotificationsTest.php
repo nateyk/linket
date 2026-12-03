@@ -6,6 +6,7 @@ use App\Conversations\Agent\Notifications\Ticketing\ConversationCreatedNotif;
 use App\Models\User;
 use Common\Auth\Events\UserCreated;
 use Common\Notifications\SubscribeUserToNotifications;
+use Common\Permissions\Models\Permission;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
@@ -29,6 +30,7 @@ class SubscribeUserToNotificationsTest extends TestCase
     public function test_user_created_seeds_agent_notification_subscriptions(): void
     {
         $agent = User::factory()->create(['type' => 'agent']);
+        $agent->permissions()->attach(Permission::query()->firstOrCreate(['name' => 'conversations.update']));
 
         event(new UserCreated($agent, []));
 
@@ -42,13 +44,22 @@ class SubscribeUserToNotificationsTest extends TestCase
     public function test_subscribe_action_is_idempotent_for_same_user(): void
     {
         $user = User::factory()->create(['type' => 'agent']);
+        $user->permissions()->attach(Permission::query()->firstOrCreate(['name' => 'conversations.update']));
 
         (new SubscribeUserToNotifications())->execute($user, null);
+        $user->notificationSubscriptions()
+            ->where('notif_id', ConversationCreatedNotif::NOTIF_ID)
+            ->firstOrFail()
+            ->update(['channels' => ['browser' => false]]);
         (new SubscribeUserToNotifications())->execute($user, null);
 
         $ids = $user->notificationSubscriptions()->pluck('notif_id');
 
         $this->assertSame($ids->count(), $ids->unique()->count());
+        $this->assertSame(
+            ['browser' => false],
+            $user->notificationSubscriptions()->where('notif_id', ConversationCreatedNotif::NOTIF_ID)->firstOrFail()->channels,
+        );
     }
 
     public function test_creator_is_not_auto_subscribed_when_notif_subs_are_disabled(): void
@@ -67,6 +78,7 @@ class SubscribeUserToNotificationsTest extends TestCase
         config()->set('app.notif_subs_integrated', false);
 
         $admin = User::factory()->create(['type' => 'admin']);
+        $admin->permissions()->attach(Permission::query()->firstOrCreate(['name' => 'admin']));
 
         event(new UserCreated($admin, []));
 
