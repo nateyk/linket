@@ -26,7 +26,7 @@ export async function selectCreatorStep(
 
   const sectionName = {
     Details: /^(Product details|Book information|Audio information|Course settings)$/,
-    'Files & sample': /^(Files buyers receive|Book files|Full audio files)$/,
+    'Files & sample': /^(Files buyers receive|Book files|Full audio files|Product files)$/,
     Price: /^Price$/,
     Storefront: /^Storefront placement \(optional\)$/,
   }[label];
