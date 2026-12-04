@@ -107,6 +107,7 @@ function useAdminWithdrawalReview(withdrawalId?: string) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState<string>();
+  const [feedbackTone, setFeedbackTone] = useState<'success' | 'pending' | 'failed'>('success');
   const [rejectOpen, setRejectOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -126,13 +127,14 @@ function useAdminWithdrawalReview(withdrawalId?: string) {
     void load();
   }, [load]);
 
-  const mutate = async (fn: () => Promise<string>) => {
+  const mutate = async (fn: () => Promise<string | {message: string; tone: 'success' | 'pending' | 'failed'}>) => {
     setSaving(true);
     setError(undefined);
     setSuccess(undefined);
     try {
-      const msg = await fn();
-      setSuccess(msg);
+      const result = await fn();
+      setFeedbackTone(typeof result === 'string' ? 'success' : result.tone);
+      setSuccess(typeof result === 'string' ? result : result.message);
       await load();
       return true;
     } catch (e: unknown) {
@@ -160,13 +162,21 @@ function useAdminWithdrawalReview(withdrawalId?: string) {
         confirmation_destination_label: payout!.payout_method_label ?? '',
       };
       const res = body ? await apiClient.post(url, body) : await apiClient.post(url);
-      return res.data.message || 'Payout transfer submitted to Chapa.';
+      const status = res.data.data?.latest_payout_intent?.status;
+      return {
+        message: res.data.message || 'Transfer submission checked. Verify settlement before marking paid.',
+        tone: status === 'failed' ? 'failed' : 'pending',
+      };
     });
 
   const handleVerifySettlement = () =>
     mutate(async () => {
       const res = await apiClient.post(`/api/v1/admin/withdrawals/${payout!.id}/verify-settlement`);
-      return res.data.message || 'Settlement verified successfully.';
+      const status = res.data.intent_status;
+      return {
+        message: res.data.message || 'Settlement status checked.',
+        tone: status === 'successful' ? 'success' : status === 'failed' ? 'failed' : 'pending',
+      };
     });
 
   const handleManualPaid = (ref: string, note?: string) =>
@@ -197,6 +207,7 @@ function useAdminWithdrawalReview(withdrawalId?: string) {
     saving,
     error,
     success,
+    feedbackTone,
     rejectOpen,
     setRejectOpen,
     handleApprove,
@@ -274,8 +285,8 @@ export function Component() {
             </div>
           )}
           {state.success && (
-            <div role="status" className="flex items-center gap-2 rounded-input border border-positive/40 bg-positive/5 p-3 text-sm text-positive">
-              <CheckCircle2Icon className="size-4 shrink-0" />
+            <div role={state.feedbackTone === 'failed' ? 'alert' : 'status'} className={`flex items-center gap-2 rounded-input border p-3 text-sm ${state.feedbackTone === 'failed' ? 'border-destructive/40 bg-destructive/5 text-destructive' : state.feedbackTone === 'success' ? 'border-positive/40 bg-positive/5 text-positive' : 'border-muted bg-muted/20 text-muted-foreground'}`}>
+              {state.feedbackTone === 'success' ? <CheckCircle2Icon className="size-4 shrink-0" /> : <CircleAlertIcon className="size-4 shrink-0" />}
               <span>{state.success}</span>
             </div>
           )}
@@ -404,6 +415,9 @@ function WithdrawalDetailsCard({payout}: {payout: Payout}) {
                   </div>
                   {payout.latest_payout_intent.chapa_reference && (
                     <p className="font-mono text-xs text-muted-foreground">Chapa ref: {payout.latest_payout_intent.chapa_reference}</p>
+                  )}
+                  {payout.latest_payout_intent.verified_at && (
+                    <p className="text-xs text-muted-foreground"><Trans message="Last verified:" /> {formatDate(payout.latest_payout_intent.verified_at)}</p>
                   )}
                   {payout.latest_payout_intent.last_error && (
                     <p className="text-xs text-destructive">Error: {payout.latest_payout_intent.last_error}</p>
@@ -615,6 +629,10 @@ function Stage3Section({
           <Trans message="Record manual settlement" />
         </Button>}
       </div>
+
+      {canVerify && (
+        <p className="text-xs text-muted-foreground"><Trans message="Funds remain reserved while settlement is pending. You can recheck the same transfer; do not submit another payout." /></p>
+      )}
 
       {showManual && canSettleManually && (
         <div className="mt-4 rounded-input border border-muted bg-muted/20 p-4 space-y-3">

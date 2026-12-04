@@ -266,7 +266,7 @@ class ChapaV1TransferApprovalContractTest extends TestCase
                 ...$callback, 'account_name' => '  TEST   seller  ',
             ])->status(), $code);
             foreach ([null, '', '   '] as $missingName) {
-                $this->assertSame($isWallet ? 200 : 400, $this->requestApproval([
+                $this->assertSame(($isWallet || $code === 'dashen') ? 200 : 400, $this->requestApproval([
                     ...$callback, 'account_name' => $missingName,
                 ])->status(), $code);
             }
@@ -290,12 +290,12 @@ class ChapaV1TransferApprovalContractTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function testMissingBankNameIsDistinguishedFromDifferentNameWithoutLoggingPersonalData(): void
+    public function testMissingUnsupportedBankNameIsDistinguishedFromDifferentNameWithoutLoggingPersonalData(): void
     {
         Log::spy();
-        PayoutRequest::query()->sole()->update(['bank_code_snapshot' => 'dashen']);
+        PayoutRequest::query()->sole()->update(['bank_code_snapshot' => 'cbe']);
         $intentId = StorefrontPayoutIntent::query()->sole()->id;
-        $callback = ['bank' => 'Dashen Bank'];
+        $callback = ['bank' => 'Commercial Bank of Ethiopia'];
 
         $this->assertSame(400, $this->requestApproval([
             ...$callback, 'account_number' => '0911223344', 'account_name' => null,
@@ -310,6 +310,33 @@ class ChapaV1TransferApprovalContractTest extends TestCase
         Log::shouldHaveReceived('warning')->with('chapa.transfer_approval_rejected', [
             'reason' => 'account_name_mismatch', 'intent_id' => $intentId,
         ])->once();
+        Http::assertNothingSent();
+    }
+
+    public function testDashenMissingNameRequiresTheCurrentApprovedAccountToMatch(): void
+    {
+        $number = '1234567890123';
+        DigitalProductWithdrawalMethod::query()->sole()->update(['code' => 'bank_transfer']);
+        $account = DigitalProductPayoutMethod::query()->sole();
+        $account->update(['type' => 'bank_transfer', 'bank_code' => 'dashen', 'destination' => $number]);
+        PayoutRequest::query()->sole()->update(['bank_code_snapshot' => 'dashen', 'payout_destination' => $number]);
+        StorefrontPayoutIntent::query()->sole()->update(['withdrawal_code' => 'dashen', 'destination_snapshot' => $number]);
+        $callback = ['bank' => 'Dashen Bank', 'account_number' => $number, 'account_name' => null];
+
+        $this->assertSame(200, $this->requestApproval($callback)->status());
+        foreach ([
+            ['destination' => '1234567890124'],
+            ['account_holder' => 'Different Seller'],
+            ['bank_code' => 'cbe'],
+            ['creator_id' => 31],
+        ] as $change) {
+            $account->update($change);
+            $this->assertSame(400, $this->requestApproval($callback)->status());
+            $account->update(['destination' => $number, 'account_holder' => 'Test Seller', 'bank_code' => 'dashen', 'creator_id' => 30]);
+        }
+        $this->assertSame(400, $this->requestApproval($callback, str_repeat('0', 64))->status());
+        $account->update(['approved_at' => null]);
+        $this->assertSame(400, $this->requestApproval($callback)->status());
         Http::assertNothingSent();
     }
 
