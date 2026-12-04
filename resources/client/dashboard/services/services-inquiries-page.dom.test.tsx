@@ -31,10 +31,10 @@ afterEach(() => {
   cleanup();
 });
 
-function mount() {
+function mount(search = '') {
   const router = createMemoryRouter(
     [{path: '/dashboard/services/inquiries', element: <Component />}],
-    {initialEntries: ['/dashboard/services/inquiries']},
+    {initialEntries: ['/dashboard/services/inquiries' + search]},
   );
   return render(
     <DashboardLayoutContextProvider name="test">
@@ -44,6 +44,23 @@ function mount() {
 }
 
 describe('ServicesInquiriesPage DOM', () => {
+  test('opens an authorized inquiry from a notification link', async () => {
+    vi.mocked(apiClient.get).mockImplementation(url =>
+      Promise.resolve({
+        data: {
+          data: url === '/api/v1/services/inquiries/11'
+            ? {id: 11, name: 'Buyer', email: 'buyer@example.test', message: 'Inquiry from a notification', status: 'new', created_at: '2026-11-27T10:44:20Z'}
+            : [],
+        },
+      }),
+    );
+    mount('?inquiry=11');
+
+    expect(await screen.findByRole('dialog', {name: 'Client inquiry'})).toBeTruthy();
+    expect(await screen.findByText('Inquiry from a notification')).toBeTruthy();
+    expect(apiClient.get).toHaveBeenCalledWith('/api/v1/services/inquiries/11');
+  });
+
   test('renders compact horizontal toolbar, table rows, and detail dialog via icon button', async () => {
     vi.mocked(apiClient.get).mockImplementation(url => {
       if (url.startsWith('/api/v1/services?')) {

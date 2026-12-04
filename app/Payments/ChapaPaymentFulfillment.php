@@ -2,6 +2,7 @@
 
 namespace App\Payments;
 
+use App\Payments\Models\ChapaSubscriptionNotice;
 use App\Payments\Models\PaymentTransaction;
 use App\Payments\Notifications\ChapaProActivatedNotification;
 use App\Storefront\Models\StorefrontOrder;
@@ -178,7 +179,7 @@ class ChapaPaymentFulfillment
         }
 
         $event = $subscription->gateway_name === 'chapa'
-            && $subscription->gateway_status === 'active'
+            && in_array($subscription->gateway_status, ['active', 'past_due'], true)
             && $subscription->ends_at === null
             ? 'renewed'
             : 'activated';
@@ -204,10 +205,12 @@ class ChapaPaymentFulfillment
         ]);
 
         $subscription->loadMissing('user', 'product');
+        $notice = ChapaSubscriptionNotice::record($subscription, $event, $subscription->renews_at);
         $subscription->user?->notify(new ChapaProActivatedNotification(
             $event,
             $subscription->product?->name ?? 'Pro',
             $subscription->renews_at?->toDayDateTimeString() ?? '',
+            $notice->id,
         ));
     }
 
