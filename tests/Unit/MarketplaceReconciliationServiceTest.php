@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Notifications\AdminInbox;
 use App\Models\User;
 use App\Notifications\NotificationEventType;
 use App\Payments\Chapa\LinketChapaManager;
@@ -40,9 +41,14 @@ class MarketplaceReconciliationServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->mock(AdminInbox::class)
+            ->shouldReceive('record', 'resolve')
+            ->andReturnNull();
+
 
         config()->set('database.default', 'sqlite');
         config()->set('database.connections.sqlite.database', ':memory:');
+        (require database_path('migrations/2026_12_04_140000_create_admin_notification_incidents.php'))->up();
         config()->set('store.payout_hold_days', 7);
 
         Schema::create('users', function (Blueprint $table): void {

@@ -334,6 +334,7 @@ Route::group(['prefix' => 'v1'], function () {
         Route::post('admin/items/bulk-approve', [AdminDigitalProductsController::class, 'bulkApprove']);
         Route::post('admin/items/bulk-reject', [AdminDigitalProductsController::class, 'bulkReject']);
         Route::get('admin/payment-transactions', [AdminPaymentTransactionsController::class, 'index']);
+        Route::get('admin/payment-attempts/{attempt}', [AdminPaymentTransactionsController::class, 'showAttempt']);
         Route::get('admin/items/order-recovery-deliveries', [AdminDigitalProductOrderRecoveryDeliveriesController::class, 'index']);
         Route::get('admin/items/{digitalProduct}/reviews', [AdminProductReviewsController::class, 'index']);
         Route::post('admin/items/reviews/{productReview}/hide', [AdminProductReviewsController::class, 'hide']);

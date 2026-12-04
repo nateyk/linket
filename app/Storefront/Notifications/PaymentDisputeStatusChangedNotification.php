@@ -39,7 +39,7 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
 
     public function via(object $notifiable): array
     {
-        $channels = $this->audience === 'creator' ? ['mail'] : ['mail', 'database'];
+        $channels = $this->audience === 'buyer' ? ['mail', 'database'] : ['mail'];
 
         return $this->audience === 'creator'
             ? TelegramNotificationChannels::append(
@@ -209,7 +209,9 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
             'creator' => $dispute?->order
                 ? '/dashboard/orders?search='.rawurlencode($dispute->order->uuid)
                 : '/dashboard/orders',
-            'admin' => '/admin/tickets',
+            'admin' => $dispute
+                ? '/admin/financial/payment-activity?dispute='.rawurlencode($dispute->uuid)
+                : '/admin/financial/payment-activity',
             default => '/myportal/orders',
         };
     }

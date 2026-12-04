@@ -5,6 +5,7 @@ use App\Biolinks\Console\DisableExpiredLeapLinks;
 use App\Links\Console\ArchiveExpiredLinkeables;
 use App\Demo\Console\ResetDemoSite;
 use App\Console\Commands\DrainNotificationOutbox;
+use App\Console\Commands\MonitorAdminNotificationIncidents;
 use Illuminate\Support\Facades\Schedule;
 use App\Storefront\Commands\ReconcileMarketplaceFinancesCommand;
 
@@ -27,6 +28,7 @@ if (config('queue.default') !== 'sync') {
 Schedule::command(ReconcileMarketplaceFinancesCommand::class)->everyTenMinutes()->withoutOverlapping()->onOneServer();
 
 Schedule::command(DrainNotificationOutbox::class)->everyMinute();
+Schedule::command(MonitorAdminNotificationIncidents::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 
 
 Schedule::command(\App\Telegram\Commands\PruneTelegramRecords::class)

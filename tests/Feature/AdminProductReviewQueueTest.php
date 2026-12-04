@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\AdminActionNotification;
+use App\Storefront\ProductReviewHistory;
 use App\Storefront\Models\DigitalProduct;
 use Common\Permissions\Models\Permission;
 use Common\Settings\Models\Setting;
@@ -23,6 +25,39 @@ class AdminProductReviewQueueTest extends TestCase
         settings()->loadSettings();
         ActiveWorkspace::clearCache();
         parent::tearDown();
+    }
+
+    public function test_review_alerts_for_products_and_courses_resolve_after_a_decision(): void
+    {
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $history = app(ProductReviewHistory::class);
+        $product = $this->product($workspace, $creator, ['status' => 'pending_approval']);
+        $course = $this->product($workspace, $creator, [
+            'type' => 'course',
+            'status' => 'approved',
+            'approved_at' => now()->subDay(),
+            'review_requested_at' => now(),
+        ]);
+        $autoPublished = $this->product($workspace, $creator, ['status' => 'approved']);
+
+        $history->recordSubmission($product, 'draft', false, $creator);
+        $history->recordUpdate($course, $creator, ['title'], true);
+        $history->recordUpdate($course, $creator, ['title'], false);
+        $history->recordSubmission($autoPublished, 'draft', false, $creator);
+
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $notices = $admin->unreadNotifications()->where('type', AdminActionNotification::class)
+            ->get()->keyBy('data.mainAction.action');
+        $this->assertCount(2, $notices);
+        $this->assertSame('Product ready for review.', $notices["/admin/items/{$product->id}"]->data['lines'][0]['content']);
+        $this->assertSame('Course ready for review.', $notices["/admin/items/{$course->id}"]->data['lines'][0]['content']);
+        $this->assertFalse($creator->notifications()->where('type', AdminActionNotification::class)->exists());
+
+        $this->stateful()->actingAs($admin)->postJson("/api/v1/admin/items/{$product->id}/approve")->assertOk();
+        $this->assertNotNull($notices["/admin/items/{$product->id}"]->fresh()->read_at);
+        $this->assertNull($notices["/admin/items/{$course->id}"]->fresh()->read_at);
     }
 
     public function testUpdatedScopeReturnsOnlyUnreviewedUpdates(): void

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Notifications\AdminActionNotification;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductOrderRecovery;
 use App\Storefront\Models\StorefrontOrder;
@@ -47,7 +48,7 @@ it('runs buyer create, creator investigate, admin close over real routes without
         'paid_at' => now(),
         'payment_gateway' => 'chapa',
     ]);
-    StorefrontPaymentAttempt::query()->create([
+    $attempt = StorefrontPaymentAttempt::query()->create([
         'order_id' => $order->id,
         'merchant_reference' => 'CHAPA-'.Str::upper(Str::random(14)),
         'idempotency_key' => (string) Str::uuid(),
@@ -79,6 +80,11 @@ it('runs buyer create, creator investigate, admin close over real routes without
         ->withSession(['_token' => $csrfToken])
         ->withHeader('Referer', config('app.url'))
         ->withHeader('X-CSRF-TOKEN', $csrfToken);
+
+    $admin = User::factory()->create();
+    $admin->permissions()->attach(
+        \Common\Permissions\Models\Permission::query()->firstOrCreate(['name' => 'admin.access']),
+    );
 
     $disputeId = $stateful
         ->withUnencryptedCookies([OrderRecoveryService::COOKIE => $cookie])
@@ -113,14 +119,19 @@ it('runs buyer create, creator investigate, admin close over real routes without
         ->assertOk()
         ->assertJsonPath('dispute.lifecycle_status', 'investigating');
 
-    $admin = User::factory()->create();
-    $admin->permissions()->attach(
-        \Common\Permissions\Models\Permission::query()->firstOrCreate(['name' => 'admin.access']),
-    );
+    $this->artisan('notifications:drain-outbox')->assertSuccessful();
+    $notice = $admin->unreadNotifications()->where('type', AdminActionNotification::class)->sole();
+    expect($notice->data['mainAction']['action'])->toBe("/admin/financial/payment-activity?dispute={$disputeId}");
+
+    $stateful->actingAs($creator)->getJson("/api/v1/admin/payment-attempts/{$attempt->id}")->assertForbidden();
+    $stateful->actingAs($admin)->getJson("/api/v1/admin/payment-attempts/{$attempt->id}")
+        ->assertOk()
+        ->assertJsonPath('reference', $attempt->merchant_reference)
+        ->assertJsonMissingPath('verification_data');
 
     $stateful
         ->actingAs($admin)
-        ->getJson('/api/v1/admin/storefront/payment-disputes')
+        ->getJson("/api/v1/admin/storefront/payment-disputes?dispute={$disputeId}")
         ->assertOk()
         ->assertJsonPath('disputes.0.id', $disputeId);
 
@@ -139,6 +150,8 @@ it('runs buyer create, creator investigate, admin close over real routes without
         ])
         ->assertOk()
         ->assertJsonPath('dispute.lifecycle_status', 'resolved');
+
+    expect($notice->fresh()->read_at)->not->toBeNull();
 
     $stateful
         ->actingAs($admin)

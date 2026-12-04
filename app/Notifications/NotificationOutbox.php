@@ -98,8 +98,7 @@ final class NotificationOutbox
         $message->forceFill([
             'processed_at' => now(),
             'outcome' => $notification ? 'delivered' : 'skipped',
-            'broadcast_pending' => $notification !== null
-                && $message->event_type !== NotificationEventType::KycReviewRequested,
+            'broadcast_pending' => $notification !== null,
         ])->save();
     }
 
@@ -110,6 +109,15 @@ final class NotificationOutbox
             NotificationEventType::CreatorDisputeChanged => PaymentDisputeStatusChangedNotification::forCreatorEvent($message->aggregate_id, $recipient),
             NotificationEventType::CustomerTicketReply => CustomerTicketReplyNotification::forRecipient($message->aggregate_id, $recipient),
             NotificationEventType::ChapaSubscriptionChanged => ChapaSubscriptionInboxNotification::forRecipient($message->aggregate_id, $recipient),
+            NotificationEventType::AdminProductReviewRequested,
+            NotificationEventType::AdminPayoutAccountReviewRequested,
+            NotificationEventType::AdminWithdrawalRequested,
+            NotificationEventType::AdminWithdrawalUncertain,
+            NotificationEventType::AdminPaymentDisputeOpened,
+            NotificationEventType::AdminTransactionMismatch,
+            NotificationEventType::AdminPaymentAttemptMismatch,
+            NotificationEventType::AdminIncidentOpened,
+            NotificationEventType::AdminIncidentRecovered => app(AdminActionNotifications::class)->forRecipient($message, $recipient),
             NotificationEventType::KycReviewRequested => $this->kycReviewNotification($message, $recipient),
             NotificationEventType::KycSubmitted,
             NotificationEventType::KycDecided => $this->kycCreatorNotification($message, $recipient),
@@ -162,7 +170,7 @@ final class NotificationOutbox
             return null;
         }
 
-        $verification = KycVerification::query()->find($message->aggregate_id);
+        $verification = KycVerification::query()->lockForUpdate()->find($message->aggregate_id);
 
         return $verification?->isPending() ? new KycPendingAdminNotification($verification) : null;
     }

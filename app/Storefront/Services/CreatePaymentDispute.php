@@ -5,6 +5,8 @@ namespace App\Storefront\Services;
 use App\Conversations\Customer\Actions\CreateTicketAsCustomer;
 use App\Conversations\Models\Conversation;
 use App\Models\User;
+use App\Notifications\AdminInbox;
+use App\Notifications\NotificationEventType;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentDispute;
 use App\Storefront\Models\StorefrontPaymentDisputeEvent;
@@ -113,6 +115,7 @@ final class CreatePaymentDispute
                 'created_at' => now(),
             ]);
             PaymentDisputeStatusChangedNotification::recordCreatorEvent($dispute, $event);
+            app(AdminInbox::class)->record(NotificationEventType::AdminPaymentDisputeOpened, $dispute->id);
 
             $fresh = $dispute->fresh(['conversation.status', 'order', 'creator', 'events']);
             $this->notifyCreated($fresh, $user);

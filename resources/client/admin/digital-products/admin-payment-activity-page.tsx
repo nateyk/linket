@@ -32,7 +32,8 @@ import {
   WalletCardsIcon,
 } from 'lucide-react';
 import {ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
-import {Link} from 'react-router';
+import {Link, useSearchParams} from 'react-router';
+import {AdminPaymentDisputesPanel} from './admin-payment-disputes-panel';
 
 type Transaction = {
   id: number;
@@ -108,12 +109,15 @@ type PaymentHealth = {
 };
 
 export function Component() {
+  const [params] = useSearchParams();
+  const dispute = params.get('dispute') || undefined;
+  const attempt = params.get('attempt');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [health, setHealth] = useState<PaymentHealth>();
   const [status, setStatus] = useState('all');
   const [purpose, setPurpose] = useState('all');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => params.get('search') ?? '');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [loading, setLoading] = useState(true);
@@ -270,6 +274,11 @@ export function Component() {
               icon={<CircleDollarSignIcon />}
             />
           </div>
+
+          {dispute && <AdminPaymentDisputesPanel disputeId={dispute} />}
+          {attempt && /^[1-9][0-9]*$/.test(attempt) && (
+            <PaymentAttemptPanel key={attempt} id={attempt} />
+          )}
 
           <PaymentHealthPanel health={health} />
 
@@ -529,6 +538,47 @@ function MetricCard({
         </p>
       </Card.Content>
     </Card>
+  );
+}
+
+type PaymentAttempt = {
+  reference: string;
+  status: string;
+  amount_cents: number;
+  currency: string;
+};
+
+function PaymentAttemptPanel({id}: {id: string}) {
+  const [attempt, setAttempt] = useState<PaymentAttempt>();
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiClient.get<PaymentAttempt>(`/api/v1/admin/payment-attempts/${id}`, {
+      signal: controller.signal,
+    }).then(response => setAttempt(response.data)).catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    });
+    return () => controller.abort();
+  }, [id]);
+
+  return (
+    <Card.Root>
+      <Card.Header>
+        <Card.Title><Trans message="Marketplace payment attempt" /></Card.Title>
+      </Card.Header>
+      <Card.Content>
+        {error && <p role="alert"><Trans message="Unable to load this payment attempt." /></p>}
+        {!error && !attempt && <p role="status"><Trans message="Loading payment attempt…" /></p>}
+        {attempt && (
+          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+            <div><dt><Trans message="Reference" /></dt><dd className="break-all">{attempt.reference}</dd></div>
+            <div><dt><Trans message="Status" /></dt><dd>{attempt.status}</dd></div>
+            <div><dt><Trans message="Expected amount" /></dt><dd>{formatMoneyFromCents(attempt.amount_cents, attempt.currency)}</dd></div>
+          </dl>
+        )}
+      </Card.Content>
+    </Card.Root>
   );
 }
 

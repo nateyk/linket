@@ -81,11 +81,22 @@ class KycVerificationTest extends TestCase
             ->firstOrFail();
 
         $this->assertNull($event->processed_at);
+        config()->set('broadcasting.default', 'reverb');
+        $broadcaster = \Mockery::mock(Broadcaster::class);
+        Broadcast::shouldReceive('connection')->andReturn($broadcaster);
+        $broadcaster->shouldReceive('broadcast')->once()
+            ->withArgs(fn (array $channels, string $name, array $payload) =>
+                $channels[0]->name === "private-App.User.{$admin->id}"
+                && $payload['id'] === $event->id
+                && $admin->notifications()->whereKey($event->id)->exists());
+        $broadcaster->shouldReceive('broadcast')->withArgs(fn (array $channels) =>
+            $channels[0]->name !== "private-App.User.{$admin->id}");
         $this->artisan('notifications:drain-outbox')->assertSuccessful();
         $this->artisan('notifications:drain-outbox')->assertSuccessful();
 
         $notice = $admin->notifications()->whereKey($event->id)->sole();
         $this->assertSame(KycPendingAdminNotification::class, $notice->type);
+        $this->assertSame("/admin/kyc-verifications?verification={$verification->id}", $notice->data['mainAction']['action']);
         $this->assertStringNotContainsString('ID-123456', json_encode($notice->data));
         $this->assertSame('delivered', $event->fresh()->outcome);
         $this->assertSame(
