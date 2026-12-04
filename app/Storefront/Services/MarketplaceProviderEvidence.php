@@ -23,7 +23,16 @@ final class MarketplaceProviderEvidence
 
     public static function fromPath(string $path): self
     {
-        $input = self::read($path);
+        return self::fromArray(self::read($path));
+    }
+
+    public static function fromCsvDirectory(string $directory): self
+    {
+        return self::fromArray((new MarketplaceProviderCsvEvidence())->read($directory));
+    }
+
+    private static function fromArray(array $input): self
+    {
         self::validateHeader($input);
 
         $evidence = new self();
