@@ -7,6 +7,12 @@ use Tests\TestCase;
 
 class CreatorGuideTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
     public function test_guides_have_public_headings_and_canonicals_for_browsers_and_crawlers(): void
     {
         $urls = app(CanonicalUrl::class);
@@ -20,7 +26,10 @@ class CreatorGuideTest extends TestCase
                     ->assertOk()
                     ->assertSeeText($feature['title'] ?? $page['title'])
                     ->assertSee('rel="canonical" href="'.$url.'"', false)
-                    ->assertSee($urls->platform('pricing'));
+                    ->assertSee('name="theme-color"', false)
+                    ->assertSee('id="public-header-root"', false)
+                    ->assertSee('window.bootstrapData', false)
+                    ->assertDontSee('public-site-header', false);
             }
         }
     }
@@ -28,6 +37,9 @@ class CreatorGuideTest extends TestCase
     public function test_localized_guides_have_reciprocal_alternates_and_self_canonicals(): void
     {
         $urls = app(CanonicalUrl::class);
+        settings()->set('i18n.enable', true);
+        settings()->set('locale.default', 'en');
+        app()->setLocale('en');
         foreach (config('creator-guides-am') as $slug => $guide) {
             $english = $urls->platform('features/'.$slug);
             $amharic = $urls->platform('am/features/'.$slug);
@@ -36,12 +48,18 @@ class CreatorGuideTest extends TestCase
                 ->assertSee('rel="canonical" href="'.$english.'"', false)
                 ->assertSee('hreflang="en" href="'.$english.'"', false)
                 ->assertSee('hreflang="am" href="'.$amharic.'"', false);
-            $this->get($amharic, ['User-Agent' => 'Googlebot'])->assertOk()
-                ->assertSee('<html lang="am">', false)
+            $response = $this->get($amharic, ['User-Agent' => 'Googlebot']);
+            $response->assertOk()
+                ->assertSee('<html lang="am"', false)
                 ->assertSee('<h1>'.e($guide['title']).'</h1>', false)
                 ->assertSee('rel="canonical" href="'.$amharic.'"', false)
                 ->assertSee('hreflang="en" href="'.$english.'"', false)
                 ->assertSee('hreflang="am" href="'.$amharic.'"', false);
+
+            preg_match('/window\.bootstrapData = (\{.*?\});/s', $response->getContent(), $bootstrapDataMatch);
+            $this->assertArrayHasKey(1, $bootstrapDataMatch);
+            $bootstrapData = json_decode($bootstrapDataMatch[1], true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame('am', $bootstrapData['i18n']['active']);
         }
 
         $this->get($urls->platform('am/features/creator-payments'))->assertNotFound();

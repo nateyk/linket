@@ -20,7 +20,7 @@ import {ToastContainer} from '@ui/toast/toast-container';
 import deepMerge from 'deepmerge';
 import {domAnimation, LazyMotion} from 'framer-motion';
 import {NuqsAdapter} from 'nuqs/adapters/react-router/v7';
-import {Fragment, useEffect, useState} from 'react';
+import {Fragment, type ReactNode, useEffect, useState} from 'react';
 import {
   createBrowserRouter,
   MiddlewareFunction,
@@ -40,7 +40,7 @@ type Router = ReturnType<typeof createBrowserRouter>;
 interface Props {
   router: Router;
 }
-export function CommonProvider({router}: Props) {
+export function CommonProviders({children}: {children: ReactNode}) {
   return (
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={domAnimation}>
@@ -48,13 +48,21 @@ export function CommonProvider({router}: Props) {
           <ColorSchemeProvider>
             <Tooltip.Provider>
               <NuqsAdapter>
-                <RouterProvider router={router} useTransitions />
+                {children}
               </NuqsAdapter>
             </Tooltip.Provider>
           </ColorSchemeProvider>
         </SiteConfigContext.Provider>
       </LazyMotion>
     </QueryClientProvider>
+  );
+}
+
+export function CommonProvider({router}: Props) {
+  return (
+    <CommonProviders>
+      <RouterProvider router={router} useTransitions />
+    </CommonProviders>
   );
 }
 
