@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import {ColorSchemeContext} from '@common/core/color-scheme-provider';
-import {cleanup, render, screen, within} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {ReactElement} from 'react';
 import {MemoryRouter} from 'react-router';
@@ -159,6 +159,83 @@ describe('Linket landing Header', () => {
       expect(within(nav).queryByRole('list', {name: 'More'})).toBeNull();
     },
   );
+
+  test.each([
+    {reducedMotion: false, behavior: 'smooth'},
+    {reducedMotion: true, behavior: 'auto'},
+  ])('scrolls to the homepage resource with $behavior motion', ({reducedMotion, behavior}) => {
+    renderWithProviders(
+      <>
+        <Header />
+        <div id="from-your-first-idea-to-your-first-sale" />
+      </>,
+      ['/'],
+    );
+    const target = document.getElementById('from-your-first-idea-to-your-first-sale')!;
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(target, 'scrollIntoView', {value: scrollIntoView});
+    const matchMedia = vi.fn((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)' && reducedMotion,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    try {
+      const nav = screen.getByRole('navigation', {name: 'Main navigation'});
+      const link = within(nav).getByRole('link', {name: /How It Works/i});
+      link.focus();
+      expect(fireEvent.click(link)).toBe(false);
+      expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior,
+        block: 'start',
+      });
+      expect(document.activeElement).not.toBe(link);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test.each([
+    {pathname: '/', modifiers: {ctrlKey: true}},
+    {pathname: '/', modifiers: {metaKey: true}},
+    {pathname: '/blog', modifiers: {}},
+  ])('preserves native resource navigation from $pathname ($modifiers)', ({pathname, modifiers}) => {
+    renderWithProviders(
+      <>
+        <Header />
+        <div id="real-creators-real-storefronts" />
+      </>,
+      [pathname],
+    );
+    const target = document.getElementById('real-creators-real-storefronts')!;
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(target, 'scrollIntoView', {value: scrollIntoView});
+    const nav = screen.getByRole('navigation', {name: 'Main navigation'});
+    const link = within(nav).getByRole('link', {name: /Creator Stories/i});
+    expect(link.getAttribute('href')).toBe('/#real-creators-real-storefronts');
+
+    // Observe the event after React's handler, then cancel the browser's
+    // default action because jsdom cannot perform document navigation.
+    const observeNativeNavigation = vi.fn((event: Event) => {
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault();
+    });
+    document.addEventListener('click', observeNativeNavigation, {once: true});
+    try {
+      fireEvent.click(link, modifiers);
+      expect(observeNativeNavigation).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('click', observeNativeNavigation);
+    }
+  });
 
   test('routes Pricing to /pricing and marks the active route off-landing', () => {
     renderWithProviders(<Header />, ['/pricing']);
