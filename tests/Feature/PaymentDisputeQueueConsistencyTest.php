@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutbox;
+use App\Notifications\NotificationOutboxMessage;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductOrderRecovery;
 use App\Storefront\Models\StorefrontOrder;
@@ -98,6 +101,19 @@ it('does not duplicate audit events or notifications when status patch is retrie
         ->and(Notification::sent($creator, PaymentDisputeStatusChangedNotification::class)->count())
         ->toBe($sentAfterFirst)
         ->and($order->fresh()->status)->toBe('paid');
+
+    config()->set('broadcasting.default', 'null');
+    $events = StorefrontPaymentDisputeEvent::query()->where('storefront_payment_dispute_id', $disputePk)->pluck('id');
+    $outboxIds = NotificationOutboxMessage::query()
+        ->where('event_type', NotificationEventType::CreatorDisputeChanged)->whereIn('aggregate_id', $events)->pluck('id');
+    expect($outboxIds)->toHaveCount(2);
+    expect(app(NotificationOutbox::class)->drain())->toBe(0);
+    $payloads = $creator->notifications()->whereKey($outboxIds->all())->get();
+    expect($payloads)->toHaveCount(2)
+        ->and($payloads->toJson())->not->toContain('First investigate call.');
+
+    $order->update(['creator_id' => User::factory()->create()->id]);
+    expect(PaymentDisputeStatusChangedNotification::forCreatorEvent($events->last(), $creator))->toBeNull();
 });
 
 it('keeps payment and verification untouched when a queued notification fails after send', function () {
@@ -122,7 +138,8 @@ it('keeps payment and verification untouched when a queued notification fails af
         'worker failure simulation',
     );
 
-    expect($notification->shouldSend(User::factory()->make(), 'mail'))->toBeTrue()
+    expect($notification->shouldSend($dispute->conversation->user, 'mail'))->toBeTrue()
+        ->and($notification->shouldSend(User::factory()->create(), 'mail'))->toBeFalse()
         ->and($order->fresh()->status)->toBe('failed_verification')
         ->and(StorefrontPaymentAttempt::query()->where('order_id', $order->id)->value('status'))->toBe(StorefrontPaymentAttempt::STATUS_FAILED)
         ->and(Schema::hasTable('digital_product_payment_refunds')

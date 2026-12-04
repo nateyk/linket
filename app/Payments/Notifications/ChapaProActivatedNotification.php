@@ -2,6 +2,8 @@
 
 namespace App\Payments\Notifications;
 
+use App\Models\User;
+use App\Payments\Models\ChapaSubscriptionNotice;
 use App\Mail\ReactEmailMailable;
 use App\Mail\ReactEmailMessage;
 use Illuminate\Bus\Queueable;
@@ -17,13 +19,23 @@ final class ChapaProActivatedNotification extends Notification implements Should
     /** @var array<int, int> */
     public array $backoff = [60, 300, 900];
 
+    public ?int $noticeId = null;
+
     public function __construct(
         public string $event,
         public string $planName,
         public string $renewsAtLabel,
+        ?int $noticeId = null,
     ) {
+        $this->noticeId = $noticeId;
         $this->onQueue('mail');
         $this->afterCommit();
+    }
+
+    public function shouldSend(User $notifiable, string $channel): bool
+    {
+        return $this->noticeId === null
+            || (ChapaSubscriptionNotice::query()->find($this->noticeId)?->canDeliverTo($notifiable) ?? false);
     }
 
     public function via(object $notifiable): array

@@ -289,7 +289,7 @@ class TelegramNotificationIntegrationTest extends TestCase
             (new ChapaCreatorSaleNotification(1))->via($user->fresh()),
         );
         $this->assertSame(
-            ['mail', 'database', 'telegram'],
+            ['mail', 'telegram'],
             (new NewServiceInquiryNotification(1))->via($user->fresh()),
         );
     }
