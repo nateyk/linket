@@ -1,4 +1,4 @@
-import {expect, test, type Page} from '@playwright/test';
+import {expect, test, type Locator, type Page} from '@playwright/test';
 import process from 'node:process';
 import featurePageLinks from '../../resources/client/landing/feature-page-links.json';
 
@@ -198,3 +198,91 @@ test('authenticated header links remain available on Blade pages', async ({page}
   await expect(page.getByRole('link', {name: 'Sign in'})).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+
+// Compare the rendered CSS cascade, not merely equal JSX or link destinations.
+async function visualStyle(locator: Locator) {
+  await expect(locator).toBeVisible();
+  return locator.evaluate(element => {
+    const style = getComputedStyle(element);
+    return {
+      color: style.color,
+      background: style.backgroundColor,
+      fontFamily: style.fontFamily,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      lineHeight: style.lineHeight,
+      marginTop: style.marginTop,
+      marginBottom: style.marginBottom,
+      borderRadius: style.borderRadius,
+    };
+  });
+}
+
+async function headerVisualStyle(page: Page) {
+  const header = page.locator('[data-slot="public-header"]');
+  await expect(header).toHaveCount(1);
+  const nav = header.getByRole('navigation', {name: 'Main navigation'});
+  const signup = header.getByRole('link', {name: 'Get started', exact: true});
+  const signupStyle = await visualStyle(signup);
+  expect(signupStyle.color).not.toBe(signupStyle.background);
+  return {
+    header: await visualStyle(header),
+    features: await visualStyle(nav.getByRole('button', {name: 'Features'})),
+    pricing: await visualStyle(nav.getByRole('link', {name: 'Pricing', exact: true})),
+    contact: await visualStyle(nav.getByRole('link', {name: 'Contact', exact: true})),
+    signIn: await visualStyle(header.getByRole('link', {name: 'Sign in', exact: true})),
+    signup: signupStyle,
+    navItem: await visualStyle(nav.locator('[data-slot="navigation-menu-item"]').first()),
+    height: await header.evaluate(element => element.getBoundingClientRect().height),
+  };
+}
+
+async function drawerVisualStyle(page: Page) {
+  await page.getByRole('button', {name: 'Open navigation menu'}).click();
+  const dialog = page.getByRole('dialog');
+  const nav = dialog.getByRole('navigation', {name: 'Mobile navigation'});
+  const signup = await visualStyle(dialog.getByRole('link', {name: 'Get started', exact: true}));
+  expect(signup.color).not.toBe(signup.background);
+  const styles = {
+    pricing: await visualStyle(nav.getByRole('link', {name: 'Pricing', exact: true})),
+    signIn: await visualStyle(dialog.getByRole('link', {name: 'Sign in', exact: true})),
+    signup,
+    firstMenuItem: await visualStyle(nav.getByRole('list', {name: 'Sell'}).locator('li').first()),
+  };
+  await dialog.getByRole('button', {name: 'Close menu'}).click();
+  await expect(dialog).toBeHidden();
+  return styles;
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`public header visual parity in ${scheme} mode across React and Blade`, async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await page.goto('/');
+    const toggle = page.locator('[data-slot="public-header"]')
+      .getByRole('button', {name: /Switch to (dark|light) mode/});
+    await expect(toggle).toBeVisible();
+    if (!(await page.locator('html').evaluate((html, value) => html.classList.contains(value), scheme))) {
+      await toggle.click();
+    }
+    const theme = new RegExp(`(?:^|\\s)${scheme}(?:\\s|$)`);
+    await expect(page.locator('html')).toHaveClass(theme);
+    await page.mouse.move(0, 300);
+    const desktop = await headerVisualStyle(page);
+    await page.setViewportSize({width: 390, height: 844});
+    const mobile = await drawerVisualStyle(page);
+
+    for (const pathname of ['/features/services', '/features/downloads', '/features/about-linket']) {
+      await page.setViewportSize({width: 1440, height: 900});
+      await expectPublicHeader(page, pathname);
+      await expect(page.locator('html')).toHaveClass(theme);
+      await page.mouse.move(0, 300);
+      expect(await headerVisualStyle(page), `${pathname} desktop styles`).toEqual(desktop);
+
+      await page.setViewportSize({width: 390, height: 844});
+      expect(await drawerVisualStyle(page), `${pathname} mobile styles`).toEqual(mobile);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    }
+  });
+}
