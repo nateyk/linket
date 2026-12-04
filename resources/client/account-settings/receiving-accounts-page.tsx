@@ -11,7 +11,7 @@ import {Checkbox} from '@shadcn/forms/checkbox/checkbox';
 import {Input} from '@shadcn/forms/input/input';
 import {Select} from '@shadcn/forms/select/select';
 import {Popover} from '@shadcn/popover/popover';
-import {Spinner} from '@shadcn/spinner/spinner';
+import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
@@ -136,7 +136,6 @@ function PayoutAccountsInfo() {
   return (
     <Popover.Root>
       <Popover.Trigger
-        openOnHover
         render={<Button variant="ghost" size="icon-sm" color="default" />}
         className="shrink-0 text-muted-foreground"
         aria-label={trans(message('About payout accounts'))}
@@ -145,7 +144,11 @@ function PayoutAccountsInfo() {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="start" className="max-w-xs">
-          <Trans message="Bank and mobile money accounts used to receive your Linket withdrawal payouts." />
+          <div className="space-y-2 text-sm">
+            <p className="font-medium"><Trans message="About payout accounts" /></p>
+            <p className="text-muted-foreground"><Trans message="Bank and mobile money accounts used to receive your Linket withdrawal payouts." /></p>
+            <p className="text-muted-foreground"><Trans message="Admin approval is required before Linket can send earnings to this destination." /></p>
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -175,46 +178,20 @@ function PayoutAccountCard({
   const maskedNumber = account.masked_account_number || (account.account_number_last_four ? `•••• ${account.account_number_last_four}` : '••••');
 
   return (
-    <Card.Root size="sm" className="min-w-0 transition-shadow hover:shadow-sm">
-      <Card.Content className="flex flex-col gap-3">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <BankLogo code={account.bank_code ?? account.type} name={displayName} decorative />
-            <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h2 className="min-w-0 truncate text-sm font-semibold text-foreground">
-                  {displayName}
-                </h2>
-                {!isSupported && <Badge variant="outline" className="text-xs">Unsupported for payouts</Badge>}
-                {isSupported && !isApproved && (
-                  <Badge variant="outline" className="text-xs">
-                    {account.status === 'pending_verification'
-                      ? 'Awaiting approval'
-                      : account.status === 'active' ? 'Admin approval required' : 'Needs review'}
-                  </Badge>
-                )}
-                {isApproved && (
-                  <Badge variant="outline" className="text-xs">
-                    <CheckIcon className="size-3" />
-                    <Trans message="Approved" />
-                  </Badge>
-                )}
-                {account.is_default && (
-                  <Badge variant="positive" className="gap-1 text-xs font-medium">
-                    <CheckIcon className="size-3" />
-                    <Trans message="Default" />
-                  </Badge>
-                )}
-              </div>
-              <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                {account.account_holder}
-              </p>
-              <p className="mt-1 font-mono text-xs text-muted-foreground">
-                {maskedNumber}
-              </p>
-            </div>
-          </div>
-
+    <Card.Root size="sm" className="min-w-0">
+      <Card.Content className="flex min-w-0 items-start gap-3">
+        <BankLogo code={account.bank_code ?? account.type} name={displayName} decorative />
+        <div className="min-w-0 flex-1">
+          <h2 className="break-words text-sm font-semibold leading-5 text-foreground">
+            {displayName}
+          </h2>
+          <p className="mt-1 break-words text-sm text-muted-foreground">
+            {account.account_holder}
+          </p>
+          <p className="mt-1 break-words text-xs tabular-nums text-muted-foreground">
+            {maskedNumber}
+          </p>
+        </div>
           <Dropdown.Root>
             <Dropdown.Trigger
               render={<Button variant="ghost" size="icon-sm" />}
@@ -241,13 +218,72 @@ function PayoutAccountCard({
               </Dropdown.Item>
             </Dropdown.Content>
           </Dropdown.Root>
-        </div>
-        {account.status === 'rejected' && account.creator_rejection_reason && (
-          <p className="break-words text-sm text-muted-foreground">
-            {account.creator_rejection_reason}
-          </p>
-        )}
       </Card.Content>
+      <Card.Footer className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border">
+        {!isSupported && (
+          <Badge variant="outline"><Trans message="Unsupported for payouts" /></Badge>
+        )}
+        {isSupported && !isApproved && (
+          <Badge variant={account.status === 'rejected' ? 'destructive' : 'warning'}>
+            {account.status === 'pending_verification' ? (
+              <Trans message="Awaiting approval" />
+            ) : account.status === 'active' ? (
+              <Trans message="Admin approval required" />
+            ) : (
+              <Trans message="Needs review" />
+            )}
+          </Badge>
+        )}
+        {isApproved && (
+          <Badge variant="positive">
+            <CheckIcon aria-hidden="true" />
+            <Trans message="Approved" />
+          </Badge>
+        )}
+        {account.is_default && (
+          <Badge variant="secondary">
+            <StarIcon aria-hidden="true" />
+            <Trans message="Default" />
+          </Badge>
+        )}
+        {account.status === 'rejected' && account.creator_rejection_reason && (
+          <Popover.Root>
+            <Popover.Trigger
+              render={<Button variant="ghost" size="icon-sm" />}
+              aria-label={trans(message('View rejection reason'))}
+              className="ms-auto shrink-0 text-muted-foreground"
+            >
+              <InfoIcon />
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content align="end" className="max-w-xs break-words text-sm">
+                <p className="mb-1 font-medium"><Trans message="Rejection reason" /></p>
+                <p className="text-muted-foreground">{account.creator_rejection_reason}</p>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+        )}
+      </Card.Footer>
+    </Card.Root>
+  );
+}
+
+function PayoutAccountSkeleton() {
+  return (
+    <Card.Root size="sm" className="min-w-0" aria-hidden="true">
+      <Card.Content className="flex min-w-0 items-start gap-3">
+        <Skeleton className="size-11 shrink-0 motion-reduce:animate-none" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <Skeleton className="h-5 w-2/3 motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-1/2 motion-reduce:animate-none" />
+          <Skeleton className="h-3 w-20 motion-reduce:animate-none" />
+        </div>
+        <Skeleton className="size-8 shrink-0 motion-reduce:animate-none" />
+      </Card.Content>
+      <Card.Footer className="gap-2 border-t border-border">
+        <Skeleton className="h-5 w-20 motion-reduce:animate-none" />
+        <Skeleton className="h-5 w-16 motion-reduce:animate-none" />
+      </Card.Footer>
     </Card.Root>
   );
 }
@@ -409,7 +445,7 @@ export function Component() {
       </StaticPageTitle>
       <AccountSettingsPageLayout
       title={
-        <span className="flex items-center gap-1.5 font-semibold">
+        <span className="flex min-w-0 items-center gap-1 font-semibold sm:gap-1.5">
           <Trans message="Payout accounts" />
           <PayoutAccountsInfo />
         </span>
@@ -428,13 +464,17 @@ export function Component() {
       }
     >
       <div className="flex flex-col gap-5">
-        {loading && <Spinner />}
-        {loadError && (
+        {loading && (
+          <p role="status" className="sr-only">
+            <Trans message="Loading payout accounts" />
+          </p>
+        )}
+        {!loading && loadError && (
           <p role="alert" className="text-sm text-destructive">
             <Trans message="Unable to load Chapa payout destinations or accounts. Retry to continue." />
           </p>
         )}
-        {loadError && (
+        {!loading && loadError && (
           <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
             <Trans message="Retry loading payout destinations" />
           </Button>
@@ -469,12 +509,13 @@ export function Component() {
           </Empty.Root>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2" aria-busy={loading}>
+          {loading && accounts.length === 0 && <PayoutAccountSkeleton />}
           {accounts.map(account => (
             <PayoutAccountCard
               key={account.id}
               account={account}
-              busy={busy}
+              busy={busy || loading}
               onEdit={openEditAccount}
               onSetDefault={setDefault}
               onDelete={deleteAccount}
