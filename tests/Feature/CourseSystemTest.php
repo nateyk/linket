@@ -58,6 +58,37 @@ class CourseSystemTest extends TestCase
         return $product->fresh()->load('course');
     }
 
+    /**
+     * Shared setup for the P1-C publish-guard tests: one creator, one
+     * course product, one chapter, one lesson. The lesson attributes can
+     * be overridden per test.
+     *
+     * @return array{User, DigitalProduct, Lesson}
+     */
+    private function createCourseWithLesson(array $lessonOverrides = []): array
+    {
+        $creator = $this->createCreator();
+        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
+        ActiveWorkspace::clearCache();
+        $product = $this->createCourseProduct($creator, $workspace);
+        $chapter = \App\Courses\Models\Chapter::create([
+            'course_id' => $product->course->id,
+            'title' => 'Chapter 1',
+            'sort_order' => 0,
+        ]);
+        $lesson = Lesson::create(array_merge([
+            'chapter_id' => $chapter->id,
+            'course_id' => $product->course->id,
+            'title' => 'Lesson 1',
+            'status' => 'draft',
+            'content_type' => 'readable',
+            'content' => '',
+            'sort_order' => 0,
+        ], $lessonOverrides));
+
+        return [$creator, $product, $lesson];
+    }
+
     public function testCreatorCanCreateCourseProduct(): void
     {
         $creator = $this->createCreator();
@@ -320,24 +351,8 @@ class CourseSystemTest extends TestCase
     public function testSubmittingCourseWithOnlyEmptyPublishedLessonIsRejected(): void
     {
         config()->set('store.courses_require_approval', true);
-        $creator = $this->createCreator();
-        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
-        ActiveWorkspace::clearCache();
-        $product = $this->createCourseProduct($creator, $workspace);
-        $course = $product->course;
-        $chapter = \App\Courses\Models\Chapter::create([
-            'course_id' => $course->id,
-            'title' => 'Chapter 1',
-            'sort_order' => 0,
-        ]);
-        Lesson::create([
-            'chapter_id' => $chapter->id,
-            'course_id' => $course->id,
-            'title' => 'Lesson 1',
+        [$creator, $product] = $this->createCourseWithLesson([
             'status' => 'published',
-            'content_type' => 'readable',
-            'content' => '',
-            'sort_order' => 0,
         ]);
 
         $this->stateful()
@@ -355,25 +370,7 @@ class CourseSystemTest extends TestCase
     // P1-C: a lesson with no content cannot be published at all.
     public function testPublishingALessonWithoutContentIsRejected(): void
     {
-        $creator = $this->createCreator();
-        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
-        ActiveWorkspace::clearCache();
-        $product = $this->createCourseProduct($creator, $workspace);
-        $course = $product->course;
-        $chapter = \App\Courses\Models\Chapter::create([
-            'course_id' => $course->id,
-            'title' => 'Chapter 1',
-            'sort_order' => 0,
-        ]);
-        $lesson = Lesson::create([
-            'chapter_id' => $chapter->id,
-            'course_id' => $course->id,
-            'title' => 'Lesson 1',
-            'status' => 'draft',
-            'content_type' => 'readable',
-            'content' => '',
-            'sort_order' => 0,
-        ]);
+        [$creator, $product, $lesson] = $this->createCourseWithLesson();
 
         $this->stateful()
             ->actingAs($creator)
@@ -390,24 +387,9 @@ class CourseSystemTest extends TestCase
     // violation — the merged lesson is checked, not just the request.
     public function testClearingContentOfAPublishedLessonIsRejected(): void
     {
-        $creator = $this->createCreator();
-        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
-        ActiveWorkspace::clearCache();
-        $product = $this->createCourseProduct($creator, $workspace);
-        $course = $product->course;
-        $chapter = \App\Courses\Models\Chapter::create([
-            'course_id' => $course->id,
-            'title' => 'Chapter 1',
-            'sort_order' => 0,
-        ]);
-        $lesson = Lesson::create([
-            'chapter_id' => $chapter->id,
-            'course_id' => $course->id,
-            'title' => 'Lesson 1',
+        [$creator, $product, $lesson] = $this->createCourseWithLesson([
             'status' => 'published',
-            'content_type' => 'readable',
             'content' => '<p>Welcome to lesson 1.</p>',
-            'sort_order' => 0,
         ]);
 
         $this->stateful()
