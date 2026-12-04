@@ -66,6 +66,7 @@ final class ChapaPayoutReconciliationRetryTest extends StorefrontPayoutTestCase
                 'tx_ref' => $intent->merchant_reference,
                 'amount' => '500.00',
                 'currency' => 'ETB',
+                'charge' => '0.00',
             ],
         ]);
         $ledger = Mockery::mock(CreatorLedgerService::class);
@@ -78,5 +79,10 @@ final class ChapaPayoutReconciliationRetryTest extends StorefrontPayoutTestCase
         $this->assertSame(1, DB::table('storefront_payout_verification_events')
             ->where('payout_intent_id', $intent->id)->where('source', 'settlement')->where('outcome', 'paid')->count());
         $this->assertSame('paid', $payout->fresh()->status);
+        $this->assertDatabaseHas('storefront_payout_verification_events', [
+            'payout_intent_id' => $intent->id, 'source' => 'settlement', 'outcome' => 'paid',
+            'approved_amount_cents' => 50000, 'provider_amount_cents' => 50000,
+            'provider_charge_cents' => 0, 'currency' => 'ETB',
+        ]);
     }
 }
