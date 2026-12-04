@@ -13,7 +13,7 @@ final class MarketplaceProviderEvidence
         'chapa_payments', 'chapa_refunds', 'chapa_payouts',
     ];
 
-    /** @var array<string, array<string, array{amount_cents: int, currency: string, status: string}>> */
+    /** @var array<string, array<string, array{amount_cents: int, currency: string, status: string, fee_breakdown: ?array}>> */
     private array $records = [];
 
     /** @var array<string, array<string, true>> */
@@ -37,7 +37,7 @@ final class MarketplaceProviderEvidence
 
         $evidence = new self();
         foreach (self::GROUPS as $group) {
-            $evidence->records[$group] = self::indexRows(self::groupRows($input, $group));
+            $evidence->records[$group] = self::indexRows(self::groupRows($input, $group), $group);
             $evidence->matched[$group] = [];
         }
         return $evidence;
@@ -92,11 +92,11 @@ final class MarketplaceProviderEvidence
         return $rows;
     }
 
-    private static function indexRows(array $rows): array
+    private static function indexRows(array $rows, string $group): array
     {
         $indexed = [];
         foreach ($rows as $row) {
-            $normalized = self::normalizeRow($row);
+            $normalized = self::normalizeRow($row, $group);
             $reference = $normalized['reference'];
             if (isset($indexed[$reference])) {
                 throw new InvalidArgumentException('Duplicate provider reference.');
@@ -107,17 +107,19 @@ final class MarketplaceProviderEvidence
         return $indexed;
     }
 
-    private static function normalizeRow(mixed $row): array
+    private static function normalizeRow(mixed $row, string $group): array
     {
         if (!is_array($row)) {
             throw new InvalidArgumentException('Invalid provider record.');
         }
+        $gross = self::amount($row['amount_cents'] ?? null);
         return [
             'reference' => self::checkedString($row, [
                 'field' => 'reference',
                 'pattern' => '/^(?=.{1,190}\z)(?=.*\S).+$/s',
             ]),
-            'amount_cents' => self::amount($row['amount_cents'] ?? null),
+            'amount_cents' => $gross,
+            'fee_breakdown' => PayoutFeeEvidence::normalize($row, $gross, $group),
             'currency' => self::checkedString($row, [
                 'field' => 'currency', 'pattern' => '/^[A-Z]{3}$/',
             ]),
@@ -147,7 +149,7 @@ final class MarketplaceProviderEvidence
         return $value;
     }
 
-    /** @param array{reference: ?string, amount_cents: int, currency: string, statuses: string[]} $subject */
+    /** @param array{reference: ?string, amount_cents: int, currency: string, statuses: string[], fee_breakdown?: ?array} $subject */
     public function compare(string $group, array $subject): string
     {
         $reference = $subject['reference'];
@@ -178,7 +180,7 @@ final class MarketplaceProviderEvidence
         if (!in_array($record['status'], $subject['statuses'], true)) {
             return 'status_mismatch';
         }
-        return 'matched';
+        return PayoutFeeEvidence::compare($record['fee_breakdown'], $subject['fee_breakdown'] ?? null);
     }
 
     /** @return array<string, int> */

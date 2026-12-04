@@ -222,6 +222,7 @@ final class MarketplaceIndependentAudit
         }
         $this->compare($evidence, [
             'group' => 'chapa_payouts',
+            'fee_breakdown' => PayoutSettlementAmounts::fromIntent($intent),
             'reference' => $intent->merchant_reference,
             'amount_cents' => (int) $intent->amount_cents,
             'currency' => (string) $intent->currency,

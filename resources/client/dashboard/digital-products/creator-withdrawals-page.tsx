@@ -40,6 +40,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useState} from 'react';
+import {formatPayoutDate, payoutActivityLabel, type SettlementAmounts} from './payout-presentation';
 
 export type Summary = {
   gross_sales_cents: number;
@@ -64,7 +65,7 @@ export type PayoutStatus =
   | 'cancelled';
 
 export type PayoutActivity = {
-  id: number;
+  id: number | string;
   action: string;
   note?: string | null;
   created_at: string;
@@ -86,6 +87,7 @@ export type Payout = {
   paid_at?: string | null;
   rejection_reason?: string | null;
   activities?: PayoutActivity[];
+  settlement_amounts?: SettlementAmounts | null;
   latest_payout_intent?: {
     status: string;
     provider_status?: string | null;
@@ -1080,7 +1082,7 @@ function WithdrawalDetailsDialog({
                 <p className="font-mono font-medium">#{payout.id}</p>
               </div>
               <div>
-                <span className="text-xs text-muted-foreground"><Trans message="Amount" /></span>
+                <span className="text-xs text-muted-foreground"><Trans message="Requested amount" /></span>
                 <p className="font-semibold">
                   <FormattedCurrency value={payout.amount_cents / 100} currency={payout.currency} />
                 </p>
@@ -1110,6 +1112,19 @@ function WithdrawalDetailsDialog({
               </div>
             </div>
 
+            {payout.settlement_amounts && (
+              <dl className="space-y-2 border-b pb-3">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground"><Trans message="Chapa processing fee" /></dt>
+                  <dd><FormattedCurrency value={payout.settlement_amounts.charge_cents / 100} currency={payout.currency} /></dd>
+                </div>
+                <div className="flex justify-between gap-3 font-medium">
+                  <dt><Trans message="Net amount paid" /></dt>
+                  <dd><FormattedCurrency value={payout.settlement_amounts.net_amount_cents / 100} currency={payout.currency} /></dd>
+                </div>
+              </dl>
+            )}
+
             {(payout.status === 'processing' || payout.status === 'provider_pending') && (
               <div className="rounded-input border bg-muted/20 p-3 text-xs text-muted-foreground">
                 {(payout.provider_status ?? payout.latest_payout_intent?.provider_status) === 'processing' ? (
@@ -1132,10 +1147,10 @@ function WithdrawalDetailsDialog({
                 <div className="flex flex-col gap-2 border-l-2 border-muted pl-3">
                   {payout.activities.map(act => (
                     <div key={act.id} className="text-xs">
-                      <p className="font-medium capitalize">{act.action.replace('_', ' ')}</p>
+                      <p className="font-medium"><Trans message={payoutActivityLabel(act.action)} /></p>
                       {act.note && <p className="text-muted-foreground">{act.note}</p>}
                       <span className="text-[10px] text-muted-foreground">
-                        <FormattedDate date={act.created_at} />
+                        {formatPayoutDate(act.created_at)}
                       </span>
                     </div>
                   ))}

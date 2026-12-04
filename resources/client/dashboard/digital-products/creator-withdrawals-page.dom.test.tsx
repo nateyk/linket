@@ -396,6 +396,31 @@ describe('CreatorWithdrawalsPage', () => {
     expect(screen.getAllByText('Nathnael Snapshot').length).toBeGreaterThanOrEqual(1);
   });
 
+  it('shows verified net, fee and final paid activity for a settled withdrawal', async () => {
+    mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});
+      if (url.startsWith('/api/v1/items/payout-requests')) return Promise.resolve({data: {data: [{
+        ...mockPayouts[1],
+        amount_cents: 100,
+        settlement_amounts: {net_amount_cents: 98, charge_cents: 2},
+        activities: [
+          {id: 1, action: 'chapa_transfer_submitted', created_at: '2026-11-11T13:59:00Z'},
+          {id: 'terminal-paid', action: 'paid', created_at: '2026-11-11T14:00:00Z'},
+        ],
+      }]}});
+      if (url === '/api/v1/items/payout-methods') return Promise.resolve({data: {data: mockDestinations}});
+      return Promise.reject(new Error('Unexpected endpoint'));
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /View details/i}));
+    expect(await screen.findByText('Net amount paid')).toBeTruthy();
+    expect(screen.getByText('0.98 ETB')).toBeTruthy();
+    expect(screen.getByText('0.02 ETB')).toBeTruthy();
+    expect(screen.getByText('Payment settled')).toBeTruthy();
+    expect(screen.getByText('Transfer submitted')).toBeTruthy();
+    expect(screen.queryByText('provider_pending')).toBeNull();
+  });
+
   it('renders snapshot details and falls back to masked destination in withdrawal details dialog', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});

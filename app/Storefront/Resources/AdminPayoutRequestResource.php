@@ -4,6 +4,7 @@ namespace App\Storefront\Resources;
 
 use App\Storefront\ChapaPayoutService;
 use App\Storefront\Models\PayoutRequest;
+use App\Storefront\Services\PayoutLifecyclePresentation;
 use App\Storefront\Services\AdminPayoutMonitoring;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -63,13 +64,8 @@ class AdminPayoutRequestResource extends JsonResource
                 'id' => $this->processor->id,
                 'name' => $this->processor->name,
             ]),
-            'activities' => $this->whenLoaded('activities', fn() => $this->activities->map(fn($activity) => [
-                'id' => $activity->id,
-                'action' => $activity->action,
-                'note' => $activity->note,
-                'created_at' => $activity->created_at,
-                'actor' => $activity->actor ? ['name' => $activity->actor->name] : null,
-            ])),
+            'activities' => $this->whenLoaded('activities', fn () => app(PayoutLifecyclePresentation::class)->activities($this->resource, $canReviewDetail)),
+            'settlement_amounts' => $this->when($canReviewDetail && $this->relationLoaded('latestPayoutIntent'), fn () => app(PayoutLifecyclePresentation::class)->settlement($this->resource)),
             'payoutMethod' => $this->whenLoaded('payoutMethod', fn() => [
                 'id' => $this->payoutMethod?->id,
                 'type' => $this->payoutMethod?->type,
