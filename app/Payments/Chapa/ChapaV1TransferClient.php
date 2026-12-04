@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Payments\Chapa;
 
 use App\Payments\Chapa\Exceptions\ChapaTransferRejectedException;
+use App\Payments\Chapa\Exceptions\ChapaTransferVerificationException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -64,10 +66,27 @@ final class ChapaV1TransferClient
     /** @return array<string, mixed> */
     public function verify(string $secret, string $reference): array
     {
-        $response = $this->request($secret)->get(self::BASE_URL.'/transfers/verify/'.rawurlencode($reference));
+        try {
+            $response = $this->request($secret)->get(self::BASE_URL.'/transfers/verify/'.rawurlencode($reference));
+        } catch (ConnectionException) {
+            throw new ChapaTransferVerificationException('connection_error');
+        }
+
         $json = $response->json();
         if (!$response->successful() || !is_array($json)) {
-            throw new RuntimeException('Unable to verify transfer settlement with Chapa.');
+            $code = match ($response->status()) {
+                401, 403 => 'credential_or_permission',
+                404 => 'reference_not_found',
+                429 => 'rate_limited',
+                default => $response->serverError() ? 'provider_unavailable' : 'invalid_response',
+            };
+            $retryAfter = $response->header('Retry-After');
+
+            throw new ChapaTransferVerificationException(
+                $code,
+                $response->status(),
+                ctype_digit((string) $retryAfter) ? min(86400, (int) $retryAfter) : null,
+            );
         }
 
         return $json;
@@ -105,7 +124,7 @@ final class ChapaV1TransferClient
 
     private function throwIfExplicitlyRejected(Response $response, ?ChapaProfileMode $mode): void
     {
-        if ($response->serverError()) {
+        if ($response->serverError() || in_array($response->status(), [408, 409, 425, 429], true)) {
             return;
         }
 

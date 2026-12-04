@@ -20,6 +20,7 @@ final class ChapaV1TransferVerificationGuard
     public function status(StorefrontPayoutIntent $intent, array $response): string
     {
         $data = self::verifiedTransferDetails($response);
+        $this->assertChargeWhenPresent($data);
         $this->assertMerchantContext($intent, $response, $data);
         $this->assertExplicitReferences($intent, $data);
         $this->assertTransferIdentity($intent, $data);
@@ -67,6 +68,15 @@ final class ChapaV1TransferVerificationGuard
         }
 
         return $data;
+    }
+
+    private function assertChargeWhenPresent(array $data): void
+    {
+        // A missing or null charge does not establish fee allocation. A supplied
+        // charge must be a valid, nonnegative major-unit monetary amount.
+        if (isset($data['charge']) && EtbMajorAmount::cents($data['charge']) === null) {
+            throw new RuntimeException('Chapa verification contains an invalid transfer charge.');
+        }
     }
 
     private function assertMerchantContext(StorefrontPayoutIntent $intent, array $response, array $data): void

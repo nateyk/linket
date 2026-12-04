@@ -8,6 +8,7 @@ use App\Storefront\ChapaPayoutService;
 use App\Storefront\Models\StorefrontPayoutIntent;
 use App\Storefront\Services\ChapaTransferApprovalSecret;
 use App\Storefront\Services\ChapaPayoutMerchantContext;
+use App\Storefront\Services\ChapaPayoutAuditTrail;
 use App\Storefront\Services\ChapaV1PayoutMode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,15 +60,18 @@ final class ChapaV1TransferApprovalController extends Controller
             return $this->reject('intent_not_found');
         }
         if (!app(ChapaPayoutMerchantContext::class)->matchesActiveMerchant($intent)) {
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'approval', 'rejected', ['error_code' => 'merchant_context_mismatch']);
             return $this->reject('merchant_context_mismatch', ['intent_id' => $intent->id]);
         }
         $reason = $service->approvalMismatchReason($intent, $payload);
         if ($reason !== null) {
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'approval', 'rejected', ['error_code' => $reason]);
             return $this->reject($reason, ['intent_id' => $intent->id]);
         }
 
         // Idempotent callback: no transfer dispatch and no ledger mutation here.
         // Payload+intent matching above is the replay gate for forged variants.
+        app(ChapaPayoutAuditTrail::class)->record($intent, 'approval', 'accepted');
         return response()->json(['message' => 'Transfer approved'], 200);
     }
 
