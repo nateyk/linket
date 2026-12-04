@@ -42,7 +42,6 @@ vi.mock('@app/account-settings/account-settings-page-layout', () => ({
 vi.mock('@shadcn/forms/input/input', () => ({
   Input: ({bindToHookForm: _ignored, ...props}: Record<string, unknown>) => <input {...props} />,
 }));
-vi.mock('@shadcn/spinner/spinner', () => ({Spinner: () => <span>Loading</span>}));
 vi.mock('@shadcn/forms/select/select', () => ({
   Select: {
     Root: ({
@@ -424,4 +423,90 @@ it('displays info popover explaining Linket withdrawal payouts', async () => {
   expect(
     await screen.findByText('Bank and mobile money accounts used to receive your Linket withdrawal payouts.'),
   ).toBeTruthy();
+});
+
+it('shows a card skeleton during initial loading without a false empty state', async () => {
+  let resolve!: (value: {data: {data: unknown[]}}) => void;
+  const pending = new Promise<{data: {data: unknown[]}}>(done => {
+    resolve = done;
+  });
+  api.get.mockReturnValue(pending);
+
+  const {container} = render(<Component />);
+
+  expect(screen.getByRole('status').textContent).toContain('Loading payout accounts');
+  expect(container.querySelector('[data-slot="skeleton"]')).toBeTruthy();
+  expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
+  expect(screen.queryByText('No payout accounts yet')).toBeNull();
+  expect((screen.getByRole('button', {name: 'Add payout account'}) as HTMLButtonElement).disabled).toBe(true);
+
+  resolve({data: {data: []}});
+  expect(await screen.findByText('No payout accounts yet')).toBeTruthy();
+  expect(container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(screen.queryByText('Loading payout accounts')).toBeNull();
+});
+
+it('keeps the existing card visible while an account action refreshes the list', async () => {
+  const account = {
+    id: 12,
+    type: 'telebirr',
+    bank_code: 'telebirr',
+    bank_name: 'telebirr',
+    account_holder: 'Creator Example',
+    masked_account_number: '•••• 1234',
+    is_active: true,
+    is_default: false,
+    status: 'active',
+    approved_at: '2026-11-19T12:00:00Z',
+  };
+  const banks = {data: {data: [{code: 'telebirr'}]}};
+  let resolve!: (value: {data: {data: unknown[]}}) => void;
+  const pending = new Promise<{data: {data: unknown[]}}>(done => {
+    resolve = done;
+  });
+  api.get.mockImplementation((url: string) => url.endsWith('payout-banks')
+    ? Promise.resolve(banks)
+    : Promise.resolve({data: {data: [account]}}));
+  api.post.mockResolvedValue({data: {}});
+
+  const {container} = render(<Component />);
+  expect(await screen.findByText('Creator Example')).toBeTruthy();
+  api.get.mockImplementation((url: string) => url.endsWith('payout-banks')
+    ? Promise.resolve(banks)
+    : pending);
+
+  fireEvent.click(screen.getByRole('button', {name: 'Account actions'}));
+  fireEvent.click(await screen.findByRole('menuitem', {name: 'Set as default'}));
+
+  await screen.findByText('Loading payout accounts');
+  expect(screen.getByText('Creator Example')).toBeTruthy();
+  expect(container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect((screen.getByRole('button', {name: 'Account actions'}) as HTMLButtonElement).disabled).toBe(true);
+
+  resolve({data: {data: [{...account, is_default: true}]}});
+  expect(await screen.findByText('Default')).toBeTruthy();
+  expect(screen.queryByText('Loading payout accounts')).toBeNull();
+});
+
+it('keeps a rejected account status visible and exposes its reason on demand', async () => {
+  api.get.mockImplementation((url: string) => url.endsWith('payout-banks')
+    ? Promise.resolve({data: {data: [{code: 'telebirr'}]}})
+    : Promise.resolve({data: {data: [{
+        id: 13,
+        type: 'telebirr',
+        bank_code: 'telebirr',
+        account_holder: 'Creator Example',
+        masked_account_number: '•••• 1234',
+        is_active: false,
+        is_default: false,
+        status: 'rejected',
+        creator_rejection_reason: 'Account holder name does not match.',
+      }]}}));
+
+  render(<Component />);
+
+  expect(await screen.findByText('Needs review')).toBeTruthy();
+  expect(screen.queryByText('Account holder name does not match.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: 'View rejection reason'}));
+  expect(await screen.findByText('Account holder name does not match.')).toBeTruthy();
 });
