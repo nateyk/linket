@@ -225,7 +225,9 @@ class ChapaPayoutService
     /** @return array<string, mixed> */
     public function createTransfer(StorefrontPayoutIntent $intent): array
     {
-        app(\App\Storefront\Services\ChapaV1PayoutMode::class)->assertDispatchReady();
+        $secret = app(LinketChapaManager::class)->platformSecret();
+        $mode = ChapaMerchantProfiles::modeForSecret($secret);
+        app(\App\Storefront\Services\ChapaV1PayoutMode::class)->assertDispatchReady($mode);
         $payout = $intent->payoutRequest()->with(['withdrawalMethod', 'payoutMethod'])->firstOrFail();
         $method = $payout->withdrawalMethod;
         if (!$method || !$method->is_active || !in_array($method->code, [
@@ -244,7 +246,6 @@ class ChapaPayoutService
             throw new RuntimeException('Payout recipient details require admin review before dispatch.');
         }
 
-        $secret = app(LinketChapaManager::class)->platformSecret();
         $bank = $this->resolveBank($code, $secret);
         $accountNumber = preg_replace('/[\s+\-]/', '', (string) $intent->destination_snapshot);
         if (in_array($code, self::WALLET_CODES, true)) {
@@ -268,7 +269,7 @@ class ChapaPayoutService
                 'currency' => 'ETB',
                 'reference' => (string) $intent->merchant_reference,
                 'bank_code' => (int) $bank['id'],
-            ], ChapaMerchantProfiles::modeForSecret($secret)),
+            ], $mode),
         );
 
         return [...$result, CreatorFinanceNotifications::MODE_FIELD => ChapaMerchantProfiles::modeForSecret($secret)];
