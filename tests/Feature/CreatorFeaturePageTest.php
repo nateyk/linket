@@ -44,10 +44,19 @@ class CreatorFeaturePageTest extends TestCase
 
     public function test_admin_can_edit_the_title_and_copy_from_custom_pages_at_the_stable_feature_url(): void
     {
-        $page = CustomPage::factory()->create([
-            'slug' => CustomPage::FEATURE_SLUG_PREFIX.'services',
-            'type' => CustomPage::FEATURE_TYPE,
-        ]);
+        $slug = CustomPage::FEATURE_SLUG_PREFIX.'services';
+        $page = CustomPage::query()
+            ->where('slug', $slug)
+            ->where('type', CustomPage::FEATURE_TYPE)
+            ->first();
+
+        if (!$page) {
+            $page = CustomPage::factory()->create([
+                'slug' => $slug,
+                'type' => CustomPage::FEATURE_TYPE,
+            ]);
+        }
+
         $api = '/api/v1/custom-pages/'.$page->id;
         $public = app(CanonicalUrl::class)->platform('features/services');
         $this->withHeader('Referer', config('app.url'));

@@ -11,6 +11,12 @@ class AboutLinketTest extends TestCase
 {
     use DatabaseTransactions;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
     public function test_about_links_to_helpful_platform_pages_and_has_a_canonical(): void
     {
         $urls = app(CanonicalUrl::class);
