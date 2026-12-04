@@ -68,6 +68,28 @@ final class MarketplaceProviderCsvEvidenceTest extends TestCase
         MarketplaceProviderEvidence::fromCsvDirectory($this->directory);
     }
 
+    public function testPayoutCsvSupportsExplicitGrossNetAndChargeColumns(): void
+    {
+        $this->write('payouts', "reference,amount_major,currency,status,net_amount_major,charge_major\n"
+            ."payout-1,1.00,ETB,success,0.98,0.02\npayout-2,1.00,ETB,pending,,\n");
+        $evidence = MarketplaceProviderEvidence::fromCsvDirectory($this->directory);
+        $this->assertSame('matched', $evidence->compare('chapa_payouts', [
+            'reference' => 'payout-1', 'amount_cents' => 100, 'currency' => 'ETB',
+            'statuses' => ['success'], 'fee_breakdown' => ['net_amount_cents' => 98, 'charge_cents' => 2],
+        ]));
+        $this->assertSame('matched', $evidence->compare('chapa_payouts', [
+            'reference' => 'payout-2', 'amount_cents' => 100, 'currency' => 'ETB', 'statuses' => ['pending'],
+        ]));
+    }
+
+    public function testIncompletePayoutCsvFeeColumnsAreRejected(): void
+    {
+        $this->write('payouts', "reference,amount_major,currency,status,net_amount_major,charge_major\n"
+            ."payout-1,1.00,ETB,success,0.98,\n");
+        $this->expectException(InvalidArgumentException::class);
+        MarketplaceProviderEvidence::fromCsvDirectory($this->directory);
+    }
+
     public function testMissingFileCannotBeTreatedAsEmptyHistory(): void
     {
         unlink($this->directory.'/refunds.csv');
