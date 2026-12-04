@@ -17,14 +17,6 @@ import {
   StoreIcon,
 } from 'lucide-react';
 
-export type HeaderSectionInput = {
-  name: string;
-  title?: string;
-  badge?: string;
-  presentation?: string;
-  mediaVariant?: string;
-};
-
 export type HeaderSubItem = {
   id: string;
   label: MessageDescriptor;
@@ -67,74 +59,17 @@ function featureItems(group: keyof typeof featureLinks): HeaderSubItem[] {
   }));
 }
 
-export function buildHeaderNavItems(
-  sections: HeaderSectionInput[] = [],
-  anchors: (string | undefined)[] = [],
-): HeaderNavGroup[] {
-  const matchedIndices = new Set<number>();
+export const homepageNavigationAnchors = {
+  journey: 'from-your-first-idea-to-your-first-sale',
+  stories: 'real-creators-real-storefronts',
+} as const;
 
-  const findSection = (predicate: (section: HeaderSectionInput) => boolean) => {
-    const index = sections.findIndex(
-      (section, index) => Boolean(anchors[index]) && predicate(section),
-    );
-    if (index === -1) return;
-    matchedIndices.add(index);
-    return `#${anchors[index]}`;
-  };
-
-  findSection(
-    s =>
-      s.name === 'feature-with-screenshot' &&
-      (s.mediaVariant === 'browser' ||
-        Boolean(s.title?.toLowerCase().includes('storefront')) ||
-        Boolean(s.title?.toLowerCase().includes('bio page'))),
-  );
-  findSection(s => s.name === 'features-grid' && s.presentation === 'catalog');
-  findSection(
-    s =>
-      s.name === 'feature-with-screenshot' &&
-      (s.mediaVariant === 'checkout' ||
-        Boolean(s.title?.toLowerCase().includes('checkout'))),
-  );
-  findSection(
-    s =>
-      s.name === 'features-grid' &&
-      s.presentation !== 'journey' &&
-      s.presentation !== 'catalog',
-  );
-  const journeyHref =
-    findSection(
-      s => s.name === 'features-grid' && s.presentation === 'journey',
-    ) ?? '/#from-your-first-idea-to-your-first-sale';
-  const storiesHref =
-    findSection(s => s.name === 'creator-stories') ??
-    '/#real-creators-real-storefronts';
-
-  const extraItems: HeaderSubItem[] = [];
-  sections.forEach((section, index) => {
-    if (matchedIndices.has(index) || !anchors[index]) return;
-    if (
-      !section.name.startsWith('feature-') &&
-      section.name !== 'features-grid'
-    ) {
-      return;
-    }
-    extraItems.push({
-      id: `section-${index}-${anchors[index]}`,
-      label: message(section.title || section.badge || 'Feature'),
-      href: `#${anchors[index]}`,
-      icon: LayersIcon,
-    });
-  });
-
+// Public navigation is identical on React and server-rendered entry points.
+export function buildHeaderNavItems(): HeaderNavGroup[] {
   const features: HeaderMenuSection[] = [
     {id: 'sell', label: message('Sell'), items: featureItems('sell')},
     {id: 'grow', label: message('Grow'), items: featureItems('grow')},
   ];
-
-  if (extraItems.length) {
-    features.push({id: 'more', label: message('More'), items: extraItems});
-  }
 
   const resources: HeaderSubItem[] = [
     {
@@ -143,14 +78,14 @@ export function buildHeaderNavItems(
       description: message(
         'Go from your first idea to your first confirmed sale.',
       ),
-      href: journeyHref,
+      href: `/#${homepageNavigationAnchors.journey}`,
       icon: CompassIcon,
     },
     {
       id: 'creator-stories',
       label: message('Creator Stories'),
       description: message('Explore real storefronts published on Linket.'),
-      href: storiesHref,
+      href: `/#${homepageNavigationAnchors.stories}`,
       icon: SparklesIcon,
     },
     {
@@ -181,8 +116,6 @@ export function buildHeaderNavItems(
     },
   ];
 
-  const pricingOnLanding = sections.some(s => s.name === 'pricing');
-
   return [
     {id: 'product', label: message('Features'), menu: features},
     {
@@ -193,8 +126,8 @@ export function buildHeaderNavItems(
     {
       id: 'pricing',
       label: message('Pricing'),
-      href: pricingOnLanding ? '#pricing-section' : '/pricing',
-      isRoute: !pricingOnLanding,
+      href: '/pricing',
+      isRoute: true,
     },
     {
       id: 'contact',

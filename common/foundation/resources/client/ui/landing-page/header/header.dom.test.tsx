@@ -87,33 +87,13 @@ afterEach(cleanup);
 
 describe('Linket landing Header', () => {
   test('groups dedicated feature pages and keeps resource links and guest CTAs', () => {
-    const sections = [
-      {
-        name: 'feature-with-screenshot',
-        title: 'Not just a bio page. Your own corner of the internet.',
-        mediaVariant: 'browser',
-      },
-      {
-        name: 'features-grid',
-        title: 'Sell more than just downloads',
-        presentation: 'catalog',
-      },
-      {
-        name: 'pricing',
-        title: 'Start free. Grow at your own pace.',
-      },
-    ];
-    const anchors = ['storefront-corner', 'sell-more', undefined];
-
-    renderWithProviders(<Header sections={sections} anchors={anchors} />, [
-      '/',
-    ]);
+    renderWithProviders(<Header />, ['/']);
 
     expect(screen.getByRole('button', {name: 'Features'})).toBeTruthy();
     expect(screen.getByRole('button', {name: /Resources/i})).toBeTruthy();
     expect(
       screen.getByRole('link', {name: 'Pricing'}).getAttribute('href'),
-    ).toBe('#pricing-section');
+    ).toBe('/pricing');
     expect(
       screen.getByRole('link', {name: 'Contact'}).getAttribute('href'),
     ).toBe('/contact');
@@ -154,6 +134,31 @@ describe('Linket landing Header', () => {
     ).toBe('/register');
     expect(screen.queryByRole('link', {name: 'Dashboard'})).toBeNull();
   });
+
+  test.each(['/', '/pricing', '/contact', '/blog', '/hc', '/features/downloads'])(
+    'keeps the same desktop navigation on %s',
+    pathname => {
+      renderWithProviders(<Header />, [pathname]);
+      const nav = screen.getByRole('navigation', {name: 'Main navigation'});
+      const links = within(nav).getAllByRole('link');
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/features/downloads',
+        '/features/courses',
+        '/features/services',
+        '/features/storefront-builder',
+        '/features/creator-payments',
+        '/features/insights',
+        '/#from-your-first-idea-to-your-first-sale',
+        '/#real-creators-real-storefronts',
+        '/hc',
+        '/blog',
+        '/contact',
+        '/pricing',
+        '/contact',
+      ]);
+      expect(within(nav).queryByRole('list', {name: 'More'})).toBeNull();
+    },
+  );
 
   test('routes Pricing to /pricing and marks the active route off-landing', () => {
     renderWithProviders(<Header />, ['/pricing']);

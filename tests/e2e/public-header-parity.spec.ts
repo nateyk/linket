@@ -16,6 +16,8 @@ const publicPaths = [
   '/',
   '/contact',
   '/blog',
+  '/pricing',
+  '/hc',
   ...new Set([...featurePaths, ...guidePaths]),
 ];
 
@@ -67,8 +69,19 @@ test('guest desktop pages share the canonical header and keep Blade SEO content'
   await page.setViewportSize({width: 1440, height: 900});
   const errors = collectBrowserErrors(page);
 
+  let canonicalLinks: (string | null)[] | undefined;
   for (const pathname of publicPaths) {
     await expectPublicHeader(page, pathname);
+    const nav = page.getByRole('navigation', {name: 'Main navigation'});
+    const links = await nav.locator('a').evaluateAll(elements =>
+      elements.map(element => element.getAttribute('href')),
+    );
+    if (canonicalLinks) {
+      expect(links, `${pathname} navigation destinations`).toEqual(canonicalLinks);
+    } else {
+      canonicalLinks = links;
+      expect(links).toContain('/pricing');
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
       `${pathname} horizontal overflow`,
@@ -142,7 +155,13 @@ test.describe('guest mobile header', () => {
         await page.evaluate(() => document.documentElement.scrollWidth),
         `${pathname} horizontal overflow`,
       ).toBeLessThanOrEqual(390);
-      await expect(page.getByRole('button', {name: 'Open navigation menu'})).toBeVisible();
+      const trigger = page.getByRole('button', {name: 'Open navigation menu'});
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const nav = page.getByRole('navigation', {name: 'Mobile navigation'});
+      await expect(nav.getByRole('link', {name: 'Pricing'})).toHaveAttribute('href', '/pricing');
+      await expect(nav.getByRole('list', {name: 'More'})).toHaveCount(0);
+      await page.getByRole('button', {name: 'Close menu'}).click();
     }
 
     await page.goto('/features/downloads');

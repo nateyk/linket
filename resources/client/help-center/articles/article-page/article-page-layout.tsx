@@ -30,7 +30,7 @@ export function ArticlePageLayout({
       <DashboardNavbar
         color="bg"
         menuPosition="header"
-        className="sticky top-0 z-10 flex-shrink-0"
+        className="sticky top-16 z-10 flex-shrink-0"
         size="md"
       >
         <HcSearchBar categoryId={categoryId} />

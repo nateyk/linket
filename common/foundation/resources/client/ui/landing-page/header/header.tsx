@@ -32,18 +32,12 @@ import {
   TagIcon,
   XIcon,
 } from 'lucide-react';
-import {type MouseEvent, useEffect, useMemo, useState} from 'react';
-import {Link, useLocation, useNavigate} from 'react-router';
-import {
-  buildHeaderNavItems,
-  type HeaderSectionInput,
-} from './linket-nav-links';
+import {type MouseEvent, useEffect, useState} from 'react';
+import {Link, useLocation} from 'react-router';
+import {buildHeaderNavItems} from './linket-nav-links';
 import {MegaMenu} from './mega-menu';
 
-type HeaderProps = {
-  sections?: HeaderSectionInput[];
-  anchors?: (string | undefined)[];
-};
+const navGroups = buildHeaderNavItems();
 
 function resolveHashId(href: string): string | null {
   if (href.startsWith('#')) return href.slice(1);
@@ -51,18 +45,12 @@ function resolveHashId(href: string): string | null {
   return null;
 }
 
-export function Header({sections = [], anchors = []}: HeaderProps) {
+export function Header() {
   const [isOpen, setIsOpen] = useState(false);
   const {isLoggedIn, getRedirectUri} = useAuth();
   const {branding, registration} = useSettings();
   const {trans} = useTrans();
   const location = useLocation();
-  const navigate = useNavigate();
-
-  const navGroups = useMemo(
-    () => buildHeaderNavItems(sections, anchors),
-    [sections, anchors],
-  );
 
   // Section links from other routes ("/pricing", "/contact", "/blog") land on
   // "/#…". The browser's fragment scroll races React's render of the landing
@@ -111,22 +99,25 @@ export function Header({sections = [], anchors = []}: HeaderProps) {
     e?: MouseEvent<HTMLAnchorElement>,
   ) => {
     const hashId = resolveHashId(href);
-    if (!hashId) return;
+    if (!hashId || e?.metaKey || e?.ctrlKey || e?.shiftKey || e?.altKey) return;
 
     const target = document.getElementById(hashId);
     if (location.pathname === '/' && target) {
       e?.preventDefault();
-      target.scrollIntoView({behavior: 'smooth', block: 'start'});
+      target.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+        block: 'start',
+      });
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
       return;
     }
 
-    if (location.pathname !== '/') {
-      e?.preventDefault();
-      navigate(`/#${hashId}`);
-    }
+    // Cross-page fragments use normal document navigation, including from
+    // the independently mounted header on server-rendered feature pages.
   };
 
   const isRouteActive = (href?: string) => {
