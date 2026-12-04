@@ -8,6 +8,7 @@ use App\Payments\Chapa\ChapaMerchantProfiles;
 use App\Payments\Chapa\ChapaV1TransferClient;
 use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\Models\StorefrontPayoutIntent;
+use App\Storefront\Services\ChapaPayoutMerchantContext;
 use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Support\EtbMajorAmount;
 use Illuminate\Support\Facades\Cache;
@@ -119,7 +120,12 @@ class ChapaPayoutService
     /** @return array<int, array<string, mixed>> */
     public function getBanks(): array
     {
-        $secret = app(LinketChapaManager::class)->platformSecret();
+        return $this->getBanksForSecret(app(LinketChapaManager::class)->platformSecret());
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function getBanksForSecret(string $secret): array
+    {
         if (blank($secret)) {
             throw new RuntimeException('Chapa secret is not configured.');
         }
@@ -132,7 +138,7 @@ class ChapaPayoutService
             ->banks($secret));
     }
 
-    public function resolveBank(string $code): array
+    public function resolveBank(string $code, ?string $secret = null): array
     {
         $canonical = self::canonicalBankCode($code);
         if ($canonical === null) {
@@ -142,7 +148,7 @@ class ChapaPayoutService
             throw new RuntimeException('This Chapa payout bank is disabled by the administrator.');
         }
 
-        foreach ($this->getBanks() as $bank) {
+        foreach (($secret === null ? $this->getBanks() : $this->getBanksForSecret($secret)) as $bank) {
             if (!is_array($bank)) {
                 continue;
             }
@@ -219,7 +225,9 @@ class ChapaPayoutService
     /** @return array<string, mixed> */
     public function createTransfer(StorefrontPayoutIntent $intent): array
     {
-        app(\App\Storefront\Services\ChapaV1PayoutMode::class)->assertDispatchReady();
+        $secret = app(LinketChapaManager::class)->platformSecret();
+        $mode = ChapaMerchantProfiles::modeForSecret($secret);
+        app(\App\Storefront\Services\ChapaV1PayoutMode::class)->assertDispatchReady($mode);
         $payout = $intent->payoutRequest()->with(['withdrawalMethod', 'payoutMethod'])->firstOrFail();
         $method = $payout->withdrawalMethod;
         if (!$method || !$method->is_active || !in_array($method->code, [
@@ -238,7 +246,7 @@ class ChapaPayoutService
             throw new RuntimeException('Payout recipient details require admin review before dispatch.');
         }
 
-        $bank = $this->resolveBank($code);
+        $bank = $this->resolveBank($code, $secret);
         $accountNumber = preg_replace('/[\s+\-]/', '', (string) $intent->destination_snapshot);
         if (in_array($code, self::WALLET_CODES, true)) {
             $accountNumber = $this->normalizeMobile($accountNumber);
@@ -251,7 +259,7 @@ class ChapaPayoutService
             throw new RuntimeException('Chapa v1 payouts require a valid ETB amount.');
         }
 
-        $secret = app(LinketChapaManager::class)->platformSecret();
+        app(ChapaPayoutMerchantContext::class)->bindForDispatch($intent, $secret);
         $result = app(ChapaV1TransferClient::class)->create(
             $secret,
             app(\App\Storefront\Services\ChapaV1PayoutMode::class)->withTestStatus([
@@ -261,16 +269,18 @@ class ChapaPayoutService
                 'currency' => 'ETB',
                 'reference' => (string) $intent->merchant_reference,
                 'bank_code' => (int) $bank['id'],
-            ]),
+            ], $mode),
         );
 
         return [...$result, CreatorFinanceNotifications::MODE_FIELD => ChapaMerchantProfiles::modeForSecret($secret)];
     }
 
     /** @return array<string, mixed> */
-    public function verifyTransfer(string $reference): array
+    public function verifyTransfer(string $reference, ?StorefrontPayoutIntent $intent = null): array
     {
-        $secret = app(LinketChapaManager::class)->platformSecret();
+        $secret = $intent === null
+            ? app(LinketChapaManager::class)->platformSecret()
+            : app(ChapaPayoutMerchantContext::class)->verificationSecret($intent);
         $result = app(ChapaV1TransferClient::class)->verify($secret, $reference);
 
         return [...$result, CreatorFinanceNotifications::MODE_FIELD => ChapaMerchantProfiles::modeForSecret($secret)];
