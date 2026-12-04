@@ -338,7 +338,7 @@ class CentralizedMarketplaceLifecycleTest extends TestCase
         $finance->expects($this->once())->method('record');
         $this->app->instance(DigitalProductFinance::class, $finance);
 
-        $intent = $processingService->prepareIntent($payout);
+        $intent = $processingService->prepareIntent($payout, 'telebirr');
         $processingService->submitPayout($intent);
 
         $processingService->verifyPayout($intent);
