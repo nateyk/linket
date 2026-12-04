@@ -28,6 +28,8 @@ final class StorefrontPayoutIntent extends StorefrontModel
         'attempts' => 'integer',
         'destination_snapshot' => 'encrypted',
         'verified_at' => 'datetime',
+        'next_verification_at' => 'datetime',
+        'verification_failures' => 'integer',
         'verification_data' => 'array',
     ];
 
