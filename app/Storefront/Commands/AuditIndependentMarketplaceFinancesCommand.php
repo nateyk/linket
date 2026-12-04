@@ -14,6 +14,8 @@ final class AuditIndependentMarketplaceFinancesCommand extends Command
 {
     protected $signature = 'marketplace:audit-independent
                             {--evidence= : Path to an offline, complete provider settlement export in JSON}
+                            {--csv-directory= : Directory of normalized provider CSV files}
+                            {--complete-history : Confirm CSV files cover complete marketplace history}
                             {--json : Print the redacted report as JSON}';
 
     protected $description = 'Read-only Chapa marketplace financial reconciliation; never sends transfers or changes payments.';
@@ -21,10 +23,7 @@ final class AuditIndependentMarketplaceFinancesCommand extends Command
     public function handle(MarketplaceIndependentAudit $audit): int
     {
         try {
-            $path = $this->option('evidence');
-            $evidence = is_string($path) && $path !== ''
-                ? MarketplaceProviderEvidence::fromPath($path)
-                : null;
+            $evidence = $this->loadEvidence();
             // All SELECTs share one database transaction snapshot; no writes occur.
             $report = DB::transaction(static fn () => $audit->audit($evidence), 1);
         } catch (Throwable) {
@@ -54,4 +53,23 @@ final class AuditIndependentMarketplaceFinancesCommand extends Command
         return ($report['candidate_for_manual_review'] ?? false)
             ? self::SUCCESS : self::FAILURE;
     }
+
+    private function loadEvidence(): ?MarketplaceProviderEvidence
+    {
+        $json = $this->option('evidence');
+        $csv = $this->option('csv-directory');
+        if ($csv !== null) {
+            if ($json !== null || !$this->option('complete-history')) {
+                throw new \InvalidArgumentException('CSV requires explicit complete history and no JSON evidence.');
+            }
+
+            return MarketplaceProviderEvidence::fromCsvDirectory((string) $csv);
+        }
+        if ($this->option('complete-history')) {
+            throw new \InvalidArgumentException('Complete history confirmation is only for CSV evidence.');
+        }
+
+        return is_string($json) && $json !== '' ? MarketplaceProviderEvidence::fromPath($json) : null;
+    }
+
 }
