@@ -33,7 +33,7 @@ class AdminPayoutRequestsController extends Controller
             'creator' => ['nullable', 'integer', 'min:1'],
             'status' => ['nullable', 'in:requested,processing,paid,rejected,cancelled'],
             'withdrawal_method' => ['nullable', 'string', 'max:190'],
-            'transfer_status' => ['nullable', 'in:not_started,submitted,provider_pending,requires_action,successful,failed'],
+            'transfer_status' => ['nullable', 'in:not_started,submitted,provider_pending,requires_action,successful,failed,needs_review'],
             'sort' => ['nullable', 'string', 'max:40'],
             'perPage' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
