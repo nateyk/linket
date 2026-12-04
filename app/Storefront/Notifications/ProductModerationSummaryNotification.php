@@ -5,6 +5,7 @@ namespace App\Storefront\Notifications;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramMessageAction;
 use App\Telegram\Support\TelegramMessageFormatter;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
@@ -112,7 +113,7 @@ class ProductModerationSummaryNotification extends Notification implements Shoul
 
     public function toTelegram(object $notifiable): TelegramMessage
     {
-        return TelegramMessageFormatter::legacy($this->subject(), $this->summaries(), $this->actionLabel(), '/dashboard/items');
+        return TelegramMessageFormatter::legacy($this->subject(), $this->summaries(), new TelegramMessageAction($this->actionLabel(), '/dashboard/items'));
     }
 
     public function toDatabase(object $notifiable): array

@@ -4,6 +4,7 @@ namespace App\CreatorServices\Notifications;
 
 use App\CreatorServices\Models\ServiceInquiry;
 use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramMessageAction;
 use App\Telegram\Support\TelegramMessageFormatter;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
@@ -104,8 +105,7 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
         return TelegramMessageFormatter::legacy(
             __('New service inquiry'),
             [],
-            __('View inquiries'),
-            $this->actionPath(),
+            new TelegramMessageAction(__('View inquiries'), $this->actionPath()),
         );
     }
 

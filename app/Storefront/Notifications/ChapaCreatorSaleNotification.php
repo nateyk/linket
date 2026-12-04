@@ -6,6 +6,7 @@ use App\Mail\ReactEmailMailable;
 use App\Mail\ReactEmailMessage;
 use App\Storefront\Models\StorefrontOrder;
 use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramMessageAction;
 use App\Telegram\Support\TelegramMessageFormatter;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
@@ -68,8 +69,10 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
         return TelegramMessageFormatter::legacy(
             __('You made a sale on Linket'),
             $facts,
-            $order ? __('View order') : __('View orders'),
-            $order ? '/dashboard/orders?search='.rawurlencode($order->uuid) : '/dashboard/orders',
+            new TelegramMessageAction(
+                $order ? __('View order') : __('View orders'),
+                $order ? '/dashboard/orders?search='.rawurlencode($order->uuid) : '/dashboard/orders',
+            ),
         );
     }
 

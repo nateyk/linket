@@ -12,13 +12,15 @@ final class TelegramMessageFormatter
     {
         $title = (string) data_get($data, 'lines.0.content', __('Linket notification'));
         $details = self::financialDetails($event, $data);
-        $label = (string) data_get($data, 'mainAction.label', __('Open Linket'));
-        $action = (string) data_get($data, 'mainAction.action', '/notifications');
+        $action = new TelegramMessageAction(
+            (string) data_get($data, 'mainAction.label', __('Open Linket')),
+            (string) data_get($data, 'mainAction.action', '/notifications'),
+        );
 
-        return self::format($title, $details, $label, $action);
+        return self::format($title, $details, $action);
     }
 
-    public static function format(string $title, array $details, string $label, string $action): array
+    public static function format(string $title, array $details, TelegramMessageAction $action): array
     {
         $text = '<b>Linket</b>'."\n".'<b>'.self::escape($title, 150).'</b>';
         foreach (array_slice($details, 0, 4) as $detail) {
@@ -30,15 +32,15 @@ final class TelegramMessageFormatter
             'parse_mode' => 'HTML',
             'link_preview_options' => ['is_disabled' => true],
             'reply_markup' => ['inline_keyboard' => [[[
-                'text' => self::plain($label, 45),
-                'url' => self::actionUrl($action),
+                'text' => self::plain($action->label, 45),
+                'url' => self::actionUrl($action->path),
             ]]]],
         ];
     }
 
-    public static function legacy(string $title, array $details, string $label, string $action): TelegramMessage
+    public static function legacy(string $title, array $details, TelegramMessageAction $action): TelegramMessage
     {
-        $data = self::format($title, $details, $label, $action);
+        $data = self::format($title, $details, $action);
         $button = $data['reply_markup']['inline_keyboard'][0][0];
 
         return TelegramMessage::create()

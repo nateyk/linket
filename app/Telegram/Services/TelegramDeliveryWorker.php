@@ -122,9 +122,13 @@ final class TelegramDeliveryWorker
     private function reserveRateSlot(TelegramConnection $connection): bool
     {
         $chatKey = 'telegram-delivery:chat:'.$connection->id;
-        if (Cache::has('telegram-delivery:cooldown')
-            || RateLimiter::tooManyAttempts('telegram-delivery:bot', 20)
-            || RateLimiter::tooManyAttempts($chatKey, 1)) {
+        if (Cache::has('telegram-delivery:cooldown')) {
+            return false;
+        }
+        if (RateLimiter::tooManyAttempts('telegram-delivery:bot', 20)) {
+            return false;
+        }
+        if (RateLimiter::tooManyAttempts($chatKey, 1)) {
             return false;
         }
 

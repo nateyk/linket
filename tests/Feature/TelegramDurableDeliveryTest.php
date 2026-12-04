@@ -8,6 +8,7 @@ use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationOutbox;
 use App\Telegram\Models\TelegramConnection;
 use App\Telegram\Models\TelegramDelivery;
+use App\Telegram\Support\TelegramMessageAction;
 use App\Telegram\Support\TelegramMessageFormatter;
 use Common\Permissions\Models\Permission;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -123,8 +124,7 @@ final class TelegramDurableDeliveryTest extends TestCase
         $data = TelegramMessageFormatter::format(
             '<i>ሊንኬት & 🙂</i>'.str_repeat('🙂', 200),
             ['<em>Text</em>'],
-            'Review',
-            'https://outside.example/admin/reviews',
+            new TelegramMessageAction('Review', 'https://outside.example/admin/reviews'),
         );
 
         $this->assertStringContainsString('&lt;i&gt;ሊንኬት &amp; 🙂&lt;/i&gt;', $data['text']);

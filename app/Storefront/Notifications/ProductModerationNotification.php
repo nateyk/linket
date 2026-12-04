@@ -5,6 +5,7 @@ namespace App\Storefront\Notifications;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramMessageAction;
 use App\Telegram\Support\TelegramMessageFormatter;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
@@ -121,8 +122,7 @@ class ProductModerationNotification extends Notification implements ShouldQueue
         return TelegramMessageFormatter::legacy(
             $this->subject(),
             $product ? [$this->summary($product)] : [],
-            $this->actionLabel(),
-            $product ? $this->actionPath($product) : '/dashboard/items',
+            new TelegramMessageAction($this->actionLabel(), $product ? $this->actionPath($product) : '/dashboard/items'),
         );
     }
 
