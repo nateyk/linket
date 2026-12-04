@@ -23,6 +23,7 @@ import {
 import {useCallback, useEffect, useState} from 'react';
 import {Link, useParams} from 'react-router';
 import {PayoutMonitoringCard, type PayoutMonitoring} from './payout-monitoring-card';
+import {formatPayoutDate as formatDate, payoutActivityLabel, type SettlementAmounts} from '@app/dashboard/digital-products/payout-presentation';
 
 export type PayoutStatus =
   | 'requested'
@@ -79,6 +80,7 @@ export type Payout = {
   } | null;
   latest_payout_intent?: PayoutIntent | null;
   payout_monitoring?: PayoutMonitoring | null;
+  settlement_amounts?: SettlementAmounts | null;
   admin_step_up_required?: boolean;
   payout_mode?: {
     mode: 'test' | 'live' | 'unconfigured';
@@ -87,7 +89,7 @@ export type Payout = {
     test_only: boolean;
   };
   activities?: {
-    id: number;
+    id: number | string;
     action: string;
     note?: string | null;
     created_at?: string;
@@ -355,9 +357,21 @@ function WithdrawalDetailsCard({payout}: {payout: Payout}) {
               </Table.Cell>
             </Table.Row>
             <Table.Row>
-              <Table.Cell className="text-muted-foreground"><Trans message="Amount" /></Table.Cell>
+              <Table.Cell className="text-muted-foreground"><Trans message="Requested amount" /></Table.Cell>
               <Table.Cell className="font-semibold">{formatMoney(payout.amount_cents, payout.currency)}</Table.Cell>
             </Table.Row>
+            {payout.settlement_amounts && (
+              <>
+                <Table.Row>
+                  <Table.Cell className="text-muted-foreground"><Trans message="Chapa processing fee" /></Table.Cell>
+                  <Table.Cell>{formatMoney(payout.settlement_amounts.charge_cents, payout.currency)}</Table.Cell>
+                </Table.Row>
+                <Table.Row>
+                  <Table.Cell className="text-muted-foreground"><Trans message="Net amount paid" /></Table.Cell>
+                  <Table.Cell className="font-semibold">{formatMoney(payout.settlement_amounts.net_amount_cents, payout.currency)}</Table.Cell>
+                </Table.Row>
+              </>
+            )}
             <Table.Row>
               <Table.Cell className="text-muted-foreground"><Trans message="Withdrawal method" /></Table.Cell>
               <Table.Cell>
@@ -809,7 +823,7 @@ function WithdrawalActivityCard({
             <div key={activity.id} className="relative">
               <div className="absolute top-1 -left-5 size-2 rounded-full bg-primary" />
               <p className="font-medium text-sm">
-                <Trans message={activity.action} />
+                <Trans message={payoutActivityLabel(activity.action)} />
                 {activity.actor?.name && (
                   <span className="ml-2 text-xs text-muted-foreground">· {activity.actor.name}</span>
                 )}
@@ -840,10 +854,3 @@ function StatusBadge({status}: {status: PayoutStatus}) {
   );
 }
 
-function formatDate(value?: string) {
-  if (!value) return '—';
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
