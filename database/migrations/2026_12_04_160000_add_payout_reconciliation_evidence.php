@@ -19,6 +19,7 @@ return new class extends Migration
         Schema::create('storefront_payout_verification_events', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('payout_intent_id')->index();
+            $table->string('source', 24);
             $table->string('outcome', 32);
             $table->string('intent_status', 32);
             $table->string('error_code', 40)->nullable();
