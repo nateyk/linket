@@ -75,6 +75,8 @@ class ChapaV1TransferApprovalContractTest extends TestCase
             $table->timestamps();
         });
         (new (require database_path('migrations/2026_11_14_220000_create_storefront_payout_intents_table.php')))->up();
+        (require database_path('migrations/2026_12_04_150000_bind_chapa_payout_merchant_context.php'))->up();
+        (require database_path('migrations/2026_12_04_160000_add_payout_reconciliation_evidence.php'))->up();
     }
 
     private function seedApprovedTransfer(): void
@@ -123,6 +125,7 @@ class ChapaV1TransferApprovalContractTest extends TestCase
 
     protected function tearDown(): void
     {
+        Schema::dropIfExists('storefront_payout_verification_events');
         Schema::dropIfExists('storefront_payout_intents');
         Schema::dropIfExists('payout_requests');
         Schema::dropIfExists('digital_product_payout_methods');
@@ -166,6 +169,19 @@ class ChapaV1TransferApprovalContractTest extends TestCase
         $this->assertSame('processing', PayoutRequest::query()->firstOrFail()->status);
         $this->assertSame(StorefrontPayoutIntent::STATUS_SUBMITTED, StorefrontPayoutIntent::query()->firstOrFail()->status);
         $this->assertSame(1, StorefrontPayoutIntent::query()->count());
+        $intent = StorefrontPayoutIntent::query()->sole();
+        $intent->update([
+            'merchant_mode' => 'live',
+            'merchant_key_fingerprint' => hash('sha256', 'CHASECK-other-merchant-fixture'),
+        ]);
+        $this->assertSame(400, $this->requestApproval()->status());
+        $this->assertDatabaseHas('storefront_payout_verification_events', [
+            'payout_intent_id' => $intent->id,
+            'source' => 'approval',
+            'outcome' => 'rejected',
+            'error_code' => 'merchant_context_mismatch',
+        ]);
+        $this->assertSame(StorefrontPayoutIntent::STATUS_SUBMITTED, $intent->fresh()->status);
         Http::assertNothingSent();
     }
 
