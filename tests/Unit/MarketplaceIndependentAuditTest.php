@@ -234,6 +234,37 @@ class MarketplaceIndependentAuditTest extends TestCase
         $this->assertContains('negative_creator_liability', array_column($report['issues'], 'code'));
     }
 
+    public function testCsvEvidenceCommandRequiresExplicitScopeAndRejectsMixedFormats(): void
+    {
+        $order = $this->sale();
+        $directory = sys_get_temp_dir().'/linket-csv-audit-'.bin2hex(random_bytes(12));
+        mkdir($directory, 0700);
+        $header = "reference,amount_major,currency,status\n";
+        try {
+            file_put_contents($directory.'/payments.csv', $header.$order->paymentAttempts()->firstOrFail()->merchant_reference.",1000.00,ETB,success\n");
+            file_put_contents($directory.'/refunds.csv', $header);
+            file_put_contents($directory.'/payouts.csv', $header);
+            $before = DB::table('storefront_journal_entries')->count();
+            $options = ['--csv-directory' => $directory, '--json' => true];
+
+            $this->artisan('marketplace:audit-independent', $options)->assertExitCode(1);
+            $this->artisan('marketplace:audit-independent', ['--complete-history' => true])->assertExitCode(1);
+            $this->artisan('marketplace:audit-independent', [
+                ...$options, '--complete-history' => true, '--evidence' => 'unused.json',
+            ])->assertExitCode(1);
+            $this->artisan('marketplace:audit-independent', [...$options, '--complete-history' => true])
+                ->assertExitCode(0);
+
+            $this->assertSame($before, DB::table('storefront_journal_entries')->count());
+            $this->assertSame('paid', $order->fresh()->status);
+        } finally {
+            foreach (glob($directory.'/*.csv') as $file) {
+                unlink($file);
+            }
+            rmdir($directory);
+        }
+    }
+
     private function sale(): StorefrontOrder
     {
         $creator = $this->seedUser(new User([
