@@ -52,15 +52,16 @@ export function FeatureWithScreenshot({config}: Props) {
     <div
       className={cn(
         'overflow-hidden',
-        storefront ? 'py-16 sm:py-20 lg:py-24' : 'py-24 sm:py-32',
+        creator ? 'py-16 sm:py-20 lg:py-24' : 'py-24 sm:py-32',
         config.forceDarkMode && 'dark',
+        creator && config.mediaVariant === 'checkout' && 'bg-background text-foreground',
         !config.inPanel && 'bg',
       )}
     >
       <section
         className={cn(isLargePanel && panelClassName, isLargePanel && 'mx-2')}
       >
-        <div className={cn("mx-auto max-w-7xl px-6 lg:px-8", storefront && "px-5 sm:px-6")}>
+        <div className={cn("mx-auto max-w-7xl px-6 lg:px-8", creator && "px-5 sm:px-6")}>
           <div
             className={cn(
               'relative',
@@ -70,41 +71,42 @@ export function FeatureWithScreenshot({config}: Props) {
           >
             <div className={cn(
               'mx-auto grid max-w-2xl grid-cols-1 gap-x-8 gap-y-16 sm:gap-y-20 lg:mx-0 lg:max-w-none lg:grid-cols-2',
-              storefront && 'items-center gap-y-10 sm:gap-y-12 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] lg:gap-x-12',
+              creator && 'items-center gap-y-10 sm:gap-y-12 lg:gap-x-12',
+              storefront && 'lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]',
             )}>
               <div
                 className={cn(
                   config.alignLeft
                     ? 'lg:ml-auto lg:pt-4 lg:pl-4'
                     : 'lg:pt-4 lg:pr-8',
-                  storefront && 'min-w-0 lg:pt-0 lg:px-0',
+                  creator && 'min-w-0 lg:pt-0 lg:px-0',
                 )}
               >
                 <div className="lg:max-w-lg">
                   {config.badge ? (
-                    <BadgeTag className={cn("text-base/7 font-semibold text-primary", storefront && "text-sm/6")}>
+                    <BadgeTag className={cn("text-base/7 font-semibold text-primary", creator && "text-sm/6")}>
                       <Trans message={config.badge} />
                     </BadgeTag>
                   ) : null}
                   {config.title ? (
-                    <TitleTag className={cn("mt-2 text-4xl font-semibold tracking-tight text-pretty text-foreground sm:text-5xl", storefront && "mt-3 text-3xl font-bold leading-[1.12] sm:text-4xl xl:text-5xl")}>
+                    <TitleTag className={cn("mt-2 text-4xl font-semibold tracking-tight text-pretty text-foreground sm:text-5xl", creator && "mt-3 text-3xl font-semibold leading-[1.12] sm:text-4xl lg:text-5xl")}>
                       <Trans message={config.title} />
                     </TitleTag>
                   ) : null}
                   {config.description ? (
-                    <p className={cn("mt-6 text-lg/8 text-muted-foreground", storefront && "mt-4 text-base/7 sm:text-lg/8")}>
+                    <p className={cn("mt-6 text-lg/8 text-muted-foreground", creator && "mt-4 text-base/7 sm:text-lg/8")}>
                       <Trans message={config.description} />
                     </p>
                   ) : null}
-                  <div className={cn("mt-10 max-w-xl space-y-8 text-base/7 text-muted-foreground lg:max-w-none", storefront && "mt-7 space-y-5 sm:mt-8")}>
+                  <div className={cn("mt-10 max-w-xl space-y-8 text-base/7 text-muted-foreground lg:max-w-none", creator && "mt-8 space-y-5")}>
                     {config.features?.map(feature => (
                       <div
                         key={feature.title}
-                        className={cn("flex items-start gap-x-4.5", storefront && "gap-x-3")}
+                        className={cn("flex items-start gap-x-4.5", creator && "gap-x-3")}
                       >
                         {feature.icon ? (
-                          storefront ? (
-                            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          creator ? (
+                            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-card-xs bg-primary/10 text-primary">
                               <ConfigIcon icon={feature.icon} className="size-5" />
                             </span>
                           ) : config.wrapIconsInBg ? (
@@ -117,10 +119,10 @@ export function FeatureWithScreenshot({config}: Props) {
                           )
                         ) : null}
                         <div>
-                          <div className={cn("font-semibold text-foreground", storefront && "text-base/6")}>
+                          <div className={cn("font-semibold text-foreground", creator && "text-base/6")}>
                             <Trans message={feature.title} />
                           </div>{' '}
-                          <div className={storefront ? 'mt-1 text-sm/6 sm:text-base/7' : undefined}>
+                          <div className={creator ? 'mt-1 text-base/7' : undefined}>
                             <Trans message={feature.description} />
                           </div>
                         </div>
@@ -132,8 +134,8 @@ export function FeatureWithScreenshot({config}: Props) {
               {config.image ? (
                 <div
                   className={cn(
-                    config.alignLeft && (storefront ? 'lg:-order-1' : '-order-1 flex items-start justify-end'),
-                    storefront && 'min-w-0',
+                    config.alignLeft && (creator ? 'lg:-order-1' : '-order-1 flex items-start justify-end'),
+                    creator && 'min-w-0',
                   )}
                 >
                   {storefront ? (
@@ -244,7 +246,7 @@ function CreatorScreenshotFrame({config}: Props) {
   return (
     <div
       data-slot="creator-screenshot-frame"
-      className="relative w-full max-w-2xl rounded-2xl border border-border bg-muted/30 p-2 shadow-lg sm:p-3"
+      className="relative mx-auto w-full max-w-2xl rounded-card border border-border bg-card p-2 sm:p-3"
     >
       <img
         alt={config.imageAlt ?? ''}
@@ -253,7 +255,7 @@ function CreatorScreenshotFrame({config}: Props) {
         height={config.image.height}
         loading="lazy"
         decoding="async"
-        className="block h-auto w-full rounded-xl border border-border/60 bg-background"
+        className="block h-auto w-full rounded-card-sm bg-background"
       />
     </div>
   );

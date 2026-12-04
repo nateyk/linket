@@ -35,7 +35,7 @@ export function PricingTable({
       className={cn(
         'mx-auto grid w-full grid-cols-1 items-stretch md:grid-cols-2',
         layout === 'landing'
-          ? 'max-w-5xl gap-2 rounded-3xl border border-border bg-card p-2 sm:p-2.5'
+          ? 'max-w-5xl gap-4 lg:gap-6'
           : 'max-w-5xl gap-5 pb-5',
         className,
       )}
@@ -121,9 +121,9 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
             className={cn(
               'flex h-full min-w-0 flex-col gap-0 py-0 shadow-none',
               isLanding
-                ? 'rounded-[1.1rem] border-0 bg-transparent ring-0'
+                ? 'rounded-card border border-border bg-card ring-0'
                 : 'overflow-visible rounded-card bg-card ring-1 ring-border',
-              isLanding && plan.recommended && 'bg-primary/5 ring-1 ring-primary/25 dark:bg-primary/10',
+              isLanding && plan.recommended && 'border-primary/50 bg-primary/5 dark:bg-primary/10',
               !isLanding && plan.recommended && 'ring-2 ring-primary',
             )}
           >
@@ -131,7 +131,7 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
               'gap-0 px-6 pt-7 pb-0 sm:px-8 sm:pt-8',
               isLanding && 'pt-6 sm:pt-8',
             )}>
-              <div className="flex min-h-6 items-center justify-between gap-3">
+              <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
                 <PlanHeading className="text-lg font-semibold text-foreground">
                   <Trans message={plan.name} />
                 </PlanHeading>
@@ -161,7 +161,7 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
                   className="flex-wrap items-baseline"
                   priceClassName={cn(
                     'font-semibold tracking-tight text-foreground',
-                    isLanding ? 'text-3xl sm:text-4xl' : 'text-4xl',
+                    isLanding ? 'text-4xl tabular-nums sm:text-5xl' : 'text-4xl',
                   )}
                   periodClassName="text-sm text-muted-foreground"
                   variant="slash"

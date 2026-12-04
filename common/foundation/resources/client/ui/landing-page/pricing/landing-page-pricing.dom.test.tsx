@@ -45,5 +45,5 @@ test('homepage pricing opts into the editorial card layout and keeps billing sel
   expect(screen.getByRole('radio', {name: 'Monthly'})).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', {name: 'Monthly'}));
   expect(screen.getByTestId('homepage-pricing-layout').textContent).toBe('landing / monthly');
-  expect(document.getElementById('pricing-section')).toBeTruthy();
+  expect(document.getElementById('pricing-section')?.className).toContain('scroll-mt-16');
 });

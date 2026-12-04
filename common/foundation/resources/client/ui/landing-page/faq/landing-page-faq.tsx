@@ -22,36 +22,36 @@ export function LandingPageFaq({config}: LandingPageFaqProps) {
   return (
     <div
       className={cn(
-        'py-24 sm:py-32',
+        'py-16 sm:py-20 lg:py-24',
         config.mutedBg && 'bg-muted/40 dark:bg-card',
       )}
     >
-      <div className="mx-auto max-w-4xl px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl px-5 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           {config.badge ? (
-            <p className="text-base/7 font-semibold text-primary">
+            <p className="text-sm font-semibold text-primary">
               <Trans message={config.badge} />
             </p>
           ) : null}
           {config.title ? (
-            <h2 className="mt-2 text-4xl font-semibold tracking-tight text-pretty text-foreground sm:text-5xl">
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">
               <Trans message={config.title} />
             </h2>
           ) : null}
           {config.description ? (
-            <p className="mt-6 text-lg/8 text-muted-foreground">
+            <p className="mt-4 text-base/7 text-muted-foreground sm:text-lg">
               <Trans message={config.description} />
             </p>
           ) : null}
         </div>
         {config.questions?.length ? (
-          <Accordion variant={config.variant} className="mt-16 sm:mt-20">
+          <Accordion variant={config.variant} className="mx-auto mt-8 max-w-3xl sm:mt-10">
             {config.questions.map((item, index) => (
               <Accordion.Item key={item.question} value={`${index}`}>
-                <Accordion.Trigger className="p-5 text-base">
+                <Accordion.Trigger className="min-h-14 px-4 py-4 text-start text-base font-medium sm:px-5">
                   <Trans message={item.question} />
                 </Accordion.Trigger>
-                <Accordion.Content className="p-5 text-base text-muted-foreground">
+                <Accordion.Content className="px-4 pb-5 text-base/7 text-muted-foreground sm:px-5">
                   <Trans message={item.answer} />
                 </Accordion.Content>
               </Accordion.Item>

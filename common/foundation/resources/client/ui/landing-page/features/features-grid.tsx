@@ -35,31 +35,31 @@ export default function FeaturesGrid({config}: FeaturesGridProps) {
   return (
     <div
       className={cn(
-        'py-24 sm:py-32',
+        'py-16 sm:py-20 lg:py-24',
         config.mutedBg && 'bg-muted/40 dark:bg-card',
       )}
     >
-      <div className="mx-auto max-w-7xl px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl lg:text-center">
+      <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-2xl text-center">
           {config.badge ? (
-            <p className="text-base/7 font-semibold text-primary">
+            <p className="text-sm font-semibold text-primary">
               <Trans message={config.badge} />
             </p>
           ) : null}
           {config.title ? (
-            <h2 className="mt-2 text-4xl font-semibold tracking-tight text-pretty text-foreground sm:text-5xl lg:text-balance">
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">
               <Trans message={config.title} />
             </h2>
           ) : null}
           {config.description ? (
-            <p className="mt-6 text-lg/8 text-muted-foreground">
+            <p className="mt-4 text-base/7 text-muted-foreground sm:text-lg">
               <Trans message={config.description} />
             </p>
           ) : null}
         </div>
         <div
           className={cn(
-            'mx-auto mt-16 sm:mt-20 lg:mt-24',
+            'mx-auto mt-10 sm:mt-12',
             `${config.maxColumns}` === '2' && 'max-w-2xl lg:max-w-4xl',
           )}
         >
@@ -67,21 +67,21 @@ export default function FeaturesGrid({config}: FeaturesGridProps) {
             className={cn(
               'mx-auto grid max-w-xl grid-cols-1 sm:grid-cols-2 lg:max-w-none',
               getColumnsClassName(config.maxColumns),
-              `${config.maxColumns}` === '3' ? 'gap-17.5' : 'gap-10',
+              `${config.maxColumns}` === '3' ? 'gap-x-8 gap-y-6 lg:gap-x-10' : 'gap-8',
             )}
           >
             {config.features?.map(feature => (
               <div
                 key={feature.title}
                 className={cn(
-                  'flex gap-x-6 gap-y-3',
+                  'flex min-w-0 items-start gap-x-4 gap-y-3 border-t border-border pt-5',
                   config.iconsOnTop && 'flex-col items-center',
                 )}
               >
                 {feature.icon ? <ConfigIconWithBg icon={feature.icon} /> : null}
                 <div
                   className={cn(
-                    'flex-auto',
+                    'min-w-0 flex-auto',
                     config.iconsOnTop && 'text-center',
                   )}
                 >
@@ -148,9 +148,9 @@ function CreatorJourney({config}: FeaturesGridProps) {
           {config.features?.map((feature, index) => (
             <li
               key={`${index}-${feature.title}`}
-              className="relative flex min-w-0 flex-col overflow-visible rounded-2xl border border-border/70 bg-background shadow-sm"
+              className="relative flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-card"
             >
-              <div className="relative overflow-hidden rounded-t-[inherit] border-b border-border/60 bg-primary/5">
+              <div className="relative overflow-hidden border-b border-border bg-muted/40">
                 {feature.image?.src ? (
                   <img
                     alt=""
@@ -159,16 +159,16 @@ function CreatorJourney({config}: FeaturesGridProps) {
                     height={feature.image.height}
                     loading="lazy"
                     decoding="async"
-                    className="aspect-[4/3] w-full object-contain p-3 sm:p-4"
+                    className="aspect-[16/10] w-full object-contain p-4 sm:p-5"
                   />
                 ) : (
-                  <div aria-hidden="true" className="aspect-[4/3] w-full bg-linear-to-br from-primary/10 via-muted/40 to-background" />
+                  <div aria-hidden="true" className="aspect-[16/10] w-full bg-linear-to-br from-primary/10 via-muted/40 to-background" />
                 )}
               </div>
-              <div className="flex items-start gap-3 p-5 sm:gap-4 sm:p-6">
+              <div className="flex flex-1 items-start gap-3 p-5 sm:p-6">
                 <span
                   aria-hidden="true"
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-foreground"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold tabular-nums text-primary"
                 >
                   {index + 1}
                 </span>
@@ -225,9 +225,9 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
           {config.features?.map((feature, index) => (
             <li
               key={`${index}-${feature.title}`}
-              className="group min-w-0 rounded-2xl border border-border/70 bg-card p-3 shadow-sm"
+              className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-card"
             >
-              <div className="flex aspect-[5/4] items-center justify-center overflow-hidden rounded-xl bg-muted/40">
+              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-border bg-muted/40">
                 {feature.image?.src ? (
                   <img
                     alt=""
@@ -236,7 +236,7 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
                     height={feature.image.height}
                     loading="lazy"
                     decoding="async"
-                    className="size-full object-contain p-4"
+                    className="size-full object-contain p-5"
                   />
                 ) : feature.icon ? (
                   <div aria-hidden="true" className="flex size-16 items-center justify-center rounded-2xl bg-background shadow-xs">
@@ -246,8 +246,8 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
                   <div aria-hidden="true" className="size-16 rounded-2xl border border-border/70 bg-background/60" />
                 )}
               </div>
-              <div className="px-2 pt-5 pb-4">
-                <h3 className="text-base font-semibold tracking-tight text-foreground">
+              <div className="flex-1 p-5 sm:p-6">
+                <h3 className="text-lg font-semibold tracking-tight text-foreground">
                   <Trans message={feature.title} />
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">

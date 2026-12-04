@@ -49,6 +49,8 @@ describe('Linket creator homepage journey', () => {
     expect(html.indexOf('Create your storefront')).toBeLessThan(html.indexOf('Share your link'));
     expect(html.indexOf('Share your link')).toBeLessThan(html.indexOf('Sell and manage orders'));
     expect(html).toContain('md:grid-cols-3');
+    expect(html).toContain('aspect-[16/10]');
+    expect(html).toContain('rounded-card border border-border bg-card');
     expect(html).not.toContain('legacy-feature-icon');
   });
 
@@ -77,6 +79,7 @@ describe('Linket creator homepage journey', () => {
 
     expect(html).toContain('<dl');
     expect(html).toContain('lg:grid-cols-4');
+    expect(html).toContain('border-t border-border pt-5');
     expect(html).toContain('legacy-feature-icon');
     expect(html).not.toContain('<ol');
   });
@@ -101,6 +104,8 @@ describe('Linket digital product media showcase', () => {
 
     expect(html).toContain('Sell more than just downloads');
     expect(html).toContain('sm:grid-cols-2 lg:grid-cols-4');
+    expect(html).toContain('aspect-[4/3]');
+    expect(html).toContain('rounded-card border border-border bg-card');
     expect(html.match(/<li /g)).toHaveLength(4);
     expect(html).toContain('/uploads/ebook.webp');
     expect(html).toContain('/uploads/courses.svg');
