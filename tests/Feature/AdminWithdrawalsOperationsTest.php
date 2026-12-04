@@ -47,7 +47,7 @@ class AdminWithdrawalsOperationsTest extends TestCase
         $payout->update(['status' => 'processing']);
         $notifications->withdrawal($payout, NotificationEventType::WithdrawalApproved);
         $intent = $payout->payoutIntents()->create([
-            'merchant_reference' => 'withdrawal-review-test',
+            'merchant_reference' => 'lk-test-review',
             'idempotency_key' => 'withdrawal-review-idempotency-key',
             'amount_cents' => $payout->amount_cents,
             'currency' => $payout->currency,

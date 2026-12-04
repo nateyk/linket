@@ -161,7 +161,8 @@ final class AdminActionNotifications
 
     private function uncertainWithdrawal(int $id): ?AdminActionNotification
     {
-        $intent = StorefrontPayoutIntent::query()->where('payout_request_id', $id)->lockForUpdate()->first();
+        $intent = StorefrontPayoutIntent::query()->where('payout_request_id', $id)
+            ->latest('id')->lockForUpdate()->first();
         if ($intent?->status !== StorefrontPayoutIntent::STATUS_SUBMITTED || !$intent->last_error) {
             return null;
         }
