@@ -210,6 +210,7 @@ jobs:
           bash scripts/tests/test-release-artifact.sh
           bash scripts/tests/test-resolve-verified-ci.sh
           bash scripts/tests/test-release-gates.sh
+          bash scripts/tests/test-public-health.sh
           bash scripts/tests/test-chatgpt-staging-preflight.sh
 
       - name: Chapa environment switch acceptance regression
