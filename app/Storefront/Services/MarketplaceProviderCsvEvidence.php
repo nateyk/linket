@@ -20,7 +20,7 @@ final class MarketplaceProviderCsvEvidence
 
     public function read(string $directory): array
     {
-        if ($directory === '' || !is_dir($directory)) {
+        if (!is_dir($directory)) {
             throw new InvalidArgumentException('Provider CSV directory is missing.');
         }
 
@@ -64,11 +64,19 @@ final class MarketplaceProviderCsvEvidence
 
     private function assertReadableFile(string $path): void
     {
-        if (!is_file($path) || !is_readable($path)) {
-            throw new InvalidArgumentException('Required provider CSV is missing or unreadable.');
+        if (!is_file($path)) {
+            throw new InvalidArgumentException('Required provider CSV is not a regular file.');
         }
         $size = @filesize($path);
-        if ($size === false || $size > self::MAX_FILE_BYTES) {
+        if (!is_int($size)) {
+            throw new InvalidArgumentException('Provider CSV size cannot be measured.');
+        }
+        $this->assertSizeLimit($size);
+    }
+
+    private function assertSizeLimit(int $size): void
+    {
+        if ($size > self::MAX_FILE_BYTES) {
             throw new InvalidArgumentException('Provider CSV exceeds the file size limit or cannot be measured.');
         }
     }
@@ -78,7 +86,7 @@ final class MarketplaceProviderCsvEvidence
         if ($header === false) {
             throw new InvalidArgumentException('Provider CSV header is missing.');
         }
-        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) ($header[0] ?? ''));
+        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]);
         if ($header !== self::HEADER) {
             throw new InvalidArgumentException('Provider CSV must use the normalized four-column header.');
         }
@@ -100,7 +108,7 @@ final class MarketplaceProviderCsvEvidence
 
     private function exactReference(mixed $reference): string
     {
-        if (!is_string($reference) || trim($reference) !== $reference) {
+        if (trim((string) $reference) !== $reference) {
             throw new InvalidArgumentException('Provider reference must be copied exactly.');
         }
 
