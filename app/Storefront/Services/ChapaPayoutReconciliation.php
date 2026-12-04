@@ -37,7 +37,10 @@ final class ChapaPayoutReconciliation
     {
         return DB::transaction(function () use ($id): bool {
             $intent = StorefrontPayoutIntent::query()->lockForUpdate()->findOrFail($id);
-            if (!$intent->isPending() || ($intent->next_verification_at !== null && $intent->next_verification_at->isFuture())) {
+            if (!$intent->isPending()) {
+                return false;
+            }
+            if ($intent->next_verification_at?->isFuture()) {
                 return false;
             }
 
