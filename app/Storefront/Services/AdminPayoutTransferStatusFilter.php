@@ -15,6 +15,11 @@ final class AdminPayoutTransferStatusFilter
     /** @param Builder<\App\Storefront\Models\PayoutRequest> $query */
     public static function apply(Builder $query, string $status): void
     {
+        if ($status === 'needs_review') {
+            $query->whereHas('latestPayoutIntent', fn (Builder $intent) => AdminPayoutMonitoring::applyAttentionFilter($intent));
+            return;
+        }
+
         if ($status === 'not_started') {
             $query->where(function (Builder $builder): void {
                 $builder->whereDoesntHave('latestPayoutIntent')
