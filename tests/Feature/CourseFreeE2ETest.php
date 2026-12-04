@@ -77,7 +77,8 @@ class CourseFreeE2ETest extends TestCase
             'content_type' => 'readable',
         ]);
         $l2Id = $l2->json('data.id');
-        $this->stateful()->actingAs($creator)->putJson("/api/v1/course-lessons/{$l2Id}", ['status' => 'published'])->assertOk();
+        // P1-C: a readable lesson can only be published with content.
+        $this->stateful()->actingAs($creator)->putJson("/api/v1/course-lessons/{$l2Id}", ['status' => 'published', 'content' => '<p>Lesson 2 content</p>'])->assertOk();
 
         // 4. Publish course (frictionless review policy for this flow)
         settings()->save(['product.adding_requires_review' => 0]);

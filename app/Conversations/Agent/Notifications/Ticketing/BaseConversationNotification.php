@@ -8,14 +8,14 @@ use App\Conversations\Models\Conversation;
 use App\Models\User;
 use Common\Notifications\NotificationPreferences;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Slack\SlackMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Slack\BlockKit\Blocks\ActionsBlock;
 
 abstract class BaseConversationNotification extends Notification implements
-    ShouldQueue
+    ShouldQueueAfterCommit
 {
     use Queueable;
 

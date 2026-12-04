@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Notifications\AdminInbox;
 use App\Models\User;
 use App\Payments\Chapa\ChapaV2Client;
 use App\Payments\Chapa\Exceptions\ChapaTransferRejectedException;
@@ -42,6 +43,10 @@ class CentralizedMarketplaceLifecycleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->mock(AdminInbox::class)
+            ->shouldReceive('record', 'resolve')
+            ->andReturnNull();
+
 
         config()->set('database.default', 'sqlite');
         config()->set('database.connections.sqlite.database', ':memory:');
@@ -333,7 +338,7 @@ class CentralizedMarketplaceLifecycleTest extends TestCase
         $finance->expects($this->once())->method('record');
         $this->app->instance(DigitalProductFinance::class, $finance);
 
-        $intent = $processingService->prepareIntent($payout);
+        $intent = $processingService->prepareIntent($payout, 'telebirr');
         $processingService->submitPayout($intent);
 
         $processingService->verifyPayout($intent);

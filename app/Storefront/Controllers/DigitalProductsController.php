@@ -143,6 +143,10 @@ class DigitalProductsController extends Controller
             );
 
             $policy = app(ProductSettings::class);
+            // A draft may hold a sub-minimum price (draft saves skip the price
+            // policy so keystroke autosaves never 422). Submission is the
+            // backstop: a product below the minimum, or a free product when
+            // free products are disabled, cannot go to review/live.
             $policy->enforcePricePolicy((int) $product->price_cents);
             $wasApproved = $product->approved_at !== null;
             $requiresReview = $this->prepareSubmission($product, $policy, $wasApproved);
@@ -175,8 +179,15 @@ class DigitalProductsController extends Controller
 
         $courses = app(\App\Courses\Services\CourseService::class);
         $course = $product->course ?? $courses->ensureForProduct($product);
-        $hasPublished = \App\Courses\Models\Lesson::where('course_id', $course->id)->where('status', 'published')->exists();
-        abort_unless($course->chapters()->exists() && $hasPublished, 422, __('Add at least one chapter and one published lesson before submitting.'));
+        $hasPublishedWithContent = \App\Courses\Models\Lesson::where('course_id', $course->id)
+            ->where('status', 'published')
+            ->get()
+            ->contains(fn ($lesson) => $lesson->hasContent());
+        abort_unless(
+            $course->chapters()->exists() && $hasPublishedWithContent,
+            422,
+            __('Add at least one chapter and one published lesson with content before submitting.'),
+        );
         $course->update(['published_at' => now()]);
 
         return $wasApproved ? $policy->updatingRequiresReviewForCourse() : $policy->addingRequiresReviewForCourse();

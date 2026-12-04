@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Storefront\Notifications;
 
 use App\Models\User;
+use App\Notifications\AdminInbox;
 use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationOutbox;
 use App\Notifications\NotificationOutboxMessage;
@@ -58,6 +59,18 @@ final class CreatorFinanceNotifications
             'currency' => $payout->currency,
             'amount' => $payout->amount_cents,
         ]);
+
+        match ($type) {
+            NotificationEventType::WithdrawalRequested => app(AdminInbox::class)->record(NotificationEventType::AdminWithdrawalRequested, $payout->id),
+            NotificationEventType::WithdrawalUncertain => app(AdminInbox::class)->record(NotificationEventType::AdminWithdrawalUncertain, $payout->id),
+            NotificationEventType::WithdrawalApproved,
+            NotificationEventType::WithdrawalRejected,
+            NotificationEventType::WithdrawalCancelled => app(AdminInbox::class)->resolve(NotificationEventType::AdminWithdrawalRequested, $payout->id),
+            NotificationEventType::WithdrawalPending,
+            NotificationEventType::WithdrawalSettled,
+            NotificationEventType::WithdrawalFailed => app(AdminInbox::class)->resolve(NotificationEventType::AdminWithdrawalUncertain, $payout->id),
+            default => null,
+        };
     }
 
     public function forRecipient(NotificationOutboxMessage $message, User $recipient): ?CreatorFinanceNotification

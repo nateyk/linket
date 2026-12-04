@@ -2,7 +2,9 @@
 
 namespace Common\Notifications\Resources;
 
+use App\CreatorServices\Notifications\NewServiceInquiryNotification;
 use App\Kyc\Notifications\KycPendingAdminNotification;
+use App\Storefront\Notifications\PaymentDisputeStatusChangedNotification;
 use Dedoc\Scramble\Attributes\SchemaName;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Notifications\DatabaseNotification;
@@ -16,8 +18,12 @@ class NotificationResource extends JsonResource
     public function toArray($request)
     {
         $data = $this->data;
-        if ($this->type === KycPendingAdminNotification::class) {
-            // Historical review alerts included the document number on a second line.
+        if (in_array($this->type, [
+            KycPendingAdminNotification::class,
+            NewServiceInquiryNotification::class,
+            PaymentDisputeStatusChangedNotification::class,
+        ], true)) {
+            // Older records stored private details after the summary.
             $data['lines'] = array_slice($data['lines'] ?? [], 0, 1);
         }
 

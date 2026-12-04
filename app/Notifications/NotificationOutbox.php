@@ -2,16 +2,20 @@
 
 namespace App\Notifications;
 
+use App\Conversations\Customer\Notifications\CustomerTicketReplyNotification;
+use App\CreatorServices\Notifications\NewServiceInquiryNotification;
 use App\Kyc\Models\KycVerification;
 use App\Kyc\Notifications\KycPendingAdminNotification;
 use App\Kyc\Notifications\KycStatusChanged;
 use App\Models\User;
+use App\Payments\Notifications\ChapaSubscriptionInboxNotification;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Storefront\Models\PayoutAccountTransition;
 use App\Storefront\Notifications\PayoutAccountChanged;
+use App\Storefront\Notifications\PaymentDisputeStatusChangedNotification;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,14 +98,26 @@ final class NotificationOutbox
         $message->forceFill([
             'processed_at' => now(),
             'outcome' => $notification ? 'delivered' : 'skipped',
-            'broadcast_pending' => $notification !== null
-                && $message->event_type !== NotificationEventType::KycReviewRequested,
+            'broadcast_pending' => $notification !== null,
         ])->save();
     }
 
     private function notificationFor(NotificationOutboxMessage $message, User $recipient): ?Notification
     {
         return match ($message->event_type) {
+            NotificationEventType::ServiceInquiryReceived => $this->serviceInquiryNotification($message->aggregate_id, $recipient),
+            NotificationEventType::CreatorDisputeChanged => PaymentDisputeStatusChangedNotification::forCreatorEvent($message->aggregate_id, $recipient),
+            NotificationEventType::CustomerTicketReply => CustomerTicketReplyNotification::forRecipient($message->aggregate_id, $recipient),
+            NotificationEventType::ChapaSubscriptionChanged => ChapaSubscriptionInboxNotification::forRecipient($message->aggregate_id, $recipient),
+            NotificationEventType::AdminProductReviewRequested,
+            NotificationEventType::AdminPayoutAccountReviewRequested,
+            NotificationEventType::AdminWithdrawalRequested,
+            NotificationEventType::AdminWithdrawalUncertain,
+            NotificationEventType::AdminPaymentDisputeOpened,
+            NotificationEventType::AdminTransactionMismatch,
+            NotificationEventType::AdminPaymentAttemptMismatch,
+            NotificationEventType::AdminIncidentOpened,
+            NotificationEventType::AdminIncidentRecovered => app(AdminActionNotifications::class)->forRecipient($message, $recipient),
             NotificationEventType::KycReviewRequested => $this->kycReviewNotification($message, $recipient),
             NotificationEventType::KycSubmitted,
             NotificationEventType::KycDecided => $this->kycCreatorNotification($message, $recipient),
@@ -121,6 +137,13 @@ final class NotificationOutbox
             NotificationEventType::WithdrawalRejected,
             NotificationEventType::WithdrawalCancelled => app(CreatorFinanceNotifications::class)->forRecipient($message, $recipient),
         };
+    }
+
+    private function serviceInquiryNotification(int $id, User $recipient): ?NewServiceInquiryNotification
+    {
+        $notification = new NewServiceInquiryNotification($id);
+
+        return $notification->shouldSend($recipient, 'database') ? $notification : null;
     }
 
     private function broadcast(string $id): void
@@ -147,7 +170,7 @@ final class NotificationOutbox
             return null;
         }
 
-        $verification = KycVerification::query()->find($message->aggregate_id);
+        $verification = KycVerification::query()->lockForUpdate()->find($message->aggregate_id);
 
         return $verification?->isPending() ? new KycPendingAdminNotification($verification) : null;
     }

@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Notification;
 
 class CreateTicketAsCustomer
 {
-    public function execute(array $data, User $user): Conversation
+    public function execute(array $data, User $user, bool $notifyStaff = true): Conversation
     {
         // Reject foreign files before creating a ticket or pausing events.
         if (!empty($data['message']['attachments'])) {
@@ -90,6 +90,15 @@ class CreateTicketAsCustomer
 
         $this->sendTicketReceivedEmail($conversation, $message);
 
+        if ($notifyStaff) {
+            $this->notifyStaff($conversation);
+        }
+
+        return $conversation;
+    }
+
+    private function notifyStaff(Conversation $conversation): void
+    {
         // Creator-owned ticket subjects and messages stay with the creator.
         $users = User::query()
             ->whereNeedsNotificationFor(ConversationCreatedNotif::NOTIF_ID)
@@ -100,7 +109,6 @@ class CreateTicketAsCustomer
             ->get();
         Notification::send($users, new ConversationCreatedNotif($conversation));
 
-        return $conversation;
     }
 
     protected function sendTicketReceivedEmail(

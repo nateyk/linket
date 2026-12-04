@@ -29,6 +29,18 @@ afterEach(() => {
 });
 
 describe('AdminPaymentDisputesPanel', () => {
+  it('filters the review panel to the dispute from an inbox link', async () => {
+    api.get.mockResolvedValueOnce({data: {disputes: []}});
+
+    render(<AdminPaymentDisputesPanel disputeId="dispute-from-inbox" />);
+
+    await screen.findByText('No payment disputes yet.');
+    expect(api.get).toHaveBeenCalledWith(
+      '/api/v1/admin/storefront/payment-disputes',
+      {params: {dispute: 'dispute-from-inbox'}},
+    );
+  });
+
   it('lists disputes and closes a resolved dispute', async () => {
     api.get
       .mockResolvedValueOnce({

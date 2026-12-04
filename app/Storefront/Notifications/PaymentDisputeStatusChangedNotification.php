@@ -5,6 +5,10 @@ namespace App\Storefront\Notifications;
 use App\Mail\ReactEmailMailable;
 use App\Mail\ReactEmailMessage;
 use App\Storefront\Models\StorefrontPaymentDispute;
+use App\Storefront\Models\StorefrontPaymentDisputeEvent;
+use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutbox;
 use App\Storefront\Services\CreatePaymentDispute;
 use App\Telegram\Support\TelegramNotificationChannels;
 use App\Telegram\Support\TelegramNotificationPreferences;
@@ -35,7 +39,7 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
 
     public function via(object $notifiable): array
     {
-        $channels = ['mail', 'database'];
+        $channels = $this->audience === 'buyer' ? ['mail', 'database'] : ['mail'];
 
         return $this->audience === 'creator'
             ? TelegramNotificationChannels::append(
@@ -57,10 +61,6 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        if ($this->audience === 'admin' && !$notifiable->fresh()?->can('admin.access')) {
-            return false;
-        }
-
         if ($channel === 'telegram' && ! TelegramNotificationChannels::isAvailableFor(
             $notifiable,
             TelegramNotificationPreferences::PAYMENT_DISPUTES,
@@ -68,7 +68,53 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
             return false;
         }
 
-        return StorefrontPaymentDispute::query()->whereKey($this->disputeId)->exists();
+        $dispute = $this->dispute();
+        return $dispute !== null && $this->canReceive($dispute, $notifiable);
+    }
+
+    public static function recordCreatorEvent(StorefrontPaymentDispute $dispute, StorefrontPaymentDisputeEvent $event): void
+    {
+        if ($dispute->creator_id) {
+            app(NotificationOutbox::class)->record(NotificationEventType::CreatorDisputeChanged, $event->id, $dispute->creator_id);
+        }
+    }
+
+    public static function forCreatorEvent(int $eventId, User $creator): ?self
+    {
+        $event = StorefrontPaymentDisputeEvent::with('dispute.order')->find($eventId);
+        if (!$event?->dispute) {
+            return null;
+        }
+
+        $notification = new self($event->storefront_payment_dispute_id, $event->from_status ?? '', $event->to_status, 'creator');
+
+        return $notification->canReceive($event->dispute, $creator) ? $notification : null;
+    }
+
+    private function canReceive(StorefrontPaymentDispute $dispute, object $recipient): bool
+    {
+        $id = (int) $recipient->getKey();
+
+        return match ($this->audience) {
+            'creator' => $dispute->creator_id === $id && (int) $dispute->order?->creator_id === $id,
+            'buyer' => $this->isCurrentBuyer($dispute, $recipient),
+            'admin' => $recipient->fresh()?->can('admin.access') ?? false,
+            default => false,
+        };
+    }
+
+    private function isCurrentBuyer(StorefrontPaymentDispute $dispute, User $recipient): bool
+    {
+        $email = strtolower(trim((string) $dispute->order?->buyer_email));
+        if ($email === '' || !hash_equals($dispute->buyer_email_hash, hash('sha256', $email))) {
+            return false;
+        }
+        if ((int) $dispute->conversation?->user_id !== $recipient->id) {
+            return false;
+        }
+
+        return strtolower((string) $recipient->email) === $email
+            || $recipient->secondaryEmails()->where('address', $email)->exists();
     }
 
     public function toMail(object $notifiable): ReactEmailMailable
@@ -79,7 +125,7 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
             : __('Payment dispute');
 
         $lines = [$this->summary($label)];
-        if ($this->note) {
+        if ($this->audience === 'admin' && $this->note) {
             $lines[] = __('Note: :note', ['note' => $this->note]);
         }
 
@@ -118,13 +164,6 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
         $lines = [
             ['content' => e($this->summary($label)), 'type' => 'primary'],
         ];
-
-        if ($this->note) {
-            $lines[] = [
-                'content' => e(__('Note: :note', ['note' => $this->note])),
-                'type' => 'secondary',
-            ];
-        }
 
         return [
             'mainAction' => [
@@ -168,9 +207,11 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
     {
         return match ($this->audience) {
             'creator' => $dispute?->order
-                ? "/dashboard/direct-billing?order={$dispute->order->uuid}"
-                : '/dashboard/direct-billing',
-            'admin' => '/admin/tickets',
+                ? '/dashboard/orders?search='.rawurlencode($dispute->order->uuid)
+                : '/dashboard/orders',
+            'admin' => $dispute
+                ? '/admin/financial/payment-activity?dispute='.rawurlencode($dispute->uuid)
+                : '/admin/financial/payment-activity',
             default => '/myportal/orders',
         };
     }

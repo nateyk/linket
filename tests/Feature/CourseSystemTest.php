@@ -58,6 +58,37 @@ class CourseSystemTest extends TestCase
         return $product->fresh()->load('course');
     }
 
+    /**
+     * Shared setup for the P1-C publish-guard tests: one creator, one
+     * course product, one chapter, one lesson. The lesson attributes can
+     * be overridden per test.
+     *
+     * @return array{User, DigitalProduct, Lesson}
+     */
+    private function createCourseWithLesson(array $lessonOverrides = []): array
+    {
+        $creator = $this->createCreator();
+        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
+        ActiveWorkspace::clearCache();
+        $product = $this->createCourseProduct($creator, $workspace);
+        $chapter = \App\Courses\Models\Chapter::create([
+            'course_id' => $product->course->id,
+            'title' => 'Chapter 1',
+            'sort_order' => 0,
+        ]);
+        $lesson = Lesson::create(array_merge([
+            'chapter_id' => $chapter->id,
+            'course_id' => $product->course->id,
+            'title' => 'Lesson 1',
+            'status' => 'draft',
+            'content_type' => 'readable',
+            'content' => '',
+            'sort_order' => 0,
+        ], $lessonOverrides));
+
+        return [$creator, $product, $lesson];
+    }
+
     public function testCreatorCanCreateCourseProduct(): void
     {
         $creator = $this->createCreator();
@@ -301,6 +332,8 @@ class CourseSystemTest extends TestCase
             'course_id' => $course->id,
             'title' => 'Lesson 1',
             'status' => 'published',
+            'content_type' => 'readable',
+            'content' => '<p>Welcome to lesson 1.</p>',
             'sort_order' => 0,
         ]);
 
@@ -311,6 +344,66 @@ class CourseSystemTest extends TestCase
 
         $this->assertSame('pending_approval', $product->fresh()->status);
         $this->assertNotNull($course->fresh()->published_at);
+    }
+
+    // P1-C: an empty published lesson no longer counts toward the submit
+    // gate — the course cannot be submitted on it alone.
+    public function testSubmittingCourseWithOnlyEmptyPublishedLessonIsRejected(): void
+    {
+        config()->set('store.courses_require_approval', true);
+        [$creator, $product] = $this->createCourseWithLesson([
+            'status' => 'published',
+        ]);
+
+        $this->stateful()
+            ->actingAs($creator)
+            ->postJson("/api/v1/items/{$product->id}/submit")
+            ->assertStatus(422)
+            ->assertJsonPath(
+                'message',
+                'Add at least one chapter and one published lesson with content before submitting.',
+            );
+
+        $this->assertSame('draft', $product->fresh()->status);
+    }
+
+    // P1-C: a lesson with no content cannot be published at all.
+    public function testPublishingALessonWithoutContentIsRejected(): void
+    {
+        [$creator, $product, $lesson] = $this->createCourseWithLesson();
+
+        $this->stateful()
+            ->actingAs($creator)
+            ->putJson("/api/v1/course-lessons/{$lesson->id}", [
+                'status' => 'published',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Add lesson content before publishing.');
+
+        $this->assertSame('draft', $lesson->fresh()->status);
+    }
+
+    // P1-C: clearing the content of a published lesson is the same
+    // violation — the merged lesson is checked, not just the request.
+    public function testClearingContentOfAPublishedLessonIsRejected(): void
+    {
+        [$creator, $product, $lesson] = $this->createCourseWithLesson([
+            'status' => 'published',
+            'content' => '<p>Welcome to lesson 1.</p>',
+        ]);
+
+        $this->stateful()
+            ->actingAs($creator)
+            ->putJson("/api/v1/course-lessons/{$lesson->id}", [
+                'content' => '',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Add lesson content before publishing.');
+
+        $this->assertSame(
+            '<p>Welcome to lesson 1.</p>',
+            $lesson->fresh()->content,
+        );
     }
 
     public function testApprovedCourseCannotBeSubmittedAgain(): void
@@ -330,6 +423,8 @@ class CourseSystemTest extends TestCase
             'course_id' => $course->id,
             'title' => 'Lesson 1',
             'status' => 'published',
+            'content_type' => 'readable',
+            'content' => '<p>Welcome to lesson 1.</p>',
             'sort_order' => 0,
         ]);
         $product->update(['status' => 'approved', 'approved_at' => now()]);

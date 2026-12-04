@@ -125,10 +125,12 @@ class PaymentDisputeController extends BaseController
     {
         abort_unless($request->user()?->hasPermission('admin.access'), 403);
 
+        $filters = $request->validate(['dispute' => ['sometimes', 'uuid']]);
         $creatorId = $request->integer('creator_id') ?: null;
 
         $disputes = StorefrontPaymentDispute::query()
             ->when($creatorId, fn ($query) => $query->where('creator_id', $creatorId))
+            ->when($filters['dispute'] ?? null, fn ($query, $uuid) => $query->where('uuid', $uuid))
             ->with(['conversation.status', 'order.latestPaymentAttempt'])
             ->latest('id')
             ->limit(50)

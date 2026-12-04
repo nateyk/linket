@@ -19,6 +19,7 @@ final class StorefrontPayoutIntent extends StorefrontModel
 
     protected $hidden = [
         'destination_snapshot',
+        'merchant_key_fingerprint',
     ];
 
     /** @var array<string, string> */

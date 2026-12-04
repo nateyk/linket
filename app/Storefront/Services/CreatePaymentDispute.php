@@ -5,6 +5,8 @@ namespace App\Storefront\Services;
 use App\Conversations\Customer\Actions\CreateTicketAsCustomer;
 use App\Conversations\Models\Conversation;
 use App\Models\User;
+use App\Notifications\AdminInbox;
+use App\Notifications\NotificationEventType;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentDispute;
 use App\Storefront\Models\StorefrontPaymentDisputeEvent;
@@ -91,7 +93,7 @@ final class CreatePaymentDispute
                 'message' => [
                     'body' => '<p>'.e($body).'</p>',
                 ],
-            ], $user);
+            ], $user, notifyStaff: false);
 
             $dispute = StorefrontPaymentDispute::query()->create([
                 'uuid' => (string) Str::uuid(),
@@ -103,7 +105,7 @@ final class CreatePaymentDispute
                 'buyer_email_hash' => hash('sha256', $normalizedEmail),
             ]);
 
-            StorefrontPaymentDisputeEvent::query()->create([
+            $event = StorefrontPaymentDisputeEvent::query()->create([
                 'storefront_payment_dispute_id' => $dispute->id,
                 'from_status' => null,
                 'to_status' => StorefrontPaymentDispute::STATUS_OPEN,
@@ -112,6 +114,8 @@ final class CreatePaymentDispute
                 'note' => $body,
                 'created_at' => now(),
             ]);
+            PaymentDisputeStatusChangedNotification::recordCreatorEvent($dispute, $event);
+            app(AdminInbox::class)->record(NotificationEventType::AdminPaymentDisputeOpened, $dispute->id);
 
             $fresh = $dispute->fresh(['conversation.status', 'order', 'creator', 'events']);
             $this->notifyCreated($fresh, $user);

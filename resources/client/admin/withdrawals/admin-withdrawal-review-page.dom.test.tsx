@@ -254,6 +254,28 @@ describe('AdminWithdrawalReviewPage', () => {
     });
   });
 
+  it.each([
+    {status: 'provider_pending', payoutStatus: 'processing', message: 'Transfer is still processing with Chapa/bank.', role: 'status', color: 'text-muted-foreground'},
+    {status: 'failed', payoutStatus: 'rejected', message: 'Payout transfer failed with provider.', role: 'alert', color: 'text-destructive'},
+    {status: 'successful', payoutStatus: 'paid', message: 'Payout transfer settled and marked as paid.', role: 'status', color: 'text-positive'},
+  ])('renders $status settlement feedback according to the actual provider outcome', async ({status, payoutStatus, message, role, color}) => {
+    const intent = {id: 88, merchant_reference: 'lk-po-feedback', status: 'provider_pending'};
+    mockApiClient.get.mockResolvedValueOnce({data: {data: {...basePayout, status: 'processing', latest_payout_intent: intent}}});
+    mockApiClient.get.mockResolvedValue({data: {data: {...basePayout, status: payoutStatus, latest_payout_intent: {...intent, status}}}});
+    mockApiClient.post.mockResolvedValueOnce({data: {message, intent_status: status}});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Verify settlement with Chapa/i}));
+    const feedback = (await screen.findByText(message)).closest('[role]');
+    expect(feedback?.getAttribute('role')).toBe(role);
+    expect(feedback?.classList.contains(color)).toBe(true);
+    expect(screen.queryByRole('button', {name: /Submit transfer to Chapa/i})).toBeNull();
+    if (status === 'provider_pending') {
+      expect(screen.getByRole('button', {name: /Verify settlement with Chapa/i})).toBeTruthy();
+    } else {
+      expect(screen.queryByRole('button', {name: /Verify settlement with Chapa/i})).toBeNull();
+    }
+  });
+
   it('keeps an uncertain Chapa submission available for verification but never resends it', async () => {
     mockApiClient.get.mockResolvedValue({
       data: {data: {

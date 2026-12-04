@@ -1,5 +1,7 @@
 import type {CopyDraftIdentity} from './product-ai-copy-review-state';
 import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
+import {useLogout} from '@common/auth/requests/use-logout';
+import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {apiClient} from '@common/http/query-client';
 import {productSaveErrorMessage} from './product-save-error';
 import {ClearFormatButton} from '@common/text-editor/menubar/clear-format-button';
@@ -44,6 +46,7 @@ import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
+import {toast} from '@ui/toast/toast';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {FormattedBytes} from '@ui/i18n/formatted-bytes';
 import {
@@ -209,6 +212,12 @@ function DigitalProductForm() {
     productSubmissionErrors?: FieldErrors;
   } | null;
   const {trans} = useTrans();
+  // P1-A identity: read the signed-in user from bootstrap data directly.
+  // useAuth() throws when bootstrap data is absent (its getter dereferences
+  // it), and this page must still render its error states then.
+  const user = getBootstrapData()?.user ?? null;
+  const logout = useLogout();
+  const activeWorkspace = useWorkspaceStore(s => s.activeWorkspace);
   const {state, actions, dirty, autoSaveState, aiCopyApproval, aiCopySaveConflict, billing} = useProductCreation();
   const title = state.title;
   const description = state.description;
@@ -228,6 +237,10 @@ function DigitalProductForm() {
   const [storefrontRetry, setStorefrontRetry] = useState(0);
   const [loading, setLoading] = useState(!!productId);
   const [productLoadRetry, setProductLoadRetry] = useState(0);
+  // P1-A: a 403 load (another account/workspace) is not a generic load
+  // failure — it gets a human message with actions, never the raw axios
+  // string. Kept separate from `error` so the two renders can't mix.
+  const [productLoadForbidden, setProductLoadForbidden] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   // A confirmed save followed by failed submission must not create again.
@@ -337,11 +350,17 @@ function DigitalProductForm() {
       ',',
     );
   const fileHint = fileCapability?.hint;
-  const pageTitle = product
+  // P1-A: derive edit vs create from the route, not from the loaded
+  // product — a failed edit load must never read as a create page. The
+  // type is unknowable until the GET succeeds, so a failed edit falls back
+  // to "Edit digital product", which is strictly better than "Create".
+  const pageTitle = productId
     ? PRODUCT_PAGE_TITLES.edit[effectiveFileType]
-    : productType
-      ? PRODUCT_PAGE_TITLES.create[productType]
-      : <Trans message="Create digital product" />;
+    : product
+      ? PRODUCT_PAGE_TITLES.edit[effectiveFileType]
+      : productType
+        ? PRODUCT_PAGE_TITLES.create[productType]
+        : <Trans message="Create digital product" />;
 
   // The product must be loaded exactly once per productId. `actions` is
   // rebuilt by the creation-context memo on every state change, so listing it
@@ -364,6 +383,7 @@ function DigitalProductForm() {
     if (productId) {
       setLoading(true);
       setError(undefined);
+      setProductLoadForbidden(false);
     }
     void (async () => {
       try {
@@ -409,6 +429,16 @@ function DigitalProductForm() {
 
       } catch (reason) {
         if (cancelled) return;
+        // P1-A: a 403 means this product belongs to another account or
+        // workspace (assertOwner). The axios message ("Request failed with
+        // status code 403") explains nothing and Retry alone can never fix
+        // it, so branch here and render the human message instead.
+        if (
+          (reason as {response?: {status?: number}})?.response?.status === 403
+        ) {
+          setProductLoadForbidden(true);
+          return;
+        }
         setError(
           reason instanceof Error
             ? reason.message
@@ -577,6 +607,11 @@ function DigitalProductForm() {
         }
         actions.confirmPersisted(state, aiCopyApproval?.sourceFingerprint);
         setProduct(saved);
+        // P1-F: a manual save on an already-saved draft produced no visible
+        // change at all — the "Draft saved" indicator was already there.
+        // Announce the save as an event, the way the list page and course
+        // builder do. Skipped when submitting: that flow navigates away.
+        if (!submitAfterSave) toast.positive(trans({message: 'Draft saved'}));
 
         if (submitAfterSave) {
           setSubmitting(true);
@@ -925,6 +960,33 @@ function DigitalProductForm() {
         })()
       : null;
 
+  // P1-E: autosave never validates, so an existing draft can be persisted
+  // without its file or below the minimum price — `submit()` is the only
+  // backstop. Manual Save can never produce this state (its guard blocks
+  // it), so a persisted-but-invalid draft means autosave saved it. Surface
+  // that instead of a plain "Draft saved". The defect is derived from the
+  // same state the draft PUT sends: file_ids exactly, and the price only
+  // when it is a finite number — a blank price is dropped by the server and
+  // the old price is kept, so it is not a defect.
+  const pricePolicy = getProductPricePolicy();
+  const persistedPriceError =
+    effectiveBilling === 'paid' && Number.isFinite(Number(price))
+      ? paidPriceError(Math.round(Number(price) * 100), pricePolicy)
+      : null;
+  const persistedDraftDefect =
+    product?.status === 'draft' &&
+    autoSaveState === 'saved' &&
+    !dirty &&
+    !saving
+      ? effectiveFileType !== 'course' && !files.length
+        ? 'file'
+        : effectiveBilling === 'free' && !pricePolicy.freeProductsAllowed
+          ? 'free'
+          : persistedPriceError !== null
+            ? 'price'
+            : null
+      : null;
+
   const saveIndicator =
     !loading &&
     !unavailable &&
@@ -946,6 +1008,12 @@ function DigitalProductForm() {
           <Trans message="Saving draft..." />
         ) : product.status === 'draft' && autoSaveState === 'failed' ? (
           <Trans message="Autosave failed. Changes are still on this page." />
+        ) : persistedDraftDefect === 'file' ? (
+          <Trans message="Draft saved — file missing" />
+        ) : persistedDraftDefect === 'price' ? (
+          <Trans message="Draft saved — price below minimum" />
+        ) : persistedDraftDefect === 'free' ? (
+          <Trans message="Draft saved — free not allowed" />
         ) : dirty ? (
           <Trans message="Unsaved changes" />
         ) : product.status === 'draft' ? (
@@ -1123,6 +1191,23 @@ function DigitalProductForm() {
               </Alert.Description>
             </Alert.Root>
           )}
+          {persistedDraftDefect && (
+            <Alert.Root variant="warning" role="alert" fillStyle="subtleFill">
+              <TriangleAlertIcon aria-hidden="true" />
+              <Alert.Description>
+                {persistedDraftDefect === 'file' ? (
+                  <Trans message="This draft was saved, but it can't be submitted yet. Add one downloadable file in the Files section." />
+                ) : persistedDraftDefect === 'free' ? (
+                  <Trans message="This draft was saved, but it can't be submitted yet. Free products are not allowed on this platform." />
+                ) : (
+                  <>
+                    <Trans message="This draft was saved, but it can't be submitted yet." />{' '}
+                    {persistedPriceError}
+                  </>
+                )}
+              </Alert.Description>
+            </Alert.Root>
+          )}
           {aiCopySaveConflict && (
             <Alert.Root variant="warning" role="alert" fillStyle="subtleFill">
               <TriangleAlertIcon aria-hidden="true" />
@@ -1147,6 +1232,37 @@ function DigitalProductForm() {
                     <Trans message="Check My Items" />
                   </Button>
                 )}
+              </Alert.Description>
+            </Alert.Root>
+          )}
+          {productLoadForbidden && !loading && (
+            <Alert.Root role="alert" variant="destructive" fillStyle="subtleFill">
+              <TriangleAlertIcon />
+              <Alert.Title>
+                <Trans message="This product belongs to another account or workspace" />
+              </Alert.Title>
+              <Alert.Description className="flex flex-col items-start gap-2">
+                <span>
+                  {user && activeWorkspace ? (
+                    <Trans
+                      message="You're signed in as :name in the :workspace workspace. This product belongs to a different account or workspace, so it can't be opened here."
+                      values={{
+                        name: user.name ?? user.email,
+                        workspace: activeWorkspace.name,
+                      }}
+                    />
+                  ) : (
+                    <Trans message="This product belongs to a different account or workspace, so it can't be opened here." />
+                  )}
+                </span>
+                <span className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" render={<Link to="/dashboard/items" />}>
+                    <Trans message="Open My Products" />
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => logout.mutate()}>
+                    <Trans message="Switch account" />
+                  </Button>
+                </span>
               </Alert.Description>
             </Alert.Root>
           )}

@@ -84,8 +84,12 @@ export function Component() {
   const [meta, setMeta] = useState<InquiriesResponse['meta']>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
-  const [selectedId, setSelectedId] = useState<number>();
-  const [selected, setSelected] = useState<ServiceInquiry>();
+  const inquiryParam = Number(searchParams.get('inquiry'));
+  const selectedId = Number.isSafeInteger(inquiryParam) && inquiryParam > 0
+    ? inquiryParam
+    : undefined;
+  const [detail, setSelected] = useState<ServiceInquiry>();
+  const selected = detail?.id === selectedId ? detail : undefined;
   const [detailLoading, setDetailLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -129,22 +133,42 @@ export function Component() {
       .catch(() => setServices([]));
   }, []);
 
-  const openInquiry = async (inquiry: ServiceInquiry) => {
-    setSelectedId(inquiry.id);
-    setSelected(inquiry);
-    setDetailLoading(true);
-
-    try {
-      const response = await apiClient.get(
-        `/api/v1/services/inquiries/${inquiry.id}`,
-      );
-      setSelected((response.data as {data: ServiceInquiry}).data);
-      await load();
-    } catch {
-      // The list payload already has the message; keep the dialog usable.
-    } finally {
+  useEffect(() => {
+    setSelected(undefined);
+    if (!selectedId) {
       setDetailLoading(false);
+      return;
     }
+
+    let active = true;
+    setDetailLoading(true);
+    apiClient
+      .get<{data: ServiceInquiry}>(`/api/v1/services/inquiries/${selectedId}`)
+      .then(response => {
+        if (!active) return;
+        setSelected(response.data.data);
+        void load();
+      })
+      .catch(() => {
+        if (active) setSelected(undefined);
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedId, load]);
+
+  const selectInquiry = (id?: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (id) {
+      next.set('inquiry', String(id));
+    } else {
+      next.delete('inquiry');
+    }
+    setSearchParams(next, {replace: true});
   };
 
   const updateStatus = async (nextStatus: InquiryStatus) => {
@@ -184,7 +208,7 @@ export function Component() {
       await apiClient.delete(`/api/v1/services/inquiries/${selected.id}`);
       toast.positive(message('Inquiry deleted'));
       setSelected(undefined);
-      setSelectedId(undefined);
+      selectInquiry();
       setDeleteOpen(false);
       await load();
     } catch (reason) {
@@ -441,7 +465,7 @@ export function Component() {
                                       aria-label={trans({
                                         message: 'View inquiry details',
                                       })}
-                                      onClick={() => void openInquiry(inquiry)}
+                                      onClick={() => selectInquiry(inquiry.id)}
                                     />
                                   }
                                 >
@@ -533,8 +557,7 @@ export function Component() {
         open={!!selectedId}
         onOpenChange={open => {
           if (!open) {
-            setSelectedId(undefined);
-            setSelected(undefined);
+            selectInquiry();
           }
         }}
       >
@@ -760,7 +783,9 @@ export function Component() {
                     </div>
                   </div>
                 </>
-              ) : null}
+              ) : (
+                <p role="status"><Trans message="This inquiry is unavailable." /></p>
+              )}
             </Dialog.Body>
           </Dialog.Content>
         </Dialog.Portal>

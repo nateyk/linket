@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutbox;
+use App\Notifications\NotificationOutboxMessage;
+use App\Payments\Models\ChapaSubscriptionNotice;
 use App\Payments\Models\PaymentTransaction;
+use App\Payments\Notifications\ChapaRenewalReminder;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -55,6 +61,48 @@ final class ChapaBillingHistoryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('pro_subscription.payments.0.status', 'pending_payment')
             ->assertJsonPath('pro_subscription.pending_payment.amount_cents', 50000);
+    }
+
+    public function testChapaRenewalNoticesFollowTheCurrentCycle(): void
+    {
+        Notification::fake();
+        config()->set('broadcasting.default', 'null');
+        $this->travelTo(now()->startOfSecond());
+        $creator = User::factory()->create();
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $price = $plan->prices()->where('currency', 'ETB')->firstOrFail();
+        $subscription = $this->subscription($creator, $plan, $price);
+        $subscription->update(['renews_at' => now()->addDays(7)]);
+
+        $this->artisan('billing:process-chapa-renewals')->assertSuccessful();
+        $this->artisan('billing:process-chapa-renewals')->assertSuccessful();
+        Notification::assertSentToTimes($creator, ChapaRenewalReminder::class, 1);
+        $first = ChapaSubscriptionNotice::query()->where('subscription_id', $subscription->id)->sole();
+
+        $this->travel(30)->days();
+        $subscription->update(['renews_at' => now()->addDays(7)]);
+        $this->artisan('billing:process-chapa-renewals')->assertSuccessful();
+        Notification::assertSentToTimes($creator, ChapaRenewalReminder::class, 2);
+        $this->assertFalse($first->canDeliverTo($creator));
+        $this->assertSame(0, app(NotificationOutbox::class)->drain());
+        $this->assertDatabaseHas('notification_outbox', [
+            'aggregate_id' => $first->id,
+            'event_type' => NotificationEventType::ChapaSubscriptionChanged->value,
+            'outcome' => 'skipped',
+        ]);
+        $this->assertSame(1, $creator->notifications()->count());
+
+        $this->travel(8)->days();
+        $this->artisan('billing:process-chapa-renewals')->assertSuccessful();
+        $this->assertSame('past_due', $subscription->fresh()->gateway_status);
+        $this->travel(7)->days();
+        $this->artisan('billing:process-chapa-renewals')->assertSuccessful();
+        $this->assertSame('expired', $subscription->fresh()->gateway_status);
+        $this->assertSame(0, app(NotificationOutbox::class)->drain());
+        $this->assertSame(2, $creator->notifications()->count());
+        $this->assertSame(4, NotificationOutboxMessage::query()->where('recipient_id', $creator->id)
+            ->where('event_type', NotificationEventType::ChapaSubscriptionChanged)->count());
+        $this->travelBack();
     }
 
     private function subscription(User $creator, Product $plan, Price $price): Subscription

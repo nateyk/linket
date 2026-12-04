@@ -24,13 +24,14 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
     public function __construct(public int $inquiryId)
     {
         $this->onQueue('default');
+        $this->afterCommit();
     }
 
     public function via(object $notifiable): array
     {
         return TelegramNotificationChannels::append(
             $notifiable,
-            ['mail', 'database'],
+            ['mail'],
             TelegramNotificationPreferences::SERVICE_INQUIRIES,
         );
     }
@@ -39,7 +40,6 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
     {
         return [
             'mail' => 'mail',
-            'database' => 'default',
             'telegram' => 'default',
         ];
     }
@@ -53,12 +53,12 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
             return false;
         }
 
-        return ServiceInquiry::query()->whereKey($this->inquiryId)->exists();
+        return $this->inquiry($notifiable) !== null;
     }
 
     public function toMail(object $notifiable): ReactEmailMailable
     {
-        $inquiry = $this->inquiry();
+        $inquiry = $this->inquiry($notifiable);
         $heading = __('Hello, :name', ['name' => $notifiable->name ?? __('there')]);
 
         if (!$inquiry) {
@@ -69,7 +69,7 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
                 $heading,
                 [__('Open your dashboard to view the latest inquiries.')],
                 __('View inquiry'),
-                url('/dashboard/services/inquiries'),
+                url($this->actionPath()),
             );
         }
 
@@ -94,50 +94,37 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
             $heading,
             $lines,
             __('View inquiry'),
-            url('/dashboard/services/inquiries'),
+            url($this->actionPath()),
         );
     }
 
     public function toTelegram(object $notifiable): TelegramMessage
     {
-        $inquiry = $this->inquiry();
+        $inquiry = $this->inquiry($notifiable);
         $message = TelegramMessage::create()->normal();
 
         if (! $inquiry) {
             return $message
                 ->content(__('New service inquiry'))
                 ->line(__('Open Linket to view the latest inquiries.'))
-                ->button(__('View inquiries'), url('/dashboard/services/inquiries'));
+                ->button(__('View inquiries'), url($this->actionPath()));
         }
 
-        $message
+        return $message
             ->content(__('New service inquiry'))
-            ->line(__(':name wants to talk about ":service".', [
-                'name' => $inquiry->name,
-                'service' => $inquiry->service?->title ?? __('your service'),
-            ]));
-
-        if ($inquiry->package) {
-            $message->line(
-                __('Package: :package', ['package' => $inquiry->package->name]),
-            );
-        }
-
-        return $message->button(
-            __('View inquiry'),
-            url('/dashboard/services/inquiries'),
-        );
+            ->line(__('Open Linket to view the inquiry.'))
+            ->button(__('View inquiry'), url($this->actionPath()));
     }
 
     public function toDatabase(object $notifiable): array
     {
-        $inquiry = $this->inquiry();
+        $inquiry = $this->inquiry($notifiable);
 
         if (!$inquiry) {
             return [
                 'mainAction' => [
                     'label' => __('Open dashboard'),
-                    'action' => url('/dashboard/services/inquiries'),
+                    'action' => url($this->actionPath()),
                 ],
                 'lines' => [[
                     'content' => e(__('Open your dashboard to view the latest inquiries.')),
@@ -146,40 +133,32 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
             ];
         }
 
-        $lines = [
-            [
-                'content' => e(__(':name sent an inquiry for ":service".', [
-                    'name' => $inquiry->name,
-                    'service' => $inquiry->service?->title ?? __('your service'),
-                ])),
-                'type' => 'primary',
-            ],
-            [
-                'content' => e(__('Email: :email', ['email' => $inquiry->email])),
-                'type' => 'secondary',
-            ],
-        ];
-
-        if ($inquiry->package) {
-            $lines[] = [
-                'content' => e(__('Package: :package', ['package' => $inquiry->package->name])),
-                'type' => 'secondary',
-            ];
-        }
-
         return [
             'mainAction' => [
                 'label' => __('View inquiry'),
-                'action' => url('/dashboard/services/inquiries'),
+                'action' => url($this->actionPath()),
             ],
-            'lines' => $lines,
+            'lines' => [[
+                'content' => e(__('New inquiry for ":service".', [
+                    'service' => $inquiry->service?->title ?? __('your service'),
+                ])),
+                'type' => 'primary',
+            ]],
         ];
     }
 
-    private function inquiry(): ?ServiceInquiry
+    private function actionPath(): string
+    {
+        return '/dashboard/services/inquiries?inquiry='.$this->inquiryId;
+    }
+
+    private function inquiry(object $notifiable): ?ServiceInquiry
     {
         return ServiceInquiry::query()
             ->with(['service', 'package'])
+            ->whereHas('service', fn ($service) => $service
+                ->where('user_id', $notifiable->getKey())
+                ->whereNull('deleted_at'))
             ->find($this->inquiryId);
     }
 }

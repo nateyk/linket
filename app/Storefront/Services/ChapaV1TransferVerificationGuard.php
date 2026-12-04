@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Storefront\Services;
 
+use App\Storefront\ChapaPayoutService;
 use App\Storefront\Models\StorefrontPayoutIntent;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Support\EtbMajorAmount;
 use RuntimeException;
 
@@ -18,6 +20,8 @@ final class ChapaV1TransferVerificationGuard
     public function status(StorefrontPayoutIntent $intent, array $response): string
     {
         $data = self::verifiedTransferDetails($response);
+        $this->assertMerchantContext($intent, $response, $data);
+        $this->assertExplicitReferences($intent, $data);
         $this->assertTransferIdentity($intent, $data);
         $this->assertRecipientWhenPresent($intent, $data);
 
@@ -63,6 +67,36 @@ final class ChapaV1TransferVerificationGuard
         }
 
         return $data;
+    }
+
+    private function assertMerchantContext(StorefrontPayoutIntent $intent, array $response, array $data): void
+    {
+        $mode = $intent->merchant_mode;
+        if ($mode === null) {
+            return;
+        }
+
+        if (($response[CreatorFinanceNotifications::MODE_FIELD] ?? null) !== $mode
+            || (isset($data['mode']) && $data['mode'] !== $mode)) {
+            throw new RuntimeException('Chapa verification merchant mode does not match the originating payout.');
+        }
+    }
+
+    private function assertExplicitReferences(StorefrontPayoutIntent $intent, array $data): void
+    {
+        foreach (['tx_ref', 'merchant_reference'] as $field) {
+            if (isset($data[$field]) && !hash_equals((string) $intent->merchant_reference, (string) $data[$field])) {
+                throw new RuntimeException('Transfer verification details do not match the approved withdrawal.');
+            }
+        }
+
+        // Older queued responses may store the merchant reference in chapa_reference.
+        // Only enforce the provider identifier when a distinct ID has been recorded.
+        if (filled($intent->chapa_reference) && $intent->chapa_reference !== $intent->merchant_reference
+            && isset($data['chapa_transfer_id'])
+            && !hash_equals((string) $intent->chapa_reference, (string) $data['chapa_transfer_id'])) {
+            throw new RuntimeException('Transfer verification details do not match the approved withdrawal.');
+        }
     }
 
     /** @param array<string, mixed> $data */
@@ -115,7 +149,7 @@ final class ChapaV1TransferVerificationGuard
         return $chargeCents !== null && $chargeCents > 0
             && $amountCents + $chargeCents === $intent->amount_cents
             && in_array($mode, ['test', 'live'], true)
-            && $mode === app(ChapaV1PayoutMode::class)->mode();
+            && $mode === ($intent->merchant_mode ?? app(ChapaV1PayoutMode::class)->mode());
     }
 
     /** @param array<string, mixed> $data */
@@ -125,18 +159,19 @@ final class ChapaV1TransferVerificationGuard
             return; // Chapa's v1 docs do not promise this field on verification.
         }
 
-        $actual = $this->normalizedAccount((string) $data['account_number']);
-        $expected = $this->normalizedAccount((string) $intent->destination_snapshot);
+        $wallet = in_array($intent->withdrawal_code, ChapaPayoutService::WALLET_CODES, true);
+        $actual = $this->normalizedAccount((string) $data['account_number'], $wallet);
+        $expected = $this->normalizedAccount((string) $intent->destination_snapshot, $wallet);
 
         if ($expected === '' || !hash_equals($expected, $actual)) {
             throw new RuntimeException('Chapa verified a different recipient account.');
         }
     }
 
-    private function normalizedAccount(string $value): string
+    private function normalizedAccount(string $value, bool $wallet): string
     {
         $digits = preg_replace('/[\s+\-]/', '', $value);
-        if (preg_match('/^0([79]\d{8})$/', $digits ?? '', $matches)) {
+        if ($wallet && preg_match('/^0([79]\d{8})$/', $digits ?? '', $matches)) {
             return '251'.$matches[1];
         }
 

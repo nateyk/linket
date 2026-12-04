@@ -18,7 +18,7 @@ type DisputeRow = {
   payment_evidence?: {status?: string | null} | null;
 };
 
-export function AdminPaymentDisputesPanel() {
+export function AdminPaymentDisputesPanel({disputeId}: {disputeId?: string}) {
   const [disputes, setDisputes] = useState<DisputeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string>();
@@ -27,7 +27,10 @@ export function AdminPaymentDisputesPanel() {
   const load = useCallback(() => {
     setLoading(true);
     apiClient
-      .get('/api/v1/admin/storefront/payment-disputes')
+      .get(
+        '/api/v1/admin/storefront/payment-disputes',
+        disputeId ? {params: {dispute: disputeId}} : undefined,
+      )
       .then(response => {
         setDisputes(response.data.disputes ?? []);
         setError(undefined);
@@ -41,7 +44,7 @@ export function AdminPaymentDisputesPanel() {
         );
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [disputeId]);
 
   useEffect(() => {
     load();
