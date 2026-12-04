@@ -15,7 +15,7 @@ export const notificationRoutes: RouteObject[] = [
       if (redirect) return redirect;
 
       await queryClient.ensureQueryData(
-        listNotificationsOptions({perPage: 30}),
+        listNotificationsOptions({perPage: 30, filter: 'all', cursor: 'start'}),
       );
     },
     lazy: () => import('@common/notifications/notifications-page'),

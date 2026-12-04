@@ -28,6 +28,7 @@ if (config('queue.default') !== 'sync') {
 Schedule::command(ReconcileMarketplaceFinancesCommand::class)->everyTenMinutes()->withoutOverlapping()->onOneServer();
 
 Schedule::command(DrainNotificationOutbox::class)->everyMinute();
+Schedule::command(\App\Telegram\Commands\DrainTelegramDeliveries::class)->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command(MonitorAdminNotificationIncidents::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 
 

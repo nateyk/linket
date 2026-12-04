@@ -145,6 +145,11 @@ export function NotificationsPopoverContent({
       <div className="compact-scrollbar max-h-170 min-h-41 overflow-y-auto overscroll-contain">
         <NotificationsList settingsLink={settingsLink} />
       </div>
+      <div className="border-t p-3 text-center">
+        <LinkButton to="/notifications" size="sm" variant="ghost">
+          <Trans message="View all notifications" />
+        </LinkButton>
+      </div>
     </Popover.Content>
   );
 }

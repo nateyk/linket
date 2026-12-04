@@ -41,7 +41,7 @@ class CreateServiceInquiry
 
         if ($service->creator) {
             app(NotificationOutbox::class)->record(NotificationEventType::ServiceInquiryReceived, $inquiry->id, $service->creator->id);
-            $service->creator->notify(new NewServiceInquiryNotification($inquiry->id));
+            $service->creator->notify(new NewServiceInquiryNotification($inquiry->id, telegramViaOutbox: true));
         }
 
         return $inquiry->load(['service', 'package']);

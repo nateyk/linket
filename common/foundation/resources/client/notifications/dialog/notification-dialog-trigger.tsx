@@ -126,7 +126,7 @@ function DialogContent({settingsLink}: DialogContentProps) {
       </div>
     );
   }
-  if (!data?.pagination.data.length) {
+  if (!data?.data.length) {
     return (
       <div className="px-24 py-20">
         <NotificationEmptyStateMessage settingsLink={settingsLink} />
@@ -135,7 +135,7 @@ function DialogContent({settingsLink}: DialogContentProps) {
   }
   return (
     <div>
-      <NotificationList notifications={data.pagination.data as any} />
+      <NotificationList notifications={data.data} />
     </div>
   );
 }

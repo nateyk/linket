@@ -5,40 +5,40 @@ import EchoType, {EchoOptions} from 'laravel-echo';
 
 let globalEcho: Promise<EchoType<'reverb' | 'pusher'>> | null = null;
 
-export async function bootEcho() {
-  // deduplicate requests from different components
-  if (globalEcho) {
-    return await globalEcho;
+export function bootEcho(): Promise<EchoType<'reverb' | 'pusher'> | undefined> {
+  const config = getBootstrapData().settings.broadcasting;
+  if (!config || config.driver === 'log' || config.driver === 'null') {
+    return Promise.resolve(undefined);
   }
 
-  globalEcho = new Promise(async (resolve, reject) => {
-    const config = getBootstrapData().settings.broadcasting;
-    if (!config || config.driver === 'log' || config.driver === 'null') {
-      return;
-    }
-
-    const [{default: Echo}] = await Promise.all([
-      import('laravel-echo'),
-      import('pusher-js'),
-    ]);
-
-    const echoInstance = new Echo({
-      ...getCredentials(),
-      authEndpoint: getCustomEchoAuthEndpoint() ?? 'broadcasting/auth',
-      csrfToken: getBootstrapData().csrf_token,
-    });
-
-    if ('pusher' in echoInstance.connector) {
-      echoInstance.connector.pusher.connection.bind(
-        'connected',
-        function (e: any) {
-          setEchoSocketId(e.socket_id);
-          resolve(echoInstance as EchoType<'pusher' | 'reverb'>);
-        },
-      );
-    }
+  // Subscribe immediately. Pusher establishes and re-establishes the transport
+  // independently and automatically rejoins registered channels.
+  globalEcho ??= createEcho().catch(error => {
+    globalEcho = null;
+    console.warn('Could not start realtime notifications.', error);
+    throw error;
   });
-  return globalEcho;
+  return globalEcho.catch(() => undefined);
+}
+
+async function createEcho(): Promise<EchoType<'pusher' | 'reverb'>> {
+  const [{default: Echo}] = await Promise.all([
+    import('laravel-echo'),
+    import('pusher-js'),
+  ]);
+  const instance = new Echo({
+    ...getCredentials(),
+    authEndpoint: getCustomEchoAuthEndpoint() ?? 'broadcasting/auth',
+    csrfToken: getBootstrapData().csrf_token,
+  });
+
+  if ('pusher' in instance.connector) {
+    instance.connector.pusher.connection.bind('connected', (event: {socket_id: string}) => {
+      setEchoSocketId(event.socket_id);
+    });
+  }
+
+  return instance;
 }
 
 function getCredentials() {

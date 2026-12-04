@@ -25,6 +25,7 @@ enum NotificationEventType: string
     case AdminPaymentDisputeOpened = 'admin.payment_dispute_opened';
     case AdminTransactionMismatch = 'admin.transaction_mismatch';
     case AdminPaymentAttemptMismatch = 'admin.payment_attempt_mismatch';
+    case AdminSupportTicketOpened = 'admin.support_ticket_opened';
     case AdminIncidentOpened = 'admin.incident_opened';
     case AdminIncidentRecovered = 'admin.incident_recovered';
     case KycReviewRequested = 'kyc.review_requested';

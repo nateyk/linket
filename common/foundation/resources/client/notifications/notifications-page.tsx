@@ -4,11 +4,11 @@ import {
 } from '@common/notifications/notifications-queries';
 import {Footer} from '@common/ui/footer/footer';
 import {Button, LinkButton} from '@shadcn/button/button';
-import {useMutation, useSuspenseQuery} from '@tanstack/react-query';
+import {useMutation, useQuery} from '@tanstack/react-query';
 import {Trans} from '@ui/i18n/trans';
 import {useSettings} from '@ui/settings/use-settings';
 import {CheckCheckIcon, SettingsIcon} from 'lucide-react';
-import {Fragment} from 'react';
+import {Fragment, useState} from 'react';
 import {useAuth} from '../auth/use-auth';
 import {StaticPageTitle} from '../seo/static-page-title';
 import {DashboardLayout} from '../ui/dashboard/dashboard-layout';
@@ -18,14 +18,16 @@ import {NotificationList} from './notification-list';
 
 export function Component() {
   const {user} = useAuth();
-  const query = useSuspenseQuery(listNotificationsOptions({perPage: 30}));
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [cursor, setCursor] = useState('start');
+  const query = useQuery(listNotificationsOptions({perPage: 30, filter, cursor}));
   const notifications = query.data?.data || [];
   const hasUnread = !!user?.unread_notifications_count;
   const markAsRead = useMutation(markNotificationsAsReadOptions());
   const {notif} = useSettings();
 
   const handleMarkAsRead = () => {
-    if (!notifications.length) return;
+    if (!hasUnread) return;
     markAsRead.mutate({
       markAllAsUnread: true,
     });
@@ -76,7 +78,32 @@ export function Component() {
             </LinkButton>
           )}
         </div>
-        {notifications.length ? (
+        <div className="mb-4 flex gap-2" role="group" aria-label="Filter notifications">
+          {(['all', 'unread'] as const).map(value => (
+            <Button
+              key={value}
+              size="sm"
+              variant={filter === value ? 'default' : 'outline'}
+              aria-pressed={filter === value}
+              onClick={() => {
+                setFilter(value);
+                setCursor('start');
+              }}
+            >
+              {value === 'all' ? <Trans message="All" /> : <Trans message="Unread" />}
+            </Button>
+          ))}
+        </div>
+        {query.isPending ? (
+          <p role="status"><Trans message="Loading notifications…" /></p>
+        ) : query.isError ? (
+          <div role="alert" className="flex items-center gap-3">
+            <p><Trans message="Couldn't load notifications." /></p>
+            <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+              <Trans message="Retry" />
+            </Button>
+          </div>
+        ) : notifications.length ? (
           <NotificationList
             className="overflow-hidden rounded-card border"
             notifications={notifications}
@@ -84,8 +111,32 @@ export function Component() {
         ) : (
           <NotificationEmptyState />
         )}
+        {(query.data?.links.prev || query.data?.links.next) && (
+          <nav className="mt-4 flex gap-2" aria-label="Notification pages">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!query.data.links.prev}
+              onClick={() => setCursor(readCursor(query.data.links.prev))}
+            >
+              <Trans message="Previous" />
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!query.data.links.next}
+              onClick={() => setCursor(readCursor(query.data.links.next))}
+            >
+              <Trans message="Next" />
+            </Button>
+          </nav>
+        )}
       </div>
       <Footer className="mx-auto mt-12 max-w-6xl p-4 md:p-6" />
     </Fragment>
   );
+}
+
+function readCursor(link?: string | null): string {
+  return link ? new URL(link, window.location.origin).searchParams.get('cursor') ?? 'start' : 'start';
 }
