@@ -53,6 +53,17 @@ final class MarketplaceProviderCsvEvidence
 
     private function openFile(string $path)
     {
+        $this->assertReadableFile($path);
+        $stream = @fopen($path, 'rb');
+        if ($stream === false) {
+            throw new InvalidArgumentException('Provider CSV cannot be opened.');
+        }
+
+        return $stream;
+    }
+
+    private function assertReadableFile(string $path): void
+    {
         if (!is_file($path) || !is_readable($path)) {
             throw new InvalidArgumentException('Required provider CSV is missing or unreadable.');
         }
@@ -60,12 +71,6 @@ final class MarketplaceProviderCsvEvidence
         if ($size === false || $size > self::MAX_FILE_BYTES) {
             throw new InvalidArgumentException('Provider CSV exceeds the file size limit or cannot be measured.');
         }
-        $stream = @fopen($path, 'rb');
-        if ($stream === false) {
-            throw new InvalidArgumentException('Provider CSV cannot be opened.');
-        }
-
-        return $stream;
     }
 
     private function validateHeader(array|false $header): void
@@ -85,19 +90,30 @@ final class MarketplaceProviderCsvEvidence
             throw new InvalidArgumentException('Invalid provider CSV row width.');
         }
         [$reference, $amount, $currency, $status] = $row;
-        $cents = EtbMajorAmount::cents($amount);
-        if ($cents === null || $currency !== 'ETB') {
-            throw new InvalidArgumentException('Provider CSV requires exact ETB major-unit amounts.');
-        }
+        return [
+            'reference' => $this->exactReference($reference),
+            'amount_cents' => $this->exactCents($amount, $currency),
+            'currency' => $currency,
+            'status' => strtolower(trim((string) $status)),
+        ];
+    }
+
+    private function exactReference(mixed $reference): string
+    {
         if (!is_string($reference) || trim($reference) !== $reference) {
             throw new InvalidArgumentException('Provider reference must be copied exactly.');
         }
 
-        return [
-            'reference' => $reference,
-            'amount_cents' => $cents,
-            'currency' => $currency,
-            'status' => strtolower(trim((string) $status)),
-        ];
+        return $reference;
+    }
+
+    private function exactCents(mixed $amount, mixed $currency): int
+    {
+        $cents = EtbMajorAmount::cents($amount);
+        if ($cents === null || $currency !== 'ETB') {
+            throw new InvalidArgumentException('Provider CSV requires exact ETB major-unit amounts.');
+        }
+
+        return $cents;
     }
 }
