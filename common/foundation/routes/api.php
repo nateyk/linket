@@ -114,6 +114,7 @@ Route::group(['prefix' => 'v1'], function () {
 
         // NOTIFICATIONS
         Route::get('notifications', [NotificationController::class, 'index']);
+        Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
         Route::delete('notifications/bulk', [NotificationController::class, 'bulkDelete']);
         Route::post('notifications/mark-as-read', [NotificationController::class, 'markAsRead']);
         Route::get('notifications/subscriptions', [NotificationSubscriptionsController::class, 'index']);

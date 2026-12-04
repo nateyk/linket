@@ -18,6 +18,9 @@ use App\Storefront\Notifications\PayoutAccountChanged;
 use App\Storefront\Notifications\PaymentDisputeStatusChangedNotification;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
+use App\Telegram\Services\TelegramDeliveryQueue;
+use App\Telegram\Support\TelegramMessageFormatter;
+use Illuminate\Support\Traits\Localizable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +30,8 @@ use Throwable;
 
 final class NotificationOutbox
 {
+    use Localizable;
+
     public function __construct(private readonly NotificationInboxBroadcaster $broadcaster) {}
 
     public function record(
@@ -88,18 +93,36 @@ final class NotificationOutbox
         $recipient = User::query()->with('roles')->find($message->recipient_id);
         $notification = $recipient ? $this->notificationFor($message, $recipient) : null;
 
+        $writesInbox = $message->event_type !== NotificationEventType::AdminSupportTicketOpened;
+        $telegramQueued = false;
         if ($notification && $recipient) {
-            $recipient->notifications()->firstOrCreate(
-                ['id' => $message->id],
-                ['type' => $notification::class, 'data' => $notification->toDatabase($recipient)],
-            );
+            if ($writesInbox) {
+                $recipient->notifications()->firstOrCreate(
+                    ['id' => $message->id],
+                    ['type' => $notification::class, 'data' => $notification->toDatabase($recipient)],
+                );
+            }
+            $telegramQueued = TelegramDeliveryQueue::record($message, $recipient);
         }
 
         $message->forceFill([
             'processed_at' => now(),
-            'outcome' => $notification ? 'delivered' : 'skipped',
-            'broadcast_pending' => $notification !== null,
+            'outcome' => $notification && ($writesInbox || $telegramQueued) ? 'delivered' : 'skipped',
+            'broadcast_pending' => $writesInbox && $notification !== null,
         ])->save();
+    }
+
+    public function telegramPayload(NotificationOutboxMessage $message, User $recipient, ?string $language): ?array
+    {
+        $locale = explode('-', $language ?? config('app.locale'))[0];
+
+        return $this->withLocale($locale, function () use ($message, $recipient): ?array {
+            $notification = $this->notificationFor($message, $recipient);
+
+            return $notification
+                ? TelegramMessageFormatter::forEvent($message, $notification->toDatabase($recipient))
+                : null;
+        });
     }
 
     private function notificationFor(NotificationOutboxMessage $message, User $recipient): ?Notification
@@ -116,6 +139,7 @@ final class NotificationOutbox
             NotificationEventType::AdminPaymentDisputeOpened,
             NotificationEventType::AdminTransactionMismatch,
             NotificationEventType::AdminPaymentAttemptMismatch,
+            NotificationEventType::AdminSupportTicketOpened,
             NotificationEventType::AdminIncidentOpened,
             NotificationEventType::AdminIncidentRecovered => app(AdminActionNotifications::class)->forRecipient($message, $recipient),
             NotificationEventType::KycReviewRequested => $this->kycReviewNotification($message, $recipient),

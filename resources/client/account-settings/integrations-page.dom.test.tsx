@@ -102,6 +102,17 @@ it('shows the connected Telegram integration and notification preferences', asyn
 
 });
 
+it('shows admin routing only when the server makes the category available', async () => {
+  api.get.mockResolvedValue({data: {telegram: {
+    ...connected,
+    preferences: {...connected.preferences, admin_product_reviews: false},
+  }}});
+  render(<Component />);
+  expect(await screen.findByText('Admin alerts')).toBeTruthy();
+  expect(screen.getByLabelText('Product reviews').getAttribute('aria-checked')).toBe('false');
+  expect(screen.queryByLabelText('Identity reviews')).toBeNull();
+});
+
 it('saves an event preference without disconnecting Telegram', async () => {
   render(<Component />);
   fireEvent.click(await screen.findByLabelText('Verified sales'));
@@ -109,10 +120,7 @@ it('saves an event preference without disconnecting Telegram', async () => {
   await waitFor(() =>
     expect(api.patch).toHaveBeenCalledWith(
       '/api/v1/integrations/telegram',
-      expect.objectContaining({
-        notifications_enabled: true,
-        preferences: expect.objectContaining({verified_sales: false, payment_disputes: true}),
-      }),
+      {preferences: {verified_sales: false}},
     ),
   );
   expect(api.delete).not.toHaveBeenCalled();
@@ -124,10 +132,7 @@ it('lets creators mute payment-dispute Telegram alerts without disconnecting', a
 
   await waitFor(() => expect(api.patch).toHaveBeenCalledWith(
     '/api/v1/integrations/telegram',
-    expect.objectContaining({
-      notifications_enabled: true,
-      preferences: expect.objectContaining({payment_disputes: false}),
-    }),
+    {preferences: {payment_disputes: false}},
   ));
   expect(api.delete).not.toHaveBeenCalled();
 });

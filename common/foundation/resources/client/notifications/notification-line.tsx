@@ -13,6 +13,7 @@ type Props = {
   notification: Notification;
   line: NotificationData['lines'][number];
   index: number;
+  onAction?: () => void;
   iconRenderer?: JSXElementConstructor<{icon: string}>;
 };
 
@@ -21,6 +22,7 @@ export function NotificationLine({
   line,
   index,
   iconRenderer,
+  onAction,
 }: Props) {
   const isPrimary = line.type === 'primary' || index === 0;
   const Icon = iconRenderer || DefaultIconRenderer;
@@ -35,14 +37,15 @@ export function NotificationLine({
           'flex items-center gap-2',
           action && 'hover:underline',
           isPrimary
-            ? 'mnarktext-foreground text-sm whitespace-nowrap'
+            ? 'text-foreground text-sm'
             : 'mt-1.5 text-xs text-muted-foreground',
         )}
         href={action}
+        onClick={action ? onAction : undefined}
         title={action && line.action?.label}
       >
         {line.icon && <Icon icon={line.icon} />}
-        <div className="overflow-hidden text-ellipsis">
+        <div className="min-w-0 break-words">
           {decodeNotificationText(line.content)}
         </div>
       </Element>

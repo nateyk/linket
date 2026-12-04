@@ -14,6 +14,10 @@ use App\Conversations\Models\Conversation;
 use App\Conversations\Models\ConversationItem;
 use App\Conversations\Models\ConversationStatus;
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutbox;
+use App\Telegram\Support\TelegramNotificationPreferences;
+use Illuminate\Support\Facades\DB;
 use App\Team\Models\Group;
 use App\Webhooks\Models\Webhook;
 use Exception;
@@ -108,6 +112,17 @@ class CreateTicketAsCustomer
             )
             ->get();
         Notification::send($users, new ConversationCreatedNotif($conversation));
+
+        if ($conversation->support_owner_id === null) {
+            DB::transaction(function () use ($conversation, $users): void {
+                $outbox = app(NotificationOutbox::class);
+                foreach ($users as $user) {
+                    if (TelegramNotificationPreferences::allowed($user, 'admin_support') && $user->can('update', $conversation)) {
+                        $outbox->record(NotificationEventType::AdminSupportTicketOpened, $conversation->id, $user->id);
+                    }
+                }
+            });
+        }
 
     }
 

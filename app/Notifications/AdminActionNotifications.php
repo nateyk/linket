@@ -2,6 +2,9 @@
 
 namespace App\Notifications;
 
+use App\Conversations\Agent\Notifications\Ticketing\ConversationCreatedNotif;
+use App\Conversations\Models\Conversation;
+
 use App\Models\User;
 use App\Payments\Models\PaymentTransaction;
 use App\Storefront\Models\DigitalProduct;
@@ -31,6 +34,7 @@ final class AdminActionNotifications
             NotificationEventType::AdminPaymentDisputeOpened => $this->dispute($id),
             NotificationEventType::AdminTransactionMismatch => $this->transactionMismatch($id),
             NotificationEventType::AdminPaymentAttemptMismatch => $this->paymentAttemptMismatch($id),
+            NotificationEventType::AdminSupportTicketOpened => $this->support($id, $recipient),
             NotificationEventType::AdminIncidentOpened => AdminOperationalIncident::notification($id, recovered: false),
             NotificationEventType::AdminIncidentRecovered => AdminOperationalIncident::notification($id, recovered: true),
             default => null,
@@ -98,6 +102,22 @@ final class AdminActionNotifications
             __('Payout account ready for review.'),
             "/admin/payout-accounts?account={$account->id}",
             __('Review account'),
+        );
+    }
+
+    private function support(int $id, User $recipient): ?AdminActionNotification
+    {
+        $ticket = Conversation::query()->where('type', 'ticket')->whereNull('support_owner_id')->find($id);
+        $subscribed = User::query()->whereKey($recipient->id)
+            ->whereNeedsNotificationFor(ConversationCreatedNotif::NOTIF_ID)->exists();
+        if (!$ticket || !$subscribed || !$recipient->can('update', $ticket)) {
+            return null;
+        }
+
+        return new AdminActionNotification(
+            __('A platform support ticket needs review.'),
+            "/agent/conversations/{$id}",
+            __('View ticket'),
         );
     }
 

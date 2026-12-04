@@ -2,6 +2,8 @@
 
 namespace App\Telegram\Controllers;
 
+use App\Models\User;
+
 use App\Telegram\Models\TelegramConnection;
 use App\Telegram\Models\TelegramLinkToken;
 use App\Telegram\Services\TelegramBotAdminService;
@@ -21,7 +23,7 @@ final class TelegramConnectionController extends Controller
     public function show(Request $request): JsonResponse
     {
         return response()->json([
-            'telegram' => $this->payload($request->user()->telegramConnection),
+            'telegram' => $this->payload($request->user(), $request->user()->telegramConnection),
         ]);
     }
 
@@ -70,48 +72,40 @@ final class TelegramConnectionController extends Controller
 
     public function update(Request $request): JsonResponse
     {
-        $connection = $request->user()->telegramConnection;
-
-        if (! $connection) {
-            throw ValidationException::withMessages([
-                'telegram' => __('Connect Telegram before changing notification settings.'),
-            ]);
-        }
-
+        $user = $request->user();
         $data = $request->validate([
             'notifications_enabled' => ['sometimes', 'boolean'],
             'preferences' => ['sometimes', 'array'],
             'preferences.*' => ['boolean'],
         ]);
-
-        $preferences = $data['preferences'] ?? null;
-        if (is_array($preferences)) {
-            $unknown = array_diff(
-                array_keys($preferences),
-                TelegramNotificationPreferences::keys(),
-            );
-
-            if ($unknown !== []) {
+        foreach ($data['preferences'] ?? [] as $key => $value) {
+            if (!TelegramNotificationPreferences::allowed($user, (string) $key)) {
                 throw ValidationException::withMessages([
                     'preferences' => __('One or more Telegram notification preferences are invalid.'),
                 ]);
             }
         }
 
-        $connection->forceFill([
-            'notifications_enabled' => $data['notifications_enabled']
-                ?? $connection->notifications_enabled,
-            'notification_preferences' => $preferences === null
-                ? $connection->notification_preferences
-                : TelegramNotificationPreferences::normalize([
-                    ...$connection->notificationPreferences(),
-                    ...$preferences,
-                ]),
-        ])->save();
+        $connection = DB::transaction(function () use ($user, $data): TelegramConnection {
+            $connection = $user->telegramConnection()->lockForUpdate()->first();
+            if (!$connection) {
+                throw ValidationException::withMessages([
+                    'telegram' => __('Connect Telegram before changing notification settings.'),
+                ]);
+            }
 
-        return response()->json([
-            'telegram' => $this->payload($connection->fresh()),
-        ]);
+            $connection->update([
+                'notifications_enabled' => $data['notifications_enabled'] ?? $connection->notifications_enabled,
+                'notification_preferences' => [
+                    ...$connection->notificationPreferences(),
+                    ...array_map(fn ($value) => (bool) $value, $data['preferences'] ?? []),
+                ],
+            ]);
+
+            return $connection;
+        }, 3);
+
+        return response()->json(['telegram' => $this->payload($user, $connection)]);
     }
 
     public function sendTest(Request $request): JsonResponse
@@ -151,7 +145,7 @@ final class TelegramConnectionController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function payload(?TelegramConnection $connection): array
+    private function payload(User $user, ?TelegramConnection $connection): array
     {
         return [
             'enabled' => \App\Telegram\Support\TelegramSettings::isOperational(),
@@ -164,8 +158,11 @@ final class TelegramConnectionController extends Controller
             'delivery_status' => $connection?->delivery_status ?? 'unknown',
             'last_delivery_at' => $connection?->last_delivery_at?->toIso8601String(),
             'last_failed_at' => $connection?->last_failed_at?->toIso8601String(),
-            'preferences' => $connection?->notificationPreferences()
-                ?? TelegramNotificationPreferences::defaults(),
+            'preferences' => array_filter(
+                $connection?->notificationPreferences() ?? TelegramNotificationPreferences::defaults(),
+                fn (string $key) => TelegramNotificationPreferences::allowed($user, $key),
+                ARRAY_FILTER_USE_KEY,
+            ),
         ];
     }
 

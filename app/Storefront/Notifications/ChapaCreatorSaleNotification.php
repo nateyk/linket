@@ -6,6 +6,8 @@ use App\Mail\ReactEmailMailable;
 use App\Mail\ReactEmailMessage;
 use App\Storefront\Models\StorefrontOrder;
 use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramMessageAction;
+use App\Telegram\Support\TelegramMessageFormatter;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,7 +23,7 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
     /** @var array<int, int> */
     public array $backoff = [60, 300, 900];
 
-    public function __construct(public int $orderId)
+    public function __construct(public int $orderId, public bool $telegramViaOutbox = false)
     {
         $this->onQueue('mail');
         $this->afterCommit();
@@ -29,7 +31,7 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
 
     public function via(object $notifiable): array
     {
-        return TelegramNotificationChannels::append(
+        return $this->telegramViaOutbox ? ['mail'] : TelegramNotificationChannels::append(
             $notifiable,
             ['mail'],
             TelegramNotificationPreferences::VERIFIED_SALES,
@@ -46,10 +48,10 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        if ($channel === 'telegram' && ! TelegramNotificationChannels::isAvailableFor(
+        if ($channel === 'telegram' && ($this->telegramViaOutbox || !TelegramNotificationChannels::isAvailableFor(
             $notifiable,
             TelegramNotificationPreferences::VERIFIED_SALES,
-        )) {
+        ))) {
             return false;
         }
 
@@ -59,26 +61,19 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
     public function toTelegram(object $notifiable): TelegramMessage
     {
         $order = $this->order($notifiable);
-        $message = TelegramMessage::create()->normal();
+        $facts = $order ? [$order->product?->title ?? __('Digital product'), __(':amount :currency verified', [
+            'amount' => number_format($order->gross_amount_cents / 100, 2),
+            'currency' => strtoupper((string) $order->currency),
+        ])] : [];
 
-        if (! $order) {
-            return $message
-                ->content(__('You made a sale on Linket'))
-                ->line(__('A verified sale was completed.'))
-                ->button(__('View orders'), url('/dashboard/orders'));
-        }
-
-        return $message
-            ->content(__('You made a sale on Linket'))
-            ->line($order->product?->title ?? __('Digital product'))
-            ->line(__(':amount :currency verified', [
-                'amount' => number_format($order->gross_amount_cents / 100, 2),
-                'currency' => strtoupper((string) $order->currency),
-            ]))
-            ->button(
-                __('View order'),
-                url('/dashboard/orders?search='.rawurlencode($order->uuid)),
-            );
+        return TelegramMessageFormatter::legacy(
+            __('You made a sale on Linket'),
+            $facts,
+            new TelegramMessageAction(
+                $order ? __('View order') : __('View orders'),
+                $order ? '/dashboard/orders?search='.rawurlencode($order->uuid) : '/dashboard/orders',
+            ),
+        );
     }
 
     public function toMail(object $notifiable): ReactEmailMailable

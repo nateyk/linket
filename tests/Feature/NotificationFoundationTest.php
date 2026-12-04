@@ -38,6 +38,29 @@ class NotificationFoundationTest extends TestCase
         $this->assertNull($foreign->fresh()->read_at);
     }
 
+    public function test_unread_count_and_inbox_cursor_are_scoped_and_stable_when_new_notifications_arrive(): void
+    {
+        $user = User::factory()->create();
+        $first = $this->notificationFor($user);
+        $first->forceFill(['created_at' => now()->subMinutes(2)])->save();
+        $second = $this->notificationFor($user);
+        $second->forceFill(['created_at' => now()->subMinute()])->save();
+        $read = $this->notificationFor($user);
+        $read->markAsRead();
+        $this->notificationFor(User::factory()->create());
+
+        $this->stateful()->actingAs($user);
+        $this->getJson('/api/v1/notifications/unread-count')->assertOk()->assertJsonPath('unreadCount', 2);
+        $page = $this->getJson('/api/v1/notifications?filter=unread&cursor=start&perPage=1')
+            ->assertOk()->assertJsonPath('data.0.id', $second->id);
+        $this->notificationFor($user);
+        $this->getJson($page->json('links.next'))->assertOk()->assertJsonPath('data.0.id', $first->id);
+
+        $this->postJson('/api/v1/notifications/mark-as-read', ['ids' => [$second->id]])
+            ->assertOk()->assertJsonPath('unreadCount', 2);
+        $this->getJson('/api/v1/notifications/unread-count')->assertOk()->assertJsonPath('unreadCount', 2);
+    }
+
     public function test_subscription_updates_reject_unknown_channels_ids_and_unauthorized_users(): void
     {
         config(['app.workspaces_integrated' => false]);

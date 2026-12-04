@@ -1,13 +1,11 @@
 import {BroadcastNotification} from '@common/notifications/database-notification';
-import {notificationsBaseKey} from '@common/notifications/notifications-queries';
+import {notificationTabKey, reconcileNotifications} from '@common/notifications/notifications-queries';
 import {decodeNotificationText} from '@common/notifications/safe-notification-content';
-import {queryClient} from '@common/http/query-client';
 import {useAuth} from '@common/auth/use-auth';
 import {bootEcho} from '@app/dashboard/websockets/boot-echo';
 import {toast} from '@shadcn/toast/toast';
 import {
   getBootstrapData,
-  mergeBootstrapData,
 } from '@ui/bootstrap-data/bootstrap-data-store';
 import {useSettings} from '@ui/settings/use-settings';
 import {useEffect} from 'react';
@@ -31,14 +29,7 @@ function showNotification(
   if (current?.id !== userId) return;
   if (payload.id && !rememberNotification(seen, payload.id)) return;
 
-  void queryClient.invalidateQueries({queryKey: notificationsBaseKey});
-  mergeBootstrapData({
-    user: {
-      ...current,
-      unread_notifications_count: (current.unread_notifications_count ?? 0) + 1,
-    },
-  });
-
+  void reconcileNotifications(userId);
   const preview = decodeNotificationText(
     payload.lines?.[0]?.content?.replace(/<[^>]+>/g, '') ?? '',
   ).trim();
@@ -55,40 +46,47 @@ export function useUserNotificationListener() {
   const {notifications, websockets, broadcasting} = useSettings();
 
   useEffect(() => {
-    if (
-      !isLoggedIn ||
-      !user?.id ||
-      !notifications?.integrated ||
-      !websockets?.integrated ||
-      !broadcasting?.driver ||
-      broadcasting.driver === 'log' ||
-      broadcasting.driver === 'null'
-    ) {
-      return;
-    }
+    if (!isLoggedIn || !user?.id || !notifications?.integrated) return;
 
     const userId = user.id;
     const channelName = `App.User.${userId}`;
     const seen = new Set<string>();
-    let cancelled = false;
-
-    bootEcho().then(echo => {
-      if (cancelled || !echo) {
-        return;
+    const reconcile = () => void reconcileNotifications(userId);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === notificationTabKey && event.newValue?.startsWith(`${userId}:`)) {
+        reconcile();
       }
+    };
+    let cancelled = false;
+    let detach: (() => void) | undefined;
 
-      echo
-        .private(channelName)
-        .notification((payload: BroadcastNotification) => {
+    window.addEventListener('focus', reconcile);
+    window.addEventListener('storage', onStorage);
+    reconcile();
+
+    if (websockets?.integrated && broadcasting?.driver && !['log', 'null'].includes(broadcasting.driver)) {
+      bootEcho().then(echo => {
+        if (cancelled || !echo) return;
+
+        const channel = echo.private(channelName);
+        channel.notification((payload: BroadcastNotification) => {
           if (!cancelled) showNotification(payload, userId, seen);
         });
-    });
+        const connection = 'pusher' in echo.connector ? echo.connector.pusher?.connection : undefined;
+        connection?.bind('connected', reconcile);
+        channel.subscribed?.(reconcile);
+        detach = () => {
+          connection?.unbind('connected', reconcile);
+          echo.leave(channelName);
+        };
+      });
+    }
 
     return () => {
       cancelled = true;
-      bootEcho().then(echo => {
-        echo?.leave(channelName);
-      });
+      window.removeEventListener('focus', reconcile);
+      window.removeEventListener('storage', onStorage);
+      detach?.();
     };
   }, [
     isLoggedIn,

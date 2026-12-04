@@ -88,28 +88,29 @@ describe('notification content', () => {
     }
   });
 
-  it('marks an unread row and opens its allowed main action', () => {
-    navigate.mockClear();
+  it('marks a notification read when its accessible action is activated', () => {
     markAsRead.mockClear();
     render(
-      <NotificationListItem
-        isLast
-        notification={{
-          ...notice,
-          data: {
-            image: '',
-            lines: [{content: 'Review requested'}],
-            mainAction: {label: 'Review', action: '/admin/kyc-verifications'},
-          },
-        }}
-      />,
+      <MemoryRouter>
+        <NotificationListItem
+          isLast
+          notification={{
+            ...notice,
+            data: {
+              image: '',
+              lines: [{content: 'Review requested'}],
+              mainAction: {label: 'Review', action: '/admin/kyc-verifications'},
+            },
+          }}
+        />
+      </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByText('Review requested'));
+    const action = screen.getByRole('link', {name: 'Review'});
+    expect(action.getAttribute('href')).toBe('/admin/kyc-verifications');
+    fireEvent.click(action);
     expect(markAsRead).toHaveBeenCalledWith({ids: ['notice-1']});
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(
-      '/admin/kyc-verifications',
-    );
+    expect(screen.getByText('Unread')).toBeTruthy();
   });
 
   it('filters unsafe links and lets an allowed nested action handle its click', () => {

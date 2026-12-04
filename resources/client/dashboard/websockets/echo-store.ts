@@ -125,9 +125,9 @@ export const useEchoStore = create<EchoStoreState>(() => ({
   join: (channelName, key) => {
     let aborted = false;
     bootEcho().then(echo => {
-      echoInstance = echo;
+      if (aborted || !echo) return;
 
-      if (aborted) return;
+      echoInstance = echo;
 
       getOrCreateChannel(channelName, 'presence');
 
@@ -150,10 +150,9 @@ export const useEchoStore = create<EchoStoreState>(() => ({
   listen: ({channel: channelName, events, callback, type}) => {
     let aborted = false;
     bootEcho().then(echo => {
-      echoInstance = echo;
+      if (aborted || !echo) return;
 
-      // if cleanup function is called before echo is lazy loaded, bail
-      if (aborted) return;
+      echoInstance = echo;
 
       // find global echo channel instance in cache, or create one
       getOrCreateChannel(channelName, type);

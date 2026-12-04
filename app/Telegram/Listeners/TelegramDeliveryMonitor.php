@@ -20,6 +20,7 @@ final class TelegramDeliveryMonitor
                 'last_delivery_at' => now(),
                 'consecutive_failures' => 0,
                 'delivery_status' => 'healthy',
+                'delivery_blocked_at' => null,
             ]);
     }
 
