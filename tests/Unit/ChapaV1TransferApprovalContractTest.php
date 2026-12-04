@@ -239,6 +239,91 @@ class ChapaV1TransferApprovalContractTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function testAllConfiguredPayoutDestinationsHandleRecipientNamesSafely(): void
+    {
+        foreach (ChapaPayoutService::PAYOUT_BANK_OPTIONS as $code => $option) {
+            $isWallet = in_array($code, ChapaPayoutService::WALLET_CODES, true);
+            $number = $isWallet ? '0911223344' : '1234567890123';
+            $callbackNumber = $isWallet ? '251911223344' : $number;
+            DigitalProductWithdrawalMethod::query()->sole()->update(['code' => $option['method']]);
+            DigitalProductPayoutMethod::query()->sole()->update([
+                'type' => $option['type'],
+                'bank_code' => $code,
+                'destination' => $number,
+            ]);
+            PayoutRequest::query()->sole()->update([
+                'bank_code_snapshot' => $code,
+                'payout_destination' => $number,
+            ]);
+            StorefrontPayoutIntent::query()->sole()->update([
+                'withdrawal_code' => $code,
+                'destination_snapshot' => $number,
+            ]);
+            $callback = ['bank' => $option['name'], 'account_number' => $callbackNumber];
+
+            $this->assertSame(200, $this->requestApproval($callback)->status(), $code);
+            $this->assertSame(200, $this->requestApproval([
+                ...$callback, 'account_name' => '  TEST   seller  ',
+            ])->status(), $code);
+            foreach ([null, '', '   '] as $missingName) {
+                $this->assertSame($isWallet ? 200 : 400, $this->requestApproval([
+                    ...$callback, 'account_name' => $missingName,
+                ])->status(), $code);
+            }
+            foreach ([
+                ['account_name' => 'Different Seller'],
+                ['account_number' => $callbackNumber.'1'],
+                ['amount' => '500.01'],
+                ['bank' => 'unsupported-bank'],
+            ] as $change) {
+                $this->assertSame(400, $this->requestApproval([
+                    ...$callback, ...$change,
+                ])->status(), $code);
+            }
+            $this->assertSame(400, $this->requestApproval([
+                ...$callback, 'account_name' => null, 'amount' => '500.01',
+            ])->status(), $code);
+        }
+
+        $this->assertSame('processing', PayoutRequest::query()->sole()->status);
+        $this->assertSame(StorefrontPayoutIntent::STATUS_SUBMITTED, StorefrontPayoutIntent::query()->sole()->status);
+        Http::assertNothingSent();
+    }
+
+    public function testMissingBankNameIsDistinguishedFromDifferentNameWithoutLoggingPersonalData(): void
+    {
+        Log::spy();
+        PayoutRequest::query()->sole()->update(['bank_code_snapshot' => 'dashen']);
+        $intentId = StorefrontPayoutIntent::query()->sole()->id;
+        $callback = ['bank' => 'Dashen Bank'];
+
+        $this->assertSame(400, $this->requestApproval([
+            ...$callback, 'account_number' => '0911223344', 'account_name' => null,
+        ])->status());
+        Log::shouldHaveReceived('warning')->with('chapa.transfer_approval_rejected', [
+            'reason' => 'account_name_missing', 'intent_id' => $intentId,
+        ])->once();
+
+        $this->assertSame(400, $this->requestApproval([
+            ...$callback, 'account_number' => '0911223344', 'account_name' => 'Different Seller',
+        ])->status());
+        Log::shouldHaveReceived('warning')->with('chapa.transfer_approval_rejected', [
+            'reason' => 'account_name_mismatch', 'intent_id' => $intentId,
+        ])->once();
+        Http::assertNothingSent();
+    }
+
+    public function testMissingApprovedNameFailsClosedEvenForWallets(): void
+    {
+        Log::spy();
+        PayoutRequest::query()->sole()->update(['account_holder_snapshot' => '   ']);
+        $this->assertSame(400, $this->requestApproval(['account_name' => null])->status());
+        Log::shouldHaveReceived('warning')->with('chapa.transfer_approval_rejected', [
+            'reason' => 'account_name_snapshot_missing', 'intent_id' => StorefrontPayoutIntent::query()->sole()->id,
+        ])->once();
+        Http::assertNothingSent();
+    }
+
     public function testWrongSignatureAndMissingApprovalSecretFailClosed(): void
     {
         Log::spy();
