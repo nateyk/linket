@@ -18,7 +18,7 @@ final class ChapaPayoutReconciliationRetryTest extends StorefrontPayoutTestCase
 {
     public function testRateLimitBackoffPreservesFundsAndRetriesVerificationOnly(): void
     {
-        $this->freezeTime();
+        $this->freezeSecond();
         $payout = $this->payout();
         $intent = $this->intent($payout);
         $provider = Mockery::mock(ChapaPayoutService::class);
