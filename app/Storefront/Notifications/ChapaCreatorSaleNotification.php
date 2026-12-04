@@ -65,7 +65,7 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
             return $message
                 ->content(__('You made a sale on Linket'))
                 ->line(__('A verified sale was completed.'))
-                ->button(__('View orders'), url('/dashboard/direct-billing'));
+                ->button(__('View orders'), url('/dashboard/orders'));
         }
 
         return $message
@@ -77,7 +77,7 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
             ]))
             ->button(
                 __('View order'),
-                url("/dashboard/direct-billing?order={$order->uuid}"),
+                url('/dashboard/orders?search='.rawurlencode($order->uuid)),
             );
     }
 
@@ -104,7 +104,7 @@ final class ChapaCreatorSaleNotification extends Notification implements ShouldQ
                 __('Order: :order', ['order' => $order?->uuid ?? '']),
             ],
             __('View orders'),
-            url('/dashboard/direct-billing'),
+            url('/dashboard/orders'),
         );
     }
 

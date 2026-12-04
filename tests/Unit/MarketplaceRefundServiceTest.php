@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutboxMessage;
 use App\Storefront\DigitalProductRefundService;
 use App\Storefront\Jobs\SendStorefrontReceipt;
 use App\Storefront\Ledger\AccountCodes;
@@ -16,6 +18,7 @@ use App\Storefront\Models\DigitalProductPaymentRefund;
 use App\Storefront\Models\DownloadEntitlement;
 use App\Storefront\Models\PayoutRequest;
 use App\Storefront\Models\StorefrontJournalLine;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Services\MarketplaceReconciliationService;
 use App\Storefront\Services\PlatformOrderRefundRequest;
 use Carbon\Carbon;
@@ -67,11 +70,20 @@ class MarketplaceRefundServiceTest extends TestCase
         $creator = $this->seedUser(new User(['id' => rand(100, 999), 'email' => 'seller_' . uniqid() . '@test.com', 'name' => 'Seller']));
         $admin = $this->seedUser(new User(['id' => rand(1000, 1999), 'email' => 'admin_' . uniqid() . '@test.com', 'name' => 'Admin']));
         $order = $this->seedPlatformOrder($creator, $this->creatorLedger);
+        $order->latestPaymentAttempt->update([
+            'verification_data' => [CreatorFinanceNotifications::MODE_FIELD => 'live'],
+        ]);
         $this->createEntitlement($order);
 
         $this->bindMockChapaClient(MarketplaceMockConfig::forRefund('REF-CHAPA-' . $scenario['refund_amount']));
-        $request = PlatformOrderRefundRequest::forOrder($order, $scenario['refund_amount'], 'Customer dispute', $admin->id);
+        $request = PlatformOrderRefundRequest::forOrder($order, $scenario['refund_amount'], 'Customer dispute', $admin->id)
+            ->withExternalReference('refund-notice-01');
         $refund = $this->refundService->refundPlatformOrder($request);
+        $this->assertSame($refund->id, $this->refundService->refundPlatformOrder($request)->id);
+        $message = NotificationOutboxMessage::query()->where('event_type', NotificationEventType::ChapaRefundRecorded)->sole();
+        $this->assertSame($refund->id, $message->aggregate_id);
+        $this->assertSame($scenario['refund_amount'], $message->financial_details['amount']);
+        $this->assertSame($scenario['revoke'], $message->financial_details['fully_refunded']);
 
         $this->assertSame($scenario['refund_amount'], $refund->amount_cents);
         $this->assertSame($scenario['earnings_reversal'], $refund->creator_earnings_reversal_cents);

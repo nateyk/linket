@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Storefront;
 
+use App\Payments\Chapa\ChapaMerchantProfiles;
 use App\Payments\Chapa\ChapaV1TransferClient;
 use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\Models\StorefrontPayoutIntent;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Support\EtbMajorAmount;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
@@ -249,8 +251,9 @@ class ChapaPayoutService
             throw new RuntimeException('Chapa v1 payouts require a valid ETB amount.');
         }
 
-        return app(ChapaV1TransferClient::class)->create(
-            app(LinketChapaManager::class)->platformSecret(),
+        $secret = app(LinketChapaManager::class)->platformSecret();
+        $result = app(ChapaV1TransferClient::class)->create(
+            $secret,
             app(\App\Storefront\Services\ChapaV1PayoutMode::class)->withTestStatus([
                 'account_name' => (string) $payout->account_holder_snapshot,
                 'account_number' => $accountNumber,
@@ -260,15 +263,17 @@ class ChapaPayoutService
                 'bank_code' => (int) $bank['id'],
             ]),
         );
+
+        return [...$result, CreatorFinanceNotifications::MODE_FIELD => ChapaMerchantProfiles::modeForSecret($secret)];
     }
 
     /** @return array<string, mixed> */
     public function verifyTransfer(string $reference): array
     {
-        return app(ChapaV1TransferClient::class)->verify(
-            app(LinketChapaManager::class)->platformSecret(),
-            $reference,
-        );
+        $secret = app(LinketChapaManager::class)->platformSecret();
+        $result = app(ChapaV1TransferClient::class)->verify($secret, $reference);
+
+        return [...$result, CreatorFinanceNotifications::MODE_FIELD => ChapaMerchantProfiles::modeForSecret($secret)];
     }
 
     private function normalizeMobile(string $number): string

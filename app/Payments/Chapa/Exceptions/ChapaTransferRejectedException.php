@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Payments\Chapa\Exceptions;
 
+use App\Payments\Chapa\ChapaProfileMode;
 use RuntimeException;
 
 final class ChapaTransferRejectedException extends RuntimeException
@@ -11,6 +12,7 @@ final class ChapaTransferRejectedException extends RuntimeException
     public function __construct(
         public readonly string $providerMessage,
         public readonly ?int $httpStatus = null,
+        public readonly ?ChapaProfileMode $merchantMode = null,
     ) {
         parent::__construct('Chapa explicitly rejected the transfer before it was queued.');
     }
