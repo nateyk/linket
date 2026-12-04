@@ -46,13 +46,13 @@ final class TelegramDeliveryWorker
         }
 
         $event = $delivery->event;
-        $recipient = User::query()->find($event->recipient_id);
-        $connection = $recipient?->telegramConnection()->where('generation', $delivery->connection_generation)->first();
-        if (!$recipient || !TelegramDeliveryQueue::accepts($event, $recipient, $connection) || !TelegramSettings::isOperational()) {
+        $target = $this->eligibleTarget($delivery);
+        if ($target === null) {
             $delivery->update(['status' => 'skipped', 'error_code' => 'delivery_ineligible']);
 
             return;
         }
+        [$recipient, $connection] = $target;
 
         $payload = DB::transaction(fn () => app(NotificationOutbox::class)->telegramPayload($event, $recipient, $connection->language_code));
         if (!$payload) {
@@ -73,6 +73,26 @@ final class TelegramDeliveryWorker
         }
 
         DB::transaction(fn () => $this->finish($delivery, $connection, $result), 3);
+    }
+
+    /** @return array{User, TelegramConnection}|null */
+    private function eligibleTarget(TelegramDelivery $delivery): ?array
+    {
+        if (!TelegramSettings::isOperational()) {
+            return null;
+        }
+
+        $recipient = User::query()->find($delivery->event->recipient_id);
+        if (!$recipient) {
+            return null;
+        }
+
+        $connection = $recipient->telegramConnection()
+            ->where('generation', $delivery->connection_generation)->first();
+
+        return TelegramDeliveryQueue::accepts($delivery->event, $recipient, $connection)
+            ? [$recipient, $connection]
+            : null;
     }
 
     private function claim(string $id): ?TelegramDelivery

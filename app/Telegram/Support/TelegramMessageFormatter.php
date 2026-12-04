@@ -56,7 +56,10 @@ final class TelegramMessageFormatter
         }
 
         $finance = $event->financial_details;
-        if (!str_starts_with($event->event_type->value, 'withdrawal.') || !isset($finance['amount'], $finance['currency'])) {
+        if (!str_starts_with($event->event_type->value, 'withdrawal.')) {
+            return [];
+        }
+        if (!isset($finance['amount'], $finance['currency'])) {
             return [];
         }
 
@@ -71,22 +74,43 @@ final class TelegramMessageFormatter
 
     private static function actionUrl(string $action): string
     {
-        $part = parse_url($action);
-        $base = parse_url((string) config('app.url'));
-        $path = $part['path'] ?? '';
-        $sameOrigin = !isset($part['host']) || (
-            ($part['host'] ?? null) === ($base['host'] ?? null)
-            && ($part['scheme'] ?? null) === ($base['scheme'] ?? null)
-            && ($part['port'] ?? null) === ($base['port'] ?? null)
-        );
-        if (!$sameOrigin || !$part || isset($part['user']) || isset($part['pass'])
-            || preg_match('#[\\\\\x00-\x20]#', $action)
-            || preg_match('#(?:^|/)\.{1,2}(?:/|$)|%(?:2f|5c|2e)#i', $path)
-            || !preg_match('#^/(?:admin/|agent/conversations/|dashboard/|account-settings/|hc/tickets/|myportal/|notifications$)#', $path)) {
+        if (preg_match('#[\\\\\x00-\x20]#', $action)) {
             return url('/notifications');
         }
 
-        return url($path.(isset($part['query']) ? '?'.$part['query'] : ''));
+        $parts = parse_url($action);
+        if (!$parts || !self::isAppOrigin($parts)) {
+            return url('/notifications');
+        }
+
+        $path = $parts['path'] ?? '';
+        if (!self::isAllowedPath($path)) {
+            return url('/notifications');
+        }
+
+        return url($path.(isset($parts['query']) ? '?'.$parts['query'] : ''));
+    }
+
+    private static function isAppOrigin(array $parts): bool
+    {
+        if (array_intersect_key($parts, ['user' => true, 'pass' => true])) {
+            return false;
+        }
+
+        $keys = ['host' => true, 'scheme' => true, 'port' => true];
+        $actual = array_intersect_key($parts, $keys);
+        $expected = array_intersect_key(parse_url((string) config('app.url')) ?: [], $keys);
+
+        return $actual === [] || $actual == $expected;
+    }
+
+    private static function isAllowedPath(string $path): bool
+    {
+        if (preg_match('#(?:^|/)\.{1,2}(?:/|$)|%(?:2f|5c|2e|25)#i', $path)) {
+            return false;
+        }
+
+        return (bool) preg_match('#^/(?:admin/|agent/conversations/|dashboard/|account-settings/|hc/tickets/|myportal/|notifications$)#', $path);
     }
 
     private static function escape(string $value, int $limit): string

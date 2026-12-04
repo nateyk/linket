@@ -1,3 +1,4 @@
+import {useUserNotificationListener} from '@app/dashboard/websockets/use-user-notification-listener';
 import {
   listNotificationsOptions,
   markNotificationsAsReadOptions,
@@ -17,6 +18,7 @@ import {NotificationEmptyState} from './notification-empty-state';
 import {NotificationList} from './notification-list';
 
 export function Component() {
+  useUserNotificationListener();
   const {user} = useAuth();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [cursor, setCursor] = useState('start');
