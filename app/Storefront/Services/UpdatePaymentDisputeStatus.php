@@ -86,7 +86,7 @@ final class UpdatePaymentDisputeStatus
 
             $locked->update(['lifecycle_status' => $status]);
 
-            StorefrontPaymentDisputeEvent::query()->create([
+            $event = StorefrontPaymentDisputeEvent::query()->create([
                 'storefront_payment_dispute_id' => $locked->id,
                 'from_status' => $from,
                 'to_status' => $status,
@@ -95,8 +95,9 @@ final class UpdatePaymentDisputeStatus
                 'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
                 'created_at' => now(),
             ]);
+            PaymentDisputeStatusChangedNotification::recordCreatorEvent($locked, $event);
 
-            $this->syncConversationStatus($locked, $status, $actor, $note);
+            $this->syncConversationStatus($locked, $status, $actor);
 
             $fresh = $locked->fresh(['events', 'conversation.status', 'order', 'creator']);
             $this->notifyParties($fresh, $from, $status, $note);
@@ -109,7 +110,6 @@ final class UpdatePaymentDisputeStatus
         StorefrontPaymentDispute $dispute,
         string $status,
         User $actor,
-        ?string $note,
     ): void {
         $conversation = $dispute->conversation;
         if (! $conversation) {
@@ -128,13 +128,6 @@ final class UpdatePaymentDisputeStatus
             if (in_array($status, [StorefrontPaymentDispute::STATUS_RESOLVED, StorefrontPaymentDispute::STATUS_CLOSED], true)) {
                 (new ConversationEventsCreator($conversation))->closedByAgent($actor);
             }
-        }
-
-        if ($note !== null && trim($note) !== '') {
-            (new ConversationEventsCreator($conversation))->createEvent('dispute.status_note', [
-                'note' => trim($note),
-                'status' => $status,
-            ]);
         }
     }
 
@@ -176,7 +169,6 @@ final class UpdatePaymentDisputeStatus
                 $from,
                 $to,
                 'creator',
-                $note,
             ));
         }
 
@@ -190,13 +182,12 @@ final class UpdatePaymentDisputeStatus
                     $from,
                     $to,
                     'buyer',
-                    $note,
                 ));
             }
         }
 
         $admins = User::query()
-            ->whereHas('permissions', fn ($q) => $q->where('name', 'admin.access'))
+            ->whereHasPermission('admin.access')
             ->get();
 
         if ($admins->isNotEmpty()) {

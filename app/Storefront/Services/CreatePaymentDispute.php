@@ -91,7 +91,7 @@ final class CreatePaymentDispute
                 'message' => [
                     'body' => '<p>'.e($body).'</p>',
                 ],
-            ], $user);
+            ], $user, notifyStaff: false);
 
             $dispute = StorefrontPaymentDispute::query()->create([
                 'uuid' => (string) Str::uuid(),
@@ -103,7 +103,7 @@ final class CreatePaymentDispute
                 'buyer_email_hash' => hash('sha256', $normalizedEmail),
             ]);
 
-            StorefrontPaymentDisputeEvent::query()->create([
+            $event = StorefrontPaymentDisputeEvent::query()->create([
                 'storefront_payment_dispute_id' => $dispute->id,
                 'from_status' => null,
                 'to_status' => StorefrontPaymentDispute::STATUS_OPEN,
@@ -112,6 +112,7 @@ final class CreatePaymentDispute
                 'note' => $body,
                 'created_at' => now(),
             ]);
+            PaymentDisputeStatusChangedNotification::recordCreatorEvent($dispute, $event);
 
             $fresh = $dispute->fresh(['conversation.status', 'order', 'creator', 'events']);
             $this->notifyCreated($fresh, $user);

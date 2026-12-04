@@ -4,6 +4,10 @@ namespace App\Notifications;
 
 enum NotificationEventType: string
 {
+    case ServiceInquiryReceived = 'service.inquiry_received';
+    case CreatorDisputeChanged = 'dispute.creator_changed';
+    case CustomerTicketReply = 'support.customer_reply';
+    case ChapaSubscriptionChanged = 'chapa.subscription_changed';
     case ChapaSaleVerified = 'chapa.sale_verified';
     case ChapaRefundRecorded = 'chapa.refund_recorded';
     case WithdrawalRequested = 'withdrawal.requested';

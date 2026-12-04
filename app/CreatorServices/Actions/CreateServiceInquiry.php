@@ -5,10 +5,18 @@ namespace App\CreatorServices\Actions;
 use App\CreatorServices\Models\CreatorService;
 use App\CreatorServices\Models\ServiceInquiry;
 use App\CreatorServices\Notifications\NewServiceInquiryNotification;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutbox;
+use Illuminate\Support\Facades\DB;
 
 class CreateServiceInquiry
 {
     public function execute(CreatorService $service, array $data): ServiceInquiry
+    {
+        return DB::transaction(fn () => $this->createAndNotify($service, $data));
+    }
+
+    private function createAndNotify(CreatorService $service, array $data): ServiceInquiry
     {
         $inquiry = $service->inquiries()->create([
             'creator_service_package_id' => $data['package_id'] ?? null,
@@ -31,7 +39,10 @@ class CreateServiceInquiry
             'status' => 'new',
         ]);
 
-        $service->creator?->notify(new NewServiceInquiryNotification($inquiry->id));
+        if ($service->creator) {
+            app(NotificationOutbox::class)->record(NotificationEventType::ServiceInquiryReceived, $inquiry->id, $service->creator->id);
+            $service->creator->notify(new NewServiceInquiryNotification($inquiry->id));
+        }
 
         return $inquiry->load(['service', 'package']);
     }

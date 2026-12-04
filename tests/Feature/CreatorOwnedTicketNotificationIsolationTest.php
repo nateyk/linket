@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Conversations\Agent\Actions\ConversationsAssigner;
+use App\Conversations\Agent\Actions\SubmitMessageAsAgent;
 use App\Conversations\Agent\Notifications\Ticketing\Assigned\ConvesationAssignedNotMeNotif;
 use App\Conversations\Agent\Notifications\Ticketing\ConversationCreatedNotif;
 use App\Conversations\Customer\Actions\CreateTicketAsCustomer;
@@ -16,6 +17,9 @@ use App\Conversations\Models\ConversationItem;
 use App\Conversations\Events\ConversationsUpdated;
 use App\Conversations\Models\Conversation;
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutbox;
+use App\Notifications\NotificationOutboxMessage;
 use Common\Permissions\Models\Permission;
 use Database\Seeders\SupportDefaultsSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -69,6 +73,36 @@ class CreatorOwnedTicketNotificationIsolationTest extends TestCase
 
         Notification::assertSentTo($owner, ConversationCreatedNotif::class);
         Notification::assertNotSentTo($platformAgent, ConversationCreatedNotif::class);
+    }
+
+    public function test_only_public_ticket_replies_enter_the_customers_inbox(): void
+    {
+        Mail::fake();
+        Notification::fake();
+        config()->set('broadcasting.default', 'null');
+        $owner = User::factory()->create();
+        $customer = User::factory()->create();
+        $ticket = (new CreateTicketAsCustomer())->execute([
+            'support_owner_id' => $owner->id,
+            'subject' => 'An existing ticket',
+            'message' => ['body' => 'Could you help with this order?'],
+        ], $customer);
+        ConversationsUpdated::resumeDispatching();
+        $this->actingAs($owner);
+
+        $reply = (new SubmitMessageAsAgent())->execute($ticket, ['body' => '<p>Here are the next steps.</p>']);
+        (new SubmitMessageAsAgent())->execute($ticket, [
+            'type' => ConversationItem::NOTE_TYPE,
+            'body' => 'Private support note.',
+        ]);
+
+        $event = NotificationOutboxMessage::query()->where('event_type', NotificationEventType::CustomerTicketReply)->sole();
+        $this->assertSame($reply->id, $event->aggregate_id);
+        $this->assertSame(0, app(NotificationOutbox::class)->drain());
+        $notice = $customer->notifications()->findOrFail($event->id);
+        $this->assertSame('/hc/tickets/'.$ticket->id, $notice->data['mainAction']['action']);
+        $this->assertStringNotContainsString('next steps', json_encode($notice->data));
+        $this->assertFalse($owner->notifications()->whereKey($event->id)->exists());
     }
 
     public function test_global_creation_and_update_broadcasts_ignore_creator_owned_tickets(): void

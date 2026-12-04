@@ -8,6 +8,9 @@ use App\CreatorServices\Models\ServiceInquiry;
 use App\CreatorServices\Models\ServicePackage;
 use App\CreatorServices\Notifications\NewServiceInquiryNotification;
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutbox;
+use App\Notifications\NotificationOutboxMessage;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\ActiveWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -53,9 +56,15 @@ class ServiceInquiriesTest extends TestCase
             $creator,
             NewServiceInquiryNotification::class,
             fn (NewServiceInquiryNotification $notification, array $channels): bool => $notification->inquiryId === $inquiry->id
-                && in_array('mail', $channels, true)
-                && in_array('database', $channels, true),
+                && in_array('mail', $channels, true),
         );
+        config()->set('broadcasting.default', 'null');
+        $event = NotificationOutboxMessage::query()->where('event_type', NotificationEventType::ServiceInquiryReceived)
+            ->where('aggregate_id', $inquiry->id)->sole();
+        $this->assertSame(0, app(NotificationOutbox::class)->drain());
+        $this->assertSame(0, app(NotificationOutbox::class)->drain());
+        $this->assertSame(url('/dashboard/services/inquiries?inquiry='.$inquiry->id),
+            $creator->notifications()->findOrFail($event->id)->data['mainAction']['action']);
     }
 
     public function test_inquiry_requires_valid_contact_details(): void
@@ -240,10 +249,15 @@ class ServiceInquiriesTest extends TestCase
         $payload = (new NewServiceInquiryNotification($inquiry->id))->toDatabase($creator);
 
         $this->assertSame('View inquiry', $payload['mainAction']['label']);
-        $this->assertSame(url('/dashboard/services/inquiries'), $payload['mainAction']['action']);
-        $this->assertStringContainsString('Sara Buyer', $payload['lines'][0]['content']);
-        $this->assertStringContainsString('sara@example.test', $payload['lines'][1]['content']);
-        $this->assertStringContainsString('Starter', $payload['lines'][2]['content']);
+        $this->assertSame(url('/dashboard/services/inquiries?inquiry='.$inquiry->id), $payload['mainAction']['action']);
+        $this->assertCount(1, $payload['lines']);
+        $this->assertStringContainsString($service->title, $payload['lines'][0]['content']);
+        $this->assertStringNotContainsString('sara@example.test', json_encode($payload));
+
+        $notification = new NewServiceInquiryNotification($inquiry->id);
+        $this->assertTrue($notification->shouldSend($creator, 'mail'));
+        $service->update(['user_id' => User::factory()->create()->id]);
+        $this->assertFalse($notification->shouldSend($creator, 'mail'));
     }
 
     public function test_inquiry_notification_stays_quiet_once_the_inquiry_is_deleted(): void

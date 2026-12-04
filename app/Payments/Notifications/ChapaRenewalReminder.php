@@ -3,6 +3,7 @@
 namespace App\Payments\Notifications;
 
 use App\Models\User;
+use App\Payments\Models\ChapaSubscriptionNotice;
 use Common\Billing\Subscription;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -19,21 +20,33 @@ class ChapaRenewalReminder extends Notification implements ShouldQueue
     /** @var array<int, int> */
     public array $backoff = [60, 300, 900];
 
-    public function __construct(public Subscription $subscription, public int $daysBefore)
+    public ?int $noticeId = null;
+
+    public function __construct(public Subscription $subscription, public int $daysBefore, ?int $noticeId = null)
     {
+        $this->noticeId = $noticeId;
+        $this->afterCommit();
     }
 
     public function via(mixed $notifiable): array
     {
-        return ['mail', 'database'];
+        return ['mail'];
     }
 
     public function viaQueues(): array
     {
         return [
             'mail' => 'mail',
-            'database' => 'default',
         ];
+    }
+
+    public function shouldSend(User $notifiable, string $channel): bool
+    {
+        if ($this->noticeId === null) {
+            return $this->subscription->user_id === $notifiable->id;
+        }
+
+        return ChapaSubscriptionNotice::query()->find($this->noticeId)?->canDeliverTo($notifiable) ?? false;
     }
 
     public function toMail(User $notifiable): ReactEmailMailable
