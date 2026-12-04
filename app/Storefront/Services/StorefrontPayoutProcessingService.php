@@ -64,11 +64,12 @@ final class StorefrontPayoutProcessingService
     public function submitPayout(StorefrontPayoutIntent $intent): StorefrontPayoutIntent
     {
         $shouldSend = DB::transaction(function () use ($intent): bool {
+            $payout = PayoutRequest::query()->lockForUpdate()->findOrFail($intent->payout_request_id);
             $locked = StorefrontPayoutIntent::query()->lockForUpdate()->findOrFail($intent->id);
             if ($locked->status !== StorefrontPayoutIntent::STATUS_PREPARED) {
                 return false;
             }
-            if ($locked->payoutRequest()->value('status') !== 'processing') {
+            if ($payout->status !== 'processing') {
                 throw new RuntimeException('Withdrawal is not approved for transfer.');
             }
             // Committed before the HTTP call. A timeout is an uncertain submission,
@@ -116,8 +117,8 @@ final class StorefrontPayoutProcessingService
         ?ChapaProfileMode $mode,
     ): StorefrontPayoutIntent {
         DB::transaction(function () use ($reference, $providerReference, $mode): void {
+            $payout = PayoutRequest::query()->lockForUpdate()->findOrFail($reference->payout_request_id);
             $intent = StorefrontPayoutIntent::query()->lockForUpdate()->findOrFail($reference->id);
-            $payout = $intent->payoutRequest()->lockForUpdate()->firstOrFail();
             if ($intent->status !== StorefrontPayoutIntent::STATUS_SUBMITTED || $payout->status !== 'processing') {
                 return;
             }
@@ -145,12 +146,15 @@ final class StorefrontPayoutProcessingService
 
     public function verifyPayout(StorefrontPayoutIntent $intent): StorefrontPayoutIntent
     {
+        $intent = $intent->fresh();
         if ($intent->status === StorefrontPayoutIntent::STATUS_PREPARED) {
             throw new RuntimeException('Transfer has not been submitted.');
         }
 
         $reference = (string) ($intent->merchant_reference ?: $intent->chapa_reference);
-        $raw = $this->provider()->verifyTransfer($reference);
+        $raw = $intent->merchant_mode === null && $intent->merchant_key_fingerprint === null
+            ? $this->provider()->verifyTransfer($reference)
+            : $this->provider()->verifyTransfer($reference, $intent);
         $status = app(ChapaV1TransferVerificationGuard::class)->status($intent, $raw);
         if (in_array($status, ['success', 'successful', 'completed', 'paid'], true)) {
             return $this->settle($intent, $raw);
@@ -168,8 +172,8 @@ final class StorefrontPayoutProcessingService
     private function recordPendingVerification(StorefrontPayoutIntent $intent, array $raw): StorefrontPayoutIntent
     {
         return DB::transaction(function () use ($intent, $raw): StorefrontPayoutIntent {
+            $payout = PayoutRequest::query()->lockForUpdate()->findOrFail($intent->payout_request_id);
             $intent = StorefrontPayoutIntent::query()->lockForUpdate()->findOrFail($intent->id);
-            $payout = $intent->payoutRequest()->lockForUpdate()->firstOrFail();
             if ($payout->status !== 'processing' || !$intent->isPending()) {
                 return $intent;
             }
@@ -195,8 +199,8 @@ final class StorefrontPayoutProcessingService
     private function settle(StorefrontPayoutIntent $intent, array $raw): StorefrontPayoutIntent
     {
         return DB::transaction(function () use ($intent, $raw): StorefrontPayoutIntent {
+            $payout = PayoutRequest::query()->lockForUpdate()->findOrFail($intent->payout_request_id);
             $intent = StorefrontPayoutIntent::query()->lockForUpdate()->findOrFail($intent->id);
-            $payout = $intent->payoutRequest()->lockForUpdate()->firstOrFail();
 
             if ($payout->status === 'paid' && $intent->status === StorefrontPayoutIntent::STATUS_SUCCESSFUL) {
                 return $intent;
@@ -256,8 +260,8 @@ final class StorefrontPayoutProcessingService
         string $reason,
     ): StorefrontPayoutIntent {
         return DB::transaction(function () use ($intent, $evidence, $reason): StorefrontPayoutIntent {
+            $payout = PayoutRequest::query()->lockForUpdate()->findOrFail($intent->payout_request_id);
             $intent = StorefrontPayoutIntent::query()->lockForUpdate()->findOrFail($intent->id);
-            $payout = $intent->payoutRequest()->lockForUpdate()->firstOrFail();
             if (($evidence['source'] ?? null) === 'transfer_submission' && $intent->status !== StorefrontPayoutIntent::STATUS_SUBMITTED) {
                 return $intent;
             }
