@@ -37,6 +37,8 @@ class DigitalProductPayoutMethod extends StorefrontModel
         'approved_by',
         'approved_at',
         'review_note',
+        'review_version',
+        'creator_rejection_reason',
     ];
 
     protected $hidden = ['destination'];
@@ -50,6 +52,7 @@ class DigitalProductPayoutMethod extends StorefrontModel
         'is_default' => 'boolean',
         'metadata' => 'array',
         'approved_at' => 'datetime',
+        'review_version' => 'integer',
     ];
 
     public function creator(): BelongsTo

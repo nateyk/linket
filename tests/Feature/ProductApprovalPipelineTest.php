@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Biolinks\Models\Biolink;
+use App\Courses\Services\CourseService;
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutboxMessage;
 use App\Storefront\Models\DigitalProduct;
 use Common\Files\FileEntry;
 use Common\Settings\Models\Setting;
@@ -116,6 +119,13 @@ class ProductApprovalPipelineTest extends TestCase
             'event' => 'update_submitted',
             'actor_role' => 'creator',
         ]);
+        $this->stateful()->actingAs($creator)
+            ->postJson("/api/v1/items/{$product->id}/submit")
+            ->assertUnprocessable();
+        $this->assertSame(
+            NotificationEventType::ProductReviewRequested,
+            NotificationOutboxMessage::query()->where('recipient_id', $creator->id)->sole()->event_type,
+        );
     }
 
     public function testFirstSubmissionStillUsesAddingPolicy(): void
@@ -139,6 +149,10 @@ class ProductApprovalPipelineTest extends TestCase
             'event' => 'submitted',
             'actor_role' => 'creator',
         ]);
+        $message = NotificationOutboxMessage::query()->where('recipient_id', $creator->id)->sole();
+        $this->assertSame(NotificationEventType::ProductAutoPublished, $message->event_type);
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->assertStringContainsString('published automatically', $creator->notifications()->findOrFail($message->id)->data['lines'][0]['content']);
     }
 
     public function testEditingApprovedProductQueuesReviewAndStaysLive(): void
@@ -255,6 +269,73 @@ class ProductApprovalPipelineTest extends TestCase
             'event' => 'created',
             'to_status' => 'draft',
         ]);
+        $this->assertFalse(NotificationOutboxMessage::query()->where('recipient_id', $creator->id)->exists());
+    }
+
+    public function testCourseBuilderPublishAndProductSubmitShareOneReviewRequest(): void
+    {
+        settings()->save(['product.adding_requires_review' => 1]);
+        [$creator, $workspace] = $this->creatorContext();
+        $product = $this->product($workspace, $creator, ['type' => 'course', 'status' => 'draft']);
+        $course = app(CourseService::class)->ensureForProduct($product);
+        $chapter = $course->chapters()->create(['title' => 'Chapter', 'sort_order' => 0]);
+        $course->lessons()->create([
+            'course_id' => $course->id,
+            'chapter_id' => $chapter->id,
+            'title' => 'Published lesson',
+            'status' => 'published',
+            'content_type' => 'readable',
+            'sort_order' => 0,
+        ]);
+
+        $this->stateful()->actingAs($creator)->postJson("/api/v1/courses/{$course->id}/publish")->assertOk();
+        $this->stateful()->actingAs($creator)->postJson("/api/v1/items/{$product->id}/submit")->assertUnprocessable();
+        $this->stateful()->actingAs($creator)->postJson("/api/v1/courses/{$course->id}/publish")->assertOk();
+
+        $this->assertSame('pending_approval', $product->fresh()->status);
+        $message = NotificationOutboxMessage::query()->where('recipient_id', $creator->id)->sole();
+        $this->assertSame(NotificationEventType::ProductReviewRequested, $message->event_type);
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $notice = $creator->notifications()->findOrFail($message->id);
+        $this->assertStringEndsWith("/dashboard/items/{$product->id}/course", $notice->data['mainAction']['action']);
+    }
+
+    public function testCourseMetadataAcknowledgesOnlyTheFirstReviewRequest(): void
+    {
+        settings()->save(['product.updating_requires_review' => 1]);
+        [$creator, $workspace] = $this->creatorContext();
+        $product = $this->product($workspace, $creator, [
+            'type' => 'course', 'status' => 'approved', 'approved_at' => now(),
+        ]);
+        $course = app(CourseService::class)->ensureForProduct($product);
+        $url = "/api/v1/courses/{$course->id}";
+
+        $this->stateful()->actingAs($creator)->putJson($url, ['title' => $product->title])->assertOk();
+        $this->assertFalse(NotificationOutboxMessage::query()->where('recipient_id', $creator->id)->exists());
+        $this->stateful()->actingAs($creator)->putJson($url, ['title' => 'First revision'])->assertOk();
+        $this->stateful()->actingAs($creator)->putJson($url, ['title' => 'Second revision'])->assertOk();
+
+        $notice = NotificationOutboxMessage::query()->where('recipient_id', $creator->id)->sole();
+        $this->assertSame(NotificationEventType::ProductReviewRequested, $notice->event_type);
+        $this->assertSame('First revision', $product->reviewEvents()->findOrFail($notice->aggregate_id)->notification_snapshot['title']);
+        $this->assertSame('approved', $product->fresh()->status);
+    }
+
+    public function testStorefrontPlacementChangeDoesNotStartAReview(): void
+    {
+        settings()->save(['product.updating_requires_review' => 1]);
+        [$creator, $workspace, $product, $file] = $this->approvedProductWithStore();
+
+        $this->stateful()->actingAs($creator)->putJson("/api/v1/items/{$product->id}", [
+            'title' => $product->title,
+            'price_cents' => $product->price_cents,
+            'currency' => $product->currency,
+            'file_ids' => [$file->id],
+            'biolink_ids' => [],
+        ])->assertOk();
+
+        $this->assertNull($product->fresh()->review_requested_at);
+        $this->assertFalse(NotificationOutboxMessage::query()->where('recipient_id', $creator->id)->exists());
     }
 
     public function testFileOnlyEditRecordsUpdatedEvent(): void
@@ -307,6 +388,7 @@ class ProductApprovalPipelineTest extends TestCase
         ]);
 
         app(\App\Courses\Services\CourseService::class)->revertApprovalForContentChange($course);
+        app(\App\Courses\Services\CourseService::class)->revertApprovalForContentChange($course);
 
         $this->assertSame('approved', $product->fresh()->status);
         $this->assertNotNull($product->fresh()->review_requested_at);
@@ -315,6 +397,10 @@ class ProductApprovalPipelineTest extends TestCase
             'digital_product_id' => $product->id,
             'event' => 'updated',
         ]);
+        $this->assertSame(
+            NotificationEventType::ProductReviewRequested,
+            NotificationOutboxMessage::query()->where('recipient_id', $creator->id)->sole()->event_type,
+        );
     }
 
     public function testCourseContentChangeWithoutUpdateReviewStaysClean(): void

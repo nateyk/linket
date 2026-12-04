@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Models\User;
+use App\Notifications\NotificationEventType;
 use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\Ledger\AccountCodes;
 use App\Storefront\ChapaPayoutService;
@@ -109,10 +110,14 @@ class MarketplaceReconciliationServiceTest extends TestCase
         (new (require database_path('migrations/2026_11_14_200000_create_storefront_journal_tables.php')))->up();
         (new (require database_path('migrations/2026_11_14_210000_create_storefront_payment_attempts_table.php')))->up();
         (new (require database_path('migrations/2026_11_14_220000_create_storefront_payout_intents_table.php')))->up();
+        (require database_path('migrations/2026_12_03_120000_create_notification_outbox.php'))->up();
+        (require database_path('migrations/2026_12_03_230000_add_broadcast_and_review_batch_to_notification_outbox.php'))->up();
+        (require database_path('migrations/2026_12_04_100000_add_financial_details_to_notification_outbox.php'))->up();
     }
 
     protected function tearDown(): void
     {
+        Schema::dropIfExists('notification_outbox');
         Schema::dropIfExists('storefront_payout_intents');
         Schema::dropIfExists('storefront_payment_attempts');
         Schema::dropIfExists('storefront_journal_lines');
@@ -277,6 +282,11 @@ class MarketplaceReconciliationServiceTest extends TestCase
         $this->assertSame(1, $service->reconcilePendingPayoutIntents(5));
         $this->assertSame(StorefrontPayoutIntent::STATUS_SUCCESSFUL, $intent->fresh()->status);
         $this->assertSame('paid', $payout->fresh()->status);
+        $this->assertDatabaseHas('notification_outbox', [
+            'event_type' => NotificationEventType::WithdrawalSettled->value,
+            'aggregate_id' => $payout->id,
+            'recipient_id' => $creator->id,
+        ]);
 
         $balances = $ledger->getBalances(BalanceQuery::for((int) $creator->id, 'ETB'));
         $this->assertSame(0, $balances['reserved']);

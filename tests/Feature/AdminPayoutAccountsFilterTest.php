@@ -3,11 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutboxMessage;
+use App\Storefront\ChapaPayoutService;
 use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Storefront\Models\DigitalProductWithdrawalMethod;
+use App\Storefront\Models\PayoutAccountTransition;
 use Common\Permissions\Models\Permission;
 use Common\Workspaces\Actions\CreateWorkspace;
+use Illuminate\Contracts\Broadcasting\Broadcaster;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -70,6 +76,87 @@ class AdminPayoutAccountsFilterTest extends TestCase
         $combinedIds = collect($combinedResponse->json('data'))->pluck('id')->all();
         $this->assertCount(1, $combinedIds);
         $this->assertNotSame($pending->id, $combinedIds[0]);
+    }
+
+    public function test_payout_account_lifecycle_notifies_only_the_owner_and_rejects_stale_reviews(): void
+    {
+        $owner = $this->createUser();
+        $admin = $this->createAdmin();
+        $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
+            ->andReturn([['code' => 'telebirr']]);
+        DigitalProductWithdrawalMethod::query()->updateOrCreate(['code' => 'telebirr'], [
+            'name' => 'Telebirr',
+            'destination_label' => 'Mobile number',
+            'is_active' => true,
+        ]);
+        $payload = [
+            'type' => 'telebirr',
+            'bank_code' => 'telebirr',
+            'account_holder' => $owner->name,
+            'destination' => '0911223344',
+        ];
+        $creatorApi = '/api/v1/items/payout-methods';
+        $this->stateful()->actingAs($owner, 'sanctum');
+        $id = $this->postJson($creatorApi, $payload)->assertCreated()->json('data.id');
+        $account = DigitalProductPayoutMethod::query()->findOrFail($id);
+        $initialVersion = $account->review_version;
+
+        $creatorApi .= "/{$id}";
+        $reviewApi = "/api/v1/admin/financial/payout-accounts/{$id}/review";
+        $this->putJson($creatorApi, $payload)->assertOk();
+        $this->assertSame($initialVersion, $account->fresh()->review_version);
+        $this->putJson($creatorApi, [...$payload, 'destination' => '0911223355'])->assertOk();
+        $currentVersion = $account->fresh()->review_version;
+        $this->assertGreaterThan($initialVersion, $currentVersion);
+        $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $currentVersion])->assertForbidden();
+
+        $this->actingAs($admin, 'sanctum');
+        $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $initialVersion])->assertConflict();
+        $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $currentVersion])
+            ->assertOk()->assertJsonPath('data.status', DigitalProductPayoutMethod::STATUS_ACTIVE);
+        $approvedVersion = $account->fresh()->review_version;
+        $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $approvedVersion])
+            ->assertOk()->assertJsonPath('data.review_version', $approvedVersion);
+        $this->postJson($reviewApi, ['decision' => 'reject', 'review_version' => $currentVersion])->assertConflict();
+        $rejected = $this->postJson($reviewApi, [
+            'decision' => 'reject',
+            'review_version' => $account->fresh()->review_version,
+            'note' => 'Internal reviewer note',
+            'creator_rejection_reason' => 'Update the account holder name.',
+        ])->assertOk()->assertJsonPath('data.status', DigitalProductPayoutMethod::STATUS_REJECTED);
+        $rejected->assertJsonMissingPath('data.creator_rejection_reason');
+
+        $this->actingAs($owner, 'sanctum');
+        $this->getJson($creatorApi)->assertOk()
+            ->assertJsonPath('data.creator_rejection_reason', 'Update the account holder name.')
+            ->assertJsonMissingPath('data.review_note');
+        $this->deleteJson($creatorApi)->assertNoContent();
+        $this->deleteJson($creatorApi)->assertNoContent();
+
+        $transitions = PayoutAccountTransition::query()->where('payout_method_id', $id)->orderBy('id')->pluck('change')->all();
+        $this->assertSame(['added', 'updated', 'approved', 'rejected', 'deactivated'], $transitions);
+
+        $events = NotificationOutboxMessage::query()->where('event_type', NotificationEventType::PayoutAccountChanged->value)
+            ->where('recipient_id', $owner->id)->pluck('id');
+        $this->assertCount(5, $events);
+        config()->set('broadcasting.default', 'reverb');
+        $broadcaster = \Mockery::mock(Broadcaster::class);
+        Broadcast::shouldReceive('connection')->andReturn($broadcaster);
+        $broadcaster->shouldReceive('broadcast')->times(5)
+            ->withArgs(fn (array $channels, string $event, array $payload) =>
+                $channels[0]->name === "private-App.User.{$owner->id}" && $events->contains($payload['id']));
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+
+        $notices = $owner->notifications()->whereIn('id', $events)->get();
+        $this->assertCount(5, $notices);
+        $this->assertFalse($admin->notifications()->whereIn('id', $events)->exists());
+        foreach ($notices as $notice) {
+            $this->assertSame('/account-settings/receiving-accounts', $notice->data['mainAction']['action']);
+            $this->assertStringNotContainsString('09112233', json_encode($notice->data));
+            $this->assertStringNotContainsString('Internal reviewer note', json_encode($notice->data));
+            $this->assertStringNotContainsString('Update the account holder name.', json_encode($notice->data));
+        }
     }
 
     private function stateful(): static

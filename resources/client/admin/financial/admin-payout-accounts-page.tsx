@@ -4,7 +4,9 @@ import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
+import {Dialog} from '@shadcn/dialog/dialog';
 import {Input} from '@shadcn/forms/input/input';
+import {Textarea} from '@shadcn/forms/textarea/textarea';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {Table} from '@shadcn/table/table';
 import {Trans} from '@ui/i18n/trans';
@@ -18,6 +20,7 @@ type PayoutAccount = {
   masked_account_number?: string;
   bank_code?: string;
   status: string;
+  review_version: number;
   creator?: {id: number; name: string; email: string};
 };
 
@@ -27,6 +30,8 @@ export function Component() {
   const [accounts, setAccounts] = useState<PayoutAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [rejecting, setRejecting] = useState<PayoutAccount | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
   const [error, setError] = useState<string>();
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('search') ?? '');
   const [debouncedQuery, setDebouncedQuery] = useState(query);
@@ -63,14 +68,19 @@ export function Component() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const review = async (account: PayoutAccount, decision: 'approve' | 'reject') => {
+  const review = async (account: PayoutAccount, decision: 'approve' | 'reject', reason?: string) => {
     if (busyId !== null) return;
     setBusyId(account.id);
     try {
       await apiClient.post(
         '/api/v1/admin/financial/payout-accounts/' + account.id + '/review',
-        {decision},
+        {
+          decision,
+          review_version: account.review_version,
+          creator_rejection_reason: reason,
+        },
       );
+      setRejecting(null);
       await load();
     } catch (reason) {
       setError(getApiErrorMessage(reason));
@@ -90,7 +100,7 @@ export function Component() {
           <p className="text-sm text-muted-foreground">
             <Trans message="Review creator bank and mobile-wallet destinations before they can receive Chapa withdrawals. Edited accounts require approval again." />
           </p>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && !rejecting && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Card.Root>
             <Card.Header className="gap-3">
               <Card.Title><Trans message="Creator payout accounts" /></Card.Title>
@@ -164,7 +174,11 @@ export function Component() {
                                 </Button>
                               )}
                               {account.status !== 'rejected' && (
-                                <Button size="sm" variant="outline" disabled={busyId !== null} onClick={() => void review(account, 'reject')}>
+                                <Button size="sm" variant="outline" disabled={busyId !== null} onClick={() => {
+                                  setError(undefined);
+                                  setRejectionReason('');
+                                  setRejecting(account);
+                                }}>
                                   <XIcon aria-hidden="true" /><Trans message="Reject" />
                                 </Button>
                               )}
@@ -192,6 +206,42 @@ export function Component() {
               )}
             </Card.Content>
           </Card.Root>
+          <Dialog.Root open={rejecting !== null} onOpenChange={open => {
+            if (!open && busyId === null) setRejecting(null);
+          }}>
+            <Dialog.Portal>
+              <Dialog.Backdrop />
+              <Dialog.Content className="gap-4 sm:max-w-md">
+                <Dialog.Header>
+                  <Dialog.Title><Trans message="Reject payout account" /></Dialog.Title>
+                  <Dialog.Description>
+                    <Trans message="Tell the creator what to update. The reason appears in their payout account settings." />
+                  </Dialog.Description>
+                </Dialog.Header>
+                <label className="flex flex-col gap-2 text-sm">
+                  <Trans message="Reason (optional)" />
+                  <Textarea
+                    value={rejectionReason}
+                    onChange={event => setRejectionReason(event.target.value)}
+                    disabled={busyId !== null}
+                    maxLength={500}
+                    rows={3}
+                  />
+                </label>
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                <Dialog.Footer>
+                  <Button variant="outline" disabled={busyId !== null} onClick={() => setRejecting(null)}>
+                    <Trans message="Cancel" />
+                  </Button>
+                  <Button color="danger" disabled={busyId !== null} onClick={() => {
+                    if (rejecting) void review(rejecting, 'reject', rejectionReason.trim() || undefined);
+                  }}>
+                    <Trans message="Reject account" />
+                  </Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
         </div>
       </DashboardLayout.SectionContent>
     </DashboardLayout.MainSection>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Kyc\Models\KycVerification;
 use App\Models\User;
 use App\Storefront\Controllers\DigitalProductPayoutMethodController;
 use App\Storefront\ChapaPayoutService;
@@ -37,11 +38,16 @@ class CreatorPayoutMethodAndSafetyTest extends TestCase
         config()->set('scout.driver', 'null');
 
         $this->createDatabaseSchema();
+        (require database_path('migrations/2026_12_03_120000_create_notification_outbox.php'))->up();
+        (require database_path('migrations/2026_12_03_230000_add_broadcast_and_review_batch_to_notification_outbox.php'))->up();
+        (require database_path('migrations/2026_12_04_100000_add_financial_details_to_notification_outbox.php'))->up();
+        (require database_path('migrations/2026_12_04_090000_add_payout_account_review_transitions.php'))->up();
 
         $this->creator = User::withoutEvents(fn () => User::query()->create([
             'id' => 42,
             'name' => 'Abebe Creator',
             'email' => 'abebe@example.com',
+            'kyc_status' => KycVerification::STATUS_APPROVED,
         ]));
         $this->actingAs($this->creator);
 
@@ -368,6 +374,7 @@ class CreatorPayoutMethodAndSafetyTest extends TestCase
             $t->string('name')->default('User');
             $t->string('email')->unique();
             $t->string('image')->nullable();
+            $t->string('kyc_status')->nullable();
             $t->timestamps();
         });
         Schema::create('roles', fn (Blueprint $t) => $t->id() && $t->string('name')->default('Owner') && $t->timestamps());
@@ -493,6 +500,7 @@ class CreatorPayoutMethodAndSafetyTest extends TestCase
             'workspace_user', 'workspaces', 'users',
             'digital_product_payout_request_activities',
             'digital_product_earnings_ledger', 'storefront_payout_intents', 'payout_requests',
+            'payout_account_transitions', 'notification_outbox',
             'digital_product_payout_methods', 'digital_product_withdrawal_methods',
         ];
         foreach ($tables as $table) {

@@ -46,6 +46,7 @@ export type PayoutAccount = {
   is_active: boolean;
   is_default: boolean;
   status: string;
+  creator_rejection_reason?: string | null;
   approved_at?: string | null;
   created_at?: string;
 };
@@ -241,6 +242,11 @@ function PayoutAccountCard({
             </Dropdown.Content>
           </Dropdown.Root>
         </div>
+        {account.status === 'rejected' && account.creator_rejection_reason && (
+          <p className="break-words text-sm text-muted-foreground">
+            {account.creator_rejection_reason}
+          </p>
+        )}
       </Card.Content>
     </Card.Root>
   );

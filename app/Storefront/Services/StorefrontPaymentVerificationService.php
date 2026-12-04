@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Storefront\Services;
 
+use App\Payments\Chapa\ChapaMerchantProfiles;
+use App\Payments\Chapa\ChapaProfileMode;
 use App\Payments\Chapa\ChapaV2Client;
 use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentAttempt;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\StorefrontWebhookHandler;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -31,7 +34,8 @@ class StorefrontPaymentVerificationService
             return $order;
         }
 
-        $verified = $this->verify($merchantReference);
+        $secret = (string) $this->manager()->platformSecret();
+        $verified = app(ChapaV2Client::class)->verifyPayment($secret, $merchantReference);
         $status = strtoupper((string) ($verified['status'] ?? ''));
 
         if ($status === 'PENDING') {
@@ -52,7 +56,9 @@ class StorefrontPaymentVerificationService
             throw new RuntimeException('Payment verification mismatch: unexpected status, amount, or currency.');
         }
 
-        return DB::transaction(function () use ($attempt, $merchantReference, $verified): StorefrontOrder {
+        $mode = ChapaProfileMode::tryFrom(ChapaMerchantProfiles::modeForSecret($secret));
+
+        return DB::transaction(function () use ($attempt, $merchantReference, $verified, $mode): StorefrontOrder {
             $lockedAttempt = StorefrontPaymentAttempt::query()
                 ->whereKey($attempt->id)
                 ->lockForUpdate()
@@ -63,25 +69,19 @@ class StorefrontPaymentVerificationService
                 return $order;
             }
 
-            $this->recordVerificationSuccess($lockedAttempt, $verified);
+            $this->recordVerificationSuccess($lockedAttempt, [
+                ...$verified,
+                CreatorFinanceNotifications::MODE_FIELD => $mode?->value,
+            ]);
             $buyerEmail = is_string($verified['email'] ?? null) ? $verified['email'] : $order->buyer_email;
 
             $this->handler()->fulfill($order, $buyerEmail, [
                 'payment_gateway' => 'chapa',
                 'chapa_tx_ref' => $merchantReference,
-            ]);
+            ], $mode);
 
             return $order->fresh();
         }, 3);
-    }
-
-    /** @return array<string, mixed> */
-    private function verify(string $merchantReference): array
-    {
-        return app(ChapaV2Client::class)->verifyPayment(
-            (string) $this->manager()->platformSecret(),
-            $merchantReference,
-        );
     }
 
     /** @param array<string, mixed> $verified */

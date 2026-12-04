@@ -36,7 +36,12 @@ class ProductModerationNotification extends Notification implements ShouldQueue
 
     public static function fromReview(DigitalProductReviewEvent $review): self
     {
-        $notification = new self($review->digital_product_id, $review->event, $review->reason);
+        $event = match ($review->event) {
+            'submitted', 'update_submitted' => $review->to_status === 'approved' ? 'auto_published' : 'review_requested',
+            'updated' => 'update_review_requested',
+            default => $review->event,
+        };
+        $notification = new self($review->digital_product_id, $event, $review->reason);
         $notification->reviewSnapshot = $review->notification_snapshot;
 
         return $notification;
@@ -200,6 +205,9 @@ class ProductModerationNotification extends Notification implements ShouldQueue
             'update_rejected' => __('Your product update needs changes'),
             'update_reverted' => __('Your product update was rejected'),
             're_review' => __('Your product was sent back for review'),
+            'review_requested' => __('Your submission is in review'),
+            'update_review_requested' => __('Your update is in review'),
+            'auto_published' => __('Your product was published automatically'),
             default => __('Product update'),
         };
     }
@@ -213,6 +221,9 @@ class ProductModerationNotification extends Notification implements ShouldQueue
             'update_rejected' => __('Your update to ":title" needs changes.', ['title' => $product->title]),
             'update_reverted' => __('Your update to ":title" was rejected. Your previous version is still live.', ['title' => $product->title]),
             're_review' => __('Your product ":title" was taken off the storefront for another review.', ['title' => $product->title]),
+            'review_requested' => __('We received ":title" for review.', ['title' => $product->title]),
+            'update_review_requested' => __('Your update to ":title" is in review. Your existing product remains live.', ['title' => $product->title]),
+            'auto_published' => __('":title" was published automatically.', ['title' => $product->title]),
             default => __('Your product ":title" was updated.', ['title' => $product->title]),
         };
     }

@@ -16,6 +16,8 @@ class NotificationOutboxMessage extends Model
         'aggregate_id',
         'recipient_id',
         'available_at',
+        'review_ids',
+        'financial_details',
     ];
 
     protected function casts(): array
@@ -24,6 +26,9 @@ class NotificationOutboxMessage extends Model
             'event_type' => NotificationEventType::class,
             'available_at' => 'datetime',
             'processed_at' => 'datetime',
+            'review_ids' => 'array',
+            'financial_details' => 'array',
+            'broadcast_pending' => 'boolean',
         ];
     }
 }

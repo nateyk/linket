@@ -125,9 +125,12 @@ test('subscribes to App.User.{id}, invalidates inbox, bumps unread, and toasts p
   await vi.waitFor(() => {
     expect(handlers.length).toBeGreaterThan(0);
   });
-  handlers.at(-1)!({
+  const payload = {
+    id: 'review-event-id',
     lines: [{content: '<b>Payout approved</b> for the creator&#039;s account'}],
-  });
+  };
+  handlers.at(-1)!(payload);
+  handlers.at(-1)!(payload);
 
   expect(invalidateQueries).toHaveBeenCalledWith({
     queryKey: ['notifications'],
@@ -138,7 +141,12 @@ test('subscribes to App.User.{id}, invalidates inbox, bumps unread, and toasts p
       unread_notifications_count: 3,
     }),
   });
-  expect(toast).toHaveBeenCalledWith("Payout approved for the creator's account");
+  expect(toast).toHaveBeenCalledWith(
+    "Payout approved for the creator's account",
+  );
+  expect(toast).toHaveBeenCalledTimes(1);
+  expect(mergeBootstrapData).toHaveBeenCalledTimes(1);
+  expect(invalidateQueries).toHaveBeenCalledTimes(1);
 
   unmount();
   await vi.waitFor(() => {

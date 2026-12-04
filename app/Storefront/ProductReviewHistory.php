@@ -38,15 +38,60 @@ final class ProductReviewHistory
         ]);
     }
 
-    public function queueCreatorInbox(DigitalProductReviewEvent $history): void
+    public function queueCreatorInbox(
+        DigitalProductReviewEvent $history,
+        NotificationEventType $type = NotificationEventType::ProductModerationDecided,
+    ): void
     {
         $creatorId = $history->notification_snapshot['creator_id'] ?? null;
         if ($creatorId !== null) {
             $this->outbox->record(
-                NotificationEventType::ProductModerationDecided,
+                $type,
                 $history->id,
                 $creatorId,
             );
         }
+    }
+
+    public function recordSubmission(DigitalProduct $product, string $from, bool $wasApproved, ?User $actor): void
+    {
+        $history = $this->record(
+            $product,
+            $wasApproved ? 'update_submitted' : 'submitted',
+            $from,
+            $product->status,
+            $actor,
+            'creator',
+        );
+
+        $this->queueCreatorInbox(
+            $history,
+            $product->status === 'approved'
+                ? NotificationEventType::ProductAutoPublished
+                : NotificationEventType::ProductReviewRequested,
+        );
+    }
+
+    public function recordUpdate(DigitalProduct $product, ?User $actor, array $changed, bool $firstRequest): void
+    {
+        $meta = ['changed' => $changed];
+        if ($firstRequest) {
+            $meta['review_requested'] = true;
+        }
+
+        $history = $this->record($product, 'updated', $product->status, $product->status, $actor, 'creator', meta: $meta);
+        if ($firstRequest) {
+            $this->queueCreatorInbox($history, NotificationEventType::ProductReviewRequested);
+        }
+    }
+
+    public function queueBatchInbox(int $creatorId, array $reviewIds): void
+    {
+        $this->outbox->record(
+            NotificationEventType::ProductModerationBatchDecided,
+            $reviewIds[0],
+            $creatorId,
+            $reviewIds,
+        );
     }
 }

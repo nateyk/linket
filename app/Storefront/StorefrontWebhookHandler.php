@@ -2,10 +2,12 @@
 
 namespace App\Storefront;
 
+use App\Payments\Chapa\ChapaProfileMode;
 use App\Storefront\Models\DownloadEntitlement;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Jobs\SendStorefrontReceipt;
 use App\Storefront\Notifications\ChapaCreatorSaleNotification;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -31,9 +33,9 @@ class StorefrontWebhookHandler
         });
     }
 
-    public function fulfill(StorefrontOrder $order, ?string $buyerEmail = null, array $gatewayAttributes = []): void
+    public function fulfill(StorefrontOrder $order, ?string $buyerEmail = null, array $gatewayAttributes = [], ?ChapaProfileMode $verifiedMode = null): void
     {
-        DB::transaction(function () use ($order, $buyerEmail, $gatewayAttributes): void {
+        DB::transaction(function () use ($order, $buyerEmail, $gatewayAttributes, $verifiedMode): void {
             $locked = StorefrontOrder::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->status === 'paid') return;
 
@@ -74,8 +76,11 @@ class StorefrontWebhookHandler
         }
         SendStorefrontReceipt::dispatch($order->id)->afterCommit();
         if (($order->payment_gateway ?? '') === 'chapa') {
-            $order->loadMissing('creator');
-            $order->creator?->notify(new ChapaCreatorSaleNotification($order->id));
+            app(CreatorFinanceNotifications::class)->sale($order, $verifiedMode);
+            if ($verifiedMode !== ChapaProfileMode::Test) {
+                $order->loadMissing('creator');
+                $order->creator?->notify(new ChapaCreatorSaleNotification($order->id));
+            }
         }
         });
     }
