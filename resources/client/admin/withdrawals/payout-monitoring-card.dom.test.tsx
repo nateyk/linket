@@ -48,6 +48,19 @@ describe('PayoutMonitoringCard', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('shows verification errors without an HTTP status', () => {
+    render(<PayoutMonitoringCard monitoring={{
+      health: 'pending', verification_failures: 1, events: [{
+        id: 3, source: 'scheduler', outcome: 'unconfirmed',
+        intent_status: 'submitted', error_code: 'connection_error',
+        http_status: null, approved_amount_cents: 100, currency: 'ETB',
+        created_at: '2026-12-04T13:00:00Z',
+      }],
+    }} />);
+    expect(screen.getByText('connection_error')).toBeTruthy();
+    expect(screen.queryByText(/HTTP/)).toBeNull();
+  });
+
   it('does not invent legacy evidence', () => {
     render(<PayoutMonitoringCard monitoring={{health: 'pending', verification_failures: 0, events: []}} />);
     expect(screen.getByText('Unknown (legacy)')).toBeTruthy();
