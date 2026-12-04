@@ -865,6 +865,7 @@ class PayoutSystemTest extends TestCase
         try {
             $intent = app(\App\Storefront\Services\StorefrontPayoutProcessingService::class)
                 ->prepareIntent($payout, 'telebirr');
+            $intent->update(['status' => \App\Storefront\Models\StorefrontPayoutIntent::STATUS_SUBMITTED]);
             app(ChapaPayoutService::class)->createTransfer($intent);
         } finally {
             Log::swap($original);
