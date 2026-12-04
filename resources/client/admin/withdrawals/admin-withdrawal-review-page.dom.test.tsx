@@ -98,6 +98,25 @@ describe('AdminWithdrawalReviewPage', () => {
     expect(screen.getByText('Creator requested withdrawal')).toBeTruthy();
   });
 
+  it('renders independently verified fee and net amounts with a readable final timeline', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {data: {
+      ...basePayout,
+      status: 'paid',
+      amount_cents: 100,
+      settlement_amounts: {net_amount_cents: 98, charge_cents: 2},
+      activities: [
+        {id: 2, action: 'chapa_transfer_submitted', created_at: '2026-11-15T10:00:00Z'},
+        {id: 'terminal-paid', action: 'paid', created_at: '2026-11-15T10:01:00Z'},
+      ],
+    }}});
+    renderPage();
+    expect(await screen.findByText('Net amount paid')).toBeTruthy();
+    expect(screen.getByText('0.98 ETB')).toBeTruthy();
+    expect(screen.getByText('0.02 ETB')).toBeTruthy();
+    expect(screen.getByText('Transfer submitted')).toBeTruthy();
+    expect(screen.getByText('Payment settled')).toBeTruthy();
+  });
+
   it('falls back to payoutMethod account_holder and masked_destination when snapshot or full destination is missing', async () => {
     mockApiClient.get.mockResolvedValueOnce({
       data: {
