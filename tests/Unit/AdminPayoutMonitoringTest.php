@@ -40,6 +40,7 @@ final class AdminPayoutMonitoringTest extends StorefrontPayoutTestCase
         $this->assertSame('needs_review', $detail['health']);
         $this->assertSame(3, $detail['verification_failures']);
         $this->assertCount(20, $detail['events']);
+        $this->assertStringEndsWith('Z', $detail['events']->first()->created_at);
         $this->assertSame('rate_limited', $detail['events']->first()->error_code);
         $this->assertSame(429, $detail['events']->first()->http_status);
         $this->assertGreaterThan($detail['events']->last()->id, $detail['events']->first()->id);
