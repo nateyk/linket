@@ -22,6 +22,11 @@ return new class extends Migration
             $table->string('source', 24);
             $table->string('outcome', 32);
             $table->string('intent_status', 32);
+            $table->unsignedBigInteger('approved_amount_cents');
+            $table->string('currency', 12);
+            $table->string('merchant_mode', 8)->nullable();
+            $table->unsignedBigInteger('provider_amount_cents')->nullable();
+            $table->unsignedBigInteger('provider_charge_cents')->nullable();
             $table->string('error_code', 40)->nullable();
             $table->unsignedSmallInteger('http_status')->nullable();
             $table->timestamp('next_verification_at')->nullable();
