@@ -4,6 +4,7 @@ namespace App\Storefront\Resources;
 
 use App\Storefront\ChapaPayoutService;
 use App\Storefront\Models\PayoutRequest;
+use App\Storefront\Services\AdminPayoutMonitoring;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -75,6 +76,7 @@ class AdminPayoutRequestResource extends JsonResource
                 'account_holder' => $this->payoutMethod?->account_holder,
                 'display_label' => $this->payoutMethod?->display_label,
             ]),
+            'payout_monitoring' => $this->when($canReviewDetail && $this->relationLoaded('latestPayoutIntent'), fn () => $this->latestPayoutIntent ? app(AdminPayoutMonitoring::class)->detail($this->latestPayoutIntent) : null),
             'payout_mode' => $this->when($canReviewDetail, fn () => app(\App\Storefront\Services\ChapaV1PayoutMode::class)->status()),
             'admin_step_up_required' => $this->when($canReviewDetail, fn () => (bool) config('services.chapa.admin_payout_step_up_required', false)),
             'latest_payout_intent' => $this->whenLoaded('latestPayoutIntent', fn() => [
