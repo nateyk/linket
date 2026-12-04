@@ -367,7 +367,10 @@ test('landing pricing uses unified cards with an early action and backend plan f
   const proCard = screen.getByRole('heading', {name: 'Pro', level: 3}).closest('[data-slot="card"]');
   expect(freeCard).toBeTruthy();
   expect(proCard).toBeTruthy();
+  expect(freeCard?.className).toContain('rounded-card');
+  expect(proCard?.className).toContain('rounded-card');
   expect(proCard?.className).toContain('bg-primary/5');
+  expect(container.querySelector('[data-pricing-layout="landing"]')?.className).toContain('lg:gap-6');
   expect(screen.getByText('Most popular')).toBeTruthy();
   expect(screen.getByText('A creator storefront')).toBeTruthy();
   expect(screen.getByText('Advanced creator tools')).toBeTruthy();
