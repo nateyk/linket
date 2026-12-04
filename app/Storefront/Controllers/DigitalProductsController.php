@@ -150,8 +150,10 @@ class DigitalProductsController extends Controller
 
         if ($digitalProduct->isCourse()) {
             $course = $digitalProduct->course ?? app(\App\Courses\Services\CourseService::class)->ensureForProduct($digitalProduct);
-            $hasPublished = \App\Courses\Models\Lesson::where('course_id', $course->id)->where('status', 'published')->exists();
-            abort_unless($course->chapters()->exists() && $hasPublished, 422, __('Add at least one chapter and one published lesson before submitting.'));
+            // P1-C: the gate is a published lesson *with content* — a
+            // published-but-empty lesson no longer satisfies it.
+            $hasPublished = \App\Courses\Models\Lesson::where('course_id', $course->id)->where('status', 'published')->get()->contains(fn ($lesson) => $lesson->hasContent());
+            abort_unless($course->chapters()->exists() && $hasPublished, 422, __('Add at least one chapter and one published lesson with content before submitting.'));
 
             $requiresReview = $wasApproved
                 ? $policy->updatingRequiresReviewForCourse()

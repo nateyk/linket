@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event';
 import {createMemoryRouter, RouterProvider} from 'react-router';
 import {beforeAll, beforeEach, describe, expect, test, vi} from 'vitest';
 import {useBootstrapDataStore} from '@ui/bootstrap-data/bootstrap-data-store';
+import {toast} from '@ui/toast/toast';
 import {Component} from './digital-product-form-page';
 
 // jsdom has no layout: ProseMirror queries Range rects while its view mounts
@@ -416,6 +417,70 @@ test('disables editing and saving when an existing product cannot be loaded', as
   expect((screen.getByRole('button', {name: /submit for review/i}) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.queryByRole('textbox', {name: /product title/i})).toBeNull();
 });
+
+// P1-A: a 403 means the product belongs to another account or workspace.
+// The raw Axios message explains nothing and Retry alone can never fix it.
+test('a 403 on an existing product names the ownership problem, not the raw error', async () => {
+  mount();
+  await waitFor(() => expect(h.itemGetCount).toBe(1));
+  await act(async () => {
+    h.pending.splice(0).forEach(request =>
+      request.reject({response: {status: 403}} as unknown as Error),
+    );
+  });
+
+  expect(
+    await screen.findByText('This product belongs to another account or workspace'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Request failed with status code 403/)).toBeNull();
+  // Edit URL, so the title says Edit — never "Create digital product".
+  expect(screen.getByRole('heading', {name: 'Edit digital product'})).toBeTruthy();
+  // No user/workspace is seeded in this harness, so the generic sentence
+  // renders; the named sentence is the same branch with both present.
+  expect(
+    screen.getByText("This product belongs to a different account or workspace, so it can't be opened here."),
+  ).toBeTruthy();
+  expect(screen.getByRole('link', {name: 'Open My Products'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Switch account'})).toBeTruthy();
+  expect((screen.getByRole('button', {name: /save draft/i}) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole('textbox', {name: /product title/i})).toBeNull();
+});
+
+// P1-E: autosave persists a file-less draft and used to report it as a
+// plain "Draft saved". The page now names the defect instead.
+test('an autosaved draft missing its file warns instead of a plain saved state', async () => {
+  const user = userEvent.setup();
+  mount();
+  const input = await loadProduct({...serverProduct, status: 'draft', files: []});
+  await user.type(input, '!');
+
+  expect(
+    await screen.findByText(
+      "This draft was saved, but it can't be submitted yet. Add one downloadable file in the Files section.",
+      {},
+      {timeout: 5000},
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('Draft saved — file missing')).toBeTruthy();
+}, 10_000);
+
+// P1-F: saving an existing draft used to give no feedback at all.
+test('manual save of an existing draft shows a success toast', async () => {
+  const user = userEvent.setup();
+  const toastSpy = vi.spyOn(toast, 'positive');
+  try {
+    // The save flow rejects a 2xx response without a usable ID, so the
+    // mocked PUT must return the saved product (as the other save tests do).
+    h.updatedProduct = {...serverProduct, status: 'draft'};
+    mount();
+    const input = await loadProduct({...serverProduct, status: 'draft'});
+    await user.type(input, '!');
+    await user.click(screen.getByRole('button', {name: 'Save draft'}));
+    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith('Draft saved'));
+  } finally {
+    toastSpy.mockRestore();
+  }
+}, 10_000);
 
 test('failed existing-product load can be retried without creating or saving a product', async () => {
   const user = userEvent.setup();
