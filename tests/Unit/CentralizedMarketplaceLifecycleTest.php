@@ -127,6 +127,7 @@ class CentralizedMarketplaceLifecycleTest extends TestCase
         (new (require database_path('migrations/2026_11_14_200000_create_storefront_journal_tables.php')))->up();
         (new (require database_path('migrations/2026_11_14_210000_create_storefront_payment_attempts_table.php')))->up();
         (new (require database_path('migrations/2026_11_14_220000_create_storefront_payout_intents_table.php')))->up();
+        (require database_path('migrations/2026_12_04_160000_add_payout_reconciliation_evidence.php'))->up();
         (require database_path('migrations/2026_12_03_120000_create_notification_outbox.php'))->up();
         (require database_path('migrations/2026_12_03_230000_add_broadcast_and_review_batch_to_notification_outbox.php'))->up();
         (require database_path('migrations/2026_12_04_100000_add_financial_details_to_notification_outbox.php'))->up();
@@ -135,6 +136,7 @@ class CentralizedMarketplaceLifecycleTest extends TestCase
     protected function tearDown(): void
     {
         Schema::dropIfExists('notification_outbox');
+        Schema::dropIfExists('storefront_payout_verification_events');
         Schema::dropIfExists('storefront_payout_intents');
         Schema::dropIfExists('storefront_payment_attempts');
         Schema::dropIfExists('storefront_journal_lines');
