@@ -141,6 +141,20 @@ describe('AdminWithdrawalReviewPage', () => {
     expect(dashes.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('renders provider monitoring returned by the protected review endpoint', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {data: {
+      ...basePayout,
+      status: 'processing',
+      latest_payout_intent: {id: 88, merchant_reference: 'lk-po-monitor', status: 'provider_pending'},
+      payout_monitoring: {health: 'needs_review', merchant_mode: 'live', verification_failures: 3, events: []},
+    }}});
+    renderPage();
+    expect(await screen.findByText('Provider monitoring')).toBeTruthy();
+    expect(screen.getByText(/Needs investigation. Keep funds reserved/)).toBeTruthy();
+    expect(screen.getByRole('button', {name: /Verify settlement with Chapa/i})).toBeTruthy();
+    expect(screen.queryByRole('button', {name: /Submit transfer to Chapa/i})).toBeNull();
+  });
+
   it('approves a requested withdrawal (Stage 1)', async () => {
     renderPage();
 

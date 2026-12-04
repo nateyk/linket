@@ -18,6 +18,15 @@ describe('public header route path', () => {
     expect(getPublicHeaderPath('/linket', '/linket/')).toBe('/');
   });
 
+  test('falls back to the router root for an empty pathname', () => {
+    expect(getPublicHeaderPath('', '/')).toBe('/');
+    expect(getPublicHeaderPath('', '/linket/')).toBe('/');
+  });
+
+  test('preserves the trailing slash at the app base path', () => {
+    expect(getPublicHeaderPath('/linket/', '/linket/')).toBe('/');
+  });
+
   test('does not strip a partial base URI match', () => {
     expect(getPublicHeaderPath('/linketer/features/courses', '/linket/')).toBe(
       '/linketer/features/courses',

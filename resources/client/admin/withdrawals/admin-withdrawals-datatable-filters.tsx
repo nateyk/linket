@@ -41,6 +41,7 @@ export const AdminWithdrawalsDatatableFilters: BackendFilter[] = [
           {label: <Trans message="Submission uncertain" />, value: 'submitted'},
           {label: <Trans message="Queued — awaiting settlement" />, value: 'provider_pending'},
           {label: <Trans message="Requires admin action" />, value: 'requires_action'},
+          {label: <Trans message="Needs investigation" />, value: 'needs_review'},
           {label: <Trans message="Settled" />, value: 'successful'},
           {label: <Trans message="Transfer failed" />, value: 'failed'},
         ]}

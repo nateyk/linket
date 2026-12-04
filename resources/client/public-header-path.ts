@@ -16,5 +16,6 @@ export function getPublicHeaderPath(
     return pathname || '/';
   }
 
-  return pathname.slice(basePath.length) || '/';
+  // The prefix check above guarantees the remaining path begins with '/'.
+  return pathname.slice(basePath.length);
 }
