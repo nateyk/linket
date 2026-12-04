@@ -118,9 +118,14 @@ class ChapaPayoutService
     }
 
     /** @return array<int, array<string, mixed>> */
-    public function getBanks(?string $secret = null): array
+    public function getBanks(): array
     {
-        $secret ??= app(LinketChapaManager::class)->platformSecret();
+        return $this->getBanksForSecret(app(LinketChapaManager::class)->platformSecret());
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function getBanksForSecret(string $secret): array
+    {
         if (blank($secret)) {
             throw new RuntimeException('Chapa secret is not configured.');
         }
@@ -143,7 +148,7 @@ class ChapaPayoutService
             throw new RuntimeException('This Chapa payout bank is disabled by the administrator.');
         }
 
-        foreach ($this->getBanks($secret) as $bank) {
+        foreach (($secret === null ? $this->getBanks() : $this->getBanksForSecret($secret)) as $bank) {
             if (!is_array($bank)) {
                 continue;
             }
