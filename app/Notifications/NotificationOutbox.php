@@ -4,9 +4,13 @@ namespace App\Notifications;
 
 use App\Kyc\Models\KycVerification;
 use App\Kyc\Notifications\KycPendingAdminNotification;
+use App\Kyc\Notifications\KycStatusChanged;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Storefront\Models\DigitalProductReviewEvent;
+use App\Storefront\Models\PayoutAccountTransition;
+use App\Storefront\Notifications\PayoutAccountChanged;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
 use Illuminate\Database\Eloquent\Builder;
@@ -93,6 +97,9 @@ final class NotificationOutbox
     {
         return match ($message->event_type) {
             NotificationEventType::KycReviewRequested => $this->kycReviewNotification($message, $recipient),
+            NotificationEventType::KycSubmitted,
+            NotificationEventType::KycDecided => $this->kycCreatorNotification($message, $recipient),
+            NotificationEventType::PayoutAccountChanged => $this->payoutAccountNotification($message, $recipient),
             NotificationEventType::ProductModerationBatchDecided => $this->productBatchNotification($message, $recipient),
             NotificationEventType::ProductModerationDecided,
             NotificationEventType::ProductReviewRequested,
@@ -127,6 +134,44 @@ final class NotificationOutbox
         $verification = KycVerification::query()->find($message->aggregate_id);
 
         return $verification?->isPending() ? new KycPendingAdminNotification($verification) : null;
+    }
+
+    private function kycCreatorNotification(
+        NotificationOutboxMessage $message,
+        User $recipient,
+    ): ?KycStatusChanged {
+        $verification = $recipient->kycVerifications()->lockForUpdate()->find($message->aggregate_id);
+        if (!$verification) {
+            return null;
+        }
+
+        if ($message->event_type === NotificationEventType::KycSubmitted) {
+            return new KycStatusChanged(KycVerification::STATUS_PENDING);
+        }
+
+        return $verification->isPending()
+            ? null
+            : new KycStatusChanged($verification->status, $verification->rejection_reason);
+    }
+
+    private function payoutAccountNotification(
+        NotificationOutboxMessage $message,
+        User $recipient,
+    ): ?PayoutAccountChanged {
+        $transition = PayoutAccountTransition::query()
+            ->where('creator_id', $recipient->id)
+            ->find($message->aggregate_id);
+        if (!$transition) {
+            return null;
+        }
+
+        $id = DigitalProductPayoutMethod::query()
+            ->whereKey($transition->payout_method_id)
+            ->where('creator_id', $recipient->id)
+            ->lockForUpdate()
+            ->value('id');
+
+        return $id !== null ? new PayoutAccountChanged($transition->change) : null;
     }
 
     private function productModerationNotification(

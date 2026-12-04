@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Storefront\Controllers;
 
+use App\Models\User;
 use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Storefront\Models\DigitalProductWithdrawalMethod;
-use App\Storefront\Models\PayoutRequest;
+use App\Storefront\Models\PayoutAccountTransition;
 use App\Storefront\ChapaPayoutService;
+use App\Storefront\PayoutAccountTransitions;
 use App\Storefront\Resources\DigitalProductPayoutMethodResource;
 use Common\Workspaces\ActiveWorkspace;
 use Illuminate\Http\JsonResponse;
@@ -75,6 +77,7 @@ class DigitalProductPayoutMethodController extends Controller
         );
 
         $method = DB::transaction(function () use ($data, $user, $workspaceId, $withdrawalMethod, $lastFour, $displayLabel, $request): DigitalProductPayoutMethod {
+            User::query()->lockForUpdate()->findOrFail($user->id);
             $hasExisting = DigitalProductPayoutMethod::query()
                 ->where('creator_id', $user->id)
                 ->where('is_active', true)
@@ -88,7 +91,7 @@ class DigitalProductPayoutMethodController extends Controller
                     ->update(['is_default' => false]);
             }
 
-            return DigitalProductPayoutMethod::query()->create([
+            $account = DigitalProductPayoutMethod::query()->create([
                 'workspace_id' => $workspaceId,
                 'creator_id' => $user->id,
                 'withdrawal_method_id' => $withdrawalMethod?->id,
@@ -103,7 +106,10 @@ class DigitalProductPayoutMethodController extends Controller
                 'is_default' => $isDefault,
                 'status' => DigitalProductPayoutMethod::STATUS_PENDING,
             ]);
-        });
+            app(PayoutAccountTransitions::class)->record($account, PayoutAccountTransition::ADDED);
+
+            return $account;
+        }, 3);
 
         return (new DigitalProductPayoutMethodResource($method->load('withdrawalMethod')))
             ->response()
@@ -130,8 +136,6 @@ class DigitalProductPayoutMethodController extends Controller
     public function updateMethod(Request $request, DigitalProductPayoutMethod $payoutMethod): DigitalProductPayoutMethodResource
     {
         abort_unless($payoutMethod->creator_id === $request->user()->id, 404);
-        $this->assertNoPendingWithdrawals($payoutMethod);
-
         $data = $this->validatePayload($request);
         $withdrawalMethod = $this->resolveWithdrawalMethod(
             $data['withdrawal_method_id'] ?? null,
@@ -146,72 +150,31 @@ class DigitalProductPayoutMethodController extends Controller
             $data['destination']
         );
 
-        DB::transaction(function () use ($request, $payoutMethod, $data, $withdrawalMethod, $lastFour, $displayLabel): void {
-            if ($request->boolean('is_default')) {
-                DigitalProductPayoutMethod::query()
-                    ->where('creator_id', $payoutMethod->creator_id)
-                    ->where('id', '!=', $payoutMethod->id)
-                    ->update(['is_default' => false]);
-            }
+        $account = app(PayoutAccountTransitions::class)->revise($payoutMethod, [
+            'withdrawal_method_id' => $withdrawalMethod->id,
+            'type' => $withdrawalMethod->code,
+            'bank_code' => $data['bank_code'],
+            'bank_name' => $data['bank_name'],
+            'account_holder' => $data['account_holder'],
+            'account_number_last_four' => $lastFour,
+            'display_label' => $displayLabel,
+        ], $data['destination'], $request->has('is_default') ? $request->boolean('is_default') : null);
 
-            $payoutMethod->update([
-                'withdrawal_method_id' => $withdrawalMethod?->id,
-                'type' => $withdrawalMethod?->code ?? $data['type'] ?? 'bank_transfer',
-                'bank_code' => $data['bank_code'] ?? $payoutMethod->bank_code,
-                'bank_name' => $data['bank_name'] ?? $payoutMethod->bank_name,
-                'account_holder' => $data['account_holder'],
-                'destination' => $data['destination'],
-                'account_number_last_four' => $lastFour,
-                'display_label' => $displayLabel,
-                'status' => DigitalProductPayoutMethod::STATUS_PENDING,
-                'approved_by' => null,
-                'approved_at' => null,
-                'review_note' => null,
-                'is_default' => $request->has('is_default') ? $request->boolean('is_default') : $payoutMethod->is_default,
-            ]);
-        });
-
-        return new DigitalProductPayoutMethodResource($payoutMethod->fresh('withdrawalMethod'));
+        return new DigitalProductPayoutMethodResource($account->load('withdrawalMethod'));
     }
 
     public function setDefault(Request $request, DigitalProductPayoutMethod $payoutMethod): DigitalProductPayoutMethodResource
     {
         abort_unless($payoutMethod->creator_id === $request->user()->id, 404);
-        abort_unless($payoutMethod->is_active, 422, __('Cannot set inactive payout method as default.'));
+        $account = app(PayoutAccountTransitions::class)->setDefault($payoutMethod);
 
-        DB::transaction(function () use ($payoutMethod): void {
-            DigitalProductPayoutMethod::query()
-                ->where('creator_id', $payoutMethod->creator_id)
-                ->update(['is_default' => false]);
-
-            $payoutMethod->update(['is_default' => true]);
-        });
-
-        return new DigitalProductPayoutMethodResource($payoutMethod->fresh('withdrawalMethod'));
+        return new DigitalProductPayoutMethodResource($account->load('withdrawalMethod'));
     }
 
     public function destroy(Request $request, DigitalProductPayoutMethod $payoutMethod): Response
     {
         abort_unless($payoutMethod->creator_id === $request->user()->id, 404);
-        $this->assertNoPendingWithdrawals($payoutMethod);
-
-        DB::transaction(function () use ($payoutMethod): void {
-            $wasDefault = $payoutMethod->is_default;
-            $payoutMethod->update([
-                'is_active' => false,
-                'is_default' => false,
-                'status' => DigitalProductPayoutMethod::STATUS_DEACTIVATED,
-            ]);
-
-            if ($wasDefault) {
-                DigitalProductPayoutMethod::query()
-                    ->where('creator_id', $payoutMethod->creator_id)
-                    ->where('is_active', true)
-                    ->latest('id')
-                    ->first()
-                    ?->update(['is_default' => true]);
-            }
-        });
+        app(PayoutAccountTransitions::class)->deactivate($payoutMethod);
 
         return response()->noContent();
     }
@@ -360,36 +323,12 @@ class DigitalProductPayoutMethodController extends Controller
         $data = $request->validate([
             'decision' => 'required|in:approve,reject',
             'note' => 'nullable|string|max:1000',
+            'creator_rejection_reason' => 'nullable|string|max:500|prohibited_if:decision,approve',
+            'review_version' => 'required|integer|min:1',
         ]);
-        abort_unless($payoutMethod->is_active, 422, __('Inactive account cannot be approved.'));
-        $this->assertNoPendingWithdrawals($payoutMethod);
-        abort_unless($payoutMethod->withdrawalMethod?->is_active, 422, __('This withdrawal provider is disabled.'));
-        abort_unless(ChapaPayoutService::canonicalBankCode((string) $payoutMethod->bank_code) !== null, 422, __('This legacy bank is not a Chapa payout destination.'));
-        abort_unless($payoutMethod->status !== DigitalProductPayoutMethod::STATUS_DEACTIVATED, 422);
+        $account = app(PayoutAccountTransitions::class)->review($payoutMethod, $request->user(), $data);
 
-        $approved = $data['decision'] === 'approve';
-        $payoutMethod->update([
-            'status' => $approved ? DigitalProductPayoutMethod::STATUS_ACTIVE : DigitalProductPayoutMethod::STATUS_REJECTED,
-            'approved_by' => $approved ? $request->user()->id : null,
-            'approved_at' => $approved ? now() : null,
-            'review_note' => $data['note'] ?? null,
-        ]);
-
-        return new DigitalProductPayoutMethodResource($payoutMethod->fresh('withdrawalMethod'));
-    }
-
-    private function assertNoPendingWithdrawals(DigitalProductPayoutMethod $method): void
-    {
-        $hasPending = PayoutRequest::query()
-            ->where('digital_product_payout_method_id', $method->id)
-            ->whereIn('status', ['requested', 'processing'])
-            ->exists();
-
-        if ($hasPending) {
-            throw ValidationException::withMessages([
-                'payout_method' => __('This account has an unsettled withdrawal. Wait for verified settlement before modifying it.'),
-            ]);
-        }
+        return new DigitalProductPayoutMethodResource($account->load('withdrawalMethod'));
     }
 
     private function extractLastFour(string $destination): string

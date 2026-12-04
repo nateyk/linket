@@ -41,6 +41,8 @@ class DigitalProductPayoutMethodResource extends JsonResource
             'is_default' => (bool) $this->is_default,
             'status' => $this->status ?? DigitalProductPayoutMethod::STATUS_PENDING,
             'approved_at' => $this->approved_at,
+            'review_version' => $this->when($request->user()?->can('admin.access'), $this->review_version),
+            'creator_rejection_reason' => $this->when($request->user()?->id === $this->creator_id, $this->creator_rejection_reason),
             'review_note' => $this->when($request->user()?->can('admin.access'), $this->review_note),
             'creator' => $this->when($request->user()?->can('admin.access') && $this->relationLoaded('creator'), fn () => [
                 'id' => $this->creator?->id,
