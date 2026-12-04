@@ -30,7 +30,8 @@ final class ChapaPayoutUnknownStatusTest extends StorefrontPayoutTestCase
             ],
         ]);
         $ledger = Mockery::mock(CreatorLedgerService::class);
-        $ledger->shouldNotReceive('disbursePayout', 'releasePayoutReservation');
+        $ledger->shouldNotReceive('disbursePayout');
+        $ledger->shouldNotReceive('releasePayoutReservation');
         $processor = new StorefrontPayoutProcessingService(creatorLedger: $ledger, chapaPayoutService: $provider);
 
         try {
