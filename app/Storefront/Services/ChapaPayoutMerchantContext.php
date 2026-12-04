@@ -34,6 +34,18 @@ final class ChapaPayoutMerchantContext
         }
     }
 
+    public function matchesActiveMerchant(StorefrontPayoutIntent $intent): bool
+    {
+        if ($intent->merchant_mode === null && $intent->merchant_key_fingerprint === null) {
+            return true; // Legacy in-flight transfer.
+        }
+
+        $secret = app(LinketChapaManager::class)->platformSecret();
+
+        return $intent->merchant_mode === ChapaMerchantProfiles::modeForSecret($secret)
+            && hash_equals((string) $intent->merchant_key_fingerprint, hash('sha256', $secret));
+    }
+
     public function verificationSecret(StorefrontPayoutIntent $intent): string
     {
         // Pre-deployment intents, including in-flight transfers, retain the
