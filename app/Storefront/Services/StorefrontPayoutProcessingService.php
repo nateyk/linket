@@ -205,10 +205,11 @@ final class StorefrontPayoutProcessingService
             if ($payout->status === 'paid' && $intent->status === StorefrontPayoutIntent::STATUS_SUCCESSFUL) {
                 return $intent;
             }
-            if ($payout->status !== 'processing' || $intent->status === StorefrontPayoutIntent::STATUS_FAILED) {
+            if ($payout->status !== 'processing' || !$intent->isPending()) {
                 throw new RuntimeException('Settlement conflicts with the existing withdrawal state.');
             }
 
+            $this->assertWithdrawalAmountMatches($payout, $intent);
             $chapaRef = $this->resolveChapaReference($intent, $raw);
 
             $intent->update([
@@ -271,9 +272,10 @@ final class StorefrontPayoutProcessingService
             if ($intent->status === StorefrontPayoutIntent::STATUS_FAILED) {
                 return $intent;
             }
-            if ($payout->status !== 'processing') {
+            if ($payout->status !== 'processing' || !$intent->isPending()) {
                 throw new RuntimeException('Withdrawal has an unexpected state.');
             }
+            $this->assertWithdrawalAmountMatches($payout, $intent);
 
             $intent->update([
                 'status' => StorefrontPayoutIntent::STATUS_FAILED,
@@ -304,6 +306,14 @@ final class StorefrontPayoutProcessingService
 
             return $intent->fresh();
         });
+    }
+
+    private function assertWithdrawalAmountMatches(PayoutRequest $payout, StorefrontPayoutIntent $intent): void
+    {
+        if ((int) $payout->amount_cents !== $intent->amount_cents
+            || strtoupper((string) $payout->currency) !== strtoupper((string) $intent->currency)) {
+            throw new RuntimeException('Withdrawal amount or currency no longer matches the submitted transfer.');
+        }
     }
 
     private function notificationMode(array $evidence): ?ChapaProfileMode
