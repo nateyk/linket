@@ -29,30 +29,31 @@ final class ChapaV1PayoutMode
         return str_starts_with($secret, 'CHASECK-') ? 'live' : 'unconfigured';
     }
 
-    public function enabled(): bool
+    public function enabled(?string $mode = null): bool
     {
-        return match ($this->mode()) {
+        return match ($mode ?? $this->mode()) {
             'test' => (bool) config('services.chapa.test_payouts_enabled', true),
             'live' => (bool) config('services.chapa.payouts_enabled', false),
             default => false,
         };
     }
 
-    public function approvalConfigured(): bool
+    public function approvalConfigured(?string $mode = null): bool
     {
-        return app(ChapaTransferApprovalSecret::class)->current($this->mode()) !== '';
+        return app(ChapaTransferApprovalSecret::class)->current($mode ?? $this->mode()) !== '';
     }
 
-    public function assertDispatchReady(): void
+    public function assertDispatchReady(?string $mode = null): void
     {
-        if (!$this->enabled()) {
+        $mode ??= $this->mode();
+        if (!$this->enabled($mode)) {
             throw new RuntimeException('Chapa payout dispatch is disabled for the configured merchant mode.');
         }
-        if (!$this->approvalConfigured()) {
+        if (!$this->approvalConfigured($mode)) {
             throw new RuntimeException('Configure the Chapa transfer approval secret before dispatch.');
         }
         // Validate any requested test outcome *before* creating/submitting an intent.
-        $this->withTestStatus([]);
+        $this->withTestStatus([], $mode);
     }
 
     /** @param array<string, mixed> $payload
