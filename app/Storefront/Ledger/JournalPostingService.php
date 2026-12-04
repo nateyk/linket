@@ -56,6 +56,8 @@ class JournalPostingService
         $this->validateBalanced($entryData, $lines);
 
         return DB::transaction(function () use ($entryData, $lines): StorefrontJournalEntry {
+            app(PayoutJournalGuard::class)->assertTerminalPosting($entryData, $lines);
+
             // Check for existing entry for strict idempotency
             $existing = StorefrontJournalEntry::query()
                 ->where('source_type', $entryData->sourceType)
