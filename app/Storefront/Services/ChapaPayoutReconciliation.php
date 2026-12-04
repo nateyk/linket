@@ -43,7 +43,7 @@ final class ChapaPayoutReconciliation
 
             // Lease expires after a crash; HTTP is never performed under a DB lock.
             $intent->update(['next_verification_at' => now()->addMinutes(10)]);
-            $this->appendEvent($intent, 'started');
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'scheduler', 'started');
 
             return true;
         });
@@ -57,7 +57,7 @@ final class ChapaPayoutReconciliation
                 'verification_failures' => 0,
                 'next_verification_at' => $intent->isPending() ? now()->addMinutes(10) : null,
             ]);
-            $this->appendEvent($intent, $outcome);
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'scheduler', $outcome);
         });
     }
 
@@ -76,7 +76,7 @@ final class ChapaPayoutReconciliation
                     'next_verification_at' => now()->addSeconds(min(86400, $seconds)),
                 ]);
             }
-            $this->appendEvent($intent, 'unconfirmed', $code, $provider?->httpStatus);
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'scheduler', 'unconfirmed', ['error_code' => $code, 'http_status' => $provider?->httpStatus]);
         });
 
         Log::warning('marketplace.reconciliation.payout_intent_failed', [
@@ -86,16 +86,4 @@ final class ChapaPayoutReconciliation
         ]);
     }
 
-    private function appendEvent(StorefrontPayoutIntent $intent, string $outcome, ?string $code = null, ?int $http = null): void
-    {
-        DB::table('storefront_payout_verification_events')->insert([
-            'payout_intent_id' => $intent->id,
-            'outcome' => $outcome,
-            'intent_status' => $intent->status,
-            'error_code' => $code,
-            'http_status' => $http,
-            'next_verification_at' => $intent->next_verification_at,
-            'created_at' => now(),
-        ]);
-    }
 }
