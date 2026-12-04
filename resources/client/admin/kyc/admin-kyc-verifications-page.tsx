@@ -1,3 +1,4 @@
+import {useSearchParams} from 'react-router';
 import {apiClient} from '@common/http/query-client';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Badge} from '@shadcn/badge/badge';
@@ -69,6 +70,11 @@ function formatDate(value?: string) {
 }
 
 export function Component() {
+  const [params, setParams] = useSearchParams();
+  const verification = params.get('verification');
+  const verificationId = verification && /^[1-9][0-9]*$/.test(verification)
+    ? verification
+    : undefined;
   const [verifications, setVerifications] = useState<KycVerification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -94,10 +100,14 @@ export function Component() {
       setLoading(true);
       try {
         const params = new URLSearchParams({perPage: '15'});
-        if (search) params.set('search', search);
-        if (status !== 'all') params.set('status', status);
-        if (documentType !== 'all') params.set('document_type', documentType);
-        if (page > 1) params.set('page', String(page));
+        if (verificationId) {
+          params.set('verification', verificationId);
+        } else {
+          if (search) params.set('search', search);
+          if (status !== 'all') params.set('status', status);
+          if (documentType !== 'all') params.set('document_type', documentType);
+          if (page > 1) params.set('page', String(page));
+        }
 
         const response = await apiClient.get(
           `/api/v1/admin/kyc-verifications?${params.toString()}`,
@@ -120,7 +130,7 @@ export function Component() {
         setLoading(false);
       }
     },
-    [search, status, documentType, currentPage],
+    [search, status, documentType, currentPage, verificationId],
   );
 
   useEffect(() => {
@@ -133,6 +143,13 @@ export function Component() {
   };
 
   const resetFilters = () => {
+    if (verificationId) {
+      setParams(current => {
+        const next = new URLSearchParams(current);
+        next.delete('verification');
+        return next;
+      });
+    }
     setSearchInput('');
     setSearch('');
     setStatus('all');
@@ -231,6 +248,11 @@ export function Component() {
 
           <Card.Root>
             <div className="border-b p-4">
+              {verificationId && (
+                <p className="mb-3 text-sm text-muted-foreground">
+                  <Trans message="Showing verification #:id" values={{id: verificationId}} />
+                </p>
+              )}
               <form
                 className="grid grid-cols-1 gap-3 sm:grid-cols-12"
                 onSubmit={e => {

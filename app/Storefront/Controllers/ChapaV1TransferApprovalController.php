@@ -7,6 +7,7 @@ namespace App\Storefront\Controllers;
 use App\Storefront\ChapaPayoutService;
 use App\Storefront\Models\StorefrontPayoutIntent;
 use App\Storefront\Services\ChapaTransferApprovalSecret;
+use App\Storefront\Services\ChapaPayoutMerchantContext;
 use App\Storefront\Services\ChapaV1PayoutMode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,9 @@ final class ChapaV1TransferApprovalController extends Controller
 
         if (!$intent) {
             return $this->reject('intent_not_found');
+        }
+        if (!app(ChapaPayoutMerchantContext::class)->matchesActiveMerchant($intent)) {
+            return $this->reject('merchant_context_mismatch', ['intent_id' => $intent->id]);
         }
         $reason = $service->approvalMismatchReason($intent, $payload);
         if ($reason !== null) {

@@ -1,3 +1,4 @@
+import {useSearchParams} from 'react-router';
 import {apiClient} from '@common/http/query-client';
 import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
@@ -27,13 +28,16 @@ type PayoutAccount = {
 type StatusFilter = 'all' | 'pending' | 'active' | 'rejected';
 
 export function Component() {
+  const [params, setParams] = useSearchParams();
+  const account = params.get('account');
+  const accountId = account && /^[1-9][0-9]*$/.test(account) ? account : undefined;
   const [accounts, setAccounts] = useState<PayoutAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rejecting, setRejecting] = useState<PayoutAccount | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [error, setError] = useState<string>();
-  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('search') ?? '');
+  const [query, setQuery] = useState(() => params.get('search') ?? '');
   const [debouncedQuery, setDebouncedQuery] = useState(query);
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [page, setPage] = useState(1);
@@ -50,7 +54,7 @@ export function Component() {
     setLoading(true);
     try {
       const response = await apiClient.get('/api/v1/admin/financial/payout-accounts', {
-        params: {
+        params: accountId ? {account: accountId} : {
           page,
           status: filter === 'all' ? undefined : filter,
           search: debouncedQuery || undefined,
@@ -64,7 +68,7 @@ export function Component() {
     } finally {
       setLoading(false);
     }
-  }, [page, filter, debouncedQuery]);
+  }, [page, filter, debouncedQuery, accountId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -107,6 +111,23 @@ export function Component() {
               <Card.Description>
                 <Trans message="Account approval and withdrawal approval are separate. Review the account holder and masked destination before approving." />
               </Card.Description>
+              {accountId && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-fit"
+                  onClick={() => {
+                    setParams(current => {
+                      const next = new URLSearchParams(current);
+                      next.delete('account');
+                      return next;
+                    });
+                    setPage(1);
+                  }}
+                >
+                  <Trans message="Show all payout accounts" />
+                </Button>
+              )}
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 <Input
                   className="min-w-44 flex-1"

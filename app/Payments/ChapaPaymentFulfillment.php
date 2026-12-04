@@ -2,6 +2,9 @@
 
 namespace App\Payments;
 
+use App\Notifications\AdminInbox;
+use App\Notifications\NotificationEventType;
+use App\Payments\Models\ChapaSubscriptionNotice;
 use App\Payments\Models\PaymentTransaction;
 use App\Payments\Notifications\ChapaProActivatedNotification;
 use App\Storefront\Models\StorefrontOrder;
@@ -126,6 +129,8 @@ class ChapaPaymentFulfillment
                 'verified_at' => now(),
             ]);
 
+            app(AdminInbox::class)->resolve(NotificationEventType::AdminTransactionMismatch, $transaction->id);
+
             match ($transaction->payable::class) {
                 StorefrontOrder::class => $this->fulfillStorefrontOrder($transaction, $data),
                 Subscription::class => $this->fulfillSubscription($transaction),
@@ -142,13 +147,21 @@ class ChapaPaymentFulfillment
             return;
         }
 
-        PaymentTransaction::query()
-            ->whereKey($transaction->id)
-            ->where('status', '!=', 'paid')
-            ->update([
+        DB::transaction(function () use ($transaction, $exception): void {
+            $locked = PaymentTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
+            if ($locked->status === 'paid') {
+                return;
+            }
+
+            $locked->update([
                 'status' => 'failed',
                 'verification_data' => ['failure_reason' => $exception->reason],
             ]);
+
+            if (in_array($exception->reason, ['amount_mismatch', 'currency_mismatch', 'transaction_reference_mismatch'], true)) {
+                app(AdminInbox::class)->record(NotificationEventType::AdminTransactionMismatch, $transaction->id);
+            }
+        }, 3);
     }
 
     private function fulfillStorefrontOrder(PaymentTransaction $transaction, array $data): void
@@ -178,7 +191,7 @@ class ChapaPaymentFulfillment
         }
 
         $event = $subscription->gateway_name === 'chapa'
-            && $subscription->gateway_status === 'active'
+            && in_array($subscription->gateway_status, ['active', 'past_due'], true)
             && $subscription->ends_at === null
             ? 'renewed'
             : 'activated';
@@ -204,10 +217,12 @@ class ChapaPaymentFulfillment
         ]);
 
         $subscription->loadMissing('user', 'product');
+        $notice = ChapaSubscriptionNotice::record($subscription, $event, $subscription->renews_at);
         $subscription->user?->notify(new ChapaProActivatedNotification(
             $event,
             $subscription->product?->name ?? 'Pro',
             $subscription->renews_at?->toDayDateTimeString() ?? '',
+            $notice->id,
         ));
     }
 

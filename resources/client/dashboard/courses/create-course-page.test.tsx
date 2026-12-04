@@ -495,20 +495,25 @@ describe('inline course settings', () => {
 
   // Non-gating is proven by the untouched-settings test above (create still
   // submits with settings empty); this one pins the progress flip itself.
-  test('a filled description flips the second required section to complete', async () => {
+  // P1-G: only Course details is required — the second section is optional,
+  // so the copy no longer calls it a required section, and names both.
+  test('a filled description flips the second section to complete', async () => {
     const user = userEvent.setup();
     mount();
 
     // Title valid, settings still empty: only the details section counts.
     typeTitle();
-    expect(screen.getByText('1 of 2 required sections complete')).toBeTruthy();
+    expect(screen.getByText('1 of 2 sections complete')).toBeTruthy();
+    expect(
+      screen.getByText('Course details is required. About Course is optional.'),
+    ).toBeTruthy();
 
     // A filled description completes the second section (any settings content
     // would — description is the one the spec pins down).
     await openSettingsSection(user);
     await typeDescription(user, 'X');
     expect(
-      await screen.findByText('2 of 2 required sections complete'),
+      await screen.findByText('2 of 2 sections complete'),
     ).toBeTruthy();
   }, 10_000);
 

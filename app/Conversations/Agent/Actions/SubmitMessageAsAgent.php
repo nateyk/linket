@@ -2,6 +2,7 @@
 
 namespace App\Conversations\Agent\Actions;
 
+use App\Conversations\Customer\Notifications\CustomerTicketReplyNotification;
 use App\Conversations\Events\ConversationMessageCreated;
 use App\Conversations\Events\ConversationsUpdated;
 use App\Conversations\Messages\CreateConversationMessage;
@@ -10,6 +11,7 @@ use App\Conversations\Models\ConversationItem;
 use App\Conversations\Models\ConversationStatus;
 use App\Core\Modules;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Contacts\Models\PageVisit;
 use Livechat\Notifications\CustomerReceivedReplyWhileOffline;
 
@@ -24,10 +26,12 @@ class SubmitMessageAsAgent
 
         $data['author'] = Conversation::AUTHOR_AGENT;
         $data['user_id'] = $agent->id;
-        $message = (new CreateConversationMessage())->execute(
-            $conversation,
-            $data,
-        );
+        $message = DB::transaction(function () use ($conversation, $data): ConversationItem {
+            $message = (new CreateConversationMessage())->execute($conversation, $data);
+            CustomerTicketReplyNotification::record($conversation, $message);
+
+            return $message;
+        });
 
         $agent->touchLastActiveAt();
 

@@ -277,6 +277,7 @@ class DigitalProductPayoutMethodController extends Controller
             'status' => ['nullable', 'string', 'in:all,pending,active,rejected'],
             'search' => ['nullable', 'string', 'max:255'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'account' => ['sometimes', 'integer', 'min:1'],
         ]);
 
         $status = $filters['status'] ?? 'all';
@@ -285,6 +286,10 @@ class DigitalProductPayoutMethodController extends Controller
         $query = DigitalProductPayoutMethod::query()
             ->with(['creator', 'withdrawalMethod'])
             ->latest('id');
+
+        if (isset($filters['account'])) {
+            $query->whereKey((int) $filters['account']);
+        }
 
         if ($status === 'pending') {
             $query->whereNotIn('status', [

@@ -23,13 +23,12 @@ class PaymentOperationsTest extends TestCase
         $this->assertSame([60, 300, 900], $testEmail->backoff);
     }
 
-    public function testRenewalNotificationsRouteMailSeparatelyFromDatabaseNotifications(): void
+    public function testRenewalEmailUsesTheRetryableMailQueue(): void
     {
         $notification = new ChapaRenewalReminder(new Subscription(), 7);
 
         $this->assertSame([
             'mail' => 'mail',
-            'database' => 'default',
         ], $notification->viaQueues());
         $this->assertSame(3, $notification->tries);
     }

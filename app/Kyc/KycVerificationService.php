@@ -5,6 +5,7 @@ namespace App\Kyc;
 use App\Kyc\Models\KycVerification;
 use App\Kyc\Notifications\KycStatusChanged;
 use App\Models\User;
+use App\Notifications\AdminInbox;
 use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationOutbox;
 use Illuminate\Http\UploadedFile;
@@ -57,9 +58,7 @@ class KycVerificationService
 
                 $this->outbox->record(NotificationEventType::KycSubmitted, $verification->id, $creator->id);
 
-                foreach (User::query()->whereHasPermission('admin.access')->pluck('users.id') as $reviewerId) {
-                    $this->outbox->record(NotificationEventType::KycReviewRequested, $verification->id, $reviewerId);
-                }
+                app(AdminInbox::class)->record(NotificationEventType::KycReviewRequested, $verification->id);
 
                 return $verification;
             }, 3);
@@ -104,6 +103,7 @@ class KycVerificationService
             $creator->save();
 
             $this->outbox->record(NotificationEventType::KycDecided, $verification->id, $creator->id);
+            app(AdminInbox::class)->resolve(NotificationEventType::KycReviewRequested, $verification->id);
             DB::afterCommit(fn () => $this->sendDecisionEmail($creator, $verification->id, $status, $reason));
 
             return $verification;

@@ -370,7 +370,8 @@ describe('course approval submission', () => {
     );
     expect(source).toContain("toast.positive('Course submitted for review')");
     expect(source).toContain('const hasPublishedLesson =');
-    expect(source).toContain("message={publishing ? 'Submitting...' : 'Submit'}");
+    expect(source).toContain("message={publishing ? 'Submitting...' : 'Submit for review'}");
+    expect(source).not.toContain("message={publishing ? 'Submitting...' : 'Submit'}");
     expect(source).toContain('aria-label="Submit for review"');
     expect(source).not.toContain("'Add a published lesson'");
   });
@@ -471,6 +472,65 @@ describe('submit gating guidance', () => {
     expect(source).toContain("from '@shadcn/tooltip/tooltip'");
     expect(source).toContain('<Tooltip.Root');
     expect(source).toContain('Tooltip.Content');
+    // P1-B: the gate reason is visible text, not tooltip-only — a disabled
+    // button gets no focus on touch, so the reason must be on the page.
+    expect(source).toContain('<p role="status" className="text-xs text-muted-foreground">');
+    expect(source).toContain('Publish at least one lesson before submitting.');
+  });
+
+  test('shows the saving-settings reason while settings save', () => {
+    expect(source).toContain("message=\"Saving settings…\"");
+  });
+});
+
+describe('lesson publish content gate (P1-C)', () => {
+  const source = fs.readFileSync(
+    path.resolve('resources/client/dashboard/courses/course-builder-page.tsx'),
+    'utf8',
+  );
+
+  test('only a published lesson with content counts toward submit', () => {
+    expect(source).toContain('isLessonPublishable(lesson)');
+    expect(source).toContain('lessonPublishBlockReason(lesson)');
+    expect(source).toContain("toast.danger('Add a video or a summary before publishing.')");
+    expect(source).toContain("toast.danger('Add lesson content before publishing.')");
+    expect(source).toContain("toast.danger('Add a lesson title.')");
+    expect(source).toContain("setPublishErrors({title: 'Add a lesson title.'})");
+    expect(source).toContain("setPublishErrors({content: 'Add lesson content before publishing.'})");
+    expect(source).toContain('id="lesson-title"');
+  });
+});
+
+describe('course builder 403 load (P1-A)', () => {
+  const source = fs.readFileSync(
+    path.resolve('resources/client/dashboard/courses/course-builder-page.tsx'),
+    'utf8',
+  );
+
+  test('shows a human 403 message with actions and a retry', () => {
+    expect(source).toContain('apiErrorStatusIs(e, 403)');
+    expect(source).toContain('setLoadForbidden(true)');
+    expect(source).toContain('This course belongs to another account or workspace');
+    expect(source).toContain('Open My Products');
+    expect(source).toContain('Switch account');
+    expect(source).toContain('Retry loading course');
+    expect(source).toContain('<Trans message="Course Builder" />');
+  });
+});
+
+describe('course settings required marking (P1-G)', () => {
+  const source = fs.readFileSync(
+    path.resolve('resources/client/dashboard/courses/course-builder-page.tsx'),
+    'utf8',
+  );
+
+  test('marks course name and price required and validates them inline', () => {
+    expect(source).toContain('settingsErrors');
+    expect(source).toContain("nextErrors.title = 'Add a course name.'");
+    expect(source).toContain('paidPriceError(cents, policy)');
+    expect(source).toContain("title: title.trim(),");
+    expect(source).toContain('price_cents: cents,');
+    expect(source).not.toContain('title: title.trim() || course.product.title');
   });
 });
 describe('chapter rename feedback', () => {
@@ -484,6 +544,11 @@ describe('chapter rename feedback', () => {
     expect(source).toContain("toast.positive('Chapter title saved')");
     expect(source).toContain('title: revertedTitle');
     expect(source).toContain("toast.danger(e.message ?? 'Unable to save chapter title')");
+    // P1-D: empty titles never reach the server — trimmed, reverted, refocused.
+    expect(source).toContain('aria-label="Chapter title"');
+    expect(source).toContain("toast.danger(\"Chapter title can't be empty.\")");
+    expect(source).toContain('const trimmedTitle = title.trim();');
+    expect(source).toContain('trimmedTitle === previousTitle');
   });
 });
 describe('course settings price', () => {

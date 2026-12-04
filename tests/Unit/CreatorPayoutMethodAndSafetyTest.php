@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Notifications\AdminInbox;
 use App\Kyc\Models\KycVerification;
 use App\Models\User;
 use App\Storefront\Controllers\DigitalProductPayoutMethodController;
@@ -31,6 +32,10 @@ class CreatorPayoutMethodAndSafetyTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->mock(AdminInbox::class)
+            ->shouldReceive('record', 'resolve')
+            ->andReturnNull();
+
 
         config()->set('database.default', 'sqlite');
         config()->set('database.connections.sqlite.database', ':memory:');

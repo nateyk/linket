@@ -335,6 +335,12 @@ async function addRealPublishedCourseLesson(page: Page) {
   await page.getByRole('button', {name: 'New lesson'}).click();
   expect((await lesson).ok(), 'New course lesson saved').toBe(true);
 
+  // P1-C: a lesson can only be published with content. The new lesson is
+  // a video lesson, so a written summary in the editor counts as content.
+  const summaryEditor = page.locator('.ProseMirror').first();
+  await summaryEditor.click();
+  await page.keyboard.type('UX35 lesson summary: what this lesson covers.');
+
   const statusSwitch = page.getByRole('switch').last();
   await expect(statusSwitch).toBeVisible();
   await statusSwitch.click();

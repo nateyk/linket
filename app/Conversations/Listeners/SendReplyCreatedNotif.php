@@ -10,10 +10,10 @@ use App\Conversations\Agent\Notifications\Ticketing\Messages\Customer\CustomerRe
 use App\Conversations\Agent\Notifications\Ticketing\Messages\Customer\CustomerRepliedToUnassignedConversationNotif;
 use App\Conversations\Events\ConversationMessageCreated;
 use App\Models\User;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Support\Facades\Notification;
 
-class SendReplyCreatedNotif implements ShouldQueue
+class SendReplyCreatedNotif implements ShouldQueueAfterCommit
 {
     public function handle(ConversationMessageCreated $event): void
     {

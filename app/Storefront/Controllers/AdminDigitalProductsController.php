@@ -393,6 +393,7 @@ class AdminDigitalProductsController extends Controller
             }
 
             $review = $this->recordDecision($product, $isUpdate, $approve, $reason, $actor);
+            app(ProductReviewHistory::class)->resolveAdminReview($product);
             if ($notifyCreator) {
                 app(ProductReviewHistory::class)->queueCreatorInbox($review);
             }

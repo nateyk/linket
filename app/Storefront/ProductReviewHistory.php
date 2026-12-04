@@ -3,6 +3,8 @@
 namespace App\Storefront;
 
 use App\Models\User;
+use App\Notifications\AdminActionNotifications;
+use App\Notifications\AdminInbox;
 use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationOutbox;
 use App\Storefront\Models\DigitalProduct;
@@ -70,6 +72,17 @@ final class ProductReviewHistory
                 ? NotificationEventType::ProductAutoPublished
                 : NotificationEventType::ProductReviewRequested,
         );
+        if ($actor && $product->status === 'pending_approval') {
+            app(AdminInbox::class)->record(NotificationEventType::AdminProductReviewRequested, $history->id);
+        }
+    }
+
+    public function resolveAdminReview(DigitalProduct $product): void
+    {
+        $id = AdminActionNotifications::latestCreatorReview($product);
+        if ($id !== null) {
+            app(AdminInbox::class)->resolve(NotificationEventType::AdminProductReviewRequested, $id);
+        }
     }
 
     public function recordUpdate(DigitalProduct $product, ?User $actor, array $changed, bool $firstRequest): void
@@ -82,6 +95,9 @@ final class ProductReviewHistory
         $history = $this->record($product, 'updated', $product->status, $product->status, $actor, 'creator', meta: $meta);
         if ($firstRequest) {
             $this->queueCreatorInbox($history, NotificationEventType::ProductReviewRequested);
+            if ($actor) {
+                app(AdminInbox::class)->record(NotificationEventType::AdminProductReviewRequested, $history->id);
+            }
         }
     }
 
