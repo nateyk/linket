@@ -18,7 +18,7 @@ final class PayoutSettlementAmounts
         }
 
         try {
-            $data = ChapaV1TransferVerificationGuard::verifiedTransferDetails($intent->verification_data ?? []);
+            $data = ChapaV1TransferVerificationGuard::verifiedTransferDetails((array) $intent->verification_data);
         } catch (RuntimeException) {
             return null;
         }
@@ -28,19 +28,25 @@ final class PayoutSettlementAmounts
 
     private static function deductedAmounts(StorefrontPayoutIntent $intent, array $data): ?array
     {
-        if (!in_array(strtolower((string) ($data['status'] ?? '')), ['success', 'successful', 'completed', 'paid'], true)) {
+        if (!self::hasSettledCurrency($intent, $data)) {
             return null;
         }
-        if (strtoupper((string) ($data['currency'] ?? '')) !== strtoupper($intent->currency)) {
-            return null;
-        }
-        $net = EtbMajorAmount::cents($data['amount'] ?? null);
-        $fee = EtbMajorAmount::cents($data['charge'] ?? null);
+        $net = EtbMajorAmount::cents(data_get($data, 'amount'));
+        $fee = EtbMajorAmount::cents(data_get($data, 'charge'));
         if (!self::matchesGross($intent->amount_cents, $net, $fee)) {
             return null;
         }
 
         return ['net_amount_cents' => $net, 'charge_cents' => $fee];
+    }
+
+    private static function hasSettledCurrency(StorefrontPayoutIntent $intent, array $data): bool
+    {
+        $status = strtolower((string) data_get($data, 'status'));
+        $currency = strtoupper((string) data_get($data, 'currency'));
+
+        return in_array($status, ['success', 'successful', 'completed', 'paid'], true)
+            && $currency === strtoupper($intent->currency);
     }
 
     public static function matchesGross(int $gross, ?int $net, ?int $fee): bool
