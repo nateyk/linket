@@ -5,10 +5,26 @@ declare(strict_types=1);
 namespace App\Storefront\Services;
 
 use App\Storefront\Models\StorefrontPayoutIntent;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class AdminPayoutMonitoring
 {
+    private const REVIEW_AFTER_FAILURES = 3;
+    private const REVIEW_AFTER_MINUTES = 60;
+
+    public static function applyAttentionFilter(Builder $query): void
+    {
+        $query->where(function (Builder $attention): void {
+            $attention->where('status', StorefrontPayoutIntent::STATUS_REQUIRES_ACTION)
+                ->orWhere(function (Builder $pending): void {
+                    $pending->whereIn('status', [StorefrontPayoutIntent::STATUS_SUBMITTED, StorefrontPayoutIntent::STATUS_PROVIDER_PENDING])
+                        ->where(fn (Builder $stale) => $stale->where('verification_failures', '>=', self::REVIEW_AFTER_FAILURES)
+                            ->orWhere('created_at', '<=', now()->subMinutes(self::REVIEW_AFTER_MINUTES)));
+                });
+        });
+    }
+
     public function detail(StorefrontPayoutIntent $intent): array
     {
         $events = DB::table('storefront_payout_verification_events')
@@ -35,10 +51,10 @@ final class AdminPayoutMonitoring
         if (!$intent->isPending()) {
             return 'inactive';
         }
-        if ((int) $intent->verification_failures >= 3) {
+        if ((int) $intent->verification_failures >= self::REVIEW_AFTER_FAILURES) {
             return 'needs_review';
         }
-        if ($intent->created_at?->lte(now()->subHour())) {
+        if ($intent->created_at?->lte(now()->subMinutes(self::REVIEW_AFTER_MINUTES))) {
             return 'needs_review';
         }
 
