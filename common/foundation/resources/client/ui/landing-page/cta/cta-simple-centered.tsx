@@ -21,32 +21,32 @@ export function CtaSimpleCentered({config}: Props) {
   return (
     <div
       className={clsx(
-        'mx-auto max-w-7xl px-6 py-12 text-foreground sm:py-16 lg:px-8',
+        'mx-auto max-w-7xl px-5 py-12 text-foreground sm:px-6 sm:py-16 lg:px-8',
         config.forceDarkMode && 'dark',
       )}
     >
       <div className={clsx(
-        'relative isolate overflow-hidden border border-border/80 px-6 shadow-sm sm:rounded-3xl sm:px-6',
+        'relative isolate overflow-hidden rounded-card border border-border px-5 sm:px-8',
         sparse
-          ? 'bg-linear-to-br from-primary/10 via-background to-primary/15 py-16 sm:py-20'
+          ? 'bg-linear-to-br from-primary/5 via-background to-primary/10 py-14 sm:py-20'
           : 'bg-muted/40 py-24 dark:bg-card',
       )}>
         {sparse ? <SparseStarfield /> : null}
         <div className="relative z-10 mx-auto max-w-2xl text-center">
           {config.title ? (
-            <h2 className="text-4xl font-semibold tracking-tight text-balance text-foreground sm:text-5xl">
+            <h2 className="text-3xl font-semibold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">
               <Trans message={config.title} />
             </h2>
           ) : null}
           {config.description ? (
-            <p className="mx-auto mt-6 max-w-xl text-lg/8 text-pretty text-muted-foreground">
+            <p className="mx-auto mt-4 max-w-xl text-base/7 text-pretty text-muted-foreground sm:text-lg/8">
               <Trans message={config.description} />
             </p>
           ) : null}
           {config.buttons?.length ? (
             <Buttons
               buttons={config.buttons}
-              className="mt-10 flex items-center justify-center gap-x-6"
+              className="mt-8 flex flex-wrap items-center justify-center gap-3 max-sm:[&>a]:w-full [&>a]:min-h-12 [&>a]:px-5"
             />
           ) : null}
           {!sparse ? <Gradient /> : null}

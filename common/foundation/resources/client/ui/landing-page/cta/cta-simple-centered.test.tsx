@@ -37,6 +37,7 @@ describe('final CTA background presentation', () => {
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('motion-reduce:animate-none');
     expect(html).toContain('bg-linear-to-br');
+    expect(html).toContain('rounded-card border border-border');
     expect(html).toContain('Make something worth sharing');
     expect(html).toContain('href="/register"');
     expect(html).not.toContain('canvas');

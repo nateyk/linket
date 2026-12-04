@@ -32,10 +32,10 @@ export function LandingPagePricing({config}: Props) {
     useState<UpsellBillingCycle>('yearly');
   return (
     <div
-      className="mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8"
+      className="mx-auto max-w-7xl scroll-mt-16 px-5 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
       id="pricing-section"
     >
-      <div className="mb-10 sm:mb-12">
+      <div className="mb-8 sm:mb-10">
         <div className="mx-auto max-w-4xl text-center">
           {config.title ? (
             <p className="text-sm font-semibold text-primary">
@@ -56,7 +56,7 @@ export function LandingPagePricing({config}: Props) {
         products={query.data?.data}
         selectedCycle={selectedCycle}
         onChange={setSelectedCycle}
-        className="mb-7 flex justify-center sm:mb-9"
+        className="mb-8 flex justify-center"
       />
       <PricingTable layout="landing" selectedCycle={selectedCycle} products={query.data?.data} />
     </div>

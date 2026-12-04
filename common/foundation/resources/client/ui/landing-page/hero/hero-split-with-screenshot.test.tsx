@@ -113,6 +113,8 @@ describe('Linket homepage hero background', () => {
     expect(html).toContain('lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]');
     expect(html).toContain('font-bold!');
     expect(html).toContain('gap-8');
+    expect(html).toContain('lg:gap-12');
+    expect(html).toContain('lg:py-24');
     expect(html).toContain('lg:max-w-none');
   });
 

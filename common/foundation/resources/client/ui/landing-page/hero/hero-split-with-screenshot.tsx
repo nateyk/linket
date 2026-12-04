@@ -52,24 +52,24 @@ export function HeroSplitWithScreenshot({config}: Props) {
       {config.bgColors ? <BgColors config={config} /> : null}
       <div className={cn(
         creator
-          ? "mx-auto grid max-w-7xl items-center gap-10 px-5 py-14 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:py-24"
+          ? "mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:py-24"
           : "mx-auto max-w-7xl px-6 pt-10 pb-24 sm:pb-32 lg:flex lg:px-8 lg:py-40",
-        directImage && "gap-8 py-12 sm:gap-10 sm:py-16 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] lg:gap-8 lg:py-20",
+        directImage && "gap-8 py-14 sm:gap-10 sm:py-20 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] lg:gap-12 lg:py-24",
       )}>
         <div className={cn("mx-auto max-w-2xl lg:mx-0 lg:shrink-0 lg:pt-8", directImage && "min-w-0 lg:pt-0")}>
           {!creator && <Logo className="h-10" color={isDarkMode ? 'light' : 'dark'} url="/" />}
           {config.badge ? (
-            <div className={cn("w-max max-w-full rounded-full bg-primary/10 px-3 py-1.5 text-sm/6 font-semibold text-primary ring-1 ring-primary/10 ring-inset", creator ? "mt-2" : "mt-24 sm:mt-32 lg:mt-16")}>
+            <div className={cn("w-fit max-w-full rounded-badge bg-primary/10 px-3 py-1.5 text-sm/6 font-medium text-primary ring-1 ring-primary/10 ring-inset", creator ? "mt-2" : "mt-24 sm:mt-32 lg:mt-16")}>
               <Trans message={config.badge} />
             </div>
           ) : null}
           {config.title ? (
-            <Heading className={directImage ? "mt-5 max-w-2xl text-4xl! font-bold! leading-[1.08]! sm:text-5xl! xl:text-6xl!" : creator ? "mt-6 max-w-2xl text-4xl! leading-[1.08]! sm:text-6xl!" : "mt-10"}>
+            <Heading className={directImage ? "mt-5 max-w-xl text-4xl! font-bold! leading-[1.08]! sm:text-5xl! xl:text-6xl!" : creator ? "mt-6 max-w-2xl text-4xl! leading-[1.08]! sm:text-6xl!" : "mt-10"}>
               <Trans message={config.title} />
             </Heading>
           ) : null}
           {config.description ? (
-            <Description className={creator ? "mt-5 max-w-xl text-base! font-normal! sm:text-lg!" : "mt-8"}>
+            <Description className={creator ? "mt-5 max-w-lg text-base/7! font-normal! sm:text-lg/8!" : "mt-8"}>
               <Trans message={config.description} />
             </Description>
           ) : null}
@@ -79,7 +79,10 @@ export function HeroSplitWithScreenshot({config}: Props) {
             </div>
           ) : null}
           {config.buttons?.length ? (
-            <Buttons buttons={config.buttons} className="mt-8 flex-wrap gap-3" />
+            <Buttons
+              buttons={config.buttons}
+              className={cn('mt-8 flex-wrap gap-3', creator && 'max-sm:[&>a]:w-full [&>a]:min-h-12 [&>a]:px-5')}
+            />
           ) : null}
         </div>
         {config.image ? (
@@ -92,7 +95,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
                 >
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-[12%_8%] -z-10 rounded-full bg-primary/10 blur-3xl dark:bg-primary/15"
+                    className="pointer-events-none absolute inset-[12%_8%] -z-10 rounded-full bg-primary/5 blur-3xl dark:bg-primary/10"
                   />
                   <img
                     alt={config.imageAlt ?? 'Example Linket storefront on desktop and mobile'}
