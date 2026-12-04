@@ -28,14 +28,19 @@ final class PayoutJournalGuard
             throw new RuntimeException('Withdrawal reservation is missing or inconsistent; financial review required.');
         }
 
-        $opposite = $entry->eventType === 'withdrawal_released' ? 'withdrawal_disbursed' : 'withdrawal_released';
+        $this->assertTerminalHistory($payout, $entry->eventType, $journal);
+    }
+
+    private function assertTerminalHistory(PayoutRequest $payout, string $event, MarketplaceEvidenceJournal $journal): void
+    {
+        $opposite = $event === 'withdrawal_released' ? 'withdrawal_disbursed' : 'withdrawal_released';
         if ($this->exists($payout, $opposite)) {
             throw new RuntimeException('Withdrawal already has a conflicting terminal journal event.');
         }
-        if (!$this->exists($payout, $entry->eventType)) {
+        if (!$this->exists($payout, $event)) {
             return;
         }
-        if ($journal->payout($payout, $entry->eventType) !== null) {
+        if ($journal->payout($payout, $event) !== null) {
             throw new RuntimeException('Existing withdrawal settlement journal is inconsistent.');
         }
     }
