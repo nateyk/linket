@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+final class ConcurrentPayoutWorkers
+{
+    public function run(string $table, int $id, array $operations): array
+    {
+        $workers = [];
+        DB::beginTransaction();
+        try {
+            DB::table($table)->where('id', $id)->lockForUpdate()->firstOrFail();
+            foreach ($operations as $operation) {
+                $workers[] = $this->start($operation);
+            }
+            $connections = [(int) DB::selectOne('SELECT CONNECTION_ID() AS id')->id];
+            foreach ($workers as [, $pipes]) {
+                $this->expectLine($pipes[1], 'Batch 0 guard:', true);
+                $ready = $this->readResult($pipes[1]);
+                $connections[] = $ready['connection'];
+                $this->expectLine($pipes[1], 'attempting');
+            }
+            if (count(array_unique($connections)) !== count($connections)) {
+                throw new RuntimeException('Workers must use independent MySQL sessions.');
+            }
+            $this->assertWorkersBlocked($workers);
+            DB::commit();
+
+            return array_map(fn ($worker) => $this->readResult($worker[1][1]), $workers);
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            foreach ($workers as [$process, $pipes]) {
+                foreach ($pipes as $pipe) {
+                    if (is_resource($pipe)) {
+                        fclose($pipe);
+                    }
+                }
+                proc_terminate($process);
+                proc_close($process);
+            }
+        }
+    }
+
+    private function start(array $operation): array
+    {
+        $process = proc_open([PHP_BINARY, base_path('tests/Support/payout-dispatch-race-worker.php')],
+            [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, base_path());
+        if (!is_resource($process)) {
+            throw new RuntimeException('Cannot start independent payout worker.');
+        }
+        stream_set_timeout($pipes[1], 15);
+        fwrite($pipes[0], json_encode(['database' => DB::connection()->getDatabaseName(), ...$operation], JSON_THROW_ON_ERROR)."\n");
+        fclose($pipes[0]);
+
+        return [$process, $pipes];
+    }
+
+    private function expectLine($pipe, string $expected, bool $prefix = false): void
+    {
+        $line = trim((string) fgets($pipe));
+        $matches = $prefix ? str_starts_with($line, $expected) : $line === $expected;
+        if (!$matches) {
+            throw new RuntimeException('Payout worker did not reach the expected lock boundary.');
+        }
+    }
+
+    private function assertWorkersBlocked(array $workers): void
+    {
+        $read = array_map(static fn ($worker) => $worker[1][1], $workers);
+        $write = $except = null;
+        if (stream_select($read, $write, $except, 0, 200000) !== 0) {
+            throw new RuntimeException('A competing operation finished before the lock was released.');
+        }
+    }
+
+    private function readResult($pipe): array
+    {
+        $line = fgets($pipe);
+        if ($line === false) {
+            throw new RuntimeException('Payout worker exited or timed out without a result.');
+        }
+
+        return json_decode($line, true, 512, JSON_THROW_ON_ERROR);
+    }
+}
