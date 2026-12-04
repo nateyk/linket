@@ -286,7 +286,7 @@ class ChapaPayoutService
         return $number;
     }
 
-    private function normalizeTelebirrName(string $name): string
+    private function normalizeAccountName(string $name): string
     {
         $collapsed = preg_replace('/\s+/u', ' ', $name);
 
@@ -338,15 +338,17 @@ class ChapaPayoutService
         if (!hash_equals((string) $expectedNumber, (string) $actualNumber)) {
             return 'account_number_mismatch';
         }
-        $accountName = (string) ($payload['account_name'] ?? '');
-        $expectedName = (string) $payout->account_holder_snapshot;
-        $isWallet = in_array($code, self::WALLET_CODES, true);
-        if ($isWallet) {
-            $accountName = $this->normalizeTelebirrName($accountName);
-            $expectedName = $this->normalizeTelebirrName($expectedName);
+        $accountName = $this->normalizeAccountName((string) ($payload['account_name'] ?? ''));
+        $expectedName = $this->normalizeAccountName((string) $payout->account_holder_snapshot);
+        if ($expectedName === '') {
+            return 'account_name_snapshot_missing';
         }
-        if ((!$isWallet || $accountName !== '')
-            && !hash_equals($expectedName, $accountName)) {
+        // Preserve the existing wallet exception. The v1 approval contract
+        // does not establish that bank callbacks may omit the recipient name.
+        if ($accountName === '' && !in_array($code, self::WALLET_CODES, true)) {
+            return 'account_name_missing';
+        }
+        if ($accountName !== '' && !hash_equals($expectedName, $accountName)) {
             return 'account_name_mismatch';
         }
         $amountCents = EtbMajorAmount::cents($payload['amount'] ?? null);

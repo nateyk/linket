@@ -1,5 +1,8 @@
 import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
-import {getApiErrorMessage, parseApiError} from '@common/http/errors/parsed-api-error';
+import {useLogout} from '@common/auth/requests/use-logout';
+import {useWorkspaceStore} from '@common/workspace/workspace-store';
+import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
+import {apiErrorStatusIs, getApiErrorMessage, parseApiError} from '@common/http/errors/parsed-api-error';
 import {apiClient} from '@common/http/query-client';
 import {ClearFormatButton} from '@common/text-editor/menubar/clear-format-button';
 import {Divider} from '@common/text-editor/menubar/divider';
@@ -89,6 +92,7 @@ import {
   ProductEditorSection,
   ProductEditorTwoColumnLayout,
 } from '../digital-products/product-editor-section';
+import {getProductPricePolicy, paidPriceError} from '../digital-products/product-price-policy';
 import {ProductSearchSettings} from '../digital-products/product-search-settings';
 import {productSearchPayload, type ProductSearchText} from '../digital-products/product-search-text';
 import {
@@ -100,6 +104,8 @@ import {chooseLessonAfterReload, resolveLessonNavigation} from './course-lesson-
 import {CourseMobileLessonResume} from './course-mobile-lesson-resume';
 import {
   isLessonEditorDirty,
+  isLessonPublishable,
+  lessonPublishBlockReason,
   normalizeQuizForCompare,
   type LessonDirtySnapshot,
 } from './lesson-dirty';
@@ -198,6 +204,17 @@ function CourseBuilder() {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
+  // P1-A: a 403 load (another account/workspace) gets a human message with
+  // actions, never the raw axios string — same as the form page. `loadRetry`
+  // re-runs `load()` via its deps; the builder had no Retry at all before.
+  const [loadForbidden, setLoadForbidden] = useState(false);
+  const [loadRetry, setLoadRetry] = useState(0);
+  // P1-A identity: read the signed-in user from bootstrap data directly —
+  // useAuth() throws when bootstrap data is absent, and this page must
+  // still render its error states then.
+  const user = getBootstrapData()?.user ?? null;
+  const logout = useLogout();
+  const activeWorkspace = useWorkspaceStore(s => s.activeWorkspace);
   const [activeSection, setActiveSection] = useState<CourseSection>('curriculum');
   const [biolinks, setBiolinks] = useState<Biolink[]>([]);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -248,7 +265,10 @@ function CourseBuilder() {
 
   const load = useCallback(async (showLoading = true) => {
     if (!productId) return;
-    if (showLoading) setLoading(true);
+    if (showLoading) {
+      setLoading(true);
+      setLoadForbidden(false);
+    }
     try {
       const productRes = await apiClient.get(
         `/api/v1/items/${productId}`,
@@ -278,13 +298,21 @@ function CourseBuilder() {
       setSelectedLesson(selection?.lesson ?? null);
       setSelectedChapterId(selection?.chapterId ?? null);
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Failed to load course';
-      if (showLoading) setError(message);
-      else toast.danger(message);
+      // P1-A: a 403 on the initial load means this course belongs to
+      // another account or workspace. Only the shown load gets the human
+      // message — a background refresh after a save stays a toast.
+      if (showLoading && apiErrorStatusIs(e, 403)) {
+        setLoadForbidden(true);
+        setError(undefined);
+      } else {
+        const message = e instanceof Error ? e.message : 'Failed to load course';
+        if (showLoading) setError(message);
+        else toast.danger(message);
+      }
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, [productId, searchParams]);
+  }, [productId, searchParams, loadRetry]);
 
   useEffect(() => {
     void load();
@@ -394,17 +422,46 @@ function CourseBuilder() {
     const previousTitle = course?.chapters.find(
       c => c.id === chapterId,
     )?.title;
+    const trimmedTitle = title.trim();
+    // P1-D: an empty title is never saved. Revert immediately (and restore
+    // the input, which is uncontrolled) instead of PUTting "" and waiting
+    // for the server to 422 it. A whitespace-only title is already rejected
+    // server-side too (TrimStrings + required), but the seller should hear
+    // it here, not as a toast after a round-trip.
+    if (!trimmedTitle) {
+      if (previousTitle !== undefined) {
+        setCourse(c => {
+          if (!c) return c;
+          return {
+            ...c,
+            chapters: c.chapters.map(ch =>
+              ch.id === chapterId ? {...ch, title: previousTitle} : ch,
+            ),
+          };
+        });
+        const input = document.getElementById(
+          `chapter-title-${chapterId}`,
+        ) as HTMLInputElement | null;
+        if (input) {
+          input.value = previousTitle;
+          input.focus();
+        }
+      }
+      toast.danger("Chapter title can't be empty.");
+      return;
+    }
+    if (previousTitle !== undefined && trimmedTitle === previousTitle) return;
     setCourse(c => {
       if (!c) return c;
       return {
         ...c,
         chapters: c.chapters.map(ch =>
-          ch.id === chapterId ? {...ch, title} : ch,
+          ch.id === chapterId ? {...ch, title: trimmedTitle} : ch,
         ),
       };
     });
     try {
-      await apiClient.put(`/api/v1/course-chapters/${chapterId}`, {title});
+      await apiClient.put(`/api/v1/course-chapters/${chapterId}`, {title: trimmedTitle});
       toast.positive('Chapter title saved');
     } catch (e: any) {
       if (previousTitle !== undefined) {
@@ -475,6 +532,23 @@ function CourseBuilder() {
 
   const toggleLessonStatus = async (lesson: Lesson) => {
     const newStatus = lesson.status === 'published' ? 'draft' : 'published';
+    // P1-C: an empty lesson can never be published — block here with the
+    // reason instead of flipping and letting the server 422 it back.
+    if (newStatus === 'published') {
+      const reason = lessonPublishBlockReason(lesson);
+      if (reason === 'title') {
+        toast.danger('Add a lesson title.');
+        return;
+      }
+      if (reason === 'video') {
+        toast.danger('Add a video or a summary before publishing.');
+        return;
+      }
+      if (reason === 'content') {
+        toast.danger('Add lesson content before publishing.');
+        return;
+      }
+    }
     const prevCourse = course;
     setCourse(c => {
       if (!c) return c;
@@ -704,10 +778,61 @@ function CourseBuilder() {
   if (error || !course) {
     return (
       <DashboardLayout.MainSection>
+        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2">
+          <DashboardLayout.SidebarToggle />
+          <DashboardLayout.SectionTitle
+            render={<h1 />}
+            className="max-lg:flex-wrap max-lg:overflow-visible max-lg:whitespace-normal max-lg:text-clip max-lg:text-xl"
+          >
+            <Trans message="Course Builder" />
+          </DashboardLayout.SectionTitle>
+        </DashboardLayout.SectionHeader>
         <DashboardLayout.SectionContent className="p-6">
-          <Alert.Root variant="destructive" fillStyle="subtleFill">
-            <Alert.Description>{error ?? 'Course not found'}</Alert.Description>
-          </Alert.Root>
+          {loadForbidden ? (
+            <div className="flex flex-col items-start gap-3">
+              <Alert.Root role="alert" variant="destructive" fillStyle="subtleFill">
+                <TriangleAlertIcon />
+                <Alert.Title>
+                  <Trans message="This course belongs to another account or workspace" />
+                </Alert.Title>
+                <Alert.Description className="flex flex-col items-start gap-2">
+                  <span>
+                    {user && activeWorkspace ? (
+                      <Trans
+                        message="You're signed in as :name in the :workspace workspace. This course belongs to a different account or workspace, so it can't be opened here."
+                        values={{
+                          name: user.name ?? user.email,
+                          workspace: activeWorkspace.name,
+                        }}
+                      />
+                    ) : (
+                      <Trans message="This course belongs to a different account or workspace, so it can't be opened here." />
+                    )}
+                  </span>
+                  <span className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" render={<Link to="/dashboard/items" />}>
+                      <Trans message="Open My Products" />
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => logout.mutate()}>
+                      <Trans message="Switch account" />
+                    </Button>
+                  </span>
+                </Alert.Description>
+              </Alert.Root>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setLoadRetry(current => current + 1)}
+              >
+                <Trans message="Retry loading course" />
+              </Button>
+            </div>
+          ) : (
+            <Alert.Root variant="destructive" fillStyle="subtleFill">
+              <Alert.Description>{error ?? 'Course not found'}</Alert.Description>
+            </Alert.Root>
+          )}
         </DashboardLayout.SectionContent>
       </DashboardLayout.MainSection>
     );
@@ -715,8 +840,11 @@ function CourseBuilder() {
 
   const canSubmit =
     course.product.status === 'draft' || course.product.status === 'rejected';
+  // P1-C: only a published lesson *with content* counts toward the gate.
   const hasPublishedLesson = course.chapters.some(chapter =>
-    chapter.lessons.some(lesson => lesson.status === 'published'),
+    chapter.lessons.some(
+      lesson => lesson.status === 'published' && isLessonPublishable(lesson),
+    ),
   );
 
   return (
@@ -812,6 +940,18 @@ function CourseBuilder() {
                 <Trans message="Edits will return this course to draft." />
               </p>
             )}
+            {/* P1-B: the disabled reason was tooltip-only — invisible on
+                touch, where a disabled button gets no focus. Say it here,
+                in the same words as the tooltip, so the two can't drift. */}
+            {!hasPublishedLesson ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                <Trans message="Publish at least one lesson before submitting." />
+              </p>
+            ) : savingSettings ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                <Trans message="Saving settings…" />
+              </p>
+            ) : null}
             <Tooltip.Root>
               <Tooltip.Trigger
                 aria-label="Submit for review"
@@ -824,7 +964,7 @@ function CourseBuilder() {
                       disabled={publishing || savingSettings || !canSubmit || !hasPublishedLesson}
                     >
                       <Trans
-                        message={publishing ? 'Submitting...' : 'Submit'}
+                        message={publishing ? 'Submitting...' : 'Submit for review'}
                       />
                     </Button>
                   </span>
@@ -835,7 +975,11 @@ function CourseBuilder() {
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content>
-                {!hasPublishedLesson ? (
+                {publishing ? (
+                  <Trans message="Submitting…" />
+                ) : savingSettings ? (
+                  <Trans message="Saving settings…" />
+                ) : !hasPublishedLesson ? (
                   <Trans message="Publish at least one lesson before submitting." />
                 ) : !canSubmit ? (
                   <Trans message="This course is live or in review." />
@@ -968,6 +1112,9 @@ function CourseBuilder() {
                                 <ChevronDownIcon className="size-4 transition-transform group-data-panel-open:rotate-180" />
                               </CollapsibleTrigger>
                               <Input
+                                id={`chapter-title-${chapter.id}`}
+                                aria-label="Chapter title"
+                                placeholder="Chapter title"
                                 className="h-8 flex-1 border-0 bg-transparent! px-1.5 text-sm font-semibold shadow-none hover:bg-hover/60 focus-visible:bg-background"
                                 defaultValue={chapter.title}
                                 onBlur={e =>
@@ -1606,6 +1753,12 @@ function LessonEditor({
   const [contentType, setContentType] = useState<Lesson['content_type']>(lesson.content_type ?? 'video');
   const [activeTab, setActiveTab] = useState<'summary' | 'content' | 'attachments' | 'quiz'>('summary');
   const [saving, setSaving] = useState(false);
+  // P1-C: publish-blocking errors, shown on the field that needs fixing.
+  const [publishErrors, setPublishErrors] = useState<{
+    title?: string;
+    video?: string;
+    content?: string;
+  }>({});
   const [resources, setResources] = useState<LessonResource[]>(
     lesson.resources ?? [],
   );
@@ -1640,6 +1793,7 @@ function LessonEditor({
     setContent(lesson.content ?? '');
     setContentType(lesson.content_type ?? 'video');
     setResources(lesson.resources ?? []);
+    setPublishErrors({});
     // Load quiz for this lesson
     setQuiz(null);
     setExpandedQuestionKeys(new Set());
@@ -1714,6 +1868,37 @@ function LessonEditor({
   });
 
   const save = async () => {
+    // P1-C: publishing requires content — block before the PUT, with the
+    // error on the field that needs it, and switch to the tab that holds
+    // it. Draft saves stay content-free.
+    if (status === 'published') {
+      const reason = lessonPublishBlockReason({
+        title,
+        content,
+        content_type: contentType,
+        video_file_entry_id: videoFileEntryId,
+        video_url: videoUrl,
+      });
+      if (reason) {
+        if (reason === 'title') {
+          setPublishErrors({title: 'Add a lesson title.'});
+          document.getElementById('lesson-title')?.focus();
+        } else if (reason === 'video') {
+          // Fixable two ways — a video, or a written summary — so show the
+          // error in both places and open the Summary tab.
+          setPublishErrors({
+            video: 'Add a video or a summary before publishing.',
+            content: 'Add a video or a summary before publishing.',
+          });
+          setActiveTab('summary');
+        } else {
+          setPublishErrors({content: 'Add lesson content before publishing.'});
+          setActiveTab('content');
+        }
+        return;
+      }
+    }
+    setPublishErrors({});
     setSaving(true);
     try {
       const payload: Record<string, any> = {
@@ -2003,15 +2188,19 @@ function LessonEditor({
         </div>
       </div>
 
-      <Field.Root>
-        <Field.Label>
+      <Field.Root invalid={!!publishErrors.title}>
+        <Field.Label htmlFor="lesson-title">
           <Trans message="Lesson title" />
         </Field.Label>
         <Input
+          id="lesson-title"
           value={title}
           onChange={e => setTitle(e.target.value)}
           placeholder="Lesson title"
         />
+        {publishErrors.title && (
+          <Field.Error id="lesson-title-error">{publishErrors.title}</Field.Error>
+        )}
       </Field.Root>
 
       <Field.Root>
@@ -2073,9 +2262,12 @@ function LessonEditor({
                 <Trans message="or" />
               </div>
             </div>
-            <Field.Root>
+            <Field.Root invalid={!!publishErrors.video}>
               <Field.Label><Trans message="Video URL" /></Field.Label>
               <Input value={videoUrl} onChange={e => setVideoUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." />
+              {publishErrors.video && (
+                <Field.Error>{publishErrors.video}</Field.Error>
+              )}
             </Field.Root>
             {(videoUrl || videoFileEntryId) && (
               <div className="rounded-card border bg-muted/20 p-3 text-xs">
@@ -2114,7 +2306,7 @@ function LessonEditor({
 
         {contentType === 'video' && (
           <Tabs.Panel value="summary">
-            <Field.Root>
+            <Field.Root invalid={!!publishErrors.content}>
               <Field.Label>
                 <Trans message="Summary" />
               </Field.Label>
@@ -2140,13 +2332,16 @@ function LessonEditor({
                   <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert" />
                 </div>
               </TipTapEditorProvider>
+              {publishErrors.content && (
+                <Field.Error>{publishErrors.content}</Field.Error>
+              )}
             </Field.Root>
           </Tabs.Panel>
         )}
 
         {contentType === 'readable' && (
           <Tabs.Panel value="content">
-            <Field.Root>
+            <Field.Root invalid={!!publishErrors.content}>
               <Field.Label>
                 <Trans message="Content" />
               </Field.Label>
@@ -2172,6 +2367,9 @@ function LessonEditor({
                   <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert" />
                 </div>
               </TipTapEditorProvider>
+              {publishErrors.content && (
+                <Field.Error>{publishErrors.content}</Field.Error>
+              )}
             </Field.Root>
           </Tabs.Panel>
         )}
@@ -2806,6 +3004,12 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
     })),
   );
   const [convertToEtb, setConvertToEtb] = useState(false);
+  // P1-G: settings save errors, shown inline on the field (B6 — the old
+  // save silently reverted an empty title / invalid price to the old value).
+  const [settingsErrors, setSettingsErrors] = useState<{
+    title?: string;
+    price?: string;
+  }>({});
 
   const reset = (saved: Course) => {
     setTitle(saved.product.title);
@@ -2817,6 +3021,7 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
     setBiolinkIds(saved.product.biolink_ids ?? []);
     setPrice((saved.product.price_cents / 100).toFixed(2));
     setConvertToEtb(false);
+    setSettingsErrors({});
     setLearningOutcomes((saved.product.learning_outcomes ?? []).map(text => ({
       id: crypto.randomUUID(),
       text,
@@ -2849,15 +3054,40 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
       return;
     }
 
+    // P1-G (with B6): a course name and a price are required here, so
+    // validate them inline instead of silently keeping the old values.
+    // Price follows the same server policy as the form page: 0 means free
+    // (blocked when free products are disallowed), otherwise the minimum.
     const cents = Math.round(Number(price || '0') * 100);
+    const nextErrors: {title?: string; price?: string} = {};
+    if (!title.trim()) nextErrors.title = 'Add a course name.';
+    if (!Number.isFinite(cents) || cents < 0) {
+      nextErrors.price = 'Enter a valid price.';
+    } else {
+      const policy = getProductPricePolicy();
+      if (cents === 0 && !policy.freeProductsAllowed) {
+        nextErrors.price = 'Free products are not allowed on this platform.';
+      } else if (cents > 0) {
+        const priceError = paidPriceError(cents, policy);
+        if (priceError) nextErrors.price = priceError;
+      }
+    }
+    setSettingsErrors(nextErrors);
+    if (nextErrors.title) {
+      document.getElementById(inputId)?.focus();
+      return;
+    }
+    if (nextErrors.price) {
+      document.getElementById(`${inputId}-price`)?.focus();
+      return;
+    }
+
     try {
       const saved = await onSave({
-        title: title.trim() || course.product.title,
+        title: title.trim(),
         description: description.trim() || null,
         learning_outcomes: learningOutcomes.map(item => item.text),
-        price_cents: Number.isFinite(cents)
-          ? cents
-          : course.product.price_cents,
+        price_cents: cents,
         cover_file_entry_id: coverFileId,
         require_sequential_completion: requireSeq,
         biolink_ids: biolinkIds,
@@ -2906,17 +3136,26 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
               title={<Trans message="Course details" />}
             >
               <div className="flex flex-col gap-5">
-                <Field.Root>
+                <Field.Root invalid={!!settingsErrors.title}>
                   <Field.Label htmlFor={inputId}>
                     <Trans message="Course Name" />
+                    <span aria-hidden="true" className="text-destructive">
+                      {' '}*
+                    </span>
                   </Field.Label>
                   <Input
                     id={inputId}
                     value={title}
-                    onChange={e => setTitle(e.target.value)}
+                    onChange={e => {
+                      setTitle(e.target.value);
+                      setSettingsErrors(current => ({...current, title: undefined}));
+                    }}
                     placeholder="Enter a course name"
                     maxLength={160}
                   />
+                  {settingsErrors.title && (
+                    <Field.Error id={`${inputId}-error`}>{settingsErrors.title}</Field.Error>
+                  )}
                 </Field.Root>
 
                 <CourseSettingsDescriptionField
@@ -2948,9 +3187,12 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
                 icon={TagIcon}
                 title={<Trans message="Price" />}
               >
-                <Field.Root>
+                <Field.Root invalid={!!settingsErrors.price}>
                   <Field.Label htmlFor={`${inputId}-price`}>
                     <Trans message="Price (ETB)" />
+                    <span aria-hidden="true" className="text-destructive">
+                      {' '}*
+                    </span>
                   </Field.Label>
                   <InputGroup>
                     <InputGroupAddon align="inline-start">
@@ -2959,12 +3201,18 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
                     <InputGroupInput
                       id={`${inputId}-price`}
                       value={price}
-                      onChange={e => setPrice(e.target.value)}
+                      onChange={e => {
+                        setPrice(e.target.value);
+                        setSettingsErrors(current => ({...current, price: undefined}));
+                      }}
                       type="number"
                       min="0"
                       step="0.01"
                     />
                   </InputGroup>
+                  {settingsErrors.price && (
+                    <Field.Error id={`${inputId}-price-error`}>{settingsErrors.price}</Field.Error>
+                  )}
                   {course.product.currency.toLowerCase() !== 'etb' && (
                     <label className="mt-2 flex items-start gap-3 rounded-card-sm border border-border bg-muted/30 p-3 text-sm">
                       <Checkbox

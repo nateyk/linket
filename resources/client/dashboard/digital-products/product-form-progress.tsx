@@ -14,6 +14,8 @@ import type {ReactNode} from 'react';
 export function ProductFormProgress({
   completed,
   total,
+  requiredTotal,
+  sectionsNote,
   messageVariant = 'sections',
   heading = <Trans message="Product setup" />,
   progressAriaLabel = 'Product setup progress',
@@ -26,6 +28,16 @@ export function ProductFormProgress({
    */
   completed: number;
   total: number;
+  /**
+   * P1-G: how many of `total` sections are actually required. When set and
+   * different from `total`, the ratio line drops "required" (":completed of
+   * :total sections complete") and `sectionsNote` names which sections are
+   * required and which are optional — otherwise an optional section reads
+   * as required. Defaults to `total` (every section required).
+   */
+  requiredTotal?: number;
+  /** P1-G: names the required vs optional sections, e.g. course create. */
+  sectionsNote?: ReactNode;
   /**
    * Which ratio line to show. Pages omit it and get the default
    * required-sections wording; the create wizard asks for steps.
@@ -68,11 +80,21 @@ export function ProductFormProgress({
               {heading ?? <Trans message="Product setup" />}
             </p>
             <p className="text-sm text-muted-foreground">
-              <Trans
-                message=":completed of :total required sections complete"
-                values={{completed, total}}
-              />
+              {requiredTotal !== undefined && requiredTotal !== total ? (
+                <Trans
+                  message=":completed of :total sections complete"
+                  values={{completed, total}}
+                />
+              ) : (
+                <Trans
+                  message=":completed of :total required sections complete"
+                  values={{completed, total}}
+                />
+              )}
             </p>
+            {sectionsNote && (
+              <p className="text-xs text-muted-foreground">{sectionsNote}</p>
+            )}
           </>
         )}
       </div>

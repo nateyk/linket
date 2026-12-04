@@ -367,15 +367,30 @@ class PrepareBuyerE2eCommand extends Command
                     ['course_id' => $reviewCourse->id, 'title' => 'E2E Review Chapter'],
                     ['sort_order' => 0],
                 );
+                // P1-C: the submit gate counts only published lessons *with
+                // content* — a published-but-empty lesson leaves
+                // "Submit for review" disabled and the resubmission spec
+                // times out at the enabled assertion. Give the fixture
+                // lesson body text, like the passing PHP submit test does.
                 $lesson = Lesson::query()->firstOrCreate(
                     [
                         'course_id' => $reviewCourse->id,
                         'chapter_id' => $chapter->id,
                         'title' => 'E2E Published Review Lesson',
                     ],
-                    ['content_type' => 'readable', 'status' => 'published', 'sort_order' => 0],
+                    [
+                        'content_type' => 'readable',
+                        'content' => '<p>E2E published review lesson content.</p>',
+                        'status' => 'published',
+                        'sort_order' => 0,
+                    ],
                 );
-                $lesson->forceFill(['status' => 'published'])->save();
+                // Backfill content on re-runs too, where firstOrCreate
+                // finds a row seeded before P1-C without any content.
+                $lesson->forceFill([
+                    'status' => 'published',
+                    'content' => '<p>E2E published review lesson content.</p>',
+                ])->save();
             } else {
                 $typeProduct->files()->sync([
                     $reviewType === 'audio' ? $audioFile->id : $file->id,

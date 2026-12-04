@@ -223,6 +223,10 @@ export function Component() {
         <ProductFormProgress
           completed={completedSections}
           total={2}
+          requiredTotal={1}
+          sectionsNote={
+            <Trans message="Course details is required. About Course is optional." />
+          }
           heading={<Trans message="Course setup" />}
           progressAriaLabel="Course setup progress"
         />
@@ -261,7 +265,12 @@ export function Component() {
               }}
             />
             <div id="course-billing" className="flex flex-col gap-2" tabIndex={-1}>
-              <p className="text-sm font-medium leading-5"><Trans message="Free or paid?" /></p>
+              <p className="text-sm font-medium leading-5">
+                <Trans message="Free or paid?" />
+                <span aria-hidden="true" className="text-destructive">
+                  {' '}*
+                </span>
+              </p>
               <BillingModePicker
                 value={billingMode}
                 onValueChange={mode => {
@@ -271,6 +280,11 @@ export function Component() {
                   setErrors(current => ({...current, price: undefined}));
                 }}
               />
+              {errors.price && !billingMode && (
+                <p role="alert" className="text-sm text-destructive">
+                  {errors.price}
+                </p>
+              )}
             </div>
             {isFree ? (
               <div className="flex flex-col items-start gap-2">
