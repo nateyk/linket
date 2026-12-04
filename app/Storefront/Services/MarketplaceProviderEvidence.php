@@ -113,7 +113,7 @@ final class MarketplaceProviderEvidence
                 'field' => 'currency', 'pattern' => '/^[A-Z]{3}$/',
             ]),
             'status' => self::checkedString($row, [
-                'field' => 'status', 'pattern' => '/^[a-z_]+$/',
+                'field' => 'status', 'pattern' => '/\A(?:[a-z_]+|failed\/cancelled)\z/',
             ]),
         ];
     }
