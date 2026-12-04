@@ -81,7 +81,8 @@ final class PayoutAccountTransitions
 
             $approved = $data['decision'] === 'approve';
             $status = $approved ? DigitalProductPayoutMethod::STATUS_ACTIVE : DigitalProductPayoutMethod::STATUS_REJECTED;
-            if ($account->status === $status && (!$approved || $account->approved_at !== null)) {
+            $needsApprovalTimestamp = $approved && $account->approved_at === null;
+            if ($account->status === $status && !$needsApprovalTimestamp) {
                 return $account;
             }
 

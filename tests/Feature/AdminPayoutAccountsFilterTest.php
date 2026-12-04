@@ -114,6 +114,9 @@ class AdminPayoutAccountsFilterTest extends TestCase
         $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $initialVersion])->assertConflict();
         $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $currentVersion])
             ->assertOk()->assertJsonPath('data.status', DigitalProductPayoutMethod::STATUS_ACTIVE);
+        $approvedVersion = $account->fresh()->review_version;
+        $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $approvedVersion])
+            ->assertOk()->assertJsonPath('data.review_version', $approvedVersion);
         $this->postJson($reviewApi, ['decision' => 'reject', 'review_version' => $currentVersion])->assertConflict();
         $rejected = $this->postJson($reviewApi, [
             'decision' => 'reject',
