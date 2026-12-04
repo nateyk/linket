@@ -68,3 +68,21 @@ it('submits rejection guidance separately from reviewer notes', async () => {
     },
   ));
 });
+
+it('opens the payout account in an inbox link and clears the record filter', async () => {
+  render(
+    <MemoryRouter initialEntries={['/admin/payout-accounts?account=12']}>
+      <Component />
+    </MemoryRouter>,
+  );
+
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(
+    '/api/v1/admin/financial/payout-accounts',
+    {params: {account: '12'}},
+  ));
+  fireEvent.click(screen.getByRole('button', {name: 'Show all payout accounts'}));
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(
+    '/api/v1/admin/financial/payout-accounts',
+    {params: {page: 1}},
+  ));
+});
