@@ -18,46 +18,65 @@ final class ConcurrentPayoutWorkers
             foreach ($operations as $operation) {
                 $workers[] = $this->start($operation);
             }
-            $connections = [(int) DB::selectOne('SELECT CONNECTION_ID() AS id')->id];
-            foreach ($workers as [, $pipes]) {
-                $this->expectLine($pipes[1], 'Batch 0 guard:', true);
-                $ready = $this->readResult($pipes[1]);
-                $connections[] = $ready['connection'];
-                $this->expectLine($pipes[1], 'attempting');
-            }
-            if (count(array_unique($connections)) !== count($connections)) {
-                throw new RuntimeException('Workers must use independent MySQL sessions.');
-            }
+            $this->awaitIndependentConnections($workers);
             $this->assertWorkersBlocked($workers);
             DB::commit();
 
-            $results = [];
-            foreach ($workers as $index => [$process, $pipes]) {
-                $results[] = $this->readResult($pipes[1]);
-                stream_set_timeout($pipes[2], 15);
-                $error = stream_get_contents($pipes[2]);
-                fclose($pipes[1]);
-                fclose($pipes[2]);
-                $exit = proc_close($process);
-                unset($workers[$index]);
-                if ($exit !== 0 || $error !== '') {
-                    throw new RuntimeException('Independent payout worker failed.');
-                }
-            }
-
-            return $results;
+            return $this->collectResults($workers);
         } finally {
-            if (DB::transactionLevel() > 0) {
-                DB::rollBack();
+            $this->cleanup($workers);
+        }
+    }
+
+    private function awaitIndependentConnections(array $workers): void
+    {
+        $connections = [(int) DB::selectOne('SELECT CONNECTION_ID() AS id')->id];
+        foreach ($workers as [, $pipes]) {
+            $this->expectLine($pipes[1], 'Batch 0 guard:', true);
+            $ready = $this->readResult($pipes[1]);
+            $connections[] = $ready['connection'];
+            $this->expectLine($pipes[1], 'attempting');
+        }
+        if (count(array_unique($connections)) !== count($connections)) {
+            throw new RuntimeException('Workers must use independent MySQL sessions.');
+        }
+    }
+
+    private function collectResults(array &$workers): array
+    {
+        $results = [];
+        foreach ($workers as $index => [$process, $pipes]) {
+            $results[] = $this->readResult($pipes[1]);
+            stream_set_timeout($pipes[2], 15);
+            $error = stream_get_contents($pipes[2]);
+            $this->closePipes($pipes);
+            $exit = proc_close($process);
+            unset($workers[$index]);
+            if ($exit !== 0 || $error !== '') {
+                throw new RuntimeException('Independent payout worker failed.');
             }
-            foreach ($workers as [$process, $pipes]) {
-                foreach ($pipes as $pipe) {
-                    if (is_resource($pipe)) {
-                        fclose($pipe);
-                    }
-                }
-                proc_terminate($process);
-                proc_close($process);
+        }
+
+        return $results;
+    }
+
+    private function cleanup(array $workers): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        foreach ($workers as [$process, $pipes]) {
+            $this->closePipes($pipes);
+            proc_terminate($process);
+            proc_close($process);
+        }
+    }
+
+    private function closePipes(array $pipes): void
+    {
+        foreach ($pipes as $pipe) {
+            if (is_resource($pipe)) {
+                fclose($pipe);
             }
         }
     }
