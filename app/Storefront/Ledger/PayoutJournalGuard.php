@@ -12,7 +12,7 @@ use RuntimeException;
 /** Called inside the journal transaction before any terminal payout posting. */
 final class PayoutJournalGuard
 {
-    public function assertTerminalPosting(JournalEntryData $entry): void
+    public function assertTerminalPosting(JournalEntryData $entry, array $lines): void
     {
         if ($entry->sourceType !== 'payout') {
             return;
@@ -22,6 +22,7 @@ final class PayoutJournalGuard
         }
 
         $payout = PayoutRequest::query()->lockForUpdate()->findOrFail($entry->sourceId);
+        $this->assertPostingMatches($payout, $entry, $lines);
         $journal = app(MarketplaceEvidenceJournal::class);
         if ($journal->payout($payout, 'withdrawal_reserved') !== null) {
             throw new RuntimeException('Withdrawal reservation is missing or inconsistent; financial review required.');
@@ -33,6 +34,37 @@ final class PayoutJournalGuard
         }
         if ($this->exists($payout, $entry->eventType) && $journal->payout($payout, $entry->eventType) !== null) {
             throw new RuntimeException('Existing withdrawal settlement journal is inconsistent.');
+        }
+    }
+
+    private function assertPostingMatches(PayoutRequest $payout, JournalEntryData $entry, array $lines): void
+    {
+        if ($entry->creatorId !== (int) $payout->creator_id
+            || $entry->workspaceId !== $payout->workspace_id
+            || $entry->currency !== $payout->currency) {
+            throw new RuntimeException('Withdrawal journal context does not match.');
+        }
+
+        $creditAccount = $entry->eventType === 'withdrawal_released'
+            ? AccountCodes::CREATOR_AVAILABLE : AccountCodes::PLATFORM_BANK_DISBURSED;
+        $expected = [
+            AccountCodes::CREATOR_RESERVED => [(int) $payout->amount_cents, 0],
+            $creditAccount => [0, (int) $payout->amount_cents],
+        ];
+        $actual = [];
+        foreach ($lines as $line) {
+            if (($line->creatorId ?? $entry->creatorId) !== $entry->creatorId
+                || ($line->workspaceId ?? $entry->workspaceId) !== $entry->workspaceId) {
+                throw new RuntimeException('Withdrawal journal line context does not match.');
+            }
+            $actual[$line->accountCode] ??= [0, 0];
+            $actual[$line->accountCode][0] += $line->debitCents;
+            $actual[$line->accountCode][1] += $line->creditCents;
+        }
+        ksort($expected);
+        ksort($actual);
+        if ($expected !== $actual) {
+            throw new RuntimeException('Withdrawal journal amount or accounts do not match.');
         }
     }
 
