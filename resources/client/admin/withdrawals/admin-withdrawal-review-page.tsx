@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {useCallback, useEffect, useState} from 'react';
 import {Link, useParams} from 'react-router';
+import {PayoutMonitoringCard, type PayoutMonitoring} from './payout-monitoring-card';
 
 export type PayoutStatus =
   | 'requested'
@@ -77,6 +78,7 @@ export type Payout = {
     display_label?: string | null;
   } | null;
   latest_payout_intent?: PayoutIntent | null;
+  payout_monitoring?: PayoutMonitoring | null;
   admin_step_up_required?: boolean;
   payout_mode?: {
     mode: 'test' | 'live' | 'unconfigured';
@@ -300,6 +302,7 @@ export function Component() {
             onOpenReject={() => state.setRejectOpen(true)}
             onManualPaid={(ref, note) => void state.handleManualPaid(ref, note)}
           />
+          {state.payout.payout_monitoring && <PayoutMonitoringCard monitoring={state.payout.payout_monitoring} />}
           {state.payout.activities && state.payout.activities.length > 0 && (
             <WithdrawalActivityCard activities={state.payout.activities} />
           )}
