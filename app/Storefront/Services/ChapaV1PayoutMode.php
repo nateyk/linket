@@ -58,9 +58,9 @@ final class ChapaV1PayoutMode
     /** @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function withTestStatus(array $payload): array
+    public function withTestStatus(array $payload, ?string $mode = null): array
     {
-        if ($this->mode() !== 'test') {
+        if (($mode ?? $this->mode()) !== 'test') {
             return $payload;
         }
 
