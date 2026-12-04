@@ -127,6 +127,7 @@ final class StorefrontPayoutProcessingService
                 $intent->update([
                     'last_error' => 'Submission not confirmed. Verify this reference with Chapa before further action.',
                 ]);
+                app(ChapaPayoutAuditTrail::class)->record($intent, 'submission', 'uncertain');
                 app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalUncertain);
 
                 return;
@@ -138,6 +139,7 @@ final class StorefrontPayoutProcessingService
                 'last_error' => null,
             ]);
             $payout->update(['transfer_reference' => $intent->merchant_reference]);
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'submission', 'queued');
             app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalPending, $mode);
         });
 
@@ -190,6 +192,7 @@ final class StorefrontPayoutProcessingService
                 'verification_data' => $raw,
             ]);
             $payout->update(['transfer_reference' => $intent->merchant_reference]);
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'verification', 'pending');
             app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalPending, $this->notificationMode($raw));
 
             return $intent->fresh();
@@ -225,6 +228,7 @@ final class StorefrontPayoutProcessingService
                 'transfer_reference' => $intent->merchant_reference,
             ]);
             $this->ledger()->disbursePayout($payout);
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'settlement', 'paid');
             $mode = $this->notificationMode($raw);
             app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalSettled, $mode);
             if ($mode !== ChapaProfileMode::Test) {
@@ -298,6 +302,7 @@ final class StorefrontPayoutProcessingService
                 ['payout_request_id' => $payout->id, 'description' => 'Chapa transfer failed'],
             );
             $this->ledger()->releasePayoutReservation($payout);
+            app(ChapaPayoutAuditTrail::class)->record($intent, 'settlement', 'released');
             $mode = $this->notificationMode($evidence);
             app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalFailed, $mode);
             if ($mode !== ChapaProfileMode::Test) {
