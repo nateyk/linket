@@ -4,6 +4,16 @@ namespace App\Notifications;
 
 enum NotificationEventType: string
 {
+    case ChapaSaleVerified = 'chapa.sale_verified';
+    case ChapaRefundRecorded = 'chapa.refund_recorded';
+    case WithdrawalRequested = 'withdrawal.requested';
+    case WithdrawalApproved = 'withdrawal.approved';
+    case WithdrawalPending = 'withdrawal.pending';
+    case WithdrawalUncertain = 'withdrawal.uncertain';
+    case WithdrawalSettled = 'withdrawal.settled';
+    case WithdrawalFailed = 'withdrawal.failed';
+    case WithdrawalRejected = 'withdrawal.rejected';
+    case WithdrawalCancelled = 'withdrawal.cancelled';
     case KycReviewRequested = 'kyc.review_requested';
     case KycSubmitted = 'kyc.submitted';
     case KycDecided = 'kyc.decided';

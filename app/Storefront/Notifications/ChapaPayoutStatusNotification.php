@@ -79,7 +79,7 @@ final class ChapaPayoutStatusNotification extends Notification implements Should
             __('Hello, :name', ['name' => $name]),
             $this->buildLines($isSent),
             __('Open payouts'),
-            url('/dashboard/payouts'),
+            url('/dashboard/withdrawals'),
         );
     }
 

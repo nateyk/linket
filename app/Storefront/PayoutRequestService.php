@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Storefront;
 
 use App\Models\User;
+use App\Notifications\NotificationEventType;
 use App\Storefront\ChapaPayoutService;
 use App\Storefront\Ledger\CreatorLedgerService;
 use App\Storefront\Ledger\Exceptions\InsufficientBalanceException;
@@ -12,6 +13,7 @@ use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Storefront\Models\PayoutRequest;
 use App\Storefront\Models\StorefrontPayoutIntent;
 use App\Storefront\Notifications\ChapaPayoutStatusNotification;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Services\StorefrontPayoutProcessingService;
 use App\Storefront\Services\MarketplacePayoutPolicy;
 use Illuminate\Support\Facades\DB;
@@ -96,6 +98,7 @@ class PayoutRequestService
                 throw ValidationException::withMessages(['amount_cents' => __('The requested payout exceeds your verified available balance.')]);
             }
 
+            app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalRequested);
             $this->activity($payout, $creatorId, 'requested');
             Log::info('store.payout.requested', [
                 'workspace_id' => $workspaceId,
@@ -196,6 +199,12 @@ class PayoutRequestService
                 );
             }
 
+            app(CreatorFinanceNotifications::class)->withdrawal($payout, match ($target) {
+                'processing' => NotificationEventType::WithdrawalApproved,
+                'paid' => NotificationEventType::WithdrawalSettled,
+                'rejected' => NotificationEventType::WithdrawalRejected,
+                'cancelled' => NotificationEventType::WithdrawalCancelled,
+            });
             $this->activity($payout, $actorId, $target, $data['reason'] ?? $data['note'] ?? null);
             Log::info('store.payout.transition', [
                 'workspace_id' => $payout->workspace_id,

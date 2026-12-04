@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Storefront\Services;
 
+use App\Notifications\NotificationEventType;
+use App\Payments\Chapa\ChapaProfileMode;
 use App\Payments\Chapa\Exceptions\ChapaTransferRejectedException;
 use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\ChapaPayoutService;
@@ -12,6 +14,7 @@ use App\Storefront\Ledger\CreatorLedgerService;
 use App\Storefront\Models\PayoutRequest;
 use App\Storefront\Models\StorefrontPayoutIntent;
 use App\Storefront\Notifications\ChapaPayoutStatusNotification;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -86,15 +89,6 @@ final class StorefrontPayoutProcessingService
             $result = $this->provider()->createTransfer($intent->fresh());
             $providerReference = $this->queuedProviderReference($result);
             $this->assertValidSubmissionResponse($intent, $result, $providerReference);
-
-            $intent->update([
-                'status' => StorefrontPayoutIntent::STATUS_PROVIDER_PENDING,
-                'chapa_reference' => $providerReference,
-                'last_error' => null,
-            ]);
-            $intent->payoutRequest()->update(['transfer_reference' => $intent->merchant_reference]);
-
-            return $intent->fresh();
         } catch (ChapaTransferRejectedException $e) {
             Log::notice('store.payout.chapa_v1_submission_rejected', [
                 'intent_id' => $intent->id,
@@ -110,13 +104,43 @@ final class StorefrontPayoutProcessingService
                 'reference' => $intent->merchant_reference,
                 'exception_type' => get_class($e),
             ]);
-            $intent->update([
-                // Keep submitted. The provider might have queued it before an HTTP failure.
-                'last_error' => 'Submission not confirmed. Verify this reference with Chapa before further action.',
-            ]);
-
-            return $intent->fresh();
+            return $this->recordSubmission($intent, null, null);
         }
+
+        return $this->recordSubmission($intent, $providerReference, $this->notificationMode($result));
+    }
+
+    private function recordSubmission(
+        StorefrontPayoutIntent $reference,
+        ?string $providerReference,
+        ?ChapaProfileMode $mode,
+    ): StorefrontPayoutIntent {
+        DB::transaction(function () use ($reference, $providerReference, $mode): void {
+            $intent = StorefrontPayoutIntent::query()->lockForUpdate()->findOrFail($reference->id);
+            $payout = $intent->payoutRequest()->lockForUpdate()->firstOrFail();
+            if ($intent->status !== StorefrontPayoutIntent::STATUS_SUBMITTED || $payout->status !== 'processing') {
+                return;
+            }
+
+            if ($providerReference === null) {
+                $intent->update([
+                    'last_error' => 'Submission not confirmed. Verify this reference with Chapa before further action.',
+                ]);
+                app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalUncertain);
+
+                return;
+            }
+
+            $intent->update([
+                'status' => StorefrontPayoutIntent::STATUS_PROVIDER_PENDING,
+                'chapa_reference' => $providerReference,
+                'last_error' => null,
+            ]);
+            $payout->update(['transfer_reference' => $intent->merchant_reference]);
+            app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalPending, $mode);
+        });
+
+        return $reference->refresh();
     }
 
     public function verifyPayout(StorefrontPayoutIntent $intent): StorefrontPayoutIntent
@@ -161,6 +185,8 @@ final class StorefrontPayoutProcessingService
                 'verified_at' => now(),
                 'verification_data' => $raw,
             ]);
+            $payout->update(['transfer_reference' => $intent->merchant_reference]);
+            app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalPending, $this->notificationMode($raw));
 
             return $intent->fresh();
         });
@@ -179,8 +205,6 @@ final class StorefrontPayoutProcessingService
                 throw new RuntimeException('Settlement conflicts with the existing withdrawal state.');
             }
 
-            $alreadyPaid = $payout->status === 'paid';
-
             $chapaRef = $this->resolveChapaReference($intent, $raw);
 
             $intent->update([
@@ -196,7 +220,9 @@ final class StorefrontPayoutProcessingService
                 'transfer_reference' => $intent->merchant_reference,
             ]);
             $this->ledger()->disbursePayout($payout);
-            if (! $alreadyPaid) {
+            $mode = $this->notificationMode($raw);
+            app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalSettled, $mode);
+            if ($mode !== ChapaProfileMode::Test) {
                 ChapaPayoutStatusNotification::notifyCreator($payout, 'sent');
             }
 
@@ -217,7 +243,10 @@ final class StorefrontPayoutProcessingService
         StorefrontPayoutIntent $intent,
         ChapaTransferRejectedException $exception,
     ): StorefrontPayoutIntent {
-        return $this->rejectAndRelease($intent, $exception->evidence(), $exception->publicReason());
+        return $this->rejectAndRelease($intent, [
+            ...$exception->evidence(),
+            CreatorFinanceNotifications::MODE_FIELD => $exception->merchantMode?->value,
+        ], $exception->publicReason());
     }
 
     /** @param array<string, mixed> $evidence */
@@ -229,6 +258,9 @@ final class StorefrontPayoutProcessingService
         return DB::transaction(function () use ($intent, $evidence, $reason): StorefrontPayoutIntent {
             $intent = StorefrontPayoutIntent::query()->lockForUpdate()->findOrFail($intent->id);
             $payout = $intent->payoutRequest()->lockForUpdate()->firstOrFail();
+            if (($evidence['source'] ?? null) === 'transfer_submission' && $intent->status !== StorefrontPayoutIntent::STATUS_SUBMITTED) {
+                return $intent;
+            }
             if ($payout->status === 'paid' || $intent->status === StorefrontPayoutIntent::STATUS_SUCCESSFUL) {
                 throw new RuntimeException('A settled payout requires manual reconciliation before its balance can change.');
             }
@@ -245,7 +277,6 @@ final class StorefrontPayoutProcessingService
                 'verified_at' => now(),
                 'verification_data' => $evidence,
             ]);
-            $alreadyRejected = $payout->status === 'rejected';
             $payout->update([
                 'status' => 'rejected',
                 'rejected_at' => now(),
@@ -261,12 +292,19 @@ final class StorefrontPayoutProcessingService
                 ['payout_request_id' => $payout->id, 'description' => 'Chapa transfer failed'],
             );
             $this->ledger()->releasePayoutReservation($payout);
-            if (! $alreadyRejected) {
+            $mode = $this->notificationMode($evidence);
+            app(CreatorFinanceNotifications::class)->withdrawal($payout, NotificationEventType::WithdrawalFailed, $mode);
+            if ($mode !== ChapaProfileMode::Test) {
                 ChapaPayoutStatusNotification::notifyCreator($payout, 'failed');
             }
 
             return $intent->fresh();
         });
+    }
+
+    private function notificationMode(array $evidence): ?ChapaProfileMode
+    {
+        return ChapaProfileMode::tryFrom((string) ($evidence[CreatorFinanceNotifications::MODE_FIELD] ?? ''));
     }
 
     /** @param array<string, mixed> $raw */

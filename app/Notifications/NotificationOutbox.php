@@ -7,6 +7,7 @@ use App\Kyc\Notifications\KycPendingAdminNotification;
 use App\Kyc\Notifications\KycStatusChanged;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Storefront\Models\PayoutAccountTransition;
@@ -29,6 +30,7 @@ final class NotificationOutbox
         int $aggregateId,
         int $recipientId,
         ?array $reviewIds = null,
+        ?array $financialDetails = null,
     ): void
     {
         if (DB::transactionLevel() === 0) {
@@ -39,7 +41,11 @@ final class NotificationOutbox
             'event_type' => $type->value,
             'aggregate_id' => $aggregateId,
             'recipient_id' => $recipientId,
-        ], ['available_at' => now(), 'review_ids' => $reviewIds]);
+        ], [
+            'available_at' => now(),
+            'review_ids' => $reviewIds,
+            ...($financialDetails === null ? [] : ['financial_details' => $financialDetails]),
+        ]);
     }
 
     public function drain(): int
@@ -104,6 +110,16 @@ final class NotificationOutbox
             NotificationEventType::ProductModerationDecided,
             NotificationEventType::ProductReviewRequested,
             NotificationEventType::ProductAutoPublished => $this->productModerationNotification($message, $recipient),
+            NotificationEventType::ChapaSaleVerified,
+            NotificationEventType::ChapaRefundRecorded,
+            NotificationEventType::WithdrawalRequested,
+            NotificationEventType::WithdrawalApproved,
+            NotificationEventType::WithdrawalPending,
+            NotificationEventType::WithdrawalUncertain,
+            NotificationEventType::WithdrawalSettled,
+            NotificationEventType::WithdrawalFailed,
+            NotificationEventType::WithdrawalRejected,
+            NotificationEventType::WithdrawalCancelled => app(CreatorFinanceNotifications::class)->forRecipient($message, $recipient),
         };
     }
 

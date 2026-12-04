@@ -10,6 +10,7 @@ use App\Storefront\Ledger\RefundBreakdown;
 use App\Storefront\Models\DigitalProductPaymentRefund;
 use App\Storefront\Models\ProductReview;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Services\PlatformOrderRefundRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -195,10 +196,13 @@ class DigitalProductRefundService
             $completedRefunded = (int) $lockedOrder->refunds()
                 ->where('status', DigitalProductPaymentRefund::STATUS_COMPLETED)
                 ->sum('amount_cents');
-            if ($completedRefunded >= (int) $lockedOrder->gross_amount_cents) {
+            $fullyRefunded = $completedRefunded >= (int) $lockedOrder->gross_amount_cents;
+            if ($fullyRefunded) {
                 $lockedOrder->update(['status' => 'refunded']);
                 $this->revokeCustomerAccess($lockedOrder);
             }
+
+            app(CreatorFinanceNotifications::class)->refund($lockedOrder, $lockedRefund, $fullyRefunded);
 
             return $lockedRefund->fresh();
         }, 3);

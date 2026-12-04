@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Models\User;
+use App\Notifications\NotificationEventType;
+use App\Notifications\NotificationOutboxMessage;
 use App\Payments\Chapa\Exceptions\ChapaTransferRejectedException;
 use App\Storefront\ChapaPayoutService;
 use App\Storefront\DigitalProductFinance;
@@ -14,6 +16,7 @@ use App\Storefront\Models\DigitalProductWithdrawalMethod;
 use App\Storefront\Models\PayoutRequest;
 use App\Storefront\Models\StorefrontPayoutIntent;
 use App\Storefront\Notifications\ChapaPayoutStatusNotification;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Services\StorefrontPayoutProcessingService;
 use Illuminate\Support\Facades\Notification;
 use Mockery;
@@ -167,6 +170,64 @@ class StorefrontPayoutProcessingServiceTest extends StorefrontPayoutTestCase
         $this->assertSame(StorefrontPayoutIntent::STATUS_PROVIDER_PENDING, $queued->status);
         $this->assertSame('processing', $payout->fresh()->status);
         $this->assertNull($payout->fresh()->paid_at);
+        $this->assertSame(
+            NotificationEventType::WithdrawalPending,
+            NotificationOutboxMessage::query()->sole()->event_type,
+        );
+    }
+
+    public function testLateQueuedResponseCannotOverwriteVerifiedSettlement(): void
+    {
+        Notification::fake();
+        $this->creatorId();
+        $provider = Mockery::mock(ChapaPayoutService::class);
+        $ledger = Mockery::mock(CreatorLedgerService::class);
+        $ledger->shouldReceive('disbursePayout')->once();
+        $service = new StorefrontPayoutProcessingService(creatorLedger: $ledger, chapaPayoutService: $provider);
+        $payout = $this->payout();
+        $intent = $service->prepareIntent($payout);
+        $provider->shouldReceive('verifyTransfer')->twice()->andReturn([
+            ...$this->verified(reference: $intent->merchant_reference),
+            CreatorFinanceNotifications::MODE_FIELD => 'test',
+        ]);
+        $provider->shouldReceive('createTransfer')->once()->andReturnUsing(function ($submitted) use ($service) {
+            $service->verifyPayout($submitted);
+
+            return ['status' => 'success', 'data' => $submitted->merchant_reference];
+        });
+
+        $this->assertSame(StorefrontPayoutIntent::STATUS_SUCCESSFUL, $service->submitPayout($intent)->status);
+        $this->assertSame('paid', $payout->fresh()->status);
+        $service->verifyPayout($intent->fresh());
+        $message = NotificationOutboxMessage::query()->sole();
+        $this->assertSame(NotificationEventType::WithdrawalSettled, $message->event_type);
+        $this->assertSame('test', $message->financial_details['mode']);
+        Notification::assertNotSentTo(User::query()->findOrFail(30), ChapaPayoutStatusNotification::class);
+    }
+
+    public function testPendingNoticeIsSkippedAfterSettlement(): void
+    {
+        Notification::fake();
+        $this->creatorId();
+        $creator = User::query()->findOrFail(30);
+        $provider = Mockery::mock(ChapaPayoutService::class);
+        $ledger = Mockery::mock(CreatorLedgerService::class);
+        $ledger->shouldReceive('disbursePayout')->once();
+        $service = new StorefrontPayoutProcessingService(creatorLedger: $ledger, chapaPayoutService: $provider);
+        $intent = $service->prepareIntent($this->payout());
+        $provider->shouldReceive('createTransfer')->once()->andReturn([
+            'status' => 'success',
+            'data' => $intent->merchant_reference,
+        ]);
+        $provider->shouldReceive('verifyTransfer')->once()->andReturn($this->verified(reference: $intent->merchant_reference));
+
+        $service->submitPayout($intent);
+        $pending = NotificationOutboxMessage::query()->sole();
+        $notifications = app(CreatorFinanceNotifications::class);
+        $this->assertNotNull($notifications->forRecipient($pending, $creator));
+
+        $service->verifyPayout($intent->fresh());
+        $this->assertNull($notifications->forRecipient($pending, $creator));
     }
 
     public function testNestedProviderQueueResponseWithExactReferenceIsAccepted(): void
@@ -216,6 +277,7 @@ class StorefrontPayoutProcessingServiceTest extends StorefrontPayoutTestCase
         $this->assertNull($second->chapa_reference);
         $this->assertSame(1, (int) $second->attempts);
         $this->assertSame('processing', $payout->fresh()->status);
+        $this->assertSame(NotificationEventType::WithdrawalUncertain, NotificationOutboxMessage::query()->sole()->event_type);
     }
 
     public function testFailedProviderLookupCannotDisburse(): void

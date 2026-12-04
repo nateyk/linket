@@ -40,6 +40,7 @@ class CreatorPayoutMethodAndSafetyTest extends TestCase
         $this->createDatabaseSchema();
         (require database_path('migrations/2026_12_03_120000_create_notification_outbox.php'))->up();
         (require database_path('migrations/2026_12_03_230000_add_broadcast_and_review_batch_to_notification_outbox.php'))->up();
+        (require database_path('migrations/2026_12_04_100000_add_financial_details_to_notification_outbox.php'))->up();
         (require database_path('migrations/2026_12_04_090000_add_payout_account_review_transitions.php'))->up();
 
         $this->creator = User::withoutEvents(fn () => User::query()->create([

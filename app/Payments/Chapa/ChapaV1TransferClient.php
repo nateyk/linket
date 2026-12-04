@@ -53,7 +53,7 @@ final class ChapaV1TransferClient
         $response = $this->request($secret)->post(self::BASE_URL.'/transfers', $payload);
         $data = $this->successfulPayload($response);
         if ($data === null) {
-            $this->throwIfExplicitlyRejected($response);
+            $this->throwIfExplicitlyRejected($response, ChapaProfileMode::tryFrom(ChapaMerchantProfiles::modeForSecret($secret)));
 
             throw new RuntimeException('Chapa did not accept the transfer. Check the transfer reference before retrying.');
         }
@@ -103,7 +103,7 @@ final class ChapaV1TransferClient
         return $data;
     }
 
-    private function throwIfExplicitlyRejected(Response $response): void
+    private function throwIfExplicitlyRejected(Response $response, ?ChapaProfileMode $mode): void
     {
         if ($response->serverError()) {
             return;
@@ -120,6 +120,7 @@ final class ChapaV1TransferClient
         throw new ChapaTransferRejectedException(
             providerMessage: $message !== '' ? $message : 'Chapa rejected the transfer.',
             httpStatus: $response->status(),
+            merchantMode: $mode,
         );
     }
 }
