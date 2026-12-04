@@ -4,6 +4,8 @@ namespace App\CreatorServices\Notifications;
 
 use App\CreatorServices\Models\ServiceInquiry;
 use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramMessageAction;
+use App\Telegram\Support\TelegramMessageFormatter;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,7 +23,7 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
     /** @var array<int, int> */
     public array $backoff = [60, 300, 900];
 
-    public function __construct(public int $inquiryId)
+    public function __construct(public int $inquiryId, public bool $telegramViaOutbox = false)
     {
         $this->onQueue('default');
         $this->afterCommit();
@@ -29,7 +31,7 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return TelegramNotificationChannels::append(
+        return $this->telegramViaOutbox ? ['mail'] : TelegramNotificationChannels::append(
             $notifiable,
             ['mail'],
             TelegramNotificationPreferences::SERVICE_INQUIRIES,
@@ -46,10 +48,10 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        if ($channel === 'telegram' && ! TelegramNotificationChannels::isAvailableFor(
+        if ($channel === 'telegram' && ($this->telegramViaOutbox || !TelegramNotificationChannels::isAvailableFor(
             $notifiable,
             TelegramNotificationPreferences::SERVICE_INQUIRIES,
-        )) {
+        ))) {
             return false;
         }
 
@@ -100,20 +102,11 @@ class NewServiceInquiryNotification extends Notification implements ShouldQueue
 
     public function toTelegram(object $notifiable): TelegramMessage
     {
-        $inquiry = $this->inquiry($notifiable);
-        $message = TelegramMessage::create()->normal();
-
-        if (! $inquiry) {
-            return $message
-                ->content(__('New service inquiry'))
-                ->line(__('Open Linket to view the latest inquiries.'))
-                ->button(__('View inquiries'), url($this->actionPath()));
-        }
-
-        return $message
-            ->content(__('New service inquiry'))
-            ->line(__('Open Linket to view the inquiry.'))
-            ->button(__('View inquiry'), url($this->actionPath()));
+        return TelegramMessageFormatter::legacy(
+            __('New service inquiry'),
+            [],
+            new TelegramMessageAction(__('View inquiries'), $this->actionPath()),
+        );
     }
 
     public function toDatabase(object $notifiable): array

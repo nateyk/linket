@@ -27,7 +27,17 @@ type PreferenceKey =
   | 'service_inquiries'
   | 'product_moderation'
   | 'payment_disputes'
-  | 'pro_billing';
+  | 'pro_billing'
+  | 'identity_verification'
+  | 'payout_accounts'
+  | 'withdrawals'
+  | 'support_updates'
+  | 'admin_product_reviews'
+  | 'admin_kyc_reviews'
+  | 'admin_payout_reviews'
+  | 'admin_finance_incidents'
+  | 'admin_support'
+  | 'admin_operations';
 
 type TelegramState = {
   enabled: boolean;
@@ -40,7 +50,7 @@ type TelegramState = {
   delivery_status?: 'healthy' | 'attention_required' | 'unknown';
   last_delivery_at?: string | null;
   last_failed_at?: string | null;
-  preferences: Record<PreferenceKey, boolean>;
+  preferences: Partial<Record<PreferenceKey, boolean>>;
 };
 
 const preferenceRows: {key: PreferenceKey; label: string; description: string}[] = [
@@ -69,6 +79,16 @@ const preferenceRows: {key: PreferenceKey; label: string; description: string}[]
     label: 'Pro billing reminders',
     description: 'Receive Pro activation, renewal, past-due and expiry updates.',
   },
+  {key: 'identity_verification', label: 'Identity verification', description: 'Receive updates on your identity review.'},
+  {key: 'payout_accounts', label: 'Payout accounts', description: 'Receive updates when your payout account is reviewed.'},
+  {key: 'withdrawals', label: 'Withdrawals', description: 'Follow withdrawal requests and verified settlement.'},
+  {key: 'support_updates', label: 'Support updates', description: 'Know when support replies to your ticket.'},
+  {key: 'admin_product_reviews', label: 'Product reviews', description: 'See products and courses submitted for review.'},
+  {key: 'admin_kyc_reviews', label: 'Identity reviews', description: 'See new identity verification requests.'},
+  {key: 'admin_payout_reviews', label: 'Payout account reviews', description: 'See payout accounts awaiting review.'},
+  {key: 'admin_finance_incidents', label: 'Finance alerts', description: 'Receive actionable withdrawal, payment and dispute alerts.'},
+  {key: 'admin_support', label: 'Platform support', description: 'Receive new platform ticket alerts for your support subscriptions.'},
+  {key: 'admin_operations', label: 'Operations alerts', description: 'Receive incident and recovery alerts.'},
 ];
 
 export function Component() {
@@ -114,32 +134,32 @@ export function Component() {
     }
   };
 
-  const savePreferences = async (
-    notificationsEnabled: boolean,
-    preferences: TelegramState['preferences'],
-  ) => {
-    if (!telegram?.connected) return;
+  const savePreferences = async (patch: {
+    notifications_enabled?: boolean;
+    preferences?: TelegramState['preferences'];
+  }) => {
+    if (!telegram?.connected || busy) return;
 
     const previous = telegram;
+    setBusy(true);
     setTelegram({
       ...telegram,
-      notifications_enabled: notificationsEnabled,
-      preferences,
+      notifications_enabled: patch.notifications_enabled ?? telegram.notifications_enabled,
+      preferences: {...telegram.preferences, ...patch.preferences},
     });
     setSaved(false);
     setTestResult(null);
     setError(false);
 
     try {
-      const response = await apiClient.patch('/api/v1/integrations/telegram', {
-        notifications_enabled: notificationsEnabled,
-        preferences,
-      });
+      const response = await apiClient.patch('/api/v1/integrations/telegram', patch);
       setTelegram(response.data.telegram);
       setSaved(true);
     } catch {
       setTelegram(previous);
       setError(true);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -187,7 +207,7 @@ export function Component() {
           <IntegrationHeading
             icon={TelegramIcon}
             title="Telegram"
-            description="Creator notifications in a private chat."
+            description="Linket notifications in a private chat."
           />
         }
         titleSuffix={
@@ -251,7 +271,7 @@ export function Component() {
                         : <Trans message="Telegram account connected" />}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      <Trans message="Linket can send creator notifications to this private Telegram chat." />
+                      <Trans message="Linket can send notifications to this private Telegram chat." />
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
@@ -304,7 +324,7 @@ export function Component() {
                     )}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    <Trans message="Delivery history may include a previously connected chat." />
+                    <Trans message="Delivery history applies to the current connection." />
                   </p>
                   </div>
                   {(telegram.last_delivery_at || telegram.last_failed_at) ? (
@@ -328,28 +348,35 @@ export function Component() {
                 <div className="divide-y rounded-card-sm border">
                   <PreferenceRow
                     label="Telegram notifications"
-                    description="Pause or resume all Telegram creator notifications without disconnecting your account."
+                    description="Pause or resume Telegram notifications without disconnecting your account."
                     checked={telegram.notifications_enabled}
                     disabled={busy}
                     onChange={checked =>
-                      void savePreferences(checked, telegram.preferences)
+                      void savePreferences({notifications_enabled: checked})
                     }
                   />
-                  {preferenceRows.map(row => (
-                    <PreferenceRow
-                      key={row.key}
-                      label={row.label}
-                      description={row.description}
-                      checked={telegram.preferences[row.key]}
-                      disabled={busy || !telegram.notifications_enabled}
-                      onChange={checked =>
-                        void savePreferences(telegram.notifications_enabled, {
-                          ...telegram.preferences,
-                          [row.key]: checked,
-                        })
-                      }
-                    />
-                  ))}
+                  {[false, true].map(admin => {
+                    const rows = preferenceRows.filter(row =>
+                      row.key.startsWith('admin_') === admin && row.key in telegram.preferences,
+                    );
+                    return rows.length ? (
+                      <div className="divide-y" key={String(admin)}>
+                        <p className="px-4 py-3 text-sm font-medium">
+                          {admin ? <Trans message="Admin alerts" /> : <Trans message="Creator updates" />}
+                        </p>
+                        {rows.map(row => (
+                          <PreferenceRow
+                            key={row.key}
+                            label={row.label}
+                            description={row.description}
+                            checked={telegram.preferences[row.key] ?? false}
+                            disabled={busy || !telegram.notifications_enabled}
+                            onChange={checked => void savePreferences({preferences: {[row.key]: checked}})}
+                          />
+                        ))}
+                      </div>
+                    ) : null;
+                  })}
                 </div>
 
                 {saved ? (

@@ -5,6 +5,8 @@ namespace App\Storefront\Notifications;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramMessageAction;
+use App\Telegram\Support\TelegramMessageFormatter;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -58,9 +60,9 @@ class ProductModerationSummaryNotification extends Notification implements Shoul
 
     public function via(object $notifiable): array
     {
-        return TelegramNotificationChannels::append(
+        return $this->productIds !== null ? ['mail'] : TelegramNotificationChannels::append(
             $notifiable,
-            $this->productIds === null ? ['mail', 'database'] : ['mail'],
+            ['mail', 'database'],
             TelegramNotificationPreferences::PRODUCT_MODERATION,
         );
     }
@@ -76,10 +78,10 @@ class ProductModerationSummaryNotification extends Notification implements Shoul
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        if ($channel === 'telegram' && ! TelegramNotificationChannels::isAvailableFor(
+        if ($channel === 'telegram' && ($this->productIds !== null || !TelegramNotificationChannels::isAvailableFor(
             $notifiable,
             TelegramNotificationPreferences::PRODUCT_MODERATION,
-        )) {
+        ))) {
             return false;
         }
 
@@ -111,21 +113,7 @@ class ProductModerationSummaryNotification extends Notification implements Shoul
 
     public function toTelegram(object $notifiable): TelegramMessage
     {
-        $message = TelegramMessage::create()
-            ->normal()
-            ->content($this->subject());
-        foreach ($this->summaries() as $line) {
-            $message->line($line);
-        }
-
-        if ($this->showsReason() && $this->reason) {
-            $message->line(__('Reason: :reason', ['reason' => $this->reason]));
-        }
-
-        return $message->button(
-            $this->actionLabel(),
-            url('/dashboard/items'),
-        );
+        return TelegramMessageFormatter::legacy($this->subject(), $this->summaries(), new TelegramMessageAction($this->actionLabel(), '/dashboard/items'));
     }
 
     public function toDatabase(object $notifiable): array

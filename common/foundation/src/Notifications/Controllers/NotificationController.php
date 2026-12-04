@@ -30,13 +30,24 @@ class NotificationController extends Controller
         $request->validate([
             'perPage' => 'integer|min:1|max:100',
             'page' => 'integer|min:1',
+            'filter' => 'sometimes|in:all,unread',
+            'cursor' => 'sometimes|string|max:512',
         ]);
 
-        $pagination = Auth::user()
-            ->notifications()
-            ->simplePaginate($request->integer('perPage') ?: 10);
+        $query = Auth::user()->notifications()
+            ->when($request->input('filter') === 'unread', fn ($query) => $query->whereNull('read_at'))
+            ->orderByDesc('id');
+        $limit = $request->integer('perPage') ?: 10;
+        $pagination = $request->filled('cursor')
+            ? $query->cursorPaginate($limit)
+            : $query->simplePaginate($limit);
 
-        return NotificationResource::collection($pagination);
+        return NotificationResource::collection($pagination->withQueryString());
+    }
+
+    public function unreadCount()
+    {
+        return response()->json(['unreadCount' => Auth::user()->unreadNotifications()->count()]);
     }
 
     /**
