@@ -32,16 +32,18 @@ final class PayoutJournalGuard
         if ($this->exists($payout, $opposite)) {
             throw new RuntimeException('Withdrawal already has a conflicting terminal journal event.');
         }
-        if ($this->exists($payout, $entry->eventType) && $journal->payout($payout, $entry->eventType) !== null) {
+        if (!$this->exists($payout, $entry->eventType)) {
+            return;
+        }
+        if ($journal->payout($payout, $entry->eventType) !== null) {
             throw new RuntimeException('Existing withdrawal settlement journal is inconsistent.');
         }
     }
 
     private function assertPostingMatches(PayoutRequest $payout, JournalEntryData $entry, array $lines): void
     {
-        if ($entry->creatorId !== (int) $payout->creator_id
-            || $entry->workspaceId !== $payout->workspace_id
-            || $entry->currency !== $payout->currency) {
+        $expectedContext = [(int) $payout->creator_id, $payout->workspace_id, $payout->currency];
+        if ([$entry->creatorId, $entry->workspaceId, $entry->currency] !== $expectedContext) {
             throw new RuntimeException('Withdrawal journal context does not match.');
         }
 
@@ -53,8 +55,8 @@ final class PayoutJournalGuard
         ];
         $actual = [];
         foreach ($lines as $line) {
-            if (($line->creatorId ?? $entry->creatorId) !== $entry->creatorId
-                || ($line->workspaceId ?? $entry->workspaceId) !== $entry->workspaceId) {
+            $context = [$line->creatorId ?? $entry->creatorId, $line->workspaceId ?? $entry->workspaceId];
+            if ($context !== [$entry->creatorId, $entry->workspaceId]) {
                 throw new RuntimeException('Withdrawal journal line context does not match.');
             }
             $actual[$line->accountCode] ??= [0, 0];
@@ -71,6 +73,6 @@ final class PayoutJournalGuard
     private function exists(PayoutRequest $payout, string $event): bool
     {
         return StorefrontJournalEntry::query()->where('source_type', 'payout')
-            ->where('source_id', $payout->id)->where('event_type', $event)->exists();
+            ->where('source_id', $payout->id)->where('event_type', $event)->lockForUpdate()->first(['id']) !== null;
     }
 }
