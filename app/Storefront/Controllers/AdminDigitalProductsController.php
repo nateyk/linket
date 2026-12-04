@@ -247,23 +247,32 @@ class AdminDigitalProductsController extends Controller
 
             $processed++;
             $creator = $result['product']->creator;
-            if ($creator) {
-                $byCreator[$creator->id] ??= ['creator' => $creator, 'reviews' => collect()];
-                $byCreator[$creator->id]['reviews']->push($result['review']);
+            if (!$creator) {
+                continue;
             }
+
+            $byCreator[$creator->id] ??= ['creator' => $creator, 'reviews' => collect()];
+            $byCreator[$creator->id]['reviews']->push($result['review']);
         }
 
+        $this->queueBulkInbox($byCreator);
+
+        return [$processed, $byCreator];
+    }
+
+    private function queueBulkInbox(array $byCreator): void
+    {
+        $history = app(ProductReviewHistory::class);
+
         foreach ($byCreator as $entry) {
-            $history = app(ProductReviewHistory::class);
             $reviews = $entry['reviews'];
             if ($reviews->count() === 1) {
                 $history->queueCreatorInbox($reviews->first());
-            } else {
-                $history->queueBatchInbox($entry['creator']->id, $reviews->pluck('id')->all());
+                continue;
             }
-        }
 
-        return [$processed, $byCreator];
+            $history->queueBatchInbox($entry['creator']->id, $reviews->pluck('id')->all());
+        }
     }
 
     private function notifyBulkCreator(User $creator, \Illuminate\Support\Collection $reviews): void
