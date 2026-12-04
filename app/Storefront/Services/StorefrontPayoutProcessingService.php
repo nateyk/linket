@@ -78,6 +78,7 @@ final class StorefrontPayoutProcessingService
                 'status' => StorefrontPayoutIntent::STATUS_SUBMITTED,
                 'attempts' => ((int) $locked->attempts) + 1,
             ]);
+            app(ChapaPayoutAuditTrail::class)->record($locked, 'submission', 'started');
 
             return true;
         });
