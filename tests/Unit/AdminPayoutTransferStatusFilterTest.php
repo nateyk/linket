@@ -32,10 +32,12 @@ class AdminPayoutTransferStatusFilterTest extends TestCase
             $table->timestamps();
         });
         (new (require database_path('migrations/2026_11_14_220000_create_storefront_payout_intents_table.php')))->up();
+        (require database_path('migrations/2026_12_04_160000_add_payout_reconciliation_evidence.php'))->up();
     }
 
     protected function tearDown(): void
     {
+        Schema::dropIfExists('storefront_payout_verification_events');
         Schema::dropIfExists('storefront_payout_intents');
         Schema::dropIfExists('payout_requests');
         parent::tearDown();
@@ -115,6 +117,24 @@ class AdminPayoutTransferStatusFilterTest extends TestCase
         $this->assertSame([$failed->id], $this->filtered('failed'));
         $this->assertSame([$settled->id], $this->filtered('successful'));
         $this->assertSame([$action->id], $this->filtered('requires_action'));
+    }
+
+    public function testAttentionFilterFindsStaleAndRepeatedFailuresButNotTerminalIntents(): void
+    {
+        $this->freezeSecond();
+        $stale = $this->payout();
+        $repeated = $this->payout();
+        $action = $this->payout();
+        $fresh = $this->payout();
+        $paid = $this->payout();
+        $this->intent($stale, 'submitted')->update(['created_at' => now()->subHour()]);
+        $this->intent($repeated, 'provider_pending')->update(['verification_failures' => 3]);
+        $this->intent($action, 'requires_action');
+        $this->intent($fresh, 'provider_pending');
+        $this->intent($paid, 'submitted')->update(['created_at' => now()->subHours(3)]);
+        $this->intent($paid, 'successful');
+
+        $this->assertSame([$stale->id, $repeated->id, $action->id], $this->filtered('needs_review'));
     }
 
     public function testUnknownFilterCannotChangeTheAdminQueue(): void
