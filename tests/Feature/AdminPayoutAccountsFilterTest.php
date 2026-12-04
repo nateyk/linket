@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\AdminActionNotification;
 use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationOutboxMessage;
 use App\Storefront\ChapaPayoutService;
@@ -78,7 +79,7 @@ class AdminPayoutAccountsFilterTest extends TestCase
         $this->assertNotSame($pending->id, $combinedIds[0]);
     }
 
-    public function test_payout_account_lifecycle_notifies_only_the_owner_and_rejects_stale_reviews(): void
+    public function test_payout_account_lifecycle_routes_private_notifications_and_rejects_stale_reviews(): void
     {
         $owner = $this->createUser();
         $admin = $this->createAdmin();
@@ -112,8 +113,16 @@ class AdminPayoutAccountsFilterTest extends TestCase
 
         $this->actingAs($admin, 'sanctum');
         $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $initialVersion])->assertConflict();
+        $this->getJson("/api/v1/admin/financial/payout-accounts?account={$id}")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $adminNotice = $admin->unreadNotifications()->where('type', AdminActionNotification::class)->sole();
+        $this->assertSame("/admin/payout-accounts?account={$id}", $adminNotice->data['mainAction']['action']);
+        $this->assertStringNotContainsString('09112233', json_encode($adminNotice->data));
+
         $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $currentVersion])
             ->assertOk()->assertJsonPath('data.status', DigitalProductPayoutMethod::STATUS_ACTIVE);
+        $this->assertNotNull($adminNotice->fresh()->read_at);
         $approvedVersion = $account->fresh()->review_version;
         $this->postJson($reviewApi, ['decision' => 'approve', 'review_version' => $approvedVersion])
             ->assertOk()->assertJsonPath('data.review_version', $approvedVersion);
@@ -142,7 +151,7 @@ class AdminPayoutAccountsFilterTest extends TestCase
         config()->set('broadcasting.default', 'reverb');
         $broadcaster = \Mockery::mock(Broadcaster::class);
         Broadcast::shouldReceive('connection')->andReturn($broadcaster);
-        $broadcaster->shouldReceive('broadcast')->times(5)
+        $broadcaster->shouldReceive('broadcast')->times(3)
             ->withArgs(fn (array $channels, string $event, array $payload) =>
                 $channels[0]->name === "private-App.User.{$owner->id}" && $events->contains($payload['id']));
         $this->artisan('notifications:drain-outbox')->assertSuccessful();

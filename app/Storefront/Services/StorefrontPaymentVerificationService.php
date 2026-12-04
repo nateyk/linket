@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Storefront\Services;
 
+use App\Notifications\AdminInbox;
+use App\Notifications\NotificationEventType;
 use App\Payments\Chapa\ChapaMerchantProfiles;
 use App\Payments\Chapa\ChapaProfileMode;
 use App\Payments\Chapa\ChapaV2Client;
@@ -94,6 +96,7 @@ class StorefrontPaymentVerificationService
             'verification_data' => $verified,
             'error_message' => null,
         ]);
+        app(AdminInbox::class)->resolve(NotificationEventType::AdminPaymentAttemptMismatch, $attempt->id);
     }
 
     /** @param array<string, mixed> $verified */
@@ -104,15 +107,23 @@ class StorefrontPaymentVerificationService
         int $amountCents,
         string $currency,
     ): void {
-        // Never clobber a concurrent successful verification / paid attempt.
-        StorefrontPaymentAttempt::query()
-            ->whereKey($attempt->id)
-            ->where('status', '!=', StorefrontPaymentAttempt::STATUS_SUCCESSFUL)
-            ->update([
+        DB::transaction(function () use ($attempt, $verified, $status, $amountCents, $currency): void {
+            // Never clobber a concurrent successful verification / paid attempt.
+            $locked = StorefrontPaymentAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+            if ($locked->isSuccessful()) {
+                return;
+            }
+
+            $locked->update([
                 'status' => StorefrontPaymentAttempt::STATUS_FAILED,
                 'verification_data' => $verified,
                 'error_message' => "Verification mismatch: status={$status}, amount={$amountCents}, currency={$currency}",
             ]);
+
+            if ($status === 'SUCCESS') {
+                app(AdminInbox::class)->record(NotificationEventType::AdminPaymentAttemptMismatch, $locked->id);
+            }
+        }, 3);
     }
 
     private function manager(): LinketChapaManager

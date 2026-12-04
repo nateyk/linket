@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\AdminActionNotification;
+use App\Notifications\NotificationEventType;
+use App\Storefront\Models\StorefrontPayoutIntent;
+use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Models\PayoutRequest;
 use Common\Permissions\Models\Permission;
 use Common\Workspaces\Actions\CreateWorkspace;
@@ -23,6 +27,49 @@ class AdminWithdrawalsOperationsTest extends TestCase
         return $this->withSession(['_token' => $csrfToken])
             ->withHeader('Referer', config('app.url'))
             ->withHeader('X-CSRF-TOKEN', $csrfToken);
+    }
+
+    public function test_withdrawal_alerts_close_after_review_and_verified_reference(): void
+    {
+        [$creator, $workspaceId] = $this->creatorWorkspace();
+        $admin = $this->admin();
+        $payout = $this->request($creator, $workspaceId, [
+            'status' => 'requested', 'amount_cents' => 10000, 'currency' => 'ETB', 'withdrawal_method_name' => 'Telebirr',
+        ]);
+        $notifications = app(CreatorFinanceNotifications::class);
+        $notifications->withdrawal($payout, NotificationEventType::WithdrawalRequested);
+        $notifications->withdrawal($payout, NotificationEventType::WithdrawalRequested);
+
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $requested = $admin->unreadNotifications()->where('type', AdminActionNotification::class)->sole();
+        $this->assertSame("/admin/withdrawals/{$payout->id}/review", $requested->data['mainAction']['action']);
+
+        $payout->update(['status' => 'processing']);
+        $notifications->withdrawal($payout, NotificationEventType::WithdrawalApproved);
+        $intent = $payout->payoutIntents()->create([
+            'merchant_reference' => 'withdrawal-review-test',
+            'idempotency_key' => 'withdrawal-review-idempotency-key',
+            'amount_cents' => $payout->amount_cents,
+            'currency' => $payout->currency,
+            'provider' => 'chapa',
+            'withdrawal_code' => 'telebirr',
+            'destination_snapshot' => '0911234567',
+            'status' => StorefrontPayoutIntent::STATUS_SUBMITTED,
+            'last_error' => 'Submission unconfirmed.',
+        ]);
+        $notifications->withdrawal($payout, NotificationEventType::WithdrawalUncertain);
+
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->assertNotNull($requested->fresh()->read_at);
+        $uncertain = $admin->unreadNotifications()->where('type', AdminActionNotification::class)->sole();
+        $this->assertTrue($uncertain->data['warning']);
+        $this->assertStringContainsString('existing reference', $uncertain->data['lines'][0]['content']);
+        $this->assertStringNotContainsString('0911234567', json_encode($uncertain->data));
+
+        $intent->update(['status' => StorefrontPayoutIntent::STATUS_PROVIDER_PENDING, 'last_error' => null]);
+        $notifications->withdrawal($payout, NotificationEventType::WithdrawalPending);
+        $this->assertNotNull($uncertain->fresh()->read_at);
+        $this->assertSame('processing', $payout->fresh()->status);
     }
 
     public function test_admin_counters_are_scoped_and_grouped_by_currency(): void

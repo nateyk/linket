@@ -4,6 +4,7 @@ namespace App\Payments\Controllers;
 
 use App\Payments\Models\PaymentTransaction;
 use App\Storefront\Models\StorefrontOrder;
+use App\Storefront\Models\StorefrontPaymentAttempt;
 use Common\Billing\Subscription;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -95,6 +96,18 @@ class AdminPaymentTransactionsController extends Controller
         return response()->json([
             ...$transactions->toArray(),
             'summary' => $summary,
+        ]);
+    }
+
+    public function showAttempt(StorefrontPaymentAttempt $attempt)
+    {
+        Gate::authorize('admin.access');
+
+        return response()->json([
+            'reference' => $attempt->merchant_reference,
+            'status' => $attempt->status,
+            'amount_cents' => $attempt->amount_cents,
+            'currency' => $attempt->currency,
         ]);
     }
 

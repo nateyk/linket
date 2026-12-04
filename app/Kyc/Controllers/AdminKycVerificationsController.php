@@ -17,11 +17,15 @@ class AdminKycVerificationsController extends Controller
     {
         Gate::authorize('admin.access');
 
+        $filters = $request->validate(['verification' => ['sometimes', 'integer', 'min:1']]);
         $search = $request->string('search');
         $status = $request->string('status');
         $documentType = $request->string('document_type');
 
         $query = KycVerification::query()->with('user');
+        if (isset($filters['verification'])) {
+            $query->whereKey((int) $filters['verification']);
+        }
 
         $query->when($search->isNotEmpty(), function ($q) use ($search) {
             $q->where(function ($q) use ($search) {
@@ -50,7 +54,7 @@ class AdminKycVerificationsController extends Controller
         ];
 
         $verifications = $query->latest()->paginate((int) $request->input('perPage', 15));
-        $verifications->appends($request->only(['search', 'status', 'document_type', 'perPage']));
+        $verifications->appends($request->only(['verification', 'search', 'status', 'document_type', 'perPage']));
 
         return (KycVerificationResource::collection($verifications))
             ->additional(['meta' => ['counters' => $counters]]);

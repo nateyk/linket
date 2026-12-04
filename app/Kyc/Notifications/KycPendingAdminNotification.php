@@ -22,18 +22,14 @@ class KycPendingAdminNotification extends Notification
 
     public function toDatabase(User $notifiable): array
     {
-        $user = $this->kycVerification->user;
         return [
-            'image' => $user?->image,
             'mainAction' => [
-                'action' => url('/admin/kyc-verifications'),
+                'action' => "/admin/kyc-verifications?verification={$this->kycVerification->id}",
                 'label' => __('Review'),
             ],
             'lines' => [
                 [
-                    'content' => e(__('New KYC verification request from :name.', [
-                        'name' => $user?->name ?? __('Unknown user'),
-                    ])),
+                    'content' => e(__('Identity verification ready for review.')),
                     'icon' => 'kyc',
                     'type' => 'primary',
                 ],

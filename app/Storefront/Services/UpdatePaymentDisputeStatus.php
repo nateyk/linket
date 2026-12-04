@@ -6,6 +6,8 @@ use App\Conversations\Actions\ConversationEventsCreator;
 use App\Conversations\Models\Conversation;
 use App\Conversations\Models\ConversationStatus;
 use App\Models\User;
+use App\Notifications\AdminInbox;
+use App\Notifications\NotificationEventType;
 use App\Storefront\Models\StorefrontPaymentDispute;
 use App\Storefront\Models\StorefrontPaymentDisputeEvent;
 use App\Storefront\Notifications\PaymentDisputeStatusChangedNotification;
@@ -96,6 +98,9 @@ final class UpdatePaymentDisputeStatus
                 'created_at' => now(),
             ]);
             PaymentDisputeStatusChangedNotification::recordCreatorEvent($locked, $event);
+            if (!in_array($status, StorefrontPaymentDispute::ACTIVE_STATUSES, true)) {
+                app(AdminInbox::class)->resolve(NotificationEventType::AdminPaymentDisputeOpened, $locked->id);
+            }
 
             $this->syncConversationStatus($locked, $status, $actor);
 

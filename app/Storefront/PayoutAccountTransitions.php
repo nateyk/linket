@@ -3,6 +3,7 @@
 namespace App\Storefront;
 
 use App\Models\User;
+use App\Notifications\AdminInbox;
 use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationOutbox;
 use App\Storefront\Models\DigitalProductPayoutMethod;
@@ -165,6 +166,7 @@ final class PayoutAccountTransitions
 
     public function record(DigitalProductPayoutMethod $account, string $change): void
     {
+        $previous = PayoutAccountTransition::query()->where('payout_method_id', $account->id)->latest('id')->value('id');
         $transition = PayoutAccountTransition::query()->create([
             'payout_method_id' => $account->id,
             'creator_id' => $account->creator_id,
@@ -176,5 +178,13 @@ final class PayoutAccountTransitions
             $transition->id,
             $account->creator_id,
         );
+
+        if ($previous !== null) {
+            app(AdminInbox::class)->resolve(NotificationEventType::AdminPayoutAccountReviewRequested, $previous);
+        }
+        if (in_array($change, [PayoutAccountTransition::ADDED, PayoutAccountTransition::UPDATED], true)
+            && $account->status === DigitalProductPayoutMethod::STATUS_PENDING) {
+            app(AdminInbox::class)->record(NotificationEventType::AdminPayoutAccountReviewRequested, $transition->id);
+        }
     }
 }

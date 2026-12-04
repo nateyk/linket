@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Storefront\Commands;
 
+use App\Notifications\AdminOperationalIncident;
+use App\Notifications\AdminOperationalSignal;
 use App\Storefront\Services\MarketplaceReconciliationService;
 use Illuminate\Console\Command;
 
@@ -31,6 +33,9 @@ final class ReconcileMarketplaceFinancesCommand extends Command
         }
 
         $report = $service->reconcile($dryRun);
+        if (!$dryRun) {
+            AdminOperationalIncident::recordSignal(AdminOperationalSignal::Reconciliation, !$report->isHealthy());
+        }
 
         $this->table(
             ['Metric', 'Count / Value'],

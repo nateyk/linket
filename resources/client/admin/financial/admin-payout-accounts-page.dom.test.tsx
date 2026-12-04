@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {MemoryRouter} from 'react-router';
 import {type PropsWithChildren} from 'react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {Component} from './admin-payout-accounts-page';
@@ -41,7 +42,7 @@ afterEach(() => {
 });
 
 it('approves the account version displayed in the review list', async () => {
-  render(<Component />);
+  render(<MemoryRouter><Component /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', {name: 'Approve'}));
 
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(
@@ -51,7 +52,7 @@ it('approves the account version displayed in the review list', async () => {
 });
 
 it('submits rejection guidance separately from reviewer notes', async () => {
-  render(<Component />);
+  render(<MemoryRouter><Component /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', {name: 'Reject'}));
   fireEvent.change(screen.getByRole('textbox', {name: 'Reason (optional)'}), {
     target: {value: ' Update the account holder name. '},
