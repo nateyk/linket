@@ -1,0 +1,181 @@
+import {expect, test, type Page} from '@playwright/test';
+import process from 'node:process';
+import featurePageLinks from '../../resources/client/landing/feature-page-links.json';
+
+const featurePaths = Object.values(featurePageLinks)
+  .flatMap(group => group.map(({slug}) => `/features/${slug}`));
+
+const guidePaths = [
+  ...['courses', 'downloads', 'link-in-bio', 'creator-payments'].map(
+    slug => `/features/${slug}`,
+  ),
+  ...['courses', 'downloads'].map(slug => `/am/features/${slug}`),
+];
+
+const publicPaths = [
+  '/',
+  '/contact',
+  '/blog',
+  ...new Set([...featurePaths, ...guidePaths]),
+];
+
+test.use({
+  userAgent:
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+});
+
+function collectBrowserErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') {
+      const url = message.location().url;
+      errors.push(url ? `${message.text()} (${url})` : message.text());
+    }
+  });
+  page.on('response', response => {
+    if (response.status() >= 400) {
+      errors.push(`HTTP ${response.status()} ${response.url()}`);
+    }
+  });
+  return errors;
+}
+
+async function expectPublicHeader(page: Page, pathname: string): Promise<void> {
+  const response = await page.goto(pathname);
+
+  expect(response?.status(), `${pathname} response`).toBe(200);
+  await expect(page.locator('[aria-label="Main navigation"]')).toHaveCount(1);
+
+  if (await page.evaluate(() => window.innerWidth >= 1024)) {
+    await expect(page.getByRole('navigation', {name: 'Main navigation'})).toBeVisible();
+  } else {
+    await expect(page.getByRole('button', {name: 'Open navigation menu'})).toBeVisible();
+  }
+
+  if (pathname.startsWith('/features/') || pathname.startsWith('/am/features/')) {
+    await expect(page.locator('#public-header-root > header')).toBeVisible();
+    await expect(page.locator('main h1')).toBeVisible();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      new RegExp(`${pathname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
+    );
+  }
+}
+
+test('guest desktop pages share the canonical header and keep Blade SEO content', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const errors = collectBrowserErrors(page);
+
+  for (const pathname of publicPaths) {
+    await expectPublicHeader(page, pathname);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `${pathname} horizontal overflow`,
+    ).toBeLessThanOrEqual(1440);
+  }
+
+  expect(errors).toEqual([]);
+});
+
+test('desktop header menus support keyboard use and full-page navigation across React and Blade routes', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const errors = collectBrowserErrors(page);
+
+  await page.goto('/features/services');
+  const header = page.locator('#public-header-root > header');
+  await expect(header).toBeVisible();
+  expect(await header.evaluate(element => getComputedStyle(element).position)).toBe('sticky');
+
+  const themeToggle = header.getByRole('button', {name: /Switch to (dark|light) mode/});
+  const isDarkBeforeToggle = await page.locator('html').evaluate(element =>
+    element.classList.contains('dark'),
+  );
+  await themeToggle.click();
+  await expect
+    .poll(() => page.locator('html').evaluate(element => element.classList.contains('dark')))
+    .toBe(!isDarkBeforeToggle);
+
+  const featureMenu = page.getByRole('button', {name: 'Features'});
+  await featureMenu.focus();
+  await featureMenu.press('Enter');
+  const downloadsMenuItem = page.getByRole('list', {name: 'Sell'})
+    .getByRole('link', {name: /Digital Downloads/});
+  await expect(downloadsMenuItem).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(downloadsMenuItem).toBeHidden();
+
+  await page.getByRole('link', {name: 'Contact', exact: true}).click();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.getByRole('navigation', {name: 'Main navigation'})).toBeVisible();
+
+  await page.getByRole('button', {name: 'Resources'}).click();
+  await page.getByRole('link', {name: /^Blog\b/}).click();
+  await expect(page).toHaveURL(/\/blog$/);
+
+  await page.getByRole('button', {name: 'Features'}).click();
+  await page.getByRole('link', {name: 'Online Courses'}).click();
+  await expect(page).toHaveURL(/\/features\/courses$/);
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(() => header.evaluate(element => Math.round(element.getBoundingClientRect().top)))
+    .toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test.describe('guest mobile header', () => {
+  test.use({
+    viewport: {width: 390, height: 844},
+    isMobile: true,
+    hasTouch: true,
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+  });
+
+  test('all public routes stay in viewport and the mobile menu navigates between React and Blade', async ({page}) => {
+    const errors = collectBrowserErrors(page);
+
+    for (const pathname of publicPaths) {
+      await expectPublicHeader(page, pathname);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${pathname} horizontal overflow`,
+      ).toBeLessThanOrEqual(390);
+      await expect(page.getByRole('button', {name: 'Open navigation menu'})).toBeVisible();
+    }
+
+    await page.goto('/features/downloads');
+    await page.getByRole('button', {name: 'Open navigation menu'}).click();
+    const mobileNavigation = page.getByRole('navigation', {name: 'Mobile navigation'});
+    await expect(mobileNavigation).toBeVisible();
+    await mobileNavigation.getByRole('button', {name: 'Resources'}).click();
+    await mobileNavigation.getByRole('link', {name: 'Contact Us'}).click();
+    await expect(page).toHaveURL(/\/contact$/);
+
+    await page.getByRole('button', {name: 'Open navigation menu'}).click();
+    await page.getByRole('navigation', {name: 'Mobile navigation'})
+      .getByRole('link', {name: 'Online Courses'}).click();
+    await expect(page).toHaveURL(/\/features\/courses$/);
+    expect(errors).toEqual([]);
+  });
+});
+
+test('authenticated header links remain available on Blade pages', async ({page}) => {
+  const errors = collectBrowserErrors(page);
+  await page.goto('/login');
+  await page.getByRole('textbox', {name: 'Email Address'}).fill(
+    process.env.LINKET_E2E_CREATOR_EMAIL ?? 'e2e-buyer-creator@example.test',
+  );
+  await page.getByRole('textbox', {name: 'Password'}).fill(
+    process.env.LINKET_E2E_CREATOR_PASSWORD ?? 'E2eBuyerCreator!23',
+  );
+  await page.getByRole('button', {name: 'Login'}).click();
+  await expect(page).not.toHaveURL(/\/login(?:\?|$)/);
+
+  await page.goto('/features/downloads');
+  await expect(page.locator('#public-header-root > header')).toBeVisible();
+  await expect(page.getByRole('link', {name: 'Dashboard'})).toBeVisible();
+  await expect(page.getByRole('link', {name: 'Sign in'})).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

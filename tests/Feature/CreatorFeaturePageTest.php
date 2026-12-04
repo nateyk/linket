@@ -13,6 +13,12 @@ class CreatorFeaturePageTest extends TestCase
 {
     use DatabaseTransactions;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
     public function test_each_feature_menu_destination_has_public_content_and_a_canonical(): void
     {
         $urls = app(CanonicalUrl::class);
@@ -25,6 +31,9 @@ class CreatorFeaturePageTest extends TestCase
                 ->assertOk()
                 ->assertSee('<h1 id="feature-title">'.e($feature['title']).'</h1>', false)
                 ->assertSee('rel="canonical" href="'.$canonical.'"', false)
+                ->assertSee('id="public-header-root"', false)
+                ->assertSee('window.bootstrapData', false)
+                ->assertDontSee('public-site-header', false)
                 ->assertSeeText('Frequently asked questions')
                 ->assertSee($urls->platform('register'))
                 ->assertSee($urls->platform('features/'.$feature['related'][0]));
@@ -35,10 +44,19 @@ class CreatorFeaturePageTest extends TestCase
 
     public function test_admin_can_edit_the_title_and_copy_from_custom_pages_at_the_stable_feature_url(): void
     {
+        $slug = CustomPage::FEATURE_SLUG_PREFIX.'services';
         $page = CustomPage::query()
-            ->where('slug', CustomPage::FEATURE_SLUG_PREFIX.'services')
+            ->where('slug', $slug)
             ->where('type', CustomPage::FEATURE_TYPE)
-            ->firstOrFail();
+            ->first();
+
+        if (!$page) {
+            $page = CustomPage::factory()->create([
+                'slug' => $slug,
+                'type' => CustomPage::FEATURE_TYPE,
+            ]);
+        }
+
         $api = '/api/v1/custom-pages/'.$page->id;
         $public = app(CanonicalUrl::class)->platform('features/services');
         $this->withHeader('Referer', config('app.url'));
