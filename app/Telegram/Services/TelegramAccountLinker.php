@@ -8,6 +8,7 @@ use App\Telegram\Notifications\TelegramConnectedNotification;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class TelegramAccountLinker
 {
@@ -64,6 +65,13 @@ final class TelegramAccountLinker
                     'telegram_username' => $username,
                     'language_code' => $languageCode,
                     'connected_at' => now(),
+                    'generation' => Str::uuid()->toString(),
+                    'revoked_at' => null,
+                    'delivery_blocked_at' => null,
+                    'delivery_status' => 'unknown',
+                    'consecutive_failures' => 0,
+                    'last_failed_at' => null,
+                    'last_delivery_at' => null,
                     'last_seen_at' => now(),
                 ],
             );

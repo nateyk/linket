@@ -33,6 +33,7 @@ final class CreatorFinanceNotifications
             ...$this->orderDetails($order, $mode),
             'amount' => $order->gross_amount_cents,
             'fee' => $order->platform_fee_cents,
+            'product_title' => $order->product?->title,
             'earnings' => $order->creator_earnings_cents,
         ]);
     }

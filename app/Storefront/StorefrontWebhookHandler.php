@@ -79,7 +79,7 @@ class StorefrontWebhookHandler
             app(CreatorFinanceNotifications::class)->sale($order, $verifiedMode);
             if ($verifiedMode !== ChapaProfileMode::Test) {
                 $order->loadMissing('creator');
-                $order->creator?->notify(new ChapaCreatorSaleNotification($order->id));
+                $order->creator?->notify(new ChapaCreatorSaleNotification($order->id, telegramViaOutbox: $verifiedMode !== null));
             }
         }
         });

@@ -4,9 +4,9 @@ import {SiteConfigContext} from '@common/core/settings/site-config-context';
 import {NotificationLine} from '@common/notifications/notification-line';
 import {markNotificationsAsReadOptions} from '@common/notifications/notifications-queries';
 import {notificationActionPath} from '@common/notifications/safe-notification-content';
-import {useNavigate} from '@common/ui/navigation/use-navigate';
 import {Button, LinkButton} from '@shadcn/button/button';
 import {useMutation} from '@tanstack/react-query';
+import {Trans} from '@ui/i18n/trans';
 import {MixedImage} from '@ui/images/mixed-image';
 import clsx from 'clsx';
 import {DownloadIcon, UserRoundPlus, UsersRound} from 'lucide-react';
@@ -59,39 +59,30 @@ export function NotificationListItem({
   isLast,
 }: NotificationListItemProps) {
   const markAsRead = useMutation(markNotificationsAsReadOptions());
-  const navigate = useNavigate();
   const mainAction = notification.data.mainAction;
   const actionPath = notificationActionPath(mainAction?.action);
 
-  const showUnreadIndicator = !notification.data.image && !notification.read_at;
+  const unread = !notification.read_at;
+  const markRead = () => {
+    if (unread && !markAsRead.isPending) markAsRead.mutate({ids: [notification.id]});
+  };
 
   return (
-    <div
-      onClick={event => {
-        if (!markAsRead.isPending && !notification.read_at) {
-          markAsRead.mutate({ids: [notification.id]});
-        }
-        if (actionPath && !(event.target as Element).closest('a, button')) {
-          if (actionPath.startsWith('/csv/download/')) {
-            window.location.assign(actionPath);
-          } else {
-            navigate(actionPath);
-          }
-        }
-      }}
+    <article
       className={clsx(
-        'relative flex items-start gap-3.5 bg-muted px-8 py-5',
+        'relative flex items-start gap-3 bg-muted px-4 py-4 sm:px-6',
         !isLast && 'border-b',
-        actionPath && 'cursor-pointer',
-        !notification.read_at
-          ? 'bg-background hover:bg-primary/10'
-          : 'hover:bg-muted/50',
+        unread && 'bg-background',
       )}
-      title={mainAction?.label ? mainAction.label : undefined}
     >
-      {showUnreadIndicator && (
-        <div className="absolute top-6.5 left-4 size-2 shrink-0 rounded-full bg-primary shadow-sm" />
-      )}
+      <span className="mt-1.5 size-2 shrink-0">
+        {unread && (
+          <>
+            <span aria-hidden className="block size-2 rounded-full bg-primary" />
+            <span className="sr-only"><Trans message="Unread" /></span>
+          </>
+        )}
+      </span>
       {notification.data.image && (
         <MixedImage
           className="size-5 shrink-0 text-muted-foreground"
@@ -105,31 +96,48 @@ export function NotificationListItem({
             notification={notification}
             line={line}
             index={index}
+            onAction={markRead}
             key={index}
           />
         ))}
+        {actionPath?.startsWith('/csv/download/') ? (
+          <Button size="xs" variant="outline" className="mt-2" render={<a href={actionPath} />} onClick={markRead}>
+            {mainAction?.label || <Trans message="Open notification" />}
+          </Button>
+        ) : actionPath && (
+          <LinkButton size="xs" variant="outline" className="mt-2" to={actionPath} onClick={markRead}>
+            {mainAction?.label || <Trans message="Open notification" />}
+          </LinkButton>
+        )}
+        {unread && !actionPath && (
+          <Button size="xs" variant="ghost" className="mt-2" disabled={markAsRead.isPending} onClick={markRead}>
+            <Trans message="Mark as read" />
+          </Button>
+        )}
         <ButtonActions
           onActionClick={onActionButtonClick}
+          onOpen={markRead}
           notification={notification}
         />
       </div>
-    </div>
+    </article>
   );
 }
 
 interface ButtonActionsProps {
+  onOpen?: () => void;
   notification: Notification;
   onActionClick?: (
     e: React.MouseEvent,
     action: NonNullable<NotificationData['buttonActions']>[number],
   ) => void;
 }
-function ButtonActions({notification, onActionClick}: ButtonActionsProps) {
+function ButtonActions({notification, onActionClick, onOpen}: ButtonActionsProps) {
   if (!notification.data.buttonActions) return null;
 
   // if there's no action handler provided, assume action is internal url and render a link
   return (
-    <div className="mt-3 flex items-center gap-3">
+    <div className="mt-3 flex flex-wrap items-center gap-3">
       {notification.data.buttonActions.map((action, index) => {
         const variant = index === 0 ? 'default' : 'outline';
         const color = index === 0 ? 'primary' : undefined;
@@ -145,6 +153,7 @@ function ButtonActions({notification, onActionClick}: ButtonActionsProps) {
               variant={variant}
               color={color}
               to={actionPath}
+              onClick={onOpen}
             >
               {action.label}
             </LinkButton>
@@ -158,6 +167,7 @@ function ButtonActions({notification, onActionClick}: ButtonActionsProps) {
             variant={variant}
             color={color}
             onClick={e => {
+              onOpen?.();
               onActionClick(e, action);
             }}
           >

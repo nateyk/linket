@@ -10,12 +10,9 @@ use App\Models\User;
 use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationOutbox;
 use App\Storefront\Services\CreatePaymentDispute;
-use App\Telegram\Support\TelegramNotificationChannels;
-use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Telegram\TelegramMessage;
 
 class PaymentDisputeStatusChangedNotification extends Notification implements ShouldQueue
 {
@@ -39,15 +36,7 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
 
     public function via(object $notifiable): array
     {
-        $channels = $this->audience === 'buyer' ? ['mail', 'database'] : ['mail'];
-
-        return $this->audience === 'creator'
-            ? TelegramNotificationChannels::append(
-                $notifiable,
-                $channels,
-                TelegramNotificationPreferences::PAYMENT_DISPUTES,
-            )
-            : $channels;
+        return $this->audience === 'buyer' ? ['mail', 'database'] : ['mail'];
     }
 
     public function viaQueues(): array
@@ -55,16 +44,12 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
         return [
             'mail' => 'mail',
             'database' => 'default',
-            'telegram' => 'default',
         ];
     }
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        if ($channel === 'telegram' && ! TelegramNotificationChannels::isAvailableFor(
-            $notifiable,
-            TelegramNotificationPreferences::PAYMENT_DISPUTES,
-        )) {
+        if ($channel === 'telegram') {
             return false;
         }
 
@@ -138,20 +123,6 @@ class PaymentDisputeStatusChangedNotification extends Notification implements Sh
             actionLabel: __('Open Linket'),
             actionUrl: url($this->actionPath($dispute)),
         );
-    }
-
-    public function toTelegram(object $notifiable): TelegramMessage
-    {
-        $dispute = $this->dispute();
-        $label = $dispute
-            ? (CreatePaymentDispute::REASON_LABELS[$dispute->reason] ?? $dispute->reason)
-            : __('Payment dispute');
-
-        return TelegramMessage::create()
-            ->normal()
-            ->content($this->subject($label))
-            ->line($this->summary($label))
-            ->button(__('Open Linket'), url($this->actionPath($dispute)));
     }
 
     public function toDatabase(object $notifiable): array

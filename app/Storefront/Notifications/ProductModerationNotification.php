@@ -5,6 +5,8 @@ namespace App\Storefront\Notifications;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Telegram\Support\TelegramNotificationChannels;
+use App\Telegram\Support\TelegramMessageAction;
+use App\Telegram\Support\TelegramMessageFormatter;
 use App\Telegram\Support\TelegramNotificationPreferences;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -49,9 +51,9 @@ class ProductModerationNotification extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return TelegramNotificationChannels::append(
+        return $this->reviewSnapshot !== null ? ['mail'] : TelegramNotificationChannels::append(
             $notifiable,
-            $this->reviewSnapshot === null ? ['mail', 'database'] : ['mail'],
+            ['mail', 'database'],
             TelegramNotificationPreferences::PRODUCT_MODERATION,
         );
     }
@@ -67,10 +69,10 @@ class ProductModerationNotification extends Notification implements ShouldQueue
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        if ($channel === 'telegram' && ! TelegramNotificationChannels::isAvailableFor(
+        if ($channel === 'telegram' && ($this->reviewSnapshot !== null || !TelegramNotificationChannels::isAvailableFor(
             $notifiable,
             TelegramNotificationPreferences::PRODUCT_MODERATION,
-        )) {
+        ))) {
             return false;
         }
 
@@ -116,26 +118,11 @@ class ProductModerationNotification extends Notification implements ShouldQueue
     public function toTelegram(object $notifiable): TelegramMessage
     {
         $product = $this->product();
-        $message = TelegramMessage::create()->normal();
 
-        if (! $product) {
-            return $message
-                ->content(__('Product update'))
-                ->line(__('Your product catalog changed. Open Linket for the latest.'))
-                ->button(__('Open dashboard'), url('/dashboard/items'));
-        }
-
-        $message
-            ->content($this->subject())
-            ->line($this->summary($product));
-
-        if ($this->includesReason() && $this->reason) {
-            $message->line(__('Reason: :reason', ['reason' => $this->reason]));
-        }
-
-        return $message->button(
-            $this->actionLabel(),
-            url($this->actionPath($product)),
+        return TelegramMessageFormatter::legacy(
+            $this->subject(),
+            $product ? [$this->summary($product)] : [],
+            new TelegramMessageAction($this->actionLabel(), $product ? $this->actionPath($product) : '/dashboard/items'),
         );
     }
 

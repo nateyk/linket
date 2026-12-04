@@ -2,6 +2,8 @@
 
 namespace App\Telegram\Notifications;
 
+use App\Telegram\Support\TelegramMessageAction;
+use App\Telegram\Support\TelegramMessageFormatter;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\Telegram\TelegramMessage;
 
@@ -14,11 +16,10 @@ final class TelegramIntegrationTestNotification extends Notification
 
     public function toTelegram(object $notifiable): TelegramMessage
     {
-        return TelegramMessage::create()
-            ->to((int) $notifiable->telegramConnection()->value('telegram_chat_id'))
-            ->normal()
-            ->content(__('Linket Telegram test'))
-            ->line(__('Your Telegram integration is connected and ready to receive creator notifications.'))
-            ->button(__('Open Linket'), url('/account-settings/integrations'));
+        return TelegramMessageFormatter::legacy(
+            __('TEST · Linket Telegram'),
+            [__('Your private Telegram chat can receive Linket notifications.')],
+            new TelegramMessageAction(__('Open Linket'), '/account-settings/integrations'),
+        )->to((int) $notifiable->telegramConnection()->value('telegram_chat_id'));
     }
 }
