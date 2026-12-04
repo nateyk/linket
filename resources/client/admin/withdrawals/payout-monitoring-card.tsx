@@ -2,6 +2,7 @@ import {Card} from '@shadcn/card/card';
 import {Badge} from '@shadcn/badge/badge';
 import {Trans} from '@ui/i18n/trans';
 import {formatMoney} from '@ui/i18n/format-money';
+import {formatPayoutDate} from '@app/dashboard/digital-products/payout-presentation';
 
 export type PayoutMonitoring = {
   health: 'pending' | 'needs_review' | 'inactive';
@@ -47,7 +48,7 @@ export function PayoutMonitoringCard({monitoring}: {monitoring: PayoutMonitoring
           </div>
           <div>
             <dt className="text-muted-foreground"><Trans message="Next automatic verification" /></dt>
-            <dd>{monitoring.next_verification_at ? new Date(monitoring.next_verification_at).toLocaleString() : '—'}</dd>
+            <dd>{formatPayoutDate(monitoring.next_verification_at)}</dd>
           </div>
         </dl>
         {monitoring.events.length === 0 ? (
@@ -59,7 +60,7 @@ export function PayoutMonitoringCard({monitoring}: {monitoring: PayoutMonitoring
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium"><Trans message={event.source} /> · <Trans message={event.outcome} /></span>
                   <Badge variant="outline">{event.intent_status}</Badge>
-                  <span className="text-xs text-muted-foreground">{new Date(event.created_at).toLocaleString()}</span>
+                  <span className="text-xs text-muted-foreground">{formatPayoutDate(event.created_at)}</span>
                 </div>
                 {event.error_code && (
                   <p className="text-xs text-destructive">{event.error_code}{event.http_status != null ? ` · HTTP ${event.http_status}` : ''}</p>
