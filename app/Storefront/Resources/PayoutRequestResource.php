@@ -3,6 +3,7 @@
 namespace App\Storefront\Resources;
 
 use App\Storefront\Models\PayoutRequest;
+use App\Storefront\Services\PayoutLifecyclePresentation;
 use Dedoc\Scramble\Attributes\SchemaName;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -47,13 +48,8 @@ class PayoutRequestResource extends JsonResource
                 'name' => $this->creator->name,
                 'email' => $this->creator->email,
             ]),
-            'activities' => $this->whenLoaded('activities', fn() => $this->activities->map(fn($activity) => [
-                'id' => $activity->id,
-                'action' => $activity->action,
-                'note' => $activity->note,
-                'created_at' => $activity->created_at,
-                'actor' => $activity->actor ? ['name' => $activity->actor->name] : null,
-            ])),
+            'activities' => $this->whenLoaded('activities', fn () => app(PayoutLifecyclePresentation::class)->activities($this->resource, (bool) $request->user()?->can('admin.access'))),
+            'settlement_amounts' => $this->when($this->relationLoaded('latestPayoutIntent'), fn () => app(PayoutLifecyclePresentation::class)->settlement($this->resource)),
         ];
     }
 }
