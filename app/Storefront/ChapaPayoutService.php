@@ -343,10 +343,20 @@ class ChapaPayoutService
         if ($expectedName === '') {
             return 'account_name_snapshot_missing';
         }
-        // Preserve the existing wallet exception. The v1 approval contract
-        // does not establish that bank callbacks may omit the recipient name.
+        // Dashen live callbacks have been observed omitting the name. Only
+        // allow this when the approved account still matches the stored snapshot.
         if ($accountName === '' && !in_array($code, self::WALLET_CODES, true)) {
-            return 'account_name_missing';
+            if ($code !== 'dashen') {
+                return 'account_name_missing';
+            }
+            if (!preg_match('/^\\d{8,20}$/', (string) $expectedNumber)
+                || (int) $account->creator_id !== (int) $payout->creator_id
+                || self::canonicalBankCode((string) $account->bank_code) !== $expectedBank
+                || !hash_equals($expectedName, $this->normalizeAccountName((string) $account->account_holder))
+                || !hash_equals((string) $expectedNumber, (string) preg_replace('/[\\s+\\-]/', '', (string) $account->destination))
+                || !hash_equals((string) $expectedNumber, (string) preg_replace('/[\\s+\\-]/', '', (string) $payout->payout_destination))) {
+                return 'approved_account_snapshot_mismatch';
+            }
         }
         if ($accountName !== '' && !hash_equals($expectedName, $accountName)) {
             return 'account_name_mismatch';
