@@ -5,7 +5,10 @@ namespace App\Courses\Services;
 use App\Courses\Models\Chapter;
 use App\Courses\Models\Course;
 use App\Courses\Models\Lesson;
+use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\ProductReviewHistory;
+use App\Storefront\ProductSettings;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -19,29 +22,41 @@ class CourseService
         );
     }
 
-    public function publish(Course $course): Course
+    public function publish(Course $course, ?User $actor = null): Course
     {
-        return DB::transaction(function () use ($course): Course {
+        return DB::transaction(function () use ($course, $actor): Course {
+            $product = DigitalProduct::query()->lockForUpdate()->findOrFail($course->digital_product_id);
+            if ($actor !== null) {
+                abort_unless($product->user_id === $actor->id, 403);
+            }
             $course->update(['published_at' => now()]);
 
-            // Immediate-live policy: approved instantly unless the platform
-            // product policy or the server flag requires pre-approval.
-            // Post-moderation path: admin can still reject afterwards.
-            if (!app(\App\Storefront\ProductSettings::class)->addingRequiresReviewForCourse()) {
-                $product = $course->product;
-                if ($product && $product->status !== 'approved') {
-                    $product->update(['status' => 'approved', 'approved_at' => now()]);
-                }
-            } else {
-                // If approval required, move to pending_approval for moderator.
-                $product = $course->product;
-                if ($product && $product->status === 'draft') {
-                    $product->update(['status' => 'pending_approval']);
-                }
+            if (in_array($product->status, ['draft', 'rejected'], true)) {
+                $this->submitForPublication($product, $actor);
             }
 
             return $course->fresh();
-        });
+        }, 3);
+    }
+
+    private function submitForPublication(DigitalProduct $product, ?User $actor): void
+    {
+        $from = $product->status;
+        $wasApproved = $product->approved_at !== null;
+        $policy = app(ProductSettings::class);
+        $requiresReview = $wasApproved
+            ? $policy->updatingRequiresReviewForCourse()
+            : $policy->addingRequiresReviewForCourse();
+        $attributes = [
+            'status' => $requiresReview ? 'pending_approval' : 'approved',
+            'rejection_reason' => null,
+        ];
+        if (!$requiresReview) {
+            $attributes['approved_at'] = now();
+        }
+        $product->update($attributes);
+
+        app(ProductReviewHistory::class)->recordSubmission($product, $from, $wasApproved, $actor);
     }
 
     public function unpublish(Course $course): Course
@@ -68,30 +83,27 @@ class CourseService
             return;
         }
 
-        $product = $course->product;
-        if (!$product || $product->status !== 'approved') {
-            return;
-        }
+        DB::transaction(function () use ($course): void {
+            $product = DigitalProduct::query()->lockForUpdate()->find($course->digital_product_id);
+            if (!$product || $product->status !== 'approved') {
+                return;
+            }
 
-        DB::transaction(function () use ($product): void {
-            if ($product->review_requested_at === null) {
+            $firstRequest = $product->review_requested_at === null;
+            if ($firstRequest) {
                 $product->update([
                     'review_requested_at' => now(),
                     'review_requested_by' => $product->user_id,
                 ]);
             }
 
-            app(\App\Storefront\ProductReviewHistory::class)->record(
-                $product->fresh(),
-                'updated',
-                'approved',
-                'approved',
-                \App\Models\User::query()->find($product->user_id),
-                'creator',
-                null,
-                ['changed' => ['course_content']],
+            app(ProductReviewHistory::class)->recordUpdate(
+                $product,
+                User::query()->find($product->user_id),
+                ['course_content'],
+                $firstRequest,
             );
-        });
+        }, 3);
     }
 
     public function updateSettings(Course $course, array $data): Course {

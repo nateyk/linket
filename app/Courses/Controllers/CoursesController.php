@@ -6,12 +6,18 @@ use App\Courses\Models\Course;
 use App\Courses\Resources\CourseResource;
 use App\Courses\Services\CourseAnalyticsService;
 use App\Courses\Services\CourseService;
+use App\Models\User;
+use App\Storefront\ApprovedContentSnapshot;
 use App\Storefront\DigitalProductVisibility;
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\ProductReviewHistory;
+use App\Storefront\ProductSettings;
+use Common\Files\FileEntry;
 use Common\Workspaces\ActiveWorkspace;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class CoursesController extends Controller
@@ -70,71 +76,20 @@ class CoursesController extends Controller
             $data,
             $request,
         ): CourseResource {
-            // Update product fields if provided
-            $productData = collect($data)
-                ->only([
-                    'title',
-                    'description',
-                    'seo_noindex',
-                    'seo_title',
-                    'seo_description',
-                    'learning_outcomes',
-                    'price_cents',
-                    'cover_file_entry_id',
-                ])
-                ->all();
-            if (!empty($productData)) {
-                // price_cents 0 sanitized via DigitalProducts rules; allow free courses.
-                if (array_key_exists('cover_file_entry_id', $productData)) {
-                    $coverId = $productData['cover_file_entry_id'];
-                    if ($coverId) {
-                        $cover = \Common\Files\FileEntry::find($coverId);
-                        abort_unless(
-                            $cover &&
-                                $cover->workspace_id ===
-                                    $course->product->workspace_id &&
-                                str_starts_with(
-                                    (string) $cover->mime,
-                                    'image/',
-                                ),
-                            422,
-                            __(
-                                'The product cover must be an image from the active workspace.',
-                            ),
-                        );
-                    }
-                }
-                $policy = app(\App\Storefront\ProductSettings::class);
-                if (array_key_exists('price_cents', $productData)) {
-                    $policy->enforcePricePolicy($productData['price_cents']);
-                }
-                $snapshot = $course->product->status === 'approved'
-                    ? app(\App\Storefront\ApprovedContentSnapshot::class)->capture($course->product)
-                    : null;
-                $course->product->update($productData);
-                // Keep a live course sellable while its edit awaits review.
-                if ($course->product->status === 'approved' && $policy->updatingRequiresReviewForCourse()) {
-                    if ($course->product->review_requested_at === null) {
-                        $course->product->update([
-                            'review_requested_at' => now(),
-                            'review_requested_by' => $request->user()->id,
-                        ]);
-                    }
-                    if ($course->product->pending_review_snapshot === null && $snapshot !== null) {
-                        $course->product->update(['pending_review_snapshot' => $snapshot]);
-                    }
-                    app(\App\Storefront\ProductReviewHistory::class)->record(
-                        $course->product->fresh(),
-                        'updated',
-                        'approved',
-                        'approved',
-                        $request->user(),
-                        'creator',
-                        null,
-                        ['changed' => array_keys($productData)],
-                    );
-                }
-            }
+            $product = DigitalProduct::query()->lockForUpdate()->findOrFail($course->digital_product_id);
+            $course->setRelation('product', $product);
+            $this->assertOwner($course, $request);
+
+            $this->updateCourseProduct($product, Arr::only($data, [
+                'title',
+                'description',
+                'seo_noindex',
+                'seo_title',
+                'seo_description',
+                'learning_outcomes',
+                'price_cents',
+                'cover_file_entry_id',
+            ]), $request->user());
 
             if (array_key_exists('biolink_ids', $data)) {
                 app(DigitalProductVisibility::class)->sync(
@@ -171,6 +126,53 @@ class CoursesController extends Controller
         return $result;
     }
 
+    private function updateCourseProduct(DigitalProduct $product, array $data, User $actor): void
+    {
+        if ($data === []) {
+            return;
+        }
+
+        $this->validateCover($product, $data['cover_file_entry_id'] ?? null);
+        $policy = app(ProductSettings::class);
+        if (array_key_exists('price_cents', $data)) {
+            $policy->enforcePricePolicy($data['price_cents']);
+        }
+
+        $snapshot = $product->status === 'approved'
+            ? app(ApprovedContentSnapshot::class)->capture($product)
+            : null;
+        $product->update($data);
+        $changed = array_values(array_intersect(array_keys($data), array_keys($product->getChanges())));
+        if ($changed === [] || $snapshot === null) {
+            return;
+        }
+        if (!$policy->updatingRequiresReviewForCourse()) {
+            return;
+        }
+
+        $firstRequest = $product->review_requested_at === null;
+        $product->update([
+            'review_requested_at' => $product->review_requested_at ?? now(),
+            'review_requested_by' => $product->review_requested_by ?? $actor->id,
+            'pending_review_snapshot' => $product->pending_review_snapshot ?? $snapshot,
+        ]);
+        app(ProductReviewHistory::class)->recordUpdate($product, $actor, $changed, $firstRequest);
+    }
+
+    private function validateCover(DigitalProduct $product, int|string|null $coverId): void
+    {
+        if (!$coverId) {
+            return;
+        }
+
+        $cover = FileEntry::find($coverId);
+        abort_unless(
+            $cover && $cover->workspace_id === $product->workspace_id && str_starts_with((string) $cover->mime, 'image/'),
+            422,
+            __('The product cover must be an image from the active workspace.'),
+        );
+    }
+
     public function publish(Request $request, Course $course)
     {
         $this->assertOwner($course, $request);
@@ -187,7 +189,7 @@ class CoursesController extends Controller
                 'Add at least one chapter and one published lesson before publishing.',
             ),
         );
-        $course = app(CourseService::class)->publish($course);
+        $course = app(CourseService::class)->publish($course, $request->user());
         $course->load(['product.cover', 'chapters.lessons.resources.file']);
         return new CourseResource($course);
     }

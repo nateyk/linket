@@ -133,82 +133,53 @@ class DigitalProductsController extends Controller
 
     public function submit(Request $request, DigitalProduct $digitalProduct)
     {
-        $this->assertOwner($digitalProduct, $request);
-        abort_unless(
-            in_array($digitalProduct->status, ['draft', 'rejected'], true),
-            422,
-            __('Only draft or rejected products can be submitted for review.'),
-        );
-
-        $policy = app(ProductSettings::class);
-        // A draft may hold a sub-minimum price (draft saves skip the price
-        // policy so keystroke autosaves never 422). Submission is the
-        // backstop: a product below the minimum, or a free product when
-        // free products are disabled, cannot go to review/live.
-        $policy->enforcePricePolicy((int) $digitalProduct->price_cents);
-        $wasApproved = $digitalProduct->approved_at !== null;
-
-        if ($digitalProduct->isCourse()) {
-            $course = $digitalProduct->course ?? app(\App\Courses\Services\CourseService::class)->ensureForProduct($digitalProduct);
-            $hasPublished = \App\Courses\Models\Lesson::where('course_id', $course->id)->where('status', 'published')->exists();
-            abort_unless($course->chapters()->exists() && $hasPublished, 422, __('Add at least one chapter and one published lesson before submitting.'));
-
-            $requiresReview = $wasApproved
-                ? $policy->updatingRequiresReviewForCourse()
-                : $policy->addingRequiresReviewForCourse();
-
-            $course->update(['published_at' => now()]);
-
-            return new DigitalProductResource(
-                $this->applySubmission($digitalProduct, $requiresReview, $wasApproved, $request)
-                    ->load(['course', 'cover']),
+        $product = DB::transaction(function () use ($request, $digitalProduct): DigitalProduct {
+            $product = DigitalProduct::query()->lockForUpdate()->findOrFail($digitalProduct->id);
+            $this->assertOwner($product, $request);
+            abort_unless(
+                in_array($product->status, ['draft', 'rejected'], true),
+                422,
+                __('Only draft or rejected products can be submitted for review.'),
             );
-        }
 
-        abort_if($digitalProduct->files()->doesntExist(), 422, __('Add at least one downloadable file before submitting.'));
+            $policy = app(ProductSettings::class);
+            $policy->enforcePricePolicy((int) $product->price_cents);
+            $wasApproved = $product->approved_at !== null;
+            $requiresReview = $this->prepareSubmission($product, $policy, $wasApproved);
+            $from = $product->status;
 
-        $requiresReview = $wasApproved
-            ? $policy->updatingRequiresReview()
-            : $policy->addingRequiresReview();
+            $attributes = [
+                'status' => $requiresReview ? 'pending_approval' : 'approved',
+                'rejection_reason' => null,
+            ];
+            if (!$requiresReview) {
+                $attributes['approved_at'] = now();
+            }
+            $product->update($attributes);
 
-        return new DigitalProductResource(
-            $this->applySubmission($digitalProduct, $requiresReview, $wasApproved, $request),
-        );
+            app(ProductReviewHistory::class)->recordSubmission($product, $from, $wasApproved, $request->user());
+
+            return $product->fresh();
+        }, 3);
+
+        return new DigitalProductResource($product->isCourse() ? $product->load(['course', 'cover']) : $product);
     }
 
-    private function applySubmission(
-        DigitalProduct $product,
-        bool $requiresReview,
-        bool $wasApproved,
-        Request $request,
-    ): DigitalProduct {
-        $from = $product->status;
+    private function prepareSubmission(DigitalProduct $product, ProductSettings $policy, bool $wasApproved): bool
+    {
+        if (!$product->isCourse()) {
+            abort_if($product->files()->doesntExist(), 422, __('Add at least one downloadable file before submitting.'));
 
-        DB::transaction(function () use ($product, $requiresReview, $wasApproved, $from, $request): void {
-            if ($requiresReview) {
-                $product->update([
-                    'status' => 'pending_approval',
-                    'rejection_reason' => null,
-                ]);
-            } else {
-                $product->update([
-                    'status' => 'approved',
-                    'approved_at' => now(),
-                    'rejection_reason' => null,
-                ]);
-            }
+            return $wasApproved ? $policy->updatingRequiresReview() : $policy->addingRequiresReview();
+        }
 
-            app(ProductReviewHistory::class)->record(
-                $product,
-                $wasApproved ? 'update_submitted' : 'submitted',
-                $from,
-                $product->status,
-                $request->user(),
-                'creator',
-            );
-        });
+        $courses = app(\App\Courses\Services\CourseService::class);
+        $course = $product->course ?? $courses->ensureForProduct($product);
+        $hasPublished = \App\Courses\Models\Lesson::where('course_id', $course->id)->where('status', 'published')->exists();
+        abort_unless($course->chapters()->exists() && $hasPublished, 422, __('Add at least one chapter and one published lesson before submitting.'));
+        $course->update(['published_at' => now()]);
 
-        return $product->fresh();
+        return $wasApproved ? $policy->updatingRequiresReviewForCourse() : $policy->addingRequiresReviewForCourse();
     }
 
     public function duplicate(Request $request, DigitalProduct $digitalProduct): \Illuminate\Http\JsonResponse
