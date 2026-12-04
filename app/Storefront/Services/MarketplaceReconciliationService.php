@@ -146,7 +146,7 @@ class MarketplaceReconciliationService
             StorefrontPayoutIntent::query()->whereIn('status', [
                 StorefrontPayoutIntent::STATUS_SUBMITTED,
                 StorefrontPayoutIntent::STATUS_PROVIDER_PENDING,
-            ]),
+            ])->where(fn (Builder $query) => $query->whereNull('next_verification_at')->orWhere('next_verification_at', '<=', now())),
             $staleMinutes,
             fn (StorefrontPayoutIntent $intent): bool => $this->reconcileSinglePayoutIntent($intent),
         );
@@ -216,17 +216,7 @@ class MarketplaceReconciliationService
 
     private function reconcileSinglePayoutIntent(StorefrontPayoutIntent $intent): bool
     {
-        try {
-            $fresh = $this->payoutProcessingService()->verifyPayout($intent);
-            return $fresh->isSuccessful() || $fresh->isFailed();
-        } catch (\Throwable $e) {
-            Log::warning('marketplace.reconciliation.payout_intent_failed', [
-                'intent_id' => $intent->id,
-                'reference' => $intent->merchant_reference,
-                'error' => $e->getMessage(),
-            ]);
-            return false;
-        }
+        return app(ChapaPayoutReconciliation::class)->run($intent, $this->payoutProcessingService());
     }
 
     /**
