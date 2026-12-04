@@ -155,6 +155,10 @@ class MarketplaceIndependentAuditTest extends TestCase
             'withdrawal_code' => 'telebirr',
             'destination_snapshot' => 'synthetic',
             'status' => 'successful',
+            'verified_at' => now(),
+            'verification_data' => ['status' => 'success', 'data' => [
+                'status' => 'success', 'currency' => 'ETB', 'amount' => '499.98', 'charge' => '0.02',
+            ]],
         ]);
 
         $evidence = $this->evidence([
@@ -162,9 +166,20 @@ class MarketplaceIndependentAuditTest extends TestCase
             'chapa_payouts' => [[
                 'reference' => 'lk-po-audit-123', 'amount_cents' => 50000,
                 'currency' => 'ETB', 'status' => 'success',
+                'net_amount_cents' => 49998, 'charge_cents' => 2,
             ]],
         ]);
         $this->assertSame(0, $this->audit()->audit($evidence)['issue_count']);
+
+        $missingFee = $this->audit()->audit($this->evidence([
+            'chapa_payments' => [$this->paymentEvidence($order)],
+            'chapa_payouts' => [[
+                'reference' => 'lk-po-audit-123', 'amount_cents' => 50000,
+                'currency' => 'ETB', 'status' => 'success',
+            ]],
+        ]));
+        $this->assertContains('provider_fee_breakdown_missing', array_column($missingFee['issues'], 'code'));
+        $this->assertFalse($missingFee['candidate_for_manual_review']);
 
         // A provider statement cannot compensate for missing disbursement entries.
         DB::table('storefront_journal_entries')->where('source_type', 'payout')
@@ -174,6 +189,7 @@ class MarketplaceIndependentAuditTest extends TestCase
             'chapa_payouts' => [[
                 'reference' => 'lk-po-audit-123', 'amount_cents' => 50000,
                 'currency' => 'ETB', 'status' => 'success',
+                'net_amount_cents' => 49998, 'charge_cents' => 2,
             ]],
         ]));
         $this->assertContains('journal_missing', array_column($report['issues'], 'code'));
