@@ -10,6 +10,7 @@ use App\Notifications\NotificationOutbox;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -54,6 +55,8 @@ class KycVerificationService
                 $creator->kyc_status = KycVerification::STATUS_PENDING;
                 $creator->save();
 
+                $this->outbox->record(NotificationEventType::KycSubmitted, $verification->id, $creator->id);
+
                 foreach (User::query()->whereHasPermission('admin.access')->pluck('users.id') as $reviewerId) {
                     $this->outbox->record(NotificationEventType::KycReviewRequested, $verification->id, $reviewerId);
                 }
@@ -68,21 +71,7 @@ class KycVerificationService
 
     public function approve(KycVerification $kycVerification, User $reviewer): KycVerification
     {
-        $this->assertPending($kycVerification);
-        $kycVerification->update([
-            'status' => KycVerification::STATUS_APPROVED,
-            'reviewed_by' => $reviewer->id,
-            'reviewed_at' => now(),
-            'rejection_reason' => null,
-        ]);
-
-        $user = $kycVerification->user;
-        $user->kyc_status = KycVerification::STATUS_APPROVED;
-        $user->save();
-
-        $user->notify(new KycStatusChanged(KycVerification::STATUS_APPROVED));
-
-        return $kycVerification;
+        return $this->decide($kycVerification, $reviewer, KycVerification::STATUS_APPROVED, null);
     }
 
     public function reject(
@@ -90,21 +79,47 @@ class KycVerificationService
         User $reviewer,
         string $reason,
     ): KycVerification {
-        $this->assertPending($kycVerification);
-        $kycVerification->update([
-            'status' => KycVerification::STATUS_REJECTED,
-            'reviewed_by' => $reviewer->id,
-            'reviewed_at' => now(),
-            'rejection_reason' => $reason,
-        ]);
+        return $this->decide($kycVerification, $reviewer, KycVerification::STATUS_REJECTED, $reason);
+    }
 
-        $user = $kycVerification->user;
-        $user->kyc_status = KycVerification::STATUS_REJECTED;
-        $user->save();
+    private function decide(
+        KycVerification $reference,
+        User $reviewer,
+        string $status,
+        ?string $reason,
+    ): KycVerification {
+        return DB::transaction(function () use ($reference, $reviewer, $status, $reason): KycVerification {
+            $creator = User::query()->lockForUpdate()->findOrFail($reference->user_id);
+            $verification = $creator->kycVerifications()->lockForUpdate()->findOrFail($reference->id);
+            $this->assertPending($verification);
 
-        $user->notify(new KycStatusChanged(KycVerification::STATUS_REJECTED, $reason));
+            $verification->update([
+                'status' => $status,
+                'reviewed_by' => $reviewer->id,
+                'reviewed_at' => now(),
+                'rejection_reason' => $reason,
+            ]);
 
-        return $kycVerification;
+            $creator->kyc_status = $status;
+            $creator->save();
+
+            $this->outbox->record(NotificationEventType::KycDecided, $verification->id, $creator->id);
+            DB::afterCommit(fn () => $this->sendDecisionEmail($creator, $verification->id, $status, $reason));
+
+            return $verification;
+        }, 3);
+    }
+
+    private function sendDecisionEmail(User $creator, int $verificationId, string $status, ?string $reason): void
+    {
+        try {
+            $creator->notify(new KycStatusChanged($status, $reason));
+        } catch (\Throwable $exception) {
+            Log::warning('KYC decision email failed.', [
+                'verification_id' => $verificationId,
+                'exception_type' => $exception::class,
+            ]);
+        }
     }
 
     public function documentPath(KycVerification $kycVerification, string $key): ?string

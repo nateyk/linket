@@ -6,11 +6,15 @@ use App\Kyc\Models\KycVerification;
 use App\Kyc\Notifications\KycPendingAdminNotification;
 use App\Kyc\Notifications\KycStatusChanged;
 use App\Models\User;
+use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationOutboxMessage;
 use App\Storefront\PayoutRequestService;
 use Common\Permissions\Models\Permission;
+use Illuminate\Contracts\Broadcasting\Broadcaster;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -84,6 +88,10 @@ class KycVerificationTest extends TestCase
         $this->assertSame(KycPendingAdminNotification::class, $notice->type);
         $this->assertStringNotContainsString('ID-123456', json_encode($notice->data));
         $this->assertSame('delivered', $event->fresh()->outcome);
+        $this->assertSame(
+            'Your account verification was submitted.',
+            $user->notifications()->sole()->data['lines'][0]['content'],
+        );
     }
 
     public function testPassportSubmissionOnlyRequiresPassportDocument(): void
@@ -168,7 +176,26 @@ $this->stateful()->actingAs($admin);
             $user->fresh()->kyc_status,
         );
         $this->assertTrue($user->fresh()->isKycVerified());
-        Notification::assertSentTo($user, KycStatusChanged::class);
+        Notification::assertSentTo($user, KycStatusChanged::class, fn ($notification, array $channels) => $channels === ['mail']);
+
+        $decision = NotificationOutboxMessage::query()->where([
+            'event_type' => NotificationEventType::KycDecided->value,
+            'aggregate_id' => $verification->id,
+        ])->sole();
+        config()->set('broadcasting.default', 'reverb');
+        $broadcaster = \Mockery::mock(Broadcaster::class);
+        Broadcast::shouldReceive('connection')->andReturn($broadcaster);
+        $broadcaster->shouldReceive('broadcast')->twice()
+            ->withArgs(fn (array $channels, string $event, array $payload) =>
+                $channels[0]->name === "private-App.User.{$user->id}"
+                && $user->notifications()->whereKey($payload['id'])->exists());
+
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $this->artisan('notifications:drain-outbox')->assertSuccessful();
+        $notice = $user->notifications()->findOrFail($decision->id);
+        $this->assertStringEndsWith('/account-settings/verification', $notice->data['mainAction']['action']);
+        $this->assertSame('Check your payout eligibility in your account settings.', $notice->data['lines'][1]['content']);
+        $this->assertFalse($admin->notifications()->whereKey($decision->id)->exists());
     }
 
     public function testAdminCanRejectWithReasonAndNotifyUser(): void
@@ -196,12 +223,42 @@ $this->stateful()->actingAs($admin);
         );
     }
 
+    public function testDecisionRollsBackWhenItsOutboxWriteFails(): void
+    {
+        $user = $this->createUser();
+        $verification = $this->createSubmittedVerification($user);
+        $this->stateful()->actingAs($this->createAdmin());
+        Event::listen('eloquent.creating: '.NotificationOutboxMessage::class, function (): void {
+            throw new \RuntimeException('Synthetic outbox write failure');
+        });
+
+        $this->postJson("/api/v1/admin/kyc-verifications/{$verification->id}/approve")
+            ->assertServerError();
+
+        $this->assertSame(KycVerification::STATUS_PENDING, $verification->fresh()->status);
+        $this->assertSame(KycVerification::STATUS_PENDING, $user->fresh()->kyc_status);
+        Notification::assertNotSentTo($user, KycStatusChanged::class);
+    }
+
     public function testAlreadyReviewedRequestCannotBeChanged(): void
     {
         $user = $this->createUser();
         $verification = $this->createSubmittedVerification($user);
         $admin = $this->createAdmin();
-        app(\App\Kyc\KycVerificationService::class)->approve($verification, $admin);
+        $stale = $verification->fresh();
+        $service = app(\App\Kyc\KycVerificationService::class);
+        $service->approve($verification, $admin);
+        try {
+            $service->reject($stale, $admin, 'Already reviewed');
+            $this->fail('The stale decision must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('status', $exception->errors());
+        }
+        $this->assertSame(KycVerification::STATUS_APPROVED, $user->fresh()->kyc_status);
+        $this->assertSame(1, NotificationOutboxMessage::query()->where([
+            'event_type' => NotificationEventType::KycDecided->value,
+            'aggregate_id' => $verification->id,
+        ])->count());
 $this->stateful()->actingAs($admin);
 
         $this->postJson("/api/v1/admin/kyc-verifications/{$verification->id}/reject", [

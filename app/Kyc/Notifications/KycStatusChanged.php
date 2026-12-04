@@ -2,6 +2,7 @@
 
 namespace App\Kyc\Notifications;
 
+use App\Kyc\Models\KycVerification;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use App\Mail\ReactEmailMailable;
@@ -19,12 +20,26 @@ class KycStatusChanged extends Notification
 
     public function via(User $notifiable): array
     {
-        return ['database', 'mail'];
+        return ['mail'];
     }
 
     public function toDatabase(User $notifiable): array
     {
-        $approved = $this->status === 'approved';
+        [$title, $details] = match ($this->status) {
+            KycVerification::STATUS_PENDING => [
+                __('Your account verification was submitted.'),
+                __('You can check the review status in your account settings.'),
+            ],
+            KycVerification::STATUS_APPROVED => [
+                __('Your account verification has been approved.'),
+                __('Check your payout eligibility in your account settings.'),
+            ],
+            KycVerification::STATUS_REJECTED => [
+                __('Your account verification was rejected.'),
+                e(__('Reason: :reason', ['reason' => $this->rejectionReason ?? __('No reason provided.')])),
+            ],
+        };
+
         return [
             'image' => $notifiable->image,
             'mainAction' => [
@@ -33,22 +48,10 @@ class KycStatusChanged extends Notification
             ],
             'lines' => [
                 [
-                    'content' => $approved
-                        ? __('Your account verification has been approved.')
-                        : __('Your account verification was rejected.'),
+                    'content' => $title,
                     'type' => 'primary',
                 ],
-                $approved
-                    ? [
-                        'content' => __('You are now a verified creator and can request payouts.'),
-                        'type' => 'secondary',
-                    ]
-                    : [
-                        'content' => e(__('Reason: :reason', [
-                            'reason' => $this->rejectionReason ?? __('No reason provided.'),
-                        ])),
-                        'type' => 'secondary',
-                    ],
+                ['content' => $details, 'type' => 'secondary'],
             ],
         ];
     }
@@ -67,7 +70,7 @@ class KycStatusChanged extends Notification
                 $heading,
                 [
                     __('Your account has been successfully verified.'),
-                    __('You can now request payouts for your product sales.'),
+                    __('Check your payout eligibility in your account settings.'),
                 ],
                 $action,
                 $url,
