@@ -31,7 +31,21 @@ final class ConcurrentPayoutWorkers
             $this->assertWorkersBlocked($workers);
             DB::commit();
 
-            return array_map(fn ($worker) => $this->readResult($worker[1][1]), $workers);
+            $results = [];
+            foreach ($workers as $index => [$process, $pipes]) {
+                $results[] = $this->readResult($pipes[1]);
+                stream_set_timeout($pipes[2], 15);
+                $error = stream_get_contents($pipes[2]);
+                fclose($pipes[1]);
+                fclose($pipes[2]);
+                $exit = proc_close($process);
+                unset($workers[$index]);
+                if ($exit !== 0 || $error !== '') {
+                    throw new RuntimeException('Independent payout worker failed.');
+                }
+            }
+
+            return $results;
         } finally {
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();
