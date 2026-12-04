@@ -128,6 +128,15 @@ class LessonsController extends Controller
                 $data['video_file_entry_id'] = null;
             }
 
+            // P1-C: a lesson may only be published with content. Check the
+            // merged (requested over stored) state before persisting, so
+            // clearing the body of an already-published lesson is blocked
+            // too. Drafts stay content-free; creation is unaffected.
+            $merged = $lesson->replicate()->fill($data);
+            if (($merged->status ?? $lesson->status) === 'published' && ($reason = $merged->publishBlockReason()) !== null) {
+                abort(422, __($this->publishBlockMessage($reason)));
+            }
+
             $lesson->update($data);
 
             // Re-review gate (A4b): substantive lesson edits on an approved
@@ -174,6 +183,15 @@ class LessonsController extends Controller
         $data = $request->validate(['target_chapter_id' => 'required|integer|exists:course_chapters,id', 'position' => 'sometimes|integer|min:0']);
         $lesson = app(\App\Courses\Services\CourseService::class)->moveLesson($lesson, (int) $data['target_chapter_id'], (int) ($data['position'] ?? 0));
         return new LessonResource($lesson->load(['resources.file', 'videoFile']));
+    }
+
+    private function publishBlockMessage(string $reason): string
+    {
+        return match ($reason) {
+            'title' => 'Add a lesson title.',
+            'video' => 'Add a video or a summary before publishing.',
+            default => 'Add lesson content before publishing.',
+        };
     }
 
     private function sanitizeContent(string $content): string

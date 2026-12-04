@@ -319,9 +319,10 @@ class ProductSettingsReviewPolicyTest extends TestCase
         );
         $lesson->assertCreated();
 
+        // P1-C: a readable lesson can only be published with content.
         $this->stateful()->actingAs($creator)->putJson(
             "/api/v1/course-lessons/{$lesson->json('data.id')}",
-            ['status' => 'published'],
+            ['status' => 'published', 'content' => '<p>Welcome to lesson 1.</p>'],
         )->assertOk();
 
         return [$creator, $product->fresh()->load('course')];

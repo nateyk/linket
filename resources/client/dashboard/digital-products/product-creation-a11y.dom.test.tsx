@@ -958,12 +958,14 @@ describe('UX-35 Course Builder heading semantics', () => {
       path.resolve('resources/client/dashboard/courses/course-builder-page.tsx'),
       'utf8',
     );
+    // Three headers, one per state — loading, ready, and load-failed
+    // (P1-A: the 403/error branch also renders a real h1, "Course Builder").
     const headings = source.match(/<DashboardLayout\.SectionTitle\s+render={<h1 \/>}[^>]*>/g);
-    expect(headings).toHaveLength(2);
-    // Both loading and ready headers must allow mobile reflow. The title
+    expect(headings).toHaveLength(3);
+    // All three headers must allow mobile reflow. The title
     // stays beside the sidebar toggle, while actions wrap onto their own row.
     const headers = source.match(/<DashboardLayout\.SectionHeader\s+className="[^"]*"\s*>/g);
-    expect(headers).toHaveLength(2);
+    expect(headers).toHaveLength(3);
     for (const header of headers ?? []) {
       expect(header).toContain('max-lg:h-auto');
       expect(header).toContain('max-lg:flex-wrap');

@@ -110,7 +110,9 @@ test('saves course SEO inline, keeps other edits, and sends only SEO fields', as
 
   await user.click(screen.getByRole('tab', {name: 'Course settings'}));
   const settings = screen.getByRole('tabpanel', {name: 'Course settings'});
-  fireEvent.change(within(settings).getByLabelText('Course Name'), {
+  // P1-G: the label now carries a red `*` (aria-hidden), so query by the
+  // input's accessible name, which is still exactly "Course Name".
+  fireEvent.change(within(settings).getByRole('textbox', {name: 'Course Name'}), {
     target: {value: 'Unsaved course name'},
   });
 
@@ -152,7 +154,7 @@ test('saves course SEO inline, keeps other edits, and sends only SEO fields', as
 
   await user.click(screen.getByRole('tab', {name: 'Course settings'}));
   expect(
-    (within(settings).getByLabelText('Course Name') as HTMLInputElement).value,
+    (within(settings).getByRole('textbox', {name: 'Course Name'}) as HTMLInputElement).value,
   ).toBe('Unsaved course name');
   await user.click(screen.getByRole('tab', {name: 'Curriculum'}));
   expect(
@@ -185,4 +187,32 @@ test('leaves rejected SEO changes in the panel for correction', async () => {
 
   expect(await search.findByText('Use a different title.')).toBeTruthy();
   expect(title.value).toBe('My draft title');
+});
+
+// P1-A: a 403 means the course belongs to another account or workspace —
+// the builder previously had no retry at all, and the raw axios string
+// explained nothing.
+test('a 403 on the course load names the ownership problem and offers a retry', async () => {
+  get.mockImplementationOnce(async () => {
+    throw {
+      isAxiosError: true,
+      response: {status: 403, data: {message: 'Forbidden'}},
+    };
+  });
+  const user = userEvent.setup();
+  mount();
+
+  expect(
+    await screen.findByText('This course belongs to another account or workspace'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Request failed with status code 403/)).toBeNull();
+  expect(screen.getByRole('link', {name: 'Open My Products'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Switch account'})).toBeTruthy();
+
+  // Retry re-runs the load and recovers on the base mock.
+  await user.click(screen.getByRole('button', {name: 'Retry loading course'}));
+  await screen.findByRole('tab', {name: 'Curriculum'});
+  expect(
+    screen.queryByText('This course belongs to another account or workspace'),
+  ).toBeNull();
 });
