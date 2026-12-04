@@ -14,6 +14,7 @@ import {SectionConfig} from '@common/ui/landing-page/landing-page-config';
 import {LandingPageContext} from '@common/ui/landing-page/landing-page-context';
 import {LandingPagePricing} from '@common/ui/landing-page/pricing/landing-page-pricing';
 import {Header} from '@common/ui/landing-page/header/header';
+import {homepageNavigationAnchors} from '@common/ui/landing-page/header/linket-nav-links';
 import {useSettings} from '@ui/settings/use-settings';
 import {use} from 'react';
 import {Fragment} from 'react/jsx-runtime';
@@ -46,7 +47,7 @@ export function LandingPage() {
 
   return (
     <div>
-      <Header sections={sections} anchors={anchors} />
+      <Header />
       <DefaultMetaTags />
       <main>
         {renderedSections.filter((_, index) => sections[index].name !== 'footer')}
@@ -56,9 +57,8 @@ export function LandingPage() {
   );
 }
 
-// Sections are configurable, so anchors are derived from their content rather
-// than hardcoded. Header and footer nav link against these ids, and every id is
-// de-duplicated so repeated section types still yield unique targets.
+// Public navigation targets use stable semantic ids even if section titles
+// are edited. Other section anchors retain their existing title-based ids.
 function buildSectionAnchors(sections: SectionConfig[]): (string | undefined)[] {
   const seen = new Set<string>();
 
@@ -71,7 +71,13 @@ function buildSectionAnchors(sections: SectionConfig[]): (string | undefined)[] 
       title?: string;
       badge?: string;
     };
-    const slug = slugifySectionTitle(title || badge || name);
+    const stableAnchor =
+      section.name === 'creator-stories'
+        ? homepageNavigationAnchors.stories
+        : section.name === 'features-grid' && section.presentation === 'journey'
+          ? homepageNavigationAnchors.journey
+          : undefined;
+    const slug = stableAnchor ?? slugifySectionTitle(title || badge || name);
     if (!slug) return undefined;
 
     let anchor = slug;

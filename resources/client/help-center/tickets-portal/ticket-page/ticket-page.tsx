@@ -71,7 +71,7 @@ export function Component() {
   }
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-[calc(100dvh-4rem)] flex-col">
       <Navbar
         menuPosition="header"
         className="customer-ticket-navbar flex-shrink-0"

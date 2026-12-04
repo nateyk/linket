@@ -1,7 +1,6 @@
 import {getArticleLink} from '@app/help-center/articles/article-link';
 import {ArticlePath} from '@app/help-center/articles/article-path';
 import {helpCenterQueries} from '@app/help-center/help-center-queries';
-import {HcPublicNavbar} from '@app/help-center/homepage/hc-public-navbar';
 import {LandingPagePattern} from '@app/help-center/homepage/landing-page-pattern';
 import {useLandingPageHeaderBackground} from '@app/help-center/homepage/use-landing-page-header-background';
 import {useSearchTermLogger} from '@app/help-center/search/use-search-term-logger';
@@ -48,12 +47,6 @@ export function ColorfulHeader() {
       <div
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-primary/55 via-primary/80 to-primary"
         aria-hidden
-      />
-      <HcPublicNavbar
-        className="relative z-10 mx-auto max-w-6xl"
-        logoColor="light"
-        primaryButtonColor="white"
-        tone="onPrimary"
       />
       <div className="relative z-10 mx-auto max-w-3xl px-6 pt-6 text-center md:px-12 md:pt-10 lg:max-w-4xl">
         <h1 className="text-3xl font-semibold md:text-5xl">

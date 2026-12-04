@@ -72,7 +72,7 @@ export function Component() {
 
   return (
     <div>
-      <Navbar color="bg" menuPosition="header" className="sticky top-0 z-10">
+      <Navbar color="bg" menuPosition="header" className="sticky top-16 z-10">
         <HcSearchBar />
       </Navbar>
       <div className="container mx-auto px-3 pb-12 md:px-6">
