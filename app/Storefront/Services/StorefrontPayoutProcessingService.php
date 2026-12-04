@@ -169,7 +169,7 @@ final class StorefrontPayoutProcessingService
             return $this->recordPendingVerification($intent, $raw);
         }
 
-        return $intent->fresh();
+        throw new \App\Payments\Chapa\Exceptions\ChapaTransferVerificationException('unknown_provider_status');
     }
 
     private function recordPendingVerification(StorefrontPayoutIntent $intent, array $raw): StorefrontPayoutIntent
