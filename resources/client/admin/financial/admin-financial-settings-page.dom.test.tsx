@@ -62,7 +62,9 @@ describe('Admin Chapa environment controls', () => {
     expect(await screen.findByText('Platform Chapa environments')).toBeTruthy();
     expect(screen.getByRole('button', {name: /TEST \(active\)/})).toBeTruthy();
     expect(screen.getByText('Controlled checkout activation')).toBeTruthy();
-    expect(screen.getByText('Payment webhook URL')).toBeTruthy();
+    expect(screen.queryByLabelText('Merchant secret key')).toBeNull();
+    expect(screen.getByText('Callback URLs')).toBeTruthy();
+    expect(screen.queryByText('Save transfer approval secret')).toBeNull();
   });
 
   it('toggles only subscription payments using the shared Chapa settings', async () => {
@@ -80,7 +82,7 @@ describe('Admin Chapa environment controls', () => {
     view();
     await screen.findByText('Platform Chapa environments');
     fireEvent.click(screen.getByRole('button', {name: 'LIVE'}));
-    expect(screen.getByRole('button', {name: 'Save LIVE configuration'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Edit credentials'})).toBeTruthy();
     fireEvent.click(screen.getByRole('button', {name: 'Switch to LIVE'}));
     expect(screen.getByText(/Type/).textContent).toContain('SWITCH TO LIVE');
     expect(screen.getByRole('button', {name: 'Confirm'}).hasAttribute('disabled')).toBe(true);
@@ -92,6 +94,7 @@ describe('Admin Chapa environment controls', () => {
     view();
     await screen.findByText('Platform Chapa environments');
     fireEvent.click(screen.getByRole('button', {name: 'LIVE'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Edit credentials'}));
     fireEvent.change(screen.getByLabelText('Public key'), {target: {value: 'CHAPUBK-fixture-live'}});
     fireEvent.change(screen.getByLabelText('Merchant secret key'), {target: {value: 'CHASECK-fixture-live'}});
     fireEvent.click(screen.getByRole('button', {name: 'Save LIVE configuration'}));
@@ -125,6 +128,33 @@ describe('Admin Chapa environment controls', () => {
       {mode: 'live', confirmation: 'SWITCH TO LIVE', admin_password: 'unit-admin-password'},
     ));
     expect(await screen.findByText(/Checkout is paused until separately enabled/)).toBeTruthy();
+  });
+
+  it('explains live payout activation block before requesting confirmation', async () => {
+    api.get.mockResolvedValueOnce({data: {data: {...merchant, active_mode: 'live', checkout_enabled: false, live_payouts_enabled: true}}});
+    view();
+    const enable = await screen.findByRole('button', {name: 'Enable LIVE checkout'});
+    expect(enable.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/CHAPA_V1_PAYOUTS_ENABLED/)).toBeTruthy();
+    expect(screen.queryByLabelText('Administrator password')).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('does not block same-mode checkout activation merely because records are unresolved', async () => {
+    api.get.mockResolvedValueOnce({data: {data: {...merchant, checkout_enabled: false, in_flight: {storefront_orders: 3}}}});
+    view();
+    const enable = await screen.findByRole('button', {name: 'Enable TEST checkout'});
+    expect(enable.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(enable);
+    expect(screen.getByLabelText('Administrator password')).toBeTruthy();
+  });
+
+  it('shows credential rotation blockers only in the credential editor', async () => {
+    api.get.mockResolvedValueOnce({data: {data: {...merchant, in_flight: {storefront_orders: 3}}}});
+    view();
+    fireEvent.click(await screen.findByRole('button', {name: 'Edit credentials'}));
+    expect(screen.getByText(/3 unresolved payment\/withdrawal records must be resolved before editing/)).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Save TEST configuration'}).hasAttribute('disabled')).toBe(true);
   });
 
   it('loads and saves actual payout hold days and minimum withdrawal amount', async () => {

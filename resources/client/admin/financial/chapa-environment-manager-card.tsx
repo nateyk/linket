@@ -1,5 +1,5 @@
 import {apiClient} from '@common/http/query-client';
-import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
+import {getApiErrorMessage, parseApiError} from '@common/http/errors/parsed-api-error';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
@@ -45,6 +45,8 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [errorArea, setErrorArea] = useState<'checkout' | 'credentials' | 'subscription'>('checkout');
+  const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async (initialize = false) => {
@@ -64,12 +66,13 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
         setStatus(data);
         if (data.active_mode !== 'unconfigured') setSelected(data.active_mode);
       })
-      .catch(reason => { if (alive) setError(getApiErrorMessage(reason)); });
+      .catch(reason => { if (alive) setError(chapaError(reason)); });
     return () => { alive = false; };
   }, []);
 
   const selectMode = (mode: Mode) => {
     setSelected(mode);
+    setEditing(false);
     setFields(emptyFields());
     setAction(null);
     setPassword('');
@@ -86,13 +89,15 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
     if (Object.keys(values).length === 0) return;
     setSaving(true);
     setError('');
+    setErrorArea('credentials');
+    setNotice('');
     try {
       await apiClient.put(url + '/environments/' + selected, values);
       setFields(emptyFields());
       await load();
       setNotice('Chapa ' + selected.toUpperCase() + ' credentials stored securely.');
     } catch (reason) {
-      setError(getApiErrorMessage(reason));
+      setError(chapaError(reason));
     } finally {
       setSaving(false);
     }
@@ -101,6 +106,7 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
   const submitAction = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!status || !action) return;
+    setErrorArea('checkout');
     setSaving(true);
     setError('');
     try {
@@ -115,13 +121,14 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
         ? 'Merchant mode changed. Checkout is paused until separately enabled.'
         : 'Checkout is enabled in the selected environment.');
     } catch (reason) {
-      setError(getApiErrorMessage(reason));
+      setError(chapaError(reason));
     } finally {
       setSaving(false);
     }
   };
 
   const pause = async () => {
+    setErrorArea('checkout');
     setSaving(true);
     setError('');
     try {
@@ -129,13 +136,14 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
       await load();
       setNotice('Checkout paused. Existing orders and payouts were not modified.');
     } catch (reason) {
-      setError(getApiErrorMessage(reason));
+      setError(chapaError(reason));
     } finally {
       setSaving(false);
     }
   };
 
   const toggleSubscriptions = async (enabled: boolean) => {
+    setErrorArea('subscription');
     setSaving(true);
     setError('');
     setNotice('');
@@ -143,7 +151,7 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
       const response = await apiClient.put(url + '/subscriptions', {enabled});
       setStatus(response.data.data as EnvironmentStatus);
     } catch (reason) {
-      setError(getApiErrorMessage(reason));
+      setError(chapaError(reason));
     } finally {
       setSaving(false);
     }
@@ -160,49 +168,120 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
     ? 'SWITCH TO ' + selected.toUpperCase()
     : 'ENABLE ' + selected.toUpperCase() + ' CHECKOUT';
   const blockedLive = selected === 'live' && !status.live_switch_allowed;
-  const canSave = Object.values(fields).some(Boolean) && !saving;
+  const blockedPayouts = selected === 'live' && status.live_payouts_enabled;
+  const rotationBlocked = !switching && inFlight > 0;
+  const canSave = Object.values(fields).some(Boolean) && !saving && !rotationBlocked;
   const ready = profile.configured && profile.webhook_configured && profile.approval_configured;
+
+  const openAction = (next: ConfirmationAction) => {
+    setError('');
+    setNotice('');
+    setErrorArea('checkout');
+    setAction(next);
+    setConfirmation('');
+    setPassword('');
+  };
 
   return (
     <Card.Root className="min-w-0">
       <Card.Header>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <Card.Title><Trans message="Platform Chapa environments" /></Card.Title>
-            <Card.Description>
-              Save TEST and LIVE credentials separately. Current checkout integration uses the Chapa v1 API.
-              Switching always pauses checkout; live payouts remain separately disabled.
-            </Card.Description>
-          </div>
+        <Card.Title><Trans message="Platform Chapa environments" /></Card.Title>
+        <Card.Description><Trans message="Manage checkout, subscriptions and shared Chapa credentials." /></Card.Description>
+      </Card.Header>
+      <Card.Content className="space-y-4 max-sm:px-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span><Trans message="Active environment" />: <strong className="uppercase">{status.active_mode}</strong></span>
           <Badge variant={status.checkout_enabled ? 'positive' : 'secondary'}>
             {status.checkout_enabled ? 'Checkout enabled' : 'Checkout paused'}
           </Badge>
         </div>
-      </Card.Header>
-      <Card.Content className="space-y-5">
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {notice && <p role="status" className="text-sm text-positive">{notice}</p>}
         <div className="flex flex-wrap gap-2" role="group" aria-label="Chapa merchant environment">
           {(['test', 'live'] as const).map(mode => (
-            <Button
-              key={mode}
-              type="button"
-              size="sm"
+            <Button key={mode} type="button" size="sm" disabled={saving}
               variant={selected === mode ? 'default' : 'outline'}
-              aria-pressed={selected === mode}
-              onClick={() => selectMode(mode)}
-            >
+              aria-pressed={selected === mode} onClick={() => selectMode(mode)}>
               {mode.toUpperCase()} {status.active_mode === mode ? '(active)' : ''}
             </Button>
           ))}
         </div>
-        <div className="grid gap-2 text-sm sm:grid-cols-3">
-          <StatusLine label="Merchant keys" ok={profile.configured} />
-          <StatusLine label="Webhook signing" ok={profile.webhook_configured} />
-          <StatusLine label="Transfer approval" ok={profile.approval_configured} />
-        </div>
 
-        <form onSubmit={saveProfile} className="space-y-4">
+        <section aria-label="Checkout controls" className="space-y-3 border-t border-border pt-4">
+          <h3 className="text-sm font-semibold"><Trans message="Controlled checkout activation" /></h3>
+          {switching && <p className="text-sm text-muted-foreground"><Trans message="Switching environments pauses checkout. Enable it again after switching." /></p>}
+          {switching && inFlight > 0 && <p className="text-sm text-destructive">{inFlight} unresolved payment/withdrawal records must be resolved before switching.</p>}
+          {(switching || !status.checkout_enabled) && !ready && <p className="text-sm text-muted-foreground"><Trans message="Complete the selected environment credentials below first." /></p>}
+          {(switching || !status.checkout_enabled) && blockedLive && <p className="text-sm text-destructive"><Trans message="LIVE checkout requires operator approval and the server release flag." /></p>}
+          {(switching || !status.checkout_enabled) && blockedPayouts && (
+            <p className="text-sm text-destructive"><Trans message="LIVE checkout activation is blocked while live payouts are enabled. Ask the server operator to review CHAPA_V1_PAYOUTS_ENABLED before activation." /></p>
+          )}
+          {error && errorArea === 'checkout' && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {notice && errorArea === 'checkout' && <p role="status" className="text-sm text-positive">{notice}</p>}
+          <div className="flex flex-wrap gap-2">
+            {switching && (
+              <Button type="button" size="sm" disabled={saving || !ready || inFlight > 0 || blockedLive || blockedPayouts}
+                onClick={() => openAction('switch')}>Switch to {selected.toUpperCase()}</Button>
+            )}
+            {!switching && !status.checkout_enabled && (
+              <Button type="button" size="sm" disabled={saving || !ready || blockedLive || blockedPayouts}
+                onClick={() => openAction('enable')}>Enable {selected.toUpperCase()} checkout</Button>
+            )}
+            {status.checkout_enabled && (
+              <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => void pause()}>Pause checkout</Button>
+            )}
+          </div>
+          {action && (
+            <form onSubmit={submitAction} className="space-y-3 rounded-input border p-3">
+              <p className="text-sm">Type <strong>{expected}</strong> and confirm with your administrator password.</p>
+              <Field.Root>
+                <Field.Label>Confirmation phrase</Field.Label>
+                <Input value={confirmation} onChange={e => setConfirmation(e.target.value)} autoComplete="off" />
+              </Field.Root>
+              <Field.Root>
+                <Field.Label>Administrator password</Field.Label>
+                <Input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+              </Field.Root>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={saving || confirmation !== expected || !password || blockedLive || blockedPayouts || !ready || (action === 'switch' && inFlight > 0)}>{saving ? 'Checking...' : 'Confirm'}</Button>
+                <Button type="button" variant="outline" disabled={saving} onClick={() => { setAction(null); setPassword(''); setConfirmation(''); setError(''); }}>Cancel</Button>
+              </div>
+            </form>
+          )}
+        </section>
+
+        <section aria-label="Subscription controls" className="space-y-2 border-t border-border pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium"><Trans message="Subscription payments" /></p>
+              <p className="text-xs text-muted-foreground">
+                {status.subscription_payments_enabled
+                  ? status.checkout_enabled ? 'Accepting new Pro payments and renewals.' : 'Enabled, but platform checkout is paused.'
+                  : 'New Pro payments and renewals are disabled.'}
+              </p>
+            </div>
+            <Switch aria-label="Subscription payments" checked={status.subscription_payments_enabled} disabled={saving}
+              onCheckedChange={enabled => void toggleSubscriptions(enabled)} />
+          </div>
+          {error && errorArea === 'subscription' && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </section>
+
+        <section aria-label="Chapa credentials" className="space-y-3 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">{selected.toUpperCase()} credentials</h3>
+            <Button type="button" variant="outline" size="sm" aria-expanded={editing} disabled={saving}
+              onClick={() => { setEditing(!editing); setFields(emptyFields()); setError(''); setNotice(''); }}>
+              {editing ? 'Close credentials' : ready ? 'Edit credentials' : 'Set up credentials'}
+            </Button>
+          </div>
+          <dl className="divide-y divide-border text-sm">
+            <StatusLine label="Merchant keys" ok={profile.configured} />
+            <StatusLine label="Webhook signing" ok={profile.webhook_configured} />
+            <StatusLine label="Transfer approval" ok={profile.approval_configured} />
+          </dl>
+          {rotationBlocked && editing && <p className="text-sm text-destructive">{inFlight} unresolved payment/withdrawal records must be resolved before editing active credentials.</p>}
+          {error && errorArea === 'credentials' && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {notice && errorArea === 'credentials' && <p role="status" className="text-sm text-positive">{notice}</p>}
+          {editing && (
+            <form onSubmit={saveProfile} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <ProfileInput label="Public key" value={fields.public_key} onChange={value => setFields(v => ({...v, public_key: value}))}
               placeholder={profile.public_key_masked || (selected === 'test' ? 'CHAPUBK_TEST-...' : 'CHAPUBK-...')} />
@@ -217,96 +296,46 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
               placeholder={profile.approval_configured ? '••••••••••••' : 'Separate Chapa approval secret'} />
           </div>
           <p className="text-xs text-muted-foreground">
-            Keys are validated with Chapa before saving. Existing secrets are never displayed.
-            For this v1 deployment use CHASECK keys; CHAPA_TEST/CHAPA_LIVE v2 keys need the v2 adapter.
+            Use matching Chapa v1 keys. Leave existing fields blank to keep their saved values.
           </p>
           <Button type="submit" size="sm" disabled={!canSave}>
             {saving ? 'Saving...' : 'Save ' + selected.toUpperCase() + ' configuration'}
           </Button>
         </form>
-
-        <div className="min-w-0 space-y-2 border-t border-border pt-4 text-sm">
-          <div><span className="text-muted-foreground">Payment webhook URL</span>
-            <code className="mt-1 block break-all rounded-input bg-muted p-2 text-xs">{status.webhook_url}</code>
-          </div>
-          <div><span className="text-muted-foreground">Transfer approval URL</span>
-            <code className="mt-1 block break-all rounded-input bg-muted p-2 text-xs">{status.transfer_approval_url}</code>
-          </div>
-          <p className="text-xs text-muted-foreground">Both callback URLs are server-to-server. Approval must match the saved withdrawal, amount and recipient.</p>
-        </div>
-
-        <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
-          <div className="min-w-0">
-            <p className="text-sm font-medium"><Trans message="Subscription payments" /></p>
-            <p className="text-xs text-muted-foreground">
-              <Trans message="Accept new Pro payments and renewals using the active Chapa environment." />
-            </p>
-            {status.subscription_payments_enabled && !status.checkout_enabled && (
-              <p className="mt-1 text-xs text-muted-foreground"><Trans message="Payments are paused by platform checkout controls." /></p>
-            )}
-          </div>
-          <Switch
-            aria-label="Subscription payments"
-            checked={status.subscription_payments_enabled}
-            disabled={saving}
-            onCheckedChange={enabled => void toggleSubscriptions(enabled)}
-          />
-        </div>
-        <div className="space-y-3 border-t border-border pt-4">
-          <p className="text-sm font-semibold">Controlled checkout activation</p>
-          <p className="text-xs text-muted-foreground">
-            {inFlight} unresolved payment/withdrawal records. Switches are blocked until the count is zero.
-            LIVE also requires the server release flag, provider approval and a fresh password confirmation.
-          </p>
-          {blockedLive && <p className="text-xs text-muted-foreground">LIVE mode locked: operator must explicitly allow activation on the server.</p>}
-          <div className="flex flex-wrap gap-2">
-            {switching && (
-              <Button type="button" variant="outline" size="sm" disabled={saving || !ready || inFlight > 0 || blockedLive}
-                onClick={() => { setAction('switch'); setConfirmation(''); setPassword(''); }}>
-                Switch to {selected.toUpperCase()}
-              </Button>
-            )}
-            {!switching && !status.checkout_enabled && (
-              <Button type="button" variant="outline" size="sm" disabled={saving || !ready || blockedLive}
-                onClick={() => { setAction('enable'); setConfirmation(''); setPassword(''); }}>
-                Enable {selected.toUpperCase()} checkout
-              </Button>
-            )}
-            {status.checkout_enabled && (
-              <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => void pause()}>
-                Pause checkout
-              </Button>
-            )}
-          </div>
-          {action && (
-            <form onSubmit={submitAction} className="space-y-3 rounded-input border p-3">
-              <p className="text-sm">Type <strong>{expected}</strong> and confirm with your Linket administrator password.</p>
-              <Field.Root>
-                <Field.Label>Confirmation phrase</Field.Label>
-                <Input value={confirmation} onChange={e => setConfirmation(e.target.value)} autoComplete="off" />
-              </Field.Root>
-              <Field.Root>
-                <Field.Label>Administrator password</Field.Label>
-                <Input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
-              </Field.Root>
-              <div className="flex gap-2">
-                <Button type="submit" disabled={saving || confirmation !== expected || !password}>{saving ? 'Checking...' : 'Confirm'}</Button>
-                <Button type="button" variant="outline" onClick={() => setAction(null)}>Cancel</Button>
-              </div>
-            </form>
           )}
-          <p className="text-xs text-muted-foreground">Switching modes never activates live seller payouts. Existing order and ledger records are not converted between environments.</p>
-        </div>
+          <details className="min-w-0 text-sm">
+            <summary className="cursor-pointer py-2 font-medium"><Trans message="Callback URLs" /></summary>
+            <div className="space-y-3 pt-2">
+              <CallbackUrl label="Payment webhook URL" value={status.webhook_url} />
+              <CallbackUrl label="Transfer approval URL" value={status.transfer_approval_url} />
+              <p className="text-xs text-muted-foreground"><Trans message="Register these URLs in Chapa. Configured credentials do not confirm callback acceptance." /></p>
+            </div>
+          </details>
+        </section>
       </Card.Content>
     </Card.Root>
   );
 }
 
+function chapaError(reason: unknown): string {
+  const errors = Object.values(parseApiError(reason).errors).flat();
+  return errors[0] || getApiErrorMessage(reason);
+}
+
 function StatusLine({label, ok}: {label: string; ok: boolean}) {
   return (
-    <div className="rounded-input border p-2">
+    <div className="flex items-center justify-between gap-3 py-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{ok ? 'Configured' : 'Missing'}</dd>
+    </div>
+  );
+}
+
+function CallbackUrl({label, value}: {label: string; value: string}) {
+  return (
+    <div className="min-w-0 space-y-1">
       <p className="text-muted-foreground">{label}</p>
-      <p className="font-medium">{ok ? 'Configured' : 'Missing'}</p>
+      <code className="block break-all rounded-input bg-muted p-2 text-xs">{value}</code>
     </div>
   );
 }
