@@ -196,6 +196,36 @@ final class ChapaEnvironmentSwitchTest extends TestCase
             ->assertOk()->assertJsonPath('data.checkout_enabled', false);
     }
 
+    public function testLiveCheckoutCanResumeWithLivePayoutsEnabled(): void
+    {
+        $this->actingAdmin();
+        $this->saveLive();
+        $this->switchLive()->assertOk();
+        config()->set('services.chapa.payouts_enabled', true);
+        settings()->save(['billing.enable' => 'true']);
+        $this->putJson('/api/v1/admin/billing/chapa/subscriptions', ['enabled' => true])->assertOk();
+
+        $payload = ['confirmation' => 'ENABLE LIVE CHECKOUT', 'admin_password' => 'unit-admin-password'];
+        config()->set('services.chapa.live_mode_switch_allowed', false);
+        $this->postJson('/api/v1/admin/billing/chapa/enable', $payload)->assertUnprocessable();
+        config()->set('services.chapa.live_mode_switch_allowed', true);
+        $this->postJson('/api/v1/admin/billing/chapa/enable', array_replace($payload, [
+            'admin_password' => 'incorrect',
+        ]))->assertUnprocessable();
+
+        $this->postJson('/api/v1/admin/billing/chapa/enable', $payload)
+            ->assertOk()->assertJsonPath('data.active_mode', 'live')
+            ->assertJsonPath('data.checkout_enabled', true)
+            ->assertJsonPath('data.subscription_payments_enabled', true)
+            ->assertJsonPath('data.live_payouts_enabled', true);
+        $this->assertTrue(app(\App\Payments\ChapaGateway::class)->isEnabled());
+        $this->assertTrue(app(\App\Payments\Chapa\LinketChapaManager::class)->isEnabled());
+        $this->postJson('/api/v1/admin/billing/chapa/pause')
+            ->assertOk()->assertJsonPath('data.checkout_enabled', false)
+            ->assertJsonPath('data.live_payouts_enabled', true);
+        $this->assertFalse(app(\App\Payments\ChapaGateway::class)->isEnabled());
+    }
+
     public function testRegularUsersCannotConfigureMerchantProfiles(): void
     {
         $this->setupMerchant();
