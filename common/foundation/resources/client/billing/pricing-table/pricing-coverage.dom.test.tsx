@@ -383,7 +383,8 @@ test('landing pricing uses unified cards with an early action and backend plan f
   expect(proCard).toBeTruthy();
   expect(freeCard?.className).toContain('rounded-card');
   expect(proCard?.className).toContain('rounded-card');
-  expect(proCard?.className).toContain('bg-primary/5');
+  expect(proCard?.className).toContain('border-primary/60');
+  expect(proCard?.querySelector('[data-slot="card-header"]')?.className).toContain('bg-primary/5');
   expect(container.querySelector('[data-pricing-layout="landing"]')?.className).toContain('lg:gap-6');
   expect(screen.getByText('Most popular')).toBeTruthy();
   expect(screen.getByText('A creator storefront')).toBeTruthy();
@@ -446,12 +447,13 @@ test('landing yearly pricing preserves the selected annual checkout record', () 
   expect(state.navigate).not.toHaveBeenCalled();
 });
 
-test('standard pricing page keeps its original card footer and independent cards', () => {
+test('standard pricing uses the same price-first layout and independent cards', () => {
   const {container} = render(
     <PricingTable selectedCycle="monthly" products={[makePlan()]} />,
   );
   expect(container.querySelector('[data-pricing-layout="standard"]')).toBeTruthy();
-  expect(container.querySelector('[data-slot="card-footer"]')).toBeTruthy();
+  expect(container.querySelector('[data-slot="card-footer"]')).toBeNull();
+  expect(container.querySelector('[data-slot="card-header"] button')).toBeTruthy();
   expect(screen.queryByText('Price unavailable')).toBeNull();
 });
 
@@ -493,4 +495,19 @@ test('unsupported annual Pro price cannot initiate payment from the pricing card
   expect(screen.getByRole('alert').textContent).toContain('This plan price is not supported');
   fireEvent.click(button);
   expect(state.post).not.toHaveBeenCalled();
+});
+
+test('monthly-only Pro plans hide a misleading annual billing toggle', () => {
+  const {container} = render(<BillingCycleRadio selectedCycle="monthly" onChange={vi.fn()} products={[proPlan({system_key: 'pro'})]} />);
+  expect(screen.queryByRole('radio', {name: 'Annual'})).toBeNull();
+  expect(container.textContent).toBe('');
+});
+
+test('pricing keeps real benefits and never advertises disabled workspaces', () => {
+  render(<PricingTable selectedCycle="monthly" products={[proPlan({
+    pricing_features: ['Unlimited products', 'Unlimited workspaces'],
+  })]} />);
+  expect(screen.getByText('Unlimited products')).toBeTruthy();
+  expect(screen.queryByText('Unlimited workspaces')).toBeNull();
+  expect(screen.getByRole('list')).toBeTruthy();
 });

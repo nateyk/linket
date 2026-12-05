@@ -22,7 +22,7 @@ export function Component() {
   const [selectedCycle, setSelectedCycle] = useState<UpsellBillingCycle>(() => {
     const product = query.data?.data.find(plan => String(plan.id) === params.get('product'));
     const price = product?.prices?.find(item => String(item.id) === params.get('price'));
-    if (!price) return 'yearly';
+    if (!price) return 'monthly';
     return price.interval === 'year' ||
       (price.interval === 'month' && price.interval_count >= 12)
       ? 'yearly' : 'monthly';
@@ -35,7 +35,7 @@ export function Component() {
 
       <Header />
 
-      <main className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl space-y-8 px-4 sm:px-6">
         <div className="mx-auto max-w-2xl pt-12 text-center md:pt-20">
           <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
             <Trans message="Choose the right plan for you" />
@@ -49,7 +49,7 @@ export function Component() {
           products={query.data?.data}
           selectedCycle={selectedCycle}
           onChange={setSelectedCycle}
-          className="my-8 md:mb-12"
+          className="mt-0"
         />
 
         <PricingTable

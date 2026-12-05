@@ -14,7 +14,10 @@ vi.mock('@common/admin/subscriptions/products-queries', () => ({
   listProductsForPricingPageOptions: () => ({queryKey: ['pricing-page']}),
 }));
 vi.mock('@tanstack/react-query', () => ({
-  useSuspenseQuery: () => ({data: {data: [], faq: query.faq}}),
+  useSuspenseQuery: () => ({data: {data: [{id: 2, active: true, free: false, hidden: false, prices: [
+    {id: 8, amount: 500, currency: 'ETB', interval: 'month', interval_count: 1},
+    {id: 9, amount: 5000, currency: 'ETB', interval: 'year', interval_count: 1},
+  ]}], faq: query.faq}}),
 }));
 vi.mock('@common/billing/pricing-table/pricing-table', () => ({
   PricingTable: ({selectedCycle}: {selectedCycle: string}) => (
@@ -53,9 +56,9 @@ test('pricing page preserves the public layout and a working billing selector', 
   expect(screen.getByRole('heading', {name: 'Choose the right plan for you', level: 1})).toBeTruthy();
   expect(screen.getByText("Start for free, then upgrade when you're ready to grow.")).toBeTruthy();
   expect(screen.getByTestId('page-metadata').getAttribute('data-page')).toBe('pricing');
-  expect(screen.getByTestId('selected-pricing-cycle').textContent).toBe('yearly');
-  fireEvent.click(screen.getByRole('radio', {name: 'Monthly'}));
   expect(screen.getByTestId('selected-pricing-cycle').textContent).toBe('monthly');
+  fireEvent.click(screen.getByRole('radio', {name: 'Annual'}));
+  expect(screen.getByTestId('selected-pricing-cycle').textContent).toBe('yearly');
   expect(screen.getByRole('link', {name: 'Contact us'}).getAttribute('href')).toBe('/contact');
   expect(screen.getByTestId('site-header')).toBeTruthy();
   expect(screen.getByTestId('site-footer')).toBeTruthy();
