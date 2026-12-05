@@ -858,6 +858,7 @@ function RequestWithdrawalModal({
   onSuccess: () => Promise<void>;
   minimumWithdrawalCents: number;
 }) {
+  const {trans} = useTrans();
   const approvedDestinations = destinations.filter(isApprovedDestination);
   const defaultDest = approvedDestinations.find(d => d.is_default) ?? approvedDestinations[0];
   const [selectedDestId, setSelectedDestId] = useState<number | null>(null);
@@ -964,6 +965,7 @@ function RequestWithdrawalModal({
                   >
                     <Select.Trigger
                       id="withdraw-destination"
+                      aria-label={trans({message: 'Destination account'})}
                       className="h-10 w-full min-w-0"
                     >
                       <Select.Value placeholder={<Trans message="Select payout account" />}>
