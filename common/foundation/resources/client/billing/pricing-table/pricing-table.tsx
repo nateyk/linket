@@ -125,7 +125,7 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
             )}
           >
             <Card.Header className={cn(
-              'gap-0 px-5 pt-6 pb-5 sm:px-7 sm:pt-7',
+              'flex flex-col gap-0 px-5 pt-6 pb-5 sm:px-7 sm:pt-7',
               plan.recommended && 'bg-primary/5',
             )}>
               <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
@@ -164,8 +164,13 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
               <div className="mt-5 w-full">{action}</div>
             </Card.Header>
 
-            <Card.Content className="flex-1 border-t border-border px-5 py-5 sm:px-7 sm:py-6">
+            <Card.Content className="flex flex-1 flex-col border-t border-border px-5 py-5 sm:px-7 sm:py-6">
               <ProductFeatureList product={plan} />
+              {isLoggedIn && !isSubscribed && !plan.free && price && (
+                <p className="mt-auto pt-5 text-xs/5 text-muted-foreground">
+                  <Trans message="Your subscription starts after payment is confirmed. Renew when your next payment is due. Manage or cancel your plan in Billing. Previous payments are not refunded on cancellation unless legally required." />
+                </p>
+              )}
             </Card.Content>
           </Card.Root>
         );
@@ -217,17 +222,12 @@ function PricingCheckoutAction({
       : undefined;
 
   return (
-    <div className="w-full space-y-2">
-      <ChapaCheckoutForm
-        productId={String(plan.id)}
-        priceId={String(price.id)}
-        label="Upgrade"
-        variant={plan.recommended ? 'default' : 'outline'}
-        unavailableReason={unavailableReason}
-      />
-      <p className="text-xs/5 text-muted-foreground">
-        <Trans message="Your subscription starts after payment is confirmed. Renew when your next payment is due. Manage or cancel your plan in Billing. Previous payments are not refunded on cancellation unless legally required." />
-      </p>
-    </div>
+    <ChapaCheckoutForm
+      productId={String(plan.id)}
+      priceId={String(price.id)}
+      label="Upgrade"
+      variant={plan.recommended ? 'default' : 'outline'}
+      unavailableReason={unavailableReason}
+    />
   );
 }
