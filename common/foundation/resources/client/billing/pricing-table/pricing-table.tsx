@@ -1,5 +1,6 @@
 import {Product} from '@app/gen/schemas/product';
 import {useAuth} from '@common/auth/use-auth';
+import {ChapaCheckoutForm} from '@common/billing/checkout/chapa/chapa-checkout-form';
 import {FormattedPrice} from '@common/billing/formatted-price';
 import {
   findBestPrice,
@@ -10,6 +11,7 @@ import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Trans} from '@ui/i18n/trans';
+import {useSettings} from '@ui/settings/use-settings';
 import {cn} from '@ui/utils/cn';
 import {getSiteCurrency} from '@ui/i18n/format-money';
 import {setInLocalStorage} from '@ui/utils/hooks/local-storage';
@@ -74,10 +76,8 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
         let upgradeRoute: string | undefined;
         if (!isLoggedIn && (!isLanding || plan.free || price)) {
           upgradeRoute = '/register?redirectFrom=pricing';
-        } else if (!plan.free && price) {
-          upgradeRoute = isSubscribed
-            ? '/change-plan/' + plan.id + '/' + price.id + '/confirm'
-            : '/checkout/' + plan.id + '/' + price.id;
+        } else if (!plan.free && price && isSubscribed) {
+          upgradeRoute = '/change-plan/' + plan.id + '/' + price.id + '/confirm';
         }
 
         const billedAnnually =
@@ -86,7 +86,9 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
           ((price.interval === 'month' && price.interval_count >= 12) ||
             price.interval === 'year');
 
-        const action = (
+        const action = isLoggedIn && !isSubscribed && !plan.free && price ? (
+          <PricingCheckoutAction plan={plan} price={price} />
+        ) : (
           <Button
             variant={plan.recommended ? 'default' : 'outline'}
             color="primary"
@@ -224,4 +226,36 @@ function SubscribeButtonLabel({plan}: SubscribeButtonLabelProps) {
     return <Trans message="Get started" />;
   }
   return <Trans message="Upgrade" />;
+}
+
+function PricingCheckoutAction({
+  plan,
+  price,
+}: {
+  plan: Product;
+  price: NonNullable<Product['prices']>[number];
+}) {
+  const {billing} = useSettings();
+  const supported = plan.active && price.currency.toUpperCase() === 'ETB' &&
+    (plan.system_key !== 'pro' || (price.interval === 'month' && price.interval_count === 1));
+  const unavailableReason = !supported
+    ? 'This plan price is not supported. Select an available plan.'
+    : billing?.chapa?.checkout_available !== true
+      ? 'Payments are temporarily unavailable. Please try again later.'
+      : undefined;
+
+  return (
+    <div className="w-full space-y-2">
+      <ChapaCheckoutForm
+        productId={String(plan.id)}
+        priceId={String(price.id)}
+        label="Upgrade"
+        variant={plan.recommended ? 'default' : 'outline'}
+        unavailableReason={unavailableReason}
+      />
+      <p className="text-xs/5 text-muted-foreground">
+        <Trans message="Your subscription starts after payment is confirmed. Renew when your next payment is due. Manage or cancel your plan in Billing. Previous payments are not refunded on cancellation unless legally required." />
+      </p>
+    </div>
+  );
 }
