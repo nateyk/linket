@@ -1,7 +1,7 @@
 import {Product} from '@app/gen/schemas/product';
 import {Trans} from '@ui/i18n/trans';
 import {memo} from 'react';
-import {findBestPrice} from './find-best-price';
+import {findPlanPrice} from './find-best-price';
 
 interface UpsellLabelProps {
   products?: Product[];
@@ -48,8 +48,8 @@ function calcHighestUpsellPercentage(products?: Product[]) {
   return products.reduce((best, product) => {
     if (product.hidden || !product.prices) return best;
 
-    const monthly = findBestPrice('monthly', product.prices);
-    const yearly = findBestPrice('yearly', product.prices);
+    const monthly = findPlanPrice('monthly', product);
+    const yearly = findPlanPrice('yearly', product);
 
     // No discount unless a distinct monthly/annual pair really exists.
     if (!monthly || !yearly || monthly.id === yearly.id) return best;

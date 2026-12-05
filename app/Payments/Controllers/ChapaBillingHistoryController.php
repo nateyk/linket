@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Payments\Controllers;
 
 use App\Payments\Models\PaymentTransaction;
+use App\Payments\Chapa\ProCheckoutPrices;
 use App\Storefront\Support\EtbMajorAmount;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
@@ -25,11 +26,7 @@ final class ChapaBillingHistoryController extends Controller
         $user = $request->user();
 
         $plan = Product::query()->where('system_key', 'pro')->where('active', true)->first();
-        $price = $plan
-            ? Price::query()->where('product_id', $plan->id)
-                ->where('currency', 'ETB')->where('interval', 'month')
-                ->where('interval_count', 1)->orderByDesc('default')->first()
-            : null;
+        $monthly = $plan ? ProCheckoutPrices::monthly($plan) : null;
 
         $subscriptionQuery = Subscription::query()
             ->where('user_id', $user->id)
@@ -37,6 +34,11 @@ final class ChapaBillingHistoryController extends Controller
             ->where('product_id', $plan?->id);
         $subscription = (clone $subscriptionQuery)->latest('id')->first();
         $ownedIds = (clone $subscriptionQuery)->pluck('id');
+        $selectedPrice = $subscription?->pending_price_id
+            ? Price::query()->where('product_id', $plan?->id)->find($subscription->pending_price_id)
+            : $subscription?->price;
+        $annual = $selectedPrice && ProCheckoutPrices::isAnnual($selectedPrice);
+        $price = $annual && $plan ? ProCheckoutPrices::annual($plan) : $monthly;
 
         $transactions = PaymentTransaction::query()
             ->where('gateway', 'chapa')
@@ -73,7 +75,9 @@ final class ChapaBillingHistoryController extends Controller
         return response()->json([
             'subscription_gateway' => 'chapa',
             'pro_plan' => [
-                'monthly_price_cents' => $price ? EtbMajorAmount::cents((string) $price->getRawOriginal('amount')) : null,
+                'monthly_price_cents' => $monthly ? EtbMajorAmount::cents((string) $monthly->getRawOriginal('amount')) : null,
+                'renewal_price_cents' => $price ? EtbMajorAmount::cents((string) $price->getRawOriginal('amount')) : null,
+                'billing_period' => $annual ? 'year' : 'month',
                 'currency' => 'ETB',
                 'product_id' => $plan?->id,
                 'price_id' => $price?->id,
@@ -82,8 +86,8 @@ final class ChapaBillingHistoryController extends Controller
                 'status' => $subscription?->gateway_status ?? 'inactive',
                 'renews_at' => $subscription?->renews_at?->toIso8601String(),
                 'ends_at' => $subscription?->ends_at?->toIso8601String(),
-                'can_renew' => !$subscription || $subscription->ends_at !== null
-                    || !($subscription->renews_at?->isFuture() ?? false),
+                'can_renew' => $price !== null && (!$subscription || $subscription->ends_at !== null
+                    || !($subscription->renews_at?->isFuture() ?? false)),
                 'payments' => $payments,
                 'pending_payment' => $pending ? [
                     'payment_id' => $pending['payment_id'],

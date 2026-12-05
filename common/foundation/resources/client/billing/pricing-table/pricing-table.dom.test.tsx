@@ -96,7 +96,8 @@ test('plan cards retain features and highlight only the recommended plan', () =>
   expect(screen.getByText('Most popular')).toBeTruthy();
   expect(screen.getByText('5 free products')).toBeTruthy();
   expect(screen.getByText('Unlimited products')).toBeTruthy();
-  expect(screen.getAllByRole('button', {name: 'Get started'})).toHaveLength(2);
+  expect(screen.getByRole('button', {name: 'Get started'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Get Pro'})).toBeTruthy();
 });
 
 test('annual savings compares equivalent monthly costs', () => {

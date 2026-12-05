@@ -3,6 +3,7 @@
 namespace Common\Billing\Products;
 
 use Common\Billing\Models\Price;
+use App\Payments\Chapa\ProCheckoutPrices;
 use Common\Billing\Models\Product;
 use Common\Permissions\Models\Permission;
 use Dedoc\Scramble\Attributes\SchemaName;
@@ -31,6 +32,8 @@ class ProductResource extends JsonResource
             'active' => $this->active,
             'hidden' => $this->hidden,
             'system_key' => $this->system_key,
+            'chapa_monthly_price_id' => $this->system_key === 'pro' ? ProCheckoutPrices::monthly($this->resource)?->id : null,
+            'chapa_annual_price_id' => $this->system_key === 'pro' ? ProCheckoutPrices::annual($this->resource)?->id : null,
             'subscriptions_count' => $this->whenCounted('subscriptions'),
             'active_subscriptions_count' => $this->when(isset($this->active_subscriptions_count), (int) $this->active_subscriptions_count),
             'trial_period_days' => $this->trial_period_days,

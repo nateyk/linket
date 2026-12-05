@@ -11,7 +11,7 @@ import {useOutletContext} from 'react-router';
 import {FormattedPrice} from '../formatted-price';
 import {BillingCycleRadio} from '../pricing-table/billing-cycle-radio';
 import {
-  findBestPrice,
+  findPlanPrice,
   UpsellBillingCycle,
 } from '../pricing-table/find-best-price';
 import {BillingPlanPanel} from './billing-plan-panel';
@@ -45,7 +45,7 @@ function PlanList() {
         className="mb-5"
       />
       {products.map(plan => {
-        const price = findBestPrice(selectedCycle, plan.prices ?? []);
+        const price = findPlanPrice(selectedCycle, plan);
         if (!price || plan.hidden) return null;
         return (
           <div

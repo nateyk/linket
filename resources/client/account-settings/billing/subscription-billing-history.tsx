@@ -26,7 +26,7 @@ type ProPayment = {
 
 type BillingHistory = {
   subscription_gateway?: 'chapa';
-  pro_plan?: {monthly_price_cents: number | null; currency: string; product_id?: number; price_id?: number};
+  pro_plan?: {monthly_price_cents: number | null; renewal_price_cents?: number | null; billing_period?: 'month' | 'year'; currency: string; product_id?: number; price_id?: number};
   pro_subscription?: {
     status: string;
     renews_at?: string | null;
@@ -66,7 +66,8 @@ export function SubscriptionBillingHistory() {
     }
   };
 
-  const renewalPriceCents = query.data?.pro_plan?.monthly_price_cents;
+  const plan = query.data?.pro_plan;
+  const renewalPriceCents = plan?.renewal_price_cents === undefined ? plan?.monthly_price_cents : plan.renewal_price_cents;
   const currency = query.data?.pro_plan?.currency ?? 'ETB';
   const canRenew = query.data?.pro_subscription?.can_renew !== false;
   const subscriptionStatus =
@@ -117,7 +118,7 @@ export function SubscriptionBillingHistory() {
                 }
               />
               <BillingFact
-                label={<Trans message="Monthly price" />}
+                label={<Trans message={plan?.billing_period === 'year' ? 'Annual price' : 'Monthly price'} />}
                 value={
                   renewalPriceCents != null ? (
                     formatMoney(renewalPriceCents, currency)

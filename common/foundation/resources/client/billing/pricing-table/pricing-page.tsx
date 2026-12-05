@@ -14,7 +14,7 @@ import {StaticPageTitle} from '../../seo/static-page-title';
 import {Footer} from '../../ui/footer/footer';
 import {Header} from '../../ui/landing-page/header/header';
 import {BillingCycleRadio} from './billing-cycle-radio';
-import {UpsellBillingCycle} from './find-best-price';
+import {findPlanPrice, UpsellBillingCycle} from './find-best-price';
 
 export function Component() {
   const query = useSuspenseQuery(listProductsForPricingPageOptions());
@@ -23,9 +23,8 @@ export function Component() {
     const product = query.data?.data.find(plan => String(plan.id) === params.get('product'));
     const price = product?.prices?.find(item => String(item.id) === params.get('price'));
     if (!price) return 'monthly';
-    return price.interval === 'year' ||
-      (price.interval === 'month' && price.interval_count >= 12)
-      ? 'yearly' : 'monthly';
+    return product && findPlanPrice('yearly', product)?.id === price.id &&
+      findPlanPrice('monthly', product)?.id !== price.id ? 'yearly' : 'monthly';
   });
   return (
     <>

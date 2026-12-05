@@ -1,3 +1,6 @@
+import {ProBeamFrame, proBeamButtonClassName} from '@common/billing/upgrade/pro-border-beam';
+import {Gem} from 'lucide-react';
+import {cn} from '@ui/utils/cn';
 import {apiErrorStatusIs} from '@common/http/errors/parsed-api-error';
 import {apiClient} from '@common/http/query-client';
 import {Button} from '@shadcn/button/button';
@@ -11,9 +14,10 @@ interface ChapaCheckoutFormProps {
   unavailableReason?: string;
   label?: string;
   variant?: 'default' | 'outline';
+  proBeam?: boolean;
 }
 
-export function ChapaCheckoutForm({productId, priceId, unavailableReason, label = 'Pay', variant = 'default'}: ChapaCheckoutFormProps) {
+export function ChapaCheckoutForm({productId, priceId, unavailableReason, label = 'Pay', variant = 'default', proBeam = false}: ChapaCheckoutFormProps) {
   const statusId = useId();
   const inFlight = useRef(false);
   const [submitting, setSubmitting] = useState(false);
@@ -34,7 +38,7 @@ export function ChapaCheckoutForm({productId, priceId, unavailableReason, label 
       window.location.assign(data.checkout_url);
     } catch (reason) {
       setError(apiErrorStatusIs(reason, 409)
-        ? 'The plan price has changed. Return to pricing and select your plan again.'
+        ? 'The plan price has changed or a payment is already pending. Check Billing before trying again.'
         : apiErrorStatusIs(reason, 503)
           ? 'Payments are temporarily unavailable. Please try again later.'
           : 'We could not open the payment page. Please try again.');
@@ -45,22 +49,27 @@ export function ChapaCheckoutForm({productId, priceId, unavailableReason, label 
 
   const message = unavailableReason ?? error;
 
-  return (
-    <div className="space-y-3">
+  const disabled = submitting || Boolean(unavailableReason);
+  const button = (
       <Button
         type="button"
         color="primary"
-        variant={variant}
-        className="min-h-11 w-full"
+        variant={proBeam ? 'outline' : variant}
+        className={cn('min-h-11 w-full', proBeam && proBeamButtonClassName)}
         size="lg"
-        disabled={submitting || Boolean(unavailableReason)}
+        disabled={disabled}
         aria-busy={submitting}
         aria-describedby={message ? statusId : undefined}
         onClick={() => void startCheckout()}
       >
-        {submitting && <Spinner />}
+        {submitting ? <Spinner /> : proBeam && <Gem aria-hidden="true" className="size-4 text-primary" />}
         <Trans message={submitting ? 'Opening payment page...' : label} />
       </Button>
+  );
+
+  return (
+    <div className="space-y-3">
+      {proBeam ? <ProBeamFrame className="w-full" active={!disabled}>{button}</ProBeamFrame> : button}
       {message && (
         <p id={statusId} role="alert" className="text-sm/6 text-destructive">
           <Trans message={message} />

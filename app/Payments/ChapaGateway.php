@@ -28,6 +28,7 @@ class ChapaGateway
         string $returnUrl,
         string $description,
         array $buyer = [],
+        array $snapshot = [],
     ): PaymentTransaction {
         abort_unless($this->isEnabled(), 503, 'Chapa payments are not configured.');
 
@@ -41,6 +42,7 @@ class ChapaGateway
             'currency' => 'ETB',
             'buyer_name' => $buyer['name'] ?? null,
             'buyer_email' => $buyer['email'] ?? null,
+            'verification_data' => $snapshot ?: null,
         ]);
 
         try {
@@ -68,6 +70,7 @@ class ChapaGateway
             $transaction->update([
                 'status' => 'failed',
                 'verification_data' => [
+                    ...$snapshot,
                     'failure_reason' => 'payment_initialization_failed',
                 ],
             ]);
@@ -80,6 +83,7 @@ class ChapaGateway
             $transaction->update([
                 'status' => 'failed',
                 'verification_data' => [
+                    ...$snapshot,
                     'failure_reason' => 'missing_checkout_url',
                 ],
             ]);

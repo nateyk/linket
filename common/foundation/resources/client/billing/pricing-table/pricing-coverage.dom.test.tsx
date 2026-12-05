@@ -7,6 +7,7 @@
 import type {Product} from '@app/gen/schemas/product';
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+import {useState} from 'react';
 import {BillingCycleRadio} from './billing-cycle-radio';
 import {findBestPrice} from './find-best-price';
 import {PricingTable} from './pricing-table';
@@ -133,7 +134,7 @@ test('guest Free CTA registers without recording a nonexistent price', () => {
 test('guest paid CTA retains the selected plan and price for onboarding', () => {
   render(<PricingTable selectedCycle="monthly" products={[proPlan()]} />);
 
-  fireEvent.click(screen.getByRole('button', {name: 'Get started'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
 
   expect(state.saveSelection).toHaveBeenCalledWith('be.onboarding.selected', {
     productId: 2,
@@ -176,7 +177,7 @@ test('signed-in creators check out directly with the configured product and pric
 
   state.post.mockRejectedValue({status: 503});
   render(<PricingTable selectedCycle="monthly" products={[proPlan()]} />);
-  fireEvent.click(screen.getByRole('button', {name: 'Upgrade'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
 
   expect(state.post).toHaveBeenCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 8});
   expect(state.navigate).not.toHaveBeenCalled();
@@ -189,7 +190,7 @@ test('subscribers use change-plan confirmation, not a new checkout', () => {
   state.isSubscribed = true;
 
   render(<PricingTable selectedCycle="monthly" products={[proPlan()]} />);
-  fireEvent.click(screen.getByRole('button', {name: 'Upgrade'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Manage plan'}));
 
   expect(state.navigate).toHaveBeenCalledWith('/change-plan/2/8/confirm');
 });
@@ -198,7 +199,7 @@ test('a paid plan without a price cannot navigate to an undefined checkout ID', 
   state.isLoggedIn = true;
   render(<PricingTable selectedCycle="monthly" products={[proPlan({prices: []})]} />);
 
-  const button = screen.getByRole('button', {name: 'Upgrade'});
+  const button = screen.getByRole('button', {name: 'Get Pro'});
   expect(button.hasAttribute('disabled')).toBe(true);
   fireEvent.click(button);
   expect(state.navigate).not.toHaveBeenCalled();
@@ -216,7 +217,7 @@ test('annual pricing uses its actual price record, label, and direct checkout re
   );
 
   expect(screen.getByText('Billed annually')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', {name: 'Upgrade'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
   expect(state.post).toHaveBeenCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 21});
   expect(state.navigate).not.toHaveBeenCalled();
 });
@@ -390,7 +391,7 @@ test('landing pricing uses unified cards with an early action and backend plan f
   expect(screen.getByText('A creator storefront')).toBeTruthy();
   expect(screen.getByText('Advanced creator tools')).toBeTruthy();
   expect(screen.getByText('Custom storefront options')).toBeTruthy();
-  expect(proCard?.textContent?.indexOf('Get started')).toBeLessThan(
+  expect(proCard?.textContent?.indexOf('Get Pro')).toBeLessThan(
     proCard?.textContent?.indexOf("What's included") ?? 0,
   );
   expect(proCard?.querySelector('[data-slot="card-footer"]')).toBeNull();
@@ -402,7 +403,7 @@ test('landing pricing CTA still preserves the paid plan during guest registratio
     <PricingTable layout="landing" selectedCycle="monthly" products={[proPlan()]} />,
   );
 
-  fireEvent.click(screen.getByRole('button', {name: 'Get started'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
   expect(state.saveSelection).toHaveBeenCalledWith('be.onboarding.selected', {
     productId: 2,
     priceId: 8,
@@ -442,7 +443,7 @@ test('landing yearly pricing preserves the selected annual checkout record', () 
   );
 
   expect(screen.getByText('Billed annually')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', {name: 'Upgrade'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
   expect(state.post).toHaveBeenCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 21});
   expect(state.navigate).not.toHaveBeenCalled();
 });
@@ -464,7 +465,7 @@ test('direct pricing action prevents duplicate submissions and redirects to Chap
   let resolve!: (value: {data: {checkout_url: string}}) => void;
   state.post.mockReturnValue(new Promise(r => {resolve = r;}));
   render(<PricingTable selectedCycle="monthly" products={[proPlan()]} />);
-  const button = screen.getByRole('button', {name: 'Upgrade'});
+  const button = screen.getByRole('button', {name: 'Get Pro'});
   fireEvent.click(button);
   fireEvent.click(button);
   expect(state.post).toHaveBeenCalledTimes(1);
@@ -477,7 +478,7 @@ test('paused checkout disables the pricing card action without sending a request
   state.isLoggedIn = true;
   state.available = false;
   render(<PricingTable selectedCycle="monthly" products={[proPlan()]} />);
-  const button = screen.getByRole('button', {name: 'Upgrade'});
+  const button = screen.getByRole('button', {name: 'Get Pro'});
   expect(button).toHaveProperty('disabled', true);
   expect(screen.getByRole('alert').textContent).toContain('Payments are temporarily unavailable');
   fireEvent.click(button);
@@ -490,9 +491,9 @@ test('unsupported annual Pro price cannot initiate payment from the pricing card
     system_key: 'pro',
     prices: [makePrice({id: 21, interval: 'year'})],
   })]} />);
-  const button = screen.getByRole('button', {name: 'Upgrade'});
+  const button = screen.getByRole('button', {name: 'Get Pro'});
   expect(button).toHaveProperty('disabled', true);
-  expect(screen.getByRole('alert').textContent).toContain('This plan price is not supported');
+  expect(screen.getByText('Price unavailable')).toBeTruthy();
   fireEvent.click(button);
   expect(state.post).not.toHaveBeenCalled();
 });
@@ -510,4 +511,58 @@ test('pricing keeps real benefits and never advertises disabled workspaces', () 
   expect(screen.getByText('Unlimited products')).toBeTruthy();
   expect(screen.queryByText('Unlimited workspaces')).toBeNull();
   expect(screen.getByRole('list')).toBeTruthy();
+});
+
+test('only Pro has a decorative branded beam and accessible Get Pro action', () => {
+  state.isLoggedIn = true;
+  const {container} = render(<PricingTable selectedCycle="monthly" products={[makePlan(), proPlan()]} />);
+  const card = screen.getByRole('heading', {name: 'Pro'}).closest('[data-slot="card"]');
+  const free = screen.getByRole('heading', {name: 'Free'}).closest('[data-slot="card"]');
+  expect(free?.querySelector('[data-pro-beam]')).toBeNull();
+  expect(container.querySelectorAll('[data-pro-beam="card"]')).toHaveLength(1);
+  expect(card?.querySelector('[data-pro-beam="card"]')?.getAttribute('aria-hidden')).toBe('true');
+  const action = screen.getByRole('button', {name: 'Get Pro'});
+  expect(action.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  expect(action.parentElement?.querySelector('[data-pro-beam="button"]')).toBeTruthy();
+  expect(card?.querySelector('[data-pro-beam="card"] .animate-spin')?.className).toContain('motion-reduce:animate-none');
+});
+
+test('configured Pro annual switch selects the published price and charges the full annual amount', async () => {
+  state.isLoggedIn = true;
+  state.post.mockRejectedValue({status: 503});
+  const product = {
+    ...proPlan({system_key: 'pro', prices: [
+      makePrice({id: 7, amount: 400}),
+      makePrice({id: 8, amount: 500}),
+      makePrice({id: 20, amount: 3500, interval: 'year'}),
+      makePrice({id: 21, amount: 5000, interval_count: 12}),
+    ]}),
+    chapa_monthly_price_id: 8,
+    chapa_annual_price_id: 21,
+  };
+  function Pricing() {
+    const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
+    return <>
+      <BillingCycleRadio selectedCycle={cycle} onChange={setCycle} products={[product]} />
+      <PricingTable selectedCycle={cycle} products={[product]} />
+    </>;
+  }
+  render(<Pricing />);
+  const monthly = screen.getByRole('radio', {name: 'Monthly'});
+  const annual = screen.getByRole('radio', {name: 'Annual'});
+  expect(monthly).toHaveProperty('checked', true);
+  expect(screen.getByText('Save up to 17%')).toBeTruthy();
+  fireEvent.click(annual);
+  expect(annual).toHaveProperty('checked', true);
+  expect(screen.getByText('Billed annually')).toBeTruthy();
+  expect(screen.getByText(/5,?000/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
+  expect(state.post).toHaveBeenLastCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 21});
+  await waitFor(() => expect(screen.getByRole('button', {name: 'Get Pro'})).toHaveProperty('disabled', false));
+  fireEvent.click(monthly);
+  expect(monthly).toHaveProperty('checked', true);
+  expect(screen.queryByText('Billed annually')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
+  expect(state.post).toHaveBeenLastCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 8});
+  await waitFor(() => expect(screen.getByRole('button', {name: 'Get Pro'})).toHaveProperty('disabled', false));
 });

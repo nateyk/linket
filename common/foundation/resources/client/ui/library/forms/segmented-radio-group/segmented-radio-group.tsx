@@ -69,6 +69,7 @@ export const SegmentedRadioGroup = forwardRef<
                 }
               },
               isSelected: selectedValue === child.props.value,
+              checked: selectedValue === child.props.value,
               variant,
             });
           }
