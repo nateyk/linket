@@ -14,7 +14,7 @@ import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {SearchIcon} from '@ui/icons/material/Search';
 import {useSettings} from '@ui/settings/use-settings';
-import {useMemo, useState} from 'react';
+import {useState} from 'react';
 
 const DEFAULT_HC_PATTERN = 'images/hc-header-pattern.svg';
 
@@ -24,47 +24,47 @@ export function ColorfulHeader() {
   const {trans} = useTrans();
   const customBackground = useLandingPageHeaderBackground();
 
-  const patternImageStyle = useMemo(() => {
-    if (customBackground?.backgroundImage) {
-      return customBackground;
-    }
-    return {
-      backgroundImage: `url(${DEFAULT_HC_PATTERN})`,
-      backgroundSize: 'cover',
-      backgroundRepeat: 'no-repeat',
-      backgroundPosition: 'center top',
-    };
-  }, [customBackground]);
+  const usesDefaultPattern = !customBackground?.backgroundImage ||
+    customBackground.backgroundImage === `url(${DEFAULT_HC_PATTERN})`;
 
   return (
-    <section className="relative isolate overflow-hidden bg-primary pb-12 text-primary-foreground md:pb-16">
-      <LandingPagePattern blur />
-      <div
-        className="pointer-events-none absolute inset-0 opacity-35 mix-blend-soft-light"
-        style={patternImageStyle}
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-primary/55 via-primary/80 to-primary"
-        aria-hidden
-      />
-      <div className="relative z-10 mx-auto max-w-3xl px-6 pt-6 text-center md:px-12 md:pt-10 lg:max-w-4xl">
-        <h1 className="text-3xl font-semibold md:text-5xl">
+    <section data-slot="help-center-hero" className="relative isolate overflow-hidden border-b border-border bg-background pb-12 text-foreground md:pb-16">
+      <LandingPagePattern />
+      {usesDefaultPattern ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-foreground/60"
+          style={{
+            maskImage: `url(${DEFAULT_HC_PATTERN})`,
+            maskSize: 'cover',
+            maskPosition: 'center top',
+            maskRepeat: 'no-repeat',
+          }}
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-15"
+          style={customBackground}
+        />
+      )}
+      <div className="relative z-10 mx-auto max-w-3xl px-5 pt-10 text-center sm:px-6 md:pt-14 lg:max-w-4xl">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance md:text-5xl">
           {config?.title ? (
             <Trans message={config.title} />
           ) : (
             <Trans message="How can we help you?" />
           )}
         </h1>
-        <p className="mt-3 text-base text-primary-foreground/85 md:mt-4 md:text-xl">
+        <p className="mt-3 text-base text-muted-foreground md:mt-4 md:text-xl">
           {config?.subtitle ? (
             <Trans message={config.subtitle} />
           ) : (
             <Trans message="Ask Questions. Browse Articles. Find Answers." />
           )}
         </p>
-        <div className="light mx-auto mt-8 max-w-2xl text-left text-foreground">
-          <Card className="gap-0 py-0 shadow-md ring-border">
+        <div className="mx-auto mt-7 max-w-2xl text-start text-foreground">
+          <Card className="gap-0 py-0 ring-border focus-within:ring-2 focus-within:ring-primary">
             <SearchField
               placeholder={
                 config?.placeholder

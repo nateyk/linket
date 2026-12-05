@@ -27,12 +27,12 @@ export function MegaMenu({
     <div
       aria-label={ariaLabel}
       className={cn(
-        'grid gap-2',
+        'grid gap-3',
         mobile
           ? 'p-1'
           : [
               'max-w-[calc(100vw-2rem)] p-2',
-              grouped ? 'w-[560px] grid-cols-2' : 'w-[340px]',
+              grouped ? 'w-[600px] grid-cols-2' : 'w-[320px]',
             ],
       )}
     >
@@ -41,13 +41,14 @@ export function MegaMenu({
           key={section.id}
           className={cn(
             'min-w-0',
+            !mobile && index === 1 && 'border-s border-border ps-3',
             !mobile && index > 1 && 'col-span-2 border-t border-border pt-2',
           )}
         >
           {section.label && (
             <p
               id={`feature-menu-${mobile ? 'mobile' : 'desktop'}-${section.id}`}
-              className="px-3 py-2 text-xs font-semibold text-muted-foreground"
+              className="px-3 pb-2 pt-1 text-xs font-medium text-muted-foreground"
             >
               <Trans {...section.label} />
             </p>
@@ -64,25 +65,25 @@ export function MegaMenu({
               const Icon = item.icon;
               const cardClassName = cn(
                 'group/item flex items-start gap-3 rounded-card-sm text-start no-underline transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-solid',
-                mobile ? 'min-h-11 p-2' : 'p-3',
+                mobile ? 'min-h-11 p-2' : 'min-h-14 p-2.5',
               );
 
               const content = (
                 <>
                   <span
                     className={cn(
-                      'flex shrink-0 items-center justify-center rounded-card-sm bg-muted text-foreground transition-colors group-hover/item:bg-primary/10 group-hover/item:text-primary',
+                      'flex shrink-0 items-center justify-center rounded-card-xs bg-muted text-muted-foreground transition-colors group-hover/item:bg-primary/10 group-hover/item:text-primary group-focus-visible/item:bg-primary/10 group-focus-visible/item:text-primary',
                       mobile ? 'size-8' : 'size-9',
                     )}
                   >
                     <Icon className="size-4" aria-hidden="true" />
                   </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-sm leading-snug font-medium text-foreground">
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="text-sm leading-5 font-medium text-foreground">
                       <Trans {...item.label} />
                     </span>
                     {item.description && (
-                      <span className="line-clamp-2 text-xs leading-snug text-muted-foreground">
+                      <span className="text-xs leading-[1.45] text-muted-foreground">
                         <Trans {...item.description} />
                       </span>
                     )}

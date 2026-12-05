@@ -1,20 +1,21 @@
-import React from 'react';
+import {useId} from 'react';
 
 interface Props {
   blur?: boolean;
 }
 export function LandingPagePattern({blur}: Props) {
+  const patternId = useId();
   return (
-    <div className="absolute inset-0 mx-0 max-w-none overflow-hidden">
+    <div aria-hidden="true" data-slot="help-center-pattern" className="pointer-events-none absolute inset-0 mx-0 max-w-none overflow-hidden">
       <div className="absolute left-1/2 top-0 ml-[-38rem] h-[25rem] w-[81.25rem] dark:[mask-image:linear-gradient(white,transparent)]">
-        <div className="absolute inset-0 bg-gradient-to-r from-primary to-primary-light opacity-30 [mask-image:radial-gradient(farthest-side_at_top,white,transparent)] dark:from-primary/30 dark:to-primary-light/30 dark:opacity-100">
+        <div className="absolute inset-0 [mask-image:radial-gradient(farthest-side_at_top,white,transparent)]">
           <svg
             aria-hidden="true"
-            className="dark:fill-white/2.5 absolute inset-x-0 inset-y-[-50%] h-[200%] w-full skew-y-[-18deg] fill-black/40 stroke-black/50 mix-blend-overlay dark:stroke-white/5"
+            className="absolute inset-x-0 inset-y-[-50%] h-[200%] w-full skew-y-[-18deg] fill-foreground/4 stroke-foreground/10 dark:fill-foreground/5 dark:stroke-foreground/15"
           >
             <defs>
               <pattern
-                id=":S2:"
+                id={patternId}
                 width="72"
                 height="56"
                 patternUnits="userSpaceOnUse"
@@ -28,7 +29,7 @@ export function LandingPagePattern({blur}: Props) {
               width="100%"
               height="100%"
               strokeWidth="0"
-              fill="url(#:S2:)"
+              fill={`url(#${patternId})`}
             ></rect>
             <svg x="-12" y="4" className="overflow-visible">
               <rect

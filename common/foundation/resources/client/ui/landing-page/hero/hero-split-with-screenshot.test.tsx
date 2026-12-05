@@ -58,6 +58,9 @@ describe('Linket homepage hero background', () => {
     expect(html).toContain('images/landing/creator-hero.svg');
     expect(html).not.toContain('mask-[radial-gradient(');
     expect(html).toContain('blur-3xl');
+    expect(html).toContain('data-slot="creator-hero-artwork"');
+    expect(html).toContain('background-size:40px 40px');
+    expect(html).toContain('mask-image:radial-gradient(ellipse at center');
     expect(html).toContain('data-slot="creator-device-mockup"');
     expect(html).not.toContain('rounded-2xl border border-primary/10');
     expect(html).not.toContain('bg-background/75');
@@ -128,6 +131,7 @@ describe('Linket homepage hero background', () => {
     const html = renderHero(undefined, false, true, true);
 
     expect(html).not.toContain('data-slot="creator-device-mockup"');
+    expect(html).not.toContain('data-slot="creator-hero-artwork"');
     expect(html).toContain('mask-[radial-gradient(');
   });
 
