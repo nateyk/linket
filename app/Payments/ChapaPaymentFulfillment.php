@@ -125,7 +125,10 @@ class ChapaPaymentFulfillment
                 'buyer_email' => Arr::get($data, 'email') ?: $transaction->buyer_email,
                 'buyer_name' => $transaction->buyer_name,
                 'gateway_transaction_id' => (string) (Arr::get($data, 'id') ?? Arr::get($data, 'transaction_id') ?? $transaction->tx_ref),
-                'verification_data' => Arr::only($data, ['id', 'tx_ref', 'amount', 'currency', 'status', 'email', 'first_name', 'last_name']),
+                'verification_data' => [
+                    ...Arr::only($transaction->verification_data ?? [], ['product_id', 'price_id']),
+                    ...Arr::only($data, ['id', 'tx_ref', 'amount', 'currency', 'status', 'email', 'first_name', 'last_name']),
+                ],
                 'verified_at' => now(),
             ]);
 
@@ -155,7 +158,10 @@ class ChapaPaymentFulfillment
 
             $locked->update([
                 'status' => 'failed',
-                'verification_data' => ['failure_reason' => $exception->reason],
+                'verification_data' => [
+                    ...Arr::only($locked->verification_data ?? [], ['product_id', 'price_id']),
+                    'failure_reason' => $exception->reason,
+                ],
             ]);
 
             if (in_array($exception->reason, ['amount_mismatch', 'currency_mismatch', 'transaction_reference_mismatch'], true)) {
@@ -182,9 +188,19 @@ class ChapaPaymentFulfillment
     {
         /** @var Subscription $subscription */
         $subscription = $transaction->payable()->lockForUpdate()->firstOrFail();
-        $price = $subscription->pending_price_id
-            ? Price::findOrFail($subscription->pending_price_id)
-            : $subscription->price;
+        $snapshot = $transaction->verification_data ?? [];
+        $price = isset($snapshot['price_id'])
+            ? Price::findOrFail($snapshot['price_id'])
+            : ($subscription->pending_price_id
+                ? Price::findOrFail($subscription->pending_price_id)
+                : $subscription->price);
+        $productId = $snapshot['product_id'] ?? $subscription->pending_product_id ?? $subscription->product_id;
+
+        if (isset($snapshot['price_id']) &&
+            ((int) $price->product_id !== (int) $productId
+                || EtbMajorAmount::cents($price->amount) !== EtbMajorAmount::cents($transaction->amount))) {
+            throw new RuntimeException('Subscription price snapshot does not match the verified payment.');
+        }
 
         if (strtolower((string) $price->currency) !== 'etb') {
             throw new RuntimeException('Chapa subscription prices must be configured in ETB.');
@@ -197,7 +213,7 @@ class ChapaPaymentFulfillment
             : 'activated';
 
         $subscription->update([
-            'product_id' => $subscription->pending_product_id ?? $subscription->product_id,
+            'product_id' => $productId,
             'price_id' => $price->id,
             'pending_product_id' => null,
             'pending_price_id' => null,
@@ -212,7 +228,7 @@ class ChapaPaymentFulfillment
             'uuid' => (string) Str::uuid(),
             'subscription_id' => $subscription->id,
             'status' => Invoice::STATUS_PAID,
-            'amount_paid' => EtbMajorAmount::cents($price->amount) ?? 0,
+            'amount_paid' => EtbMajorAmount::cents($transaction->amount) ?? 0,
             'currency' => 'etb',
         ]);
 
