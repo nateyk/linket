@@ -482,8 +482,10 @@ it('falls back to product initials when an order cover image fails to load', asy
   expect(img).toBeTruthy();
   fireEvent.error(img!);
 
-  expect(document.querySelector('img[src="/missing-cover.png"]')).toBeNull();
-  expect(screen.getByText('A')).toBeTruthy();
+  await waitFor(() => {
+    expect(document.querySelector('img[src="/missing-cover.png"]')).toBeNull();
+    expect(screen.getByText('A')).toBeTruthy();
+  });
   expect(screen.queryByRole('checkbox')).toBeNull();
   expect(screen.queryByRole('button', {name: 'Choose visible columns'})).toBeNull();
 });

@@ -1382,11 +1382,9 @@ function OrderMark({
 }) {
   const title = order.product?.title;
   const coverUrl = order.product?.cover_url;
-  const [imageFailed, setImageFailed] = useState(false);
-
-  useEffect(() => {
-    setImageFailed(false);
-  }, [coverUrl]);
+  // Associate the failure with its source instead of clearing it in a passive
+  // effect, which can race the image's error event on mount.
+  const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
 
   return (
     <span
@@ -1395,12 +1393,12 @@ function OrderMark({
         className,
       )}
     >
-      {coverUrl && !imageFailed ? (
+      {coverUrl && failedCoverUrl !== coverUrl ? (
         <img
           src={coverUrl}
           alt=""
           className="size-full object-cover"
-          onError={() => setImageFailed(true)}
+          onError={() => setFailedCoverUrl(coverUrl)}
         />
       ) : (
         <span className="flex size-full items-center justify-center text-xs font-medium text-muted-foreground">
