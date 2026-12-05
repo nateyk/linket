@@ -19,17 +19,31 @@ class ChapaV2GatewayTest extends TestCase
 
     public function testDisabledSubscriptionPaymentsRejectNewCheckoutBeforeCreatingRecords(): void
     {
-        config(['services.chapa.secret' => 'platform-secret']);
+        config(['services.chapa.secret' => 'CHASECK_TEST-subscription-toggle-fixture']);
+        settings()->save([
+            'billing.chapa.enable' => 'true',
+            'billing.chapa.subscriptions_enabled' => 'true',
+        ]);
+        $this->assertTrue(app(ChapaGateway::class)->isEnabled());
         settings()->save(['billing.chapa.subscriptions_enabled' => 'false']);
+        Http::preventStrayRequests();
         Http::fake();
         $subscription = $this->subscription();
+        $subscription->product->update(['active' => true]);
         $before = PaymentTransaction::query()->count();
+        $subscriptionCount = Subscription::query()->count();
 
-        $this->actingAs($subscription->user)->postJson('/api/v1/billing/chapa/checkout', [
-            'product_id' => $subscription->product_id,
-            'price_id' => $subscription->price_id,
-        ])->assertStatus(503);
+        // Exercise the same stateful browser authentication as real checkout.
+        $this->withSession(['_token' => 'subscription-toggle-test-token'])
+            ->withHeader('Referer', config('app.url'))
+            ->withHeader('X-CSRF-TOKEN', 'subscription-toggle-test-token')
+            ->actingAs($subscription->user)
+            ->postJson('/api/v1/billing/chapa/checkout', [
+                'product_id' => $subscription->product_id,
+                'price_id' => $subscription->price_id,
+            ])->assertStatus(503);
         $this->assertSame($before, PaymentTransaction::query()->count());
+        $this->assertSame($subscriptionCount, Subscription::query()->count());
         Http::assertNothingSent();
     }
 
