@@ -3,15 +3,18 @@ import {apiClient} from '@common/http/query-client';
 import {Button} from '@shadcn/button/button';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {Trans} from '@ui/i18n/trans';
-import {useRef, useState} from 'react';
+import {useId, useRef, useState} from 'react';
 
 interface ChapaCheckoutFormProps {
   productId: string;
   priceId: string;
   unavailableReason?: string;
+  label?: string;
+  variant?: 'default' | 'outline';
 }
 
-export function ChapaCheckoutForm({productId, priceId, unavailableReason}: ChapaCheckoutFormProps) {
+export function ChapaCheckoutForm({productId, priceId, unavailableReason, label = 'Pay', variant = 'default'}: ChapaCheckoutFormProps) {
+  const statusId = useId();
   const inFlight = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
@@ -47,18 +50,19 @@ export function ChapaCheckoutForm({productId, priceId, unavailableReason}: Chapa
       <Button
         type="button"
         color="primary"
+        variant={variant}
         className="min-h-11 w-full"
         size="lg"
         disabled={submitting || Boolean(unavailableReason)}
         aria-busy={submitting}
-        aria-describedby={message ? 'checkout-payment-status' : undefined}
+        aria-describedby={message ? statusId : undefined}
         onClick={() => void startCheckout()}
       >
         {submitting && <Spinner />}
-        <Trans message={submitting ? 'Opening payment page...' : 'Pay'} />
+        <Trans message={submitting ? 'Opening payment page...' : label} />
       </Button>
       {message && (
-        <p id="checkout-payment-status" role="alert" className="text-sm/6 text-destructive">
+        <p id={statusId} role="alert" className="text-sm/6 text-destructive">
           <Trans message={message} />
         </p>
       )}
