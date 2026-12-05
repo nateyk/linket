@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import userEvent from '@testing-library/user-event';
 import {DashboardLayoutContextProvider} from '@common/ui/dashboard/dashboard-layout-context';
 import {Component as CreatorWithdrawalsPage} from './creator-withdrawals-page';
 
@@ -277,8 +278,8 @@ describe('CreatorWithdrawalsPage', () => {
     expect(minField.min).toBe('1');
     expect(minField.max).toBe('300');
 
-    const destinationSelect = screen.getByLabelText(/Destination account/i) as HTMLSelectElement;
-    expect(destinationSelect.value).toBe('1');
+    const destinationSelect = screen.getByRole('combobox', {name: 'Destination account'});
+    expect(destinationSelect.textContent).toContain('Telebirr (•••• 3344)');
 
     const amountInput = screen.getByLabelText(/Withdrawal amount/i) as HTMLInputElement;
     fireEvent.change(amountInput, {target: {value: '200'}});
@@ -309,9 +310,11 @@ describe('CreatorWithdrawalsPage', () => {
 
     renderPage();
     fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
-    const select = screen.getByRole('combobox', {name: 'Destination account'}) as HTMLSelectElement;
-    expect(Array.from(select.options, option => option.value)).toEqual(['1', '2']);
-    expect(select.selectedOptions[0].textContent).toContain('Dashen Bank');
+    const select = screen.getByRole('combobox', {name: 'Destination account'});
+    expect(select.textContent).toContain('Dashen Bank');
+    await userEvent.click(select);
+    expect(await screen.findAllByRole('option')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('option', {name: /Dashen Bank/}));
     fireEvent.click(screen.getByRole('button', {name: /Confirm withdrawal/i}));
     await waitFor(() => expect(mockApiClient.post).toHaveBeenCalledWith('/api/v1/items/payout-requests', {
       amount_cents: 18000, payout_method_id: dashen.id,
@@ -322,8 +325,9 @@ describe('CreatorWithdrawalsPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
-    const select = screen.getByLabelText(/Destination account/i) as HTMLSelectElement;
-    fireEvent.change(select, {target: {value: '2'}});
+    const select = screen.getByRole('combobox', {name: 'Destination account'});
+    await userEvent.click(select);
+    await userEvent.click(await screen.findByRole('option', {name: /CBE/}));
 
     const amountInput = screen.getByLabelText(/Withdrawal amount/i) as HTMLInputElement;
     expect(amountInput.min).toBe('150');
@@ -474,7 +478,7 @@ describe('CreatorWithdrawalsPage', () => {
     expect(screen.queryByText('Nathnael Snapshot')).toBeNull();
   });
 
-  it('renders bank code snapshot, account holder in table row, and warning badge for processing status', async () => {
+  it('keeps bank code and account holder in details and warning badge in history', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});
       if (url.startsWith('/api/v1/items/payout-requests')) {
@@ -493,11 +497,15 @@ describe('CreatorWithdrawalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('Chala Gemechu')).toBeTruthy();
-    expect(screen.getByText('telebirr')).toBeTruthy();
+    expect(await screen.findByText('Processing Settlement')).toBeTruthy();
+    expect(screen.queryByText('Chala Gemechu')).toBeNull();
+    expect(screen.queryByText('telebirr')).toBeNull();
     const processingBadge = screen.getByText('Processing Settlement').closest('[data-slot="badge"]');
     expect(processingBadge).toBeTruthy();
     expect(processingBadge?.className).toContain('text-warning');
+    fireEvent.click(screen.getByRole('button', {name: /View details/i}));
+    expect(await screen.findByText('Chala Gemechu')).toBeTruthy();
+    expect(screen.getByText('telebirr')).toBeTruthy();
   });
 
   it('renders distinct provider status badges for in progress and queued payouts', async () => {
@@ -554,7 +562,7 @@ describe('CreatorWithdrawalsPage', () => {
     fireEvent.click(screen.getByRole('button', {name: /View details/i}));
     expect(await screen.findByText(description)).toBeTruthy();
     expect(screen.getAllByText(label)).toHaveLength(2);
-    expect(screen.getAllByText('telebirr')).toHaveLength(2);
+    expect(screen.getAllByText('telebirr')).toHaveLength(1);
     expect(screen.getAllByText('•••• 1234')).toHaveLength(2);
     expect(mockApiClient.post).not.toHaveBeenCalled();
   });
@@ -571,7 +579,8 @@ describe('CreatorWithdrawalsPage', () => {
     expect(actionCell?.className).toContain('w-12');
 
     const searchInput = screen.getByRole('textbox', {name: 'Search withdrawals'});
-    expect(screen.getByText('Search and status filters apply to this page.')).toBeTruthy();
+    expect(searchInput.getAttribute('placeholder')).toBe('Search this page');
+    expect(screen.queryByText('Search and status filters apply to this page.')).toBeNull();
     fireEvent.change(searchInput, {target: {value: 'Telebirr'}});
     expect(screen.getByText('#101')).toBeTruthy();
     expect(screen.queryByText('#100')).toBeNull();
