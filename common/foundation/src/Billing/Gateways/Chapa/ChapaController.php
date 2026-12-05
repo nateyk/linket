@@ -41,7 +41,7 @@ class ChapaController extends Controller
         abort_unless(strtolower((string) $price->currency) === 'etb', 422, 'Set an ETB price before accepting Chapa payments.');
 
         $result = Cache::lock('chapa-subscription-checkout:'.$request->user()->id, 120)
-            ->get(fn () => $this->startCheckout($request, $product->fresh(), $price));
+            ->get(fn () => $this->startCheckout($request, Product::findOrFail($product->id), $price));
         abort_if($result === false, 409, __('A subscription payment is already being prepared.'));
 
         return $result;
@@ -49,9 +49,11 @@ class ChapaController extends Controller
 
     private function startCheckout(Request $request, Product $product, Price $price)
     {
-        ProCheckoutPrices::assertCurrent($product, $price);
         $price = $price->fresh();
-        abort_unless($price && $product->active, 409, __('The plan price has changed. Refresh and try again.'));
+        abort_unless($price && $product->active && !$product->free && $price->product_id == $product->id
+            && strtoupper((string) $price->currency) === 'ETB' && $price->amount > 0,
+            409, __('The plan price has changed. Refresh and try again.'));
+        ProCheckoutPrices::assertCurrent($product, $price);
 
         $ownedSubscriptions = Subscription::query()->where('user_id', $request->user()->id)
             ->where('gateway_name', 'chapa')->select('id');
