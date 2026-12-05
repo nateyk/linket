@@ -169,8 +169,10 @@ test.describe('guest mobile header', () => {
     const mobileNavigation = page.getByRole('navigation', {name: 'Mobile navigation'});
     await expect(mobileNavigation).toBeVisible();
     await mobileNavigation.getByRole('button', {name: 'Resources'}).click();
-    await mobileNavigation.getByRole('link', {name: 'Contact Us'}).click();
-    await expect(page).toHaveURL(/\/contact$/);
+    await expect(mobileNavigation.getByRole('link', {name: /Contact Us/i})).toHaveCount(0);
+    await expect(mobileNavigation.getByRole('link', {name: /Creator Stories/i})).toHaveCount(0);
+    await mobileNavigation.getByRole('link', {name: /^Blog\b/}).click();
+    await expect(page).toHaveURL(/\/blog$/);
 
     await page.getByRole('button', {name: 'Open navigation menu'}).click();
     await page.getByRole('navigation', {name: 'Mobile navigation'})

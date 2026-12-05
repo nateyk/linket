@@ -94,9 +94,20 @@ export function HeroSplitWithScreenshot({config}: Props) {
                   className="relative isolate mx-auto w-full min-w-0 max-w-2xl lg:max-w-none"
                 >
                   <div
+                    data-slot="creator-hero-artwork"
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-[12%_8%] -z-10 rounded-full bg-primary/5 blur-3xl dark:bg-primary/10"
-                  />
+                    className="pointer-events-none absolute inset-0 -z-10"
+                  >
+                    <div className="absolute inset-[6%_4%] rounded-full bg-primary/15 blur-3xl dark:bg-primary/20" />
+                    <div
+                      className="absolute inset-0 text-primary opacity-20 dark:opacity-25"
+                      style={{
+                        backgroundImage: 'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
+                        backgroundSize: '40px 40px',
+                        maskImage: 'radial-gradient(ellipse at center, black 10%, transparent 72%)',
+                      }}
+                    />
+                  </div>
                   <img
                     alt={config.imageAlt ?? 'Example Linket storefront on desktop and mobile'}
                     src={config.image.src}

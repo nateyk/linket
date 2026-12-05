@@ -11,9 +11,7 @@ import {
   LayersIcon,
   LifeBuoyIcon,
   type LucideIcon,
-  MessageSquareIcon,
   NewspaperIcon,
-  SparklesIcon,
   StoreIcon,
 } from 'lucide-react';
 
@@ -82,13 +80,6 @@ export function buildHeaderNavItems(): HeaderNavGroup[] {
       icon: CompassIcon,
     },
     {
-      id: 'creator-stories',
-      label: message('Creator Stories'),
-      description: message('Explore real storefronts published on Linket.'),
-      href: `/#${homepageNavigationAnchors.stories}`,
-      icon: SparklesIcon,
-    },
-    {
       id: 'help-center',
       label: message('Help Center'),
       description: message(
@@ -104,14 +95,6 @@ export function buildHeaderNavItems(): HeaderNavGroup[] {
       description: message('Product updates and creator growth guides.'),
       href: '/blog',
       icon: NewspaperIcon,
-      isRoute: true,
-    },
-    {
-      id: 'contact',
-      label: message('Contact Us'),
-      description: message('Reach our team with questions about Linket.'),
-      href: '/contact',
-      icon: MessageSquareIcon,
       isRoute: true,
     },
   ];

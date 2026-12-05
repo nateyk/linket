@@ -133,6 +133,9 @@ describe('Linket landing Header', () => {
       screen.getByRole('link', {name: 'Get started'}).getAttribute('href'),
     ).toBe('/register');
     expect(screen.queryByRole('link', {name: 'Dashboard'})).toBeNull();
+    expect(screen.queryByRole('link', {name: /Creator Stories/i})).toBeNull();
+    expect(screen.queryByRole('link', {name: /Contact Us/i})).toBeNull();
+    expect(screen.getByRole('link', {name: /^Blog/i})).toBeTruthy();
   });
 
   test.each(['/', '/pricing', '/contact', '/blog', '/hc', '/features/downloads'])(
@@ -149,10 +152,8 @@ describe('Linket landing Header', () => {
         '/features/creator-payments',
         '/features/insights',
         '/#from-your-first-idea-to-your-first-sale',
-        '/#real-creators-real-storefronts',
         '/hc',
         '/blog',
-        '/contact',
         '/pricing',
         '/contact',
       ]);
@@ -210,16 +211,16 @@ describe('Linket landing Header', () => {
     renderWithProviders(
       <>
         <Header />
-        <div id="real-creators-real-storefronts" />
+        <div id="from-your-first-idea-to-your-first-sale" />
       </>,
       [pathname],
     );
-    const target = document.getElementById('real-creators-real-storefronts')!;
+    const target = document.getElementById('from-your-first-idea-to-your-first-sale')!;
     const scrollIntoView = vi.fn();
     Object.defineProperty(target, 'scrollIntoView', {value: scrollIntoView});
     const nav = screen.getByRole('navigation', {name: 'Main navigation'});
-    const link = within(nav).getByRole('link', {name: /Creator Stories/i});
-    expect(link.getAttribute('href')).toBe('/#real-creators-real-storefronts');
+    const link = within(nav).getByRole('link', {name: /How It Works/i});
+    expect(link.getAttribute('href')).toBe('/#from-your-first-idea-to-your-first-sale');
 
     // Observe the event after React's handler, then cancel the browser's
     // default action because jsdom cannot perform document navigation.
@@ -284,6 +285,13 @@ describe('Linket landing Header', () => {
         .getByRole('link', {name: /Online Courses/i})
         .getAttribute('href'),
     ).toBe('/features/courses');
+
+    await user.click(within(mobileNav).getByRole('button', {name: 'Resources'}));
+    expect(within(mobileNav).getByRole('link', {name: /How It Works/i})).toBeTruthy();
+    expect(within(mobileNav).getByRole('link', {name: /Help Center/i})).toBeTruthy();
+    expect(within(mobileNav).getByRole('link', {name: /^Blog/i})).toBeTruthy();
+    expect(within(mobileNav).queryByRole('link', {name: /Creator Stories/i})).toBeNull();
+    expect(within(mobileNav).queryByRole('link', {name: /Contact Us/i})).toBeNull();
 
     // Secondary legal/extra grid was removed as unnecessary mobile clutter.
     expect(screen.queryByRole('link', {name: 'Privacy Policy'})).toBeNull();
