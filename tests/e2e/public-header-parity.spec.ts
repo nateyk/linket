@@ -219,13 +219,36 @@ async function visualStyle(locator: Locator) {
   });
 }
 
+// The html class changes before CSS color transitions have necessarily painted.
+// Resolve the active theme's semantic colors on a non-transitioning probe,
+// then require the real CTA to settle on both tokens before comparing pages.
+async function settledSignupStyle(page: Page, signup: Locator) {
+  await expect(signup).toBeVisible();
+  const expected = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.cssText =
+      'position:absolute;visibility:hidden;pointer-events:none;transition:none;' +
+      'color:var(--be-primary-foreground);background-color:var(--be-primary)';
+    document.body.append(probe);
+    const style = getComputedStyle(probe);
+    const colors = {color: style.color, background: style.backgroundColor};
+    probe.remove();
+    return colors;
+  });
+  expect(expected.color).not.toBe(expected.background);
+  await expect.poll(async () => {
+    const style = await visualStyle(signup);
+    return {color: style.color, background: style.background};
+  }, {message: 'Registration CTA must render the current theme foreground and background'}).toEqual(expected);
+  return visualStyle(signup);
+}
+
 async function headerVisualStyle(page: Page) {
   const header = page.locator('[data-slot="public-header"]');
   await expect(header).toHaveCount(1);
   const nav = header.getByRole('navigation', {name: 'Main navigation'});
   const signup = header.getByRole('link', {name: 'Get started', exact: true});
-  const signupStyle = await visualStyle(signup);
-  expect(signupStyle.color).not.toBe(signupStyle.background);
+  const signupStyle = await settledSignupStyle(page, signup);
   return {
     header: await visualStyle(header),
     features: await visualStyle(nav.getByRole('button', {name: 'Features'})),
@@ -242,8 +265,7 @@ async function drawerVisualStyle(page: Page) {
   await page.getByRole('button', {name: 'Open navigation menu'}).click();
   const dialog = page.getByRole('dialog');
   const nav = dialog.getByRole('navigation', {name: 'Mobile navigation'});
-  const signup = await visualStyle(dialog.getByRole('link', {name: 'Get started', exact: true}));
-  expect(signup.color).not.toBe(signup.background);
+  const signup = await settledSignupStyle(page, dialog.getByRole('link', {name: 'Get started', exact: true}));
   const styles = {
     pricing: await visualStyle(nav.getByRole('link', {name: 'Pricing', exact: true})),
     signIn: await visualStyle(dialog.getByRole('link', {name: 'Sign in', exact: true})),
@@ -270,6 +292,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const theme = new RegExp(`(?:^|\\s)${scheme}(?:\\s|$)`);
     await expect(page.locator('html')).toHaveClass(theme);
     await page.mouse.move(0, 300);
+    // Prove the live theme switch has finished before taking the baseline.
     const desktop = await headerVisualStyle(page);
     await page.setViewportSize({width: 390, height: 844});
     const mobile = await drawerVisualStyle(page);
