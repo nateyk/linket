@@ -74,14 +74,13 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
         const isLanding = layout === 'landing';
         const PlanHeading = isLanding ? 'h3' : 'h2';
         let upgradeRoute: string | undefined;
-        if (!isLoggedIn && (!isLanding || plan.free || price)) {
+        if (!isLoggedIn && (plan.free || price)) {
           upgradeRoute = '/register?redirectFrom=pricing';
         } else if (!plan.free && price && isSubscribed) {
           upgradeRoute = '/change-plan/' + plan.id + '/' + price.id + '/confirm';
         }
 
         const billedAnnually =
-          selectedPeriod === 'yearly' &&
           price != null &&
           ((price.interval === 'month' && price.interval_count >= 12) ||
             price.interval === 'year');
@@ -91,9 +90,9 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
         ) : (
           <Button
             variant={plan.recommended ? 'default' : 'outline'}
-            color="primary"
+            color={plan.recommended ? 'primary' : 'default'}
             size="lg"
-            className="w-full"
+            className="min-h-11 w-full"
             disabled={!upgradeRoute}
             onClick={() => {
               if (!isLoggedIn && price) {
@@ -114,87 +113,60 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
         const description = plan.description ? (
           <Trans message={plan.description} />
         ) : (
-          <Trans message="Secure digital product payments via Chapa." />
+          <Trans message={plan.free ? 'Start selling online for free.' : 'More room to grow your business.'} />
         );
 
         return (
           <Card.Root
             key={plan.id}
             className={cn(
-              'flex h-full min-w-0 flex-col gap-0 py-0 shadow-none',
-              isLanding
-                ? 'rounded-card border border-border bg-card ring-0'
-                : 'overflow-visible rounded-card bg-card ring-1 ring-border',
-              isLanding && plan.recommended && 'border-primary/50 bg-primary/5 dark:bg-primary/10',
-              !isLanding && plan.recommended && 'ring-2 ring-primary',
+              'flex h-full min-w-0 flex-col gap-0 overflow-hidden rounded-card border border-border bg-card py-0 shadow-none ring-0',
+              plan.recommended && 'border-primary/60',
             )}
           >
             <Card.Header className={cn(
-              'gap-0 px-6 pt-7 pb-0 sm:px-8 sm:pt-8',
-              isLanding && 'pt-6 sm:pt-8',
+              'gap-0 px-5 pt-6 pb-5 sm:px-7 sm:pt-7',
+              plan.recommended && 'bg-primary/5',
             )}>
               <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
                 <PlanHeading className="text-lg font-semibold text-foreground">
                   <Trans message={plan.name} />
                 </PlanHeading>
-                {plan.recommended ? (
+                {plan.recommended && (
                   <Badge variant="secondary">
                     <Trans message="Most popular" />
                   </Badge>
-                ) : null}
+                )}
               </div>
-              {!isLanding && (
-                <Card.Description className="mt-3 min-h-10 leading-5">
-                  {description}
-                </Card.Description>
-              )}
+              <Card.Description className="mt-2 text-sm leading-5">
+                {description}
+              </Card.Description>
+              <div className="mt-5">
+                {!plan.free && !price ? (
+                  <p className="text-base font-medium text-muted-foreground">
+                    <Trans message="Price unavailable" />
+                  </p>
+                ) : (
+                  <FormattedPrice
+                    className="flex-wrap items-baseline"
+                    priceClassName="text-4xl font-semibold tracking-tight tabular-nums text-foreground"
+                    periodClassName="text-sm text-muted-foreground"
+                    variant="slash"
+                    price={displayPrice}
+                  />
+                )}
+                {billedAnnually && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <Trans message="Billed annually" />
+                  </p>
+                )}
+              </div>
+              <div className="mt-5 w-full">{action}</div>
             </Card.Header>
 
-            <Card.Content className={cn(
-              'flex-1 px-6 pt-7 pb-0 sm:px-8',
-              isLanding && 'pt-5 pb-7 sm:pb-8',
-            )}>
-              {isLanding && !plan.free && !price ? (
-                <p className="text-base font-medium text-muted-foreground">
-                  <Trans message="Price unavailable" />
-                </p>
-              ) : (
-                <FormattedPrice
-                  className="flex-wrap items-baseline"
-                  priceClassName={cn(
-                    'font-semibold tracking-tight text-foreground',
-                    isLanding ? 'text-4xl tabular-nums sm:text-5xl' : 'text-4xl',
-                  )}
-                  periodClassName="text-sm text-muted-foreground"
-                  variant="slash"
-                  price={displayPrice}
-                />
-              )}
-              {isLanding ? (
-                <p className="mt-2 min-h-5 text-xs text-muted-foreground">
-                  {billedAnnually ? <Trans message="Billed annually" /> : null}
-                </p>
-              ) : billedAnnually ? (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  <Trans message="Billed annually" />
-                </p>
-              ) : null}
-              {isLanding ? (
-                <>
-                  <Card.Description className="mt-4 min-h-10 text-sm leading-6 sm:min-h-12">
-                    {description}
-                  </Card.Description>
-                  <div className="mt-6">{action}</div>
-                </>
-              ) : null}
+            <Card.Content className="flex-1 border-t border-border px-5 py-5 sm:px-7 sm:py-6">
               <ProductFeatureList product={plan} />
             </Card.Content>
-
-            {!isLanding ? (
-              <Card.Footer className="mt-6 px-6 pt-0 pb-7 sm:px-8 sm:pb-8">
-                {action}
-              </Card.Footer>
-            ) : null}
           </Card.Root>
         );
       })}
