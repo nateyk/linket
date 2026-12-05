@@ -1,5 +1,7 @@
 import {Product} from '@app/gen/schemas/product';
 import {useAuth} from '@common/auth/use-auth';
+import {ProBeamFrame, ProBorderBeam, proBeamButtonClassName} from '@common/billing/upgrade/pro-border-beam';
+import {Gem} from 'lucide-react';
 import {ChapaCheckoutForm} from '@common/billing/checkout/chapa/chapa-checkout-form';
 import {FormattedPrice} from '@common/billing/formatted-price';
 import {
@@ -71,6 +73,7 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
           interval_count: 1,
         };
 
+        const isPro = !plan.free && (plan.system_key === 'pro' || plan.recommended);
         const isLanding = layout === 'landing';
         const PlanHeading = isLanding ? 'h3' : 'h2';
         let upgradeRoute: string | undefined;
@@ -85,14 +88,12 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
           ((price.interval === 'month' && price.interval_count >= 12) ||
             price.interval === 'year');
 
-        const action = isLoggedIn && !isSubscribed && !plan.free && price ? (
-          <PricingCheckoutAction plan={plan} price={price} />
-        ) : (
+        const navigationAction = (
           <Button
-            variant={plan.recommended ? 'default' : 'outline'}
+            variant="outline"
             color={plan.recommended ? 'primary' : 'default'}
             size="lg"
-            className="min-h-11 w-full"
+            className={cn('min-h-11 w-full', isPro && proBeamButtonClassName)}
             disabled={!upgradeRoute}
             onClick={() => {
               if (!isLoggedIn && price) {
@@ -106,9 +107,16 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
               }
             }}
           >
-            <SubscribeButtonLabel plan={plan} />
+            {isPro && <Gem aria-hidden="true" className="size-4 text-primary" />}
+            <SubscribeButtonLabel plan={plan} isPro={isPro} />
           </Button>
         );
+
+        const action = isLoggedIn && !isSubscribed && !plan.free && price ? (
+          <PricingCheckoutAction plan={plan} price={price} isPro={isPro} />
+        ) : isPro ? (
+          <ProBeamFrame className="w-full" active={Boolean(upgradeRoute)}>{navigationAction}</ProBeamFrame>
+        ) : navigationAction;
 
         const description = plan.description ? (
           <Trans message={plan.description} />
@@ -120,16 +128,18 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
           <Card.Root
             key={plan.id}
             className={cn(
-              'flex h-full min-w-0 flex-col gap-0 overflow-hidden rounded-card border border-border bg-card py-0 shadow-none ring-0',
-              plan.recommended && 'border-primary/60',
+              'relative isolate flex h-full min-w-0 flex-col gap-0 overflow-hidden rounded-card border border-border bg-card py-0 shadow-none ring-0',
+              isPro && 'border-primary/60',
             )}
           >
+            {isPro && <ProBorderBeam card />}
             <Card.Header className={cn(
               'flex flex-col gap-0 px-5 pt-6 pb-5 sm:px-7 sm:pt-7',
               plan.recommended && 'bg-primary/5',
             )}>
-              <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
-                <PlanHeading className="text-lg font-semibold text-foreground">
+              <div className="flex w-full min-h-6 flex-wrap items-center justify-between gap-2">
+                <PlanHeading className="flex items-center gap-2 text-lg font-semibold text-foreground">
+                  {isPro && <Gem aria-hidden="true" className="size-4 text-primary" />}
                   <Trans message={plan.name} />
                 </PlanHeading>
                 {plan.recommended && (
@@ -181,9 +191,10 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
 
 type SubscribeButtonLabelProps = {
   plan: Product;
+  isPro: boolean;
 };
 
-function SubscribeButtonLabel({plan}: SubscribeButtonLabelProps) {
+function SubscribeButtonLabel({plan, isPro}: SubscribeButtonLabelProps) {
   const {isLoggedIn, isSubscribed} = useAuth();
   if (plan.free) {
     if (isSubscribed) {
@@ -200,16 +211,18 @@ function SubscribeButtonLabel({plan}: SubscribeButtonLabelProps) {
         />
       );
     }
-    return <Trans message="Get started" />;
+    return <Trans message={isPro ? 'Get Pro' : 'Get started'} />;
   }
-  return <Trans message="Upgrade" />;
+  return <Trans message={isPro ? isSubscribed ? 'Manage plan' : 'Get Pro' : 'Upgrade'} />;
 }
 
 function PricingCheckoutAction({
   plan,
   price,
+  isPro,
 }: {
   plan: Product;
+  isPro: boolean;
   price: NonNullable<Product['prices']>[number];
 }) {
   const {billing} = useSettings();
@@ -225,7 +238,8 @@ function PricingCheckoutAction({
     <ChapaCheckoutForm
       productId={String(plan.id)}
       priceId={String(price.id)}
-      label="Upgrade"
+      label={isPro ? 'Get Pro' : 'Upgrade'}
+      proBeam={isPro}
       variant={plan.recommended ? 'default' : 'outline'}
       unavailableReason={unavailableReason}
     />
