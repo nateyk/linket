@@ -3,6 +3,7 @@
 namespace Common\Billing\Products;
 
 use Common\Permissions\Traits\SyncsPermissions;
+use App\Payments\Chapa\ProCheckoutPrices;
 use Common\Billing\Gateways\Actions\SyncProductOnEnabledGateways;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
@@ -103,6 +104,10 @@ class CrupdateProduct
 
         $prices = Arr::get($data, 'prices') ?? [];
         $versionedProPriceId = null;
+        $annualPriceId = $product->chapa_annual_price_id;
+        if (array_key_exists('prices', $data) && $annualPriceId && !Arr::first($prices, fn ($payload) => (int) ($payload['id'] ?? 0) === (int) $annualPriceId)) {
+            $annualPriceId = null;
+        }
 
         if (array_key_exists('prices', $data)) {
             $originalProduct?->prices->each(function (Price $price) use ($prices): void {
@@ -143,20 +148,34 @@ class CrupdateProduct
                         $product->prices()->update(['default' => false]);
                     }
                     $newPrice = $product->prices()->create([...$pricePayload, 'default' => $wasDefault]);
+                    if ($systemKey === 'pro' && ProCheckoutPrices::isAnnual($newPrice)) {
+                        $annualPriceId = $newPrice->id;
+                    } elseif ((int) $annualPriceId === $currentPrice->id) {
+                        $annualPriceId = null;
+                    }
                     if ($systemKey === 'pro' && strtoupper($pricePayload['currency']) === 'ETB'
                         && $pricePayload['interval'] === 'month' && (int) $pricePayload['interval_count'] === 1) {
                         $versionedProPriceId = $newPrice->id;
                     }
                 } else {
                     $currentPrice->update($pricePayload);
+                    if ($systemKey === 'pro' && $changed && ProCheckoutPrices::isAnnual($currentPrice)) {
+                        $annualPriceId = $currentPrice->id;
+                    } elseif ((int) $annualPriceId === $currentPrice->id && !ProCheckoutPrices::isAnnual($currentPrice)) {
+                        $annualPriceId = null;
+                    }
                 }
             } else {
                 $hasDefault = $product->prices()->where('default', true)->exists();
-                $product->prices()->create([...$pricePayload, 'default' => !$hasDefault]);
+                $newPrice = $product->prices()->create([...$pricePayload, 'default' => !$hasDefault]);
+                if ($systemKey === 'pro' && ProCheckoutPrices::isAnnual($newPrice)) {
+                    $annualPriceId = $newPrice->id;
+                }
             }
         }
 
         if ($systemKey === 'pro') {
+            $product->update(['chapa_annual_price_id' => $annualPriceId]);
             abort_unless(
                 $product->prices()->where('currency', 'ETB')->where('interval', 'month')->where('interval_count', 1)->exists(),
                 422,
