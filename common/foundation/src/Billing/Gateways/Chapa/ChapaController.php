@@ -3,6 +3,8 @@
 namespace Common\Billing\Gateways\Chapa;
 
 use App\Payments\ChapaGateway;
+use App\Payments\Chapa\ProCheckoutPrices;
+use Illuminate\Support\Facades\Cache;
 use App\Payments\Models\PaymentTransaction;
 use Common\API\ExcludeRoutesFromPublicDocs;
 use Common\Billing\Models\Price;
@@ -38,7 +40,29 @@ class ChapaController extends Controller
         abort_if($product->free, 422, 'Free plans do not require checkout.');
         abort_unless(strtolower((string) $price->currency) === 'etb', 422, 'Set an ETB price before accepting Chapa payments.');
 
-        $this->assertCurrentProMonthlyPrice($product, $price);
+        $result = Cache::lock('chapa-subscription-checkout:'.$request->user()->id, 120)
+            ->get(fn () => $this->startCheckout($request, $product->fresh(), $price));
+        abort_if($result === false, 409, __('A subscription payment is already being prepared.'));
+
+        return $result;
+    }
+
+    private function startCheckout(Request $request, Product $product, Price $price)
+    {
+        ProCheckoutPrices::assertCurrent($product, $price);
+        $price = $price->fresh();
+        abort_unless($price && $product->active, 409, __('The plan price has changed. Refresh and try again.'));
+
+        $ownedSubscriptions = Subscription::query()->where('user_id', $request->user()->id)
+            ->where('gateway_name', 'chapa')->select('id');
+        $pending = PaymentTransaction::query()->where('payable_type', Subscription::class)
+            ->whereIn('payable_id', $ownedSubscriptions)->where('status', 'pending')->latest('id')->first();
+        if ($pending) {
+            if ((int) ($pending->verification_data['price_id'] ?? 0) === $price->id && filled($pending->checkout_url)) {
+                return response()->json(['checkout_url' => $pending->checkout_url, 'tx_ref' => $pending->tx_ref]);
+            }
+            abort(409, __('A subscription payment is already pending. Check Billing before starting another payment.'));
+        }
 
         $subscription = Subscription::query()
             ->where('user_id', $request->user()->id)
@@ -61,34 +85,24 @@ class ChapaController extends Controller
                 'pending_price_id' => $price->id,
                 'gateway_status' => 'pending',
             ]);
+        } elseif ($subscription->pending_price_id || $subscription->pending_product_id) {
+            $subscription->update(['pending_product_id' => null, 'pending_price_id' => null]);
         }
 
-        $effectivePrice = $subscription->pending_price_id
-            ? Price::findOrFail($subscription->pending_price_id)
-            : $price;
+        $effectivePrice = $price;
         $transaction = app(ChapaGateway::class)->createTransaction(
             $subscription,
             $subscription->renews_at ? 'subscription_renewal' : 'subscription_initial',
             number_format((float) $effectivePrice->amount, 2, '.', ''),
             url("checkout/{$product->id}/{$effectivePrice->id}/chapa/return?tx_ref={tx_ref}"),
             "{$product->name} subscription",
+            snapshot: ['product_id' => $product->id, 'price_id' => $effectivePrice->id],
         );
 
         return response()->json([
             'checkout_url' => $transaction->checkout_url,
             'tx_ref' => $transaction->tx_ref,
         ]);
-    }
-
-    private function assertCurrentProMonthlyPrice(Product $product, Price $price): void
-    {
-        if ($product->system_key !== 'pro') {
-            return;
-        }
-
-        $current = $product->prices()->where('currency', 'ETB')->where('interval', 'month')
-            ->where('interval_count', 1)->reorder('default', 'desc')->orderByDesc('id')->firstOrFail();
-        abort_unless($price->id === $current->id, 409, __('The plan price has changed. Refresh and try again.'));
     }
 
     /**
