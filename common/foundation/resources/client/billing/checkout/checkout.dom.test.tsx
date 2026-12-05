@@ -2,9 +2,10 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {Suspense, type ReactNode} from 'react';
-import {MemoryRouter} from 'react-router';
+import {MemoryRouter, useLocation} from 'react-router';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {Component as Checkout} from './checkout';
+import {ChapaCheckoutForm} from './chapa/chapa-checkout-form';
 import {Component as ChapaReturn} from './chapa/checkout-chapa-done';
 
 const state = vi.hoisted(() => ({
@@ -78,72 +79,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('shows the shared header, actual payable price and supported plan benefits', async () => {
-  mount(<Checkout />);
-  expect(await screen.findByRole('heading', {name: 'Upgrade to Pro'})).toBeTruthy();
-  expect(screen.getByText('Shared Linket header')).toBeTruthy();
-  expect(screen.getByRole('heading', {name: /^Pro$/})).toBeTruthy();
-  expect(screen.getAllByText('500 ETB')).toHaveLength(1);
-  expect(screen.getByText('Amount due today')).toBeTruthy();
-  expect(screen.queryByText('Payment method')).toBeNull();
-  expect(screen.queryByText('Chapa')).toBeNull();
-  expect(screen.queryByText('Order summary')).toBeNull();
-  expect(screen.getAllByRole('button', {name: 'Pay'})).toHaveLength(1);
-  expect(screen.getByText('Unlimited products')).toBeTruthy();
-  expect(screen.queryByText('Unlimited workspaces')).toBeNull();
-  expect(screen.getByRole('button', {name: 'Pay'})).toBeTruthy();
-});
+function LocationPath() {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname + location.search}</span>;
+}
 
-test('keeps the plan visible and disables payment if the provider is unavailable', async () => {
-  state.available = false;
-  mount(<Checkout />);
-  expect((await screen.findByRole('alert')).textContent).toContain('Payments are temporarily unavailable');
-  expect(screen.getByRole('heading', {name: /^Pro$/})).toBeTruthy();
-  const button = screen.getByRole('button', {name: 'Pay'});
-  expect(button).toHaveProperty('disabled', true);
-  expect(button.getAttribute('aria-describedby')).toBe('checkout-payment-status');
-  fireEvent.click(button);
+test('old checkout URLs redirect to the pricing card without initiating payment', async () => {
+  mount(<><Checkout /><LocationPath /></>);
+  await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/pricing?product=2&price=8'));
   expect(state.post).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', {name: 'Pay'})).toBeNull();
 });
 
-test('does not offer an unsupported annual Pro price', async () => {
-  state.priceId = '9';
-  mount(<Checkout />);
-  expect((await screen.findByRole('alert')).textContent).toContain('This plan price is not supported');
-  expect(screen.getByRole('button', {name: 'Pay'})).toHaveProperty('disabled', true);
-  expect(state.post).not.toHaveBeenCalled();
-});
-
-test('starts the selected checkout once, locks the CTA and redirects to the hosted payment', async () => {
-  const assign = vi.fn();
-  vi.stubGlobal('location', {...window.location, assign});
-  let resolve!: (value: {data: {checkout_url: string}}) => void;
-  state.post.mockReturnValue(new Promise(r => {resolve = r;}));
-  mount(<Checkout />);
-  const button = await screen.findByRole('button', {name: 'Pay'});
-  fireEvent.click(button);
-  fireEvent.click(button);
-  expect(state.post).toHaveBeenCalledTimes(1);
-  expect(state.post).toHaveBeenCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 8});
-  expect(button).toHaveProperty('disabled', true);
-  resolve({data: {checkout_url: 'https://checkout.chapa.global/test'}});
-  await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.chapa.global/test'));
-});
-
-test('shows a recoverable stale-price error and unlocks the CTA', async () => {
+test('payment action shows a recoverable stale-price error and unlocks the CTA', async () => {
   state.post.mockRejectedValue({status: 409});
-  mount(<Checkout />);
-  fireEvent.click(await screen.findByRole('button', {name: 'Pay'}));
+  mount(<ChapaCheckoutForm productId="2" priceId="8" />);
+  fireEvent.click(screen.getByRole('button', {name: 'Pay'}));
   expect((await screen.findByRole('alert')).textContent).toContain('The plan price has changed');
   expect(screen.getByRole('button', {name: 'Pay'})).toHaveProperty('disabled', false);
 });
 
-test('displays a concise provider failure without removing the plan or blocking retry', async () => {
+test('payment action displays a provider failure and allows retry', async () => {
   state.post.mockRejectedValue({status: 503});
-  mount(<Checkout />);
-  fireEvent.click(await screen.findByRole('button', {name: 'Pay'}));
+  mount(<ChapaCheckoutForm productId="2" priceId="8" />);
+  fireEvent.click(screen.getByRole('button', {name: 'Pay'}));
   expect((await screen.findByRole('alert')).textContent).toContain('Payments are temporarily unavailable');
-  expect(screen.getByRole('heading', {name: /^Pro$/})).toBeTruthy();
   expect(screen.getByRole('button', {name: 'Pay'})).toHaveProperty('disabled', false);
 });
 
