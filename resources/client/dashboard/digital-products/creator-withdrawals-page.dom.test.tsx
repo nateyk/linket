@@ -38,6 +38,14 @@ vi.mock('react-router', () => ({
   Link: ({to, children, ...props}: any) => <a href={to} {...props}>{children}</a>,
 }));
 
+// jsdom does not implement the Web Animations API used by Base UI ScrollArea.
+if (typeof Element.prototype.getAnimations !== 'function') {
+  Object.defineProperty(Element.prototype, 'getAnimations', {
+    configurable: true,
+    value: () => [],
+  });
+}
+
 describe('CreatorWithdrawalsPage', () => {
   const mockSummary = {
     gross_sales_cents: 100000,
