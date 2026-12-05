@@ -127,6 +127,7 @@ test('guest Free CTA registers without recording a nonexistent price', () => {
 
   expect(state.navigate).toHaveBeenCalledWith('/register?redirectFrom=pricing');
   expect(state.saveSelection).not.toHaveBeenCalled();
+  expect(state.post).not.toHaveBeenCalled();
 });
 
 test('guest paid CTA retains the selected plan and price for onboarding', () => {
@@ -203,7 +204,7 @@ test('a paid plan without a price cannot navigate to an undefined checkout ID', 
   expect(state.navigate).not.toHaveBeenCalled();
 });
 
-test('annual pricing uses its actual price record, label, and checkout route', () => {
+test('annual pricing uses its actual price record, label, and direct checkout request', () => {
   state.isLoggedIn = true;
   const annual = makePrice({id: 21, amount: 7000, interval: 'year'});
   state.post.mockReturnValue(new Promise(() => {}));
@@ -477,6 +478,19 @@ test('paused checkout disables the pricing card action without sending a request
   const button = screen.getByRole('button', {name: 'Upgrade'});
   expect(button).toHaveProperty('disabled', true);
   expect(screen.getByRole('alert').textContent).toContain('Payments are temporarily unavailable');
+  fireEvent.click(button);
+  expect(state.post).not.toHaveBeenCalled();
+});
+
+test('unsupported annual Pro price cannot initiate payment from the pricing card', () => {
+  state.isLoggedIn = true;
+  render(<PricingTable selectedCycle="yearly" products={[proPlan({
+    system_key: 'pro',
+    prices: [makePrice({id: 21, interval: 'year'})],
+  })]} />);
+  const button = screen.getByRole('button', {name: 'Upgrade'});
+  expect(button).toHaveProperty('disabled', true);
+  expect(screen.getByRole('alert').textContent).toContain('This plan price is not supported');
   fireEvent.click(button);
   expect(state.post).not.toHaveBeenCalled();
 });
