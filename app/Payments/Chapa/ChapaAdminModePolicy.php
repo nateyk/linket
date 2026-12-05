@@ -21,7 +21,12 @@ final class ChapaAdminModePolicy
                 'mode' => __('Live checkout requires operator approval and the server release flag.'),
             ]);
         }
-        if (config('services.chapa.payouts_enabled', false)) {
+    }
+
+    public function assertLiveSwitchAllowed(string $mode): void
+    {
+        $this->assertLiveAllowed($mode);
+        if ($mode === 'live' && config('services.chapa.payouts_enabled', false)) {
             throw ValidationException::withMessages([
                 'mode' => __('Disable the separate live payout switch before changing checkout mode.'),
             ]);
