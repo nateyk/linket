@@ -38,7 +38,7 @@ export function ChapaCheckoutForm({productId, priceId, unavailableReason, label 
       window.location.assign(data.checkout_url);
     } catch (reason) {
       setError(apiErrorStatusIs(reason, 409)
-        ? 'The plan price has changed. Return to pricing and select your plan again.'
+        ? 'The plan price has changed or a payment is already pending. Check Billing before trying again.'
         : apiErrorStatusIs(reason, 503)
           ? 'Payments are temporarily unavailable. Please try again later.'
           : 'We could not open the payment page. Please try again.');
