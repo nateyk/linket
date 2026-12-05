@@ -1,6 +1,7 @@
 import {AccountSettingsPageLayout} from '@app/account-settings/account-settings-page-layout';
 import {apiClient} from '@common/http/query-client';
 import {StaticPageTitle} from '@common/seo/static-page-title';
+import {Alert} from '@shadcn/alert/alert';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
@@ -17,6 +18,7 @@ import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {
   CheckIcon,
+  CircleAlertIcon,
   InfoIcon,
   LandmarkIcon,
   MoreHorizontalIcon,
@@ -311,7 +313,8 @@ export function Component() {
   const validNumber = isValidAccountNumber(accountNumber, bankCode);
   const invalidNumber = accountNumber.trim().length > 0 && !validNumber;
   const invalidName = accountHolder.trim().length > 0 && accountHolder.trim().length < 3;
-  const canSubmit = !!bankCode && validNumber && accountHolder.trim().length >= 3 && !busy;
+  const providerAvailable = availableBanks.some(bank => bank.code === bankCode);
+  const canSubmit = providerAvailable && validNumber && accountHolder.trim().length >= 3 && !busy;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -378,7 +381,7 @@ export function Component() {
   };
 
   const submit = async () => {
-    if (!canSubmit || !selectedBank || !availableBanks.some(b => b.code === bankCode)) return;
+    if (!canSubmit || !selectedBank) return;
     setBusy(true);
     setFormError(false);
     setSaved(false);
@@ -470,19 +473,24 @@ export function Component() {
           </p>
         )}
         {!loading && loadError && (
-          <p role="alert" className="text-sm text-destructive">
-            <Trans message="Unable to load Chapa payout destinations or accounts. Retry to continue." />
-          </p>
-        )}
-        {!loading && loadError && (
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            <Trans message="Retry loading payout destinations" />
-          </Button>
+          <Alert.Root variant="destructive" fillStyle="subtleFill">
+            <CircleAlertIcon aria-hidden="true" />
+            <Alert.Title><Trans message="Unable to load payout accounts" /></Alert.Title>
+            <Alert.Description className="space-y-3">
+              <p><Trans message="Unable to load Chapa payout destinations or accounts. Retry to continue." /></p>
+              <Button variant="outline" size="sm" onClick={() => void load()}>
+                <Trans message="Retry loading payout destinations" />
+              </Button>
+            </Alert.Description>
+          </Alert.Root>
         )}
         {!loading && !loadError && availableBanks.length === 0 && (
-          <p role="status" className="text-sm text-muted-foreground">
-            <Trans message="No Chapa payout destinations are currently available. Check with Linket support." />
-          </p>
+          <Alert.Root role="status" variant="warning" fillStyle="subtleFill">
+            <CircleAlertIcon aria-hidden="true" />
+            <Alert.Description>
+              <Trans message="No Chapa payout destinations are currently available. Check with Linket support." />
+            </Alert.Description>
+          </Alert.Root>
         )}
         {actionError && (
           <p role="alert" className="text-sm text-destructive">
@@ -496,16 +504,28 @@ export function Component() {
         )}
 
         {!loading && !loadError && accounts.length === 0 && (
-          <Empty.Root>
+          <Empty.Root className="border border-border px-4 py-8 sm:py-12">
             <Empty.Header>
-              <Empty.Media variant="icon"><LandmarkIcon className="size-8 text-muted-foreground" /></Empty.Media>
+              <Empty.Media variant="icon"><LandmarkIcon className="size-5" aria-hidden="true" /></Empty.Media>
               <Empty.Title>
                 <Trans message="No payout accounts yet" />
               </Empty.Title>
               <Empty.Description>
-                <Trans message="Add a bank or mobile money account to receive your Linket earnings." />
+                {availableBanks.length > 0 ? (
+                  <Trans message="Add a bank or mobile money account to receive your Linket earnings." />
+                ) : (
+                  <Trans message="You can add an account when a payout provider becomes available." />
+                )}
               </Empty.Description>
             </Empty.Header>
+            {availableBanks.length > 0 && (
+              <Empty.Content>
+                <Button disabled={busy} onClick={openNewAccount}>
+                  <PlusIcon aria-hidden="true" />
+                  <Trans message="Add your first payout account" />
+                </Button>
+              </Empty.Content>
+            )}
           </Empty.Root>
         )}
 
@@ -527,15 +547,16 @@ export function Component() {
       <Dialog.Root
         open={open}
         onOpenChange={next => {
+          if (busy && !next) return;
           setOpen(next);
           if (!next) resetForm();
         }}
       >
         <Dialog.Portal>
           <Dialog.Backdrop />
-          <Dialog.Content className="max-h-[calc(100dvh-3rem)] gap-4 rounded-card-sm sm:max-w-lg">
+          <Dialog.Content showCloseButton={!busy} className="max-h-[calc(100dvh-3rem)] gap-4 rounded-card-sm sm:max-w-lg">
             <Dialog.Header>
-              <Dialog.Title>
+              <Dialog.Title className="pe-8">
                 {editingAccount ? (
                   <Trans message="Edit payout account" />
                 ) : (
@@ -592,6 +613,11 @@ export function Component() {
                       </Select.Content>
                     )}
                   </Select.Root>
+                  {bankCode && !providerAvailable && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      <Trans message="This payout provider is currently unavailable. Select an available bank or wallet to continue." />
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -615,6 +641,11 @@ export function Component() {
                     aria-describedby={invalidNumber ? 'payout-number-error' : undefined}
                     onChange={event => setAccountNumber(event.target.value)}
                   />
+                  {editingAccount && !invalidNumber && (
+                    <p className="text-xs text-muted-foreground">
+                      <Trans message="For your security, enter the full account or wallet number again." />
+                    </p>
+                  )}
                   {invalidNumber && (
                     <p id="payout-number-error" role="alert" className="text-sm text-destructive">
                       <Trans message="Enter a valid account or phone number for this provider." />
@@ -666,7 +697,7 @@ export function Component() {
               </div>
             </Dialog.Body>
 
-            <Dialog.Footer>
+            <Dialog.Footer variant="muted">
               <Dialog.CloseButton disabled={busy}>
                 <Trans message="Cancel" />
               </Dialog.CloseButton>
