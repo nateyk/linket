@@ -5,7 +5,8 @@ import {Gem} from 'lucide-react';
 import {ChapaCheckoutForm} from '@common/billing/checkout/chapa/chapa-checkout-form';
 import {FormattedPrice} from '@common/billing/formatted-price';
 import {
-  findBestPrice,
+  findPlanPrice,
+  isOneYearPrice,
   UpsellBillingCycle,
 } from '@common/billing/pricing-table/find-best-price';
 import {ProductFeatureList} from '@common/billing/pricing-table/product-feature-list';
@@ -63,10 +64,10 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
   return (
     <Fragment>
       {filteredPlans.map(plan => {
-        const price = findBestPrice(selectedPeriod, plan.prices ?? []);
+        const price = findPlanPrice(selectedPeriod, plan);
         // Free plans have no price record. Keep their price display consistent
         // with paid plans without inventing a backend subscription price.
-        const displayPrice = price ?? {
+        const displayPrice = price && isOneYearPrice(price) ? {...price, interval: 'year', interval_count: 1} : price ?? {
           amount: 0,
           currency: getSiteCurrency(),
           interval: 'month',
@@ -83,10 +84,7 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
           upgradeRoute = '/change-plan/' + plan.id + '/' + price.id + '/confirm';
         }
 
-        const billedAnnually =
-          price != null &&
-          ((price.interval === 'month' && price.interval_count >= 12) ||
-            price.interval === 'year');
+        const billedAnnually = price != null && isOneYearPrice(price);
 
         const navigationAction = (
           <Button
@@ -226,8 +224,7 @@ function PricingCheckoutAction({
   price: NonNullable<Product['prices']>[number];
 }) {
   const {billing} = useSettings();
-  const supported = plan.active && price.currency.toUpperCase() === 'ETB' &&
-    (plan.system_key !== 'pro' || (price.interval === 'month' && price.interval_count === 1));
+  const supported = plan.active && price.currency.toUpperCase() === 'ETB' && price.amount > 0;
   const unavailableReason = !supported
     ? 'This plan price is not supported. Select an available plan.'
     : billing?.chapa?.checkout_available !== true
