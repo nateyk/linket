@@ -14,6 +14,11 @@ on:
       - 'common/foundation/resources/client/ui/dashboard/dashboard-layout.tsx'
       - 'resources/client/help-center/**'
       - 'tests/e2e/help-center-*.spec.ts'
+      - 'tests/e2e/public-header-parity.spec.ts'
+      - 'resources/views/seo/public-guide-layout.blade.php'
+      - 'resources/views/seo/creator-feature.blade.php'
+      - 'resources/client/public-header.tsx'
+      - 'common/foundation/resources/client/ui/landing-page/header/**'
       - 'scripts/run-isolated-hc-e2e.sh'
   workflow_dispatch:
 
@@ -115,6 +120,9 @@ jobs:
           php -r '$f=json_decode(file_get_contents("storage/app/e2e/hc-fixture.json"), true); if (!str_contains(strtolower($f["database"] ?? ""), "test")) exit(1);'
 
       - name: Build frontend and start Laravel on loopback only
+        env:
+          APP_ENV: testing
+          LINKET_ISOLATED_E2E: '1'
         shell: bash
         run: |
           set -euo pipefail
@@ -148,6 +156,15 @@ jobs:
           npx playwright test tests/e2e/help-center-support.spec.ts --project=chromium --workers=1 --retries=0 --reporter=line
           php artisan cache:clear
           npx playwright test tests/e2e/help-center-acceptance.spec.ts tests/e2e/help-center-accessibility.spec.ts --project=chromium --workers=1 --retries=0 --reporter=line
+
+      - name: Check shared public header visual parity across page shells
+        env:
+          APP_ENV: testing
+          LINKET_ISOLATED_E2E: '1'
+          E2E_NO_SERVER: '1'
+          E2E_BASE_URL: http://127.0.0.1:8000
+          CI: 'true'
+        run: npx playwright test tests/e2e/public-header-parity.spec.ts --grep 'visual parity' --project=chromium --workers=1 --retries=0 --reporter=line
 
       - name: Upload failure traces, screenshots, and app logs
         if: failure()
