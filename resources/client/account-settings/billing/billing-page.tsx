@@ -26,18 +26,15 @@ export function Component() {
     <div className="flex min-w-0 flex-col gap-5 pb-6">
       <section
         aria-labelledby="billing-overview-title"
-        className="flex flex-col gap-4 rounded-card-sm border bg-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+        className="flex flex-wrap items-center justify-between gap-3"
       >
         <div className="max-w-2xl">
           <h2
             id="billing-overview-title"
-            className="text-xl font-semibold tracking-tight"
+            className="text-base font-medium"
           >
             <Trans message="Billing overview" />
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            <Trans message="Manage your plan, usage, and verified Pro payments in one place." />
-          </p>
         </div>
         <nav
           aria-label="Billing actions"
@@ -66,15 +63,12 @@ export function Component() {
         aria-labelledby="billing-usage-title"
         className="rounded-card-sm border bg-card p-5 sm:p-6"
       >
-        <header className="mb-5 border-b pb-4">
+        <header className="mb-4 border-b pb-3">
           <h2 id="billing-usage-title" className="text-base font-medium">
             <Trans message="Usage" />
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            <Trans message="Current account limits and activity." />
-          </p>
         </header>
-        <UsageGrid />
+        <UsageGrid excludeWorkspaces />
       </section>
 
       <SubscriptionBillingHistory />

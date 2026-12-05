@@ -252,6 +252,7 @@ it('keeps account creation disabled if no providers are enabled', async () => {
     'No Chapa payout destinations are currently available. Check with Linket support.',
   )).toBeTruthy();
   expect((screen.getByRole('button', {name: 'Add payout account'}) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole('button', {name: 'Add your first payout account'})).toBeNull();
 });
 
 it('shows retry instead of a blank picker when provider loading fails', async () => {
@@ -509,4 +510,71 @@ it('keeps a rejected account status visible and exposes its reason on demand', a
   expect(screen.queryByText('Account holder name does not match.')).toBeNull();
   fireEvent.click(screen.getByRole('button', {name: 'View rejection reason'}));
   expect(await screen.findByText('Account holder name does not match.')).toBeTruthy();
+});
+
+it('provides an actionable empty state when payout providers are available', async () => {
+  api.get.mockImplementation((url: string) => url.endsWith('payout-banks')
+    ? Promise.resolve({data: {data: [{code: 'telebirr'}]}})
+    : Promise.resolve({data: {data: []}}));
+
+  render(<Component />);
+
+  fireEvent.click(await screen.findByRole('button', {name: 'Add your first payout account'}));
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+  expect(screen.getByLabelText('Bank or Wallet')).toBeTruthy();
+});
+
+it('explains unavailable providers in edit mode and blocks saving until a valid provider is selected', async () => {
+  const account = {
+    id: 14,
+    type: 'telebirr',
+    bank_code: 'telebirr',
+    account_holder: 'Creator Example',
+    masked_account_number: '•••• 1234',
+    is_active: true,
+    is_default: true,
+    status: 'active',
+  };
+  api.get.mockImplementation((url: string) => url.endsWith('payout-banks')
+    ? Promise.resolve({data: {data: [{code: 'cbe'}]}})
+    : Promise.resolve({data: {data: [account]}}));
+
+  render(<Component />);
+
+  await screen.findByText('Creator Example');
+  fireEvent.click(screen.getByRole('button', {name: 'Account actions'}));
+  fireEvent.click(await screen.findByRole('menuitem', {name: 'Edit account'}));
+  expect(await screen.findByText('This payout provider is currently unavailable. Select an available bank or wallet to continue.')).toBeTruthy();
+  expect(screen.getByText('For your security, enter the full account or wallet number again.')).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText('Account or wallet number'), {target: {value: '0911223344'}});
+  const save = screen.getByRole('button', {name: 'Save payout account'}) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  fireEvent.click(save);
+  expect(api.put).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText('Bank or Wallet'), {target: {value: 'cbe'}});
+  fireEvent.change(screen.getByLabelText('Account or wallet number'), {target: {value: '1000123456789'}});
+  expect(save.disabled).toBe(false);
+});
+
+it('shows pending and unsupported account states without suggesting approval', async () => {
+  const base = {
+    account_holder: 'Creator Example',
+    is_active: true,
+    is_default: false,
+    status: 'pending_verification',
+    account_number_last_four: '1234',
+  };
+  api.get.mockImplementation((url: string) => url.endsWith('payout-banks')
+    ? Promise.resolve({data: {data: [{code: 'telebirr'}]}})
+    : Promise.resolve({data: {data: [
+        {...base, id: 15, type: 'telebirr', bank_code: 'telebirr'},
+        {...base, id: 16, type: 'legacy', bank_code: 'legacy', bank_name: 'Legacy provider'},
+      ]}}));
+
+  render(<Component />);
+  expect(await screen.findByText('Awaiting approval')).toBeTruthy();
+  expect(screen.getByText('Unsupported for payouts')).toBeTruthy();
+  expect(screen.queryByText('Approved')).toBeNull();
 });

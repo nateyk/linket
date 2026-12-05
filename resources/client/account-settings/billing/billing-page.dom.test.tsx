@@ -4,7 +4,7 @@ import {afterEach, expect, it, vi} from 'vitest';
 import {Component} from './billing-page';
 
 vi.mock('@app/dashboard/layout/sidenav/usage-dialog', () => ({
-  UsageGrid: () => <div>Usage grid</div>,
+  UsageGrid: ({excludeWorkspaces}: {excludeWorkspaces?: boolean}) => <div data-exclude-workspaces={excludeWorkspaces}>Usage grid</div>,
 }));
 vi.mock('@common/billing/billing-page/active-trial-banner', () => ({
   ActiveTrialBanner: () => null,
@@ -47,7 +47,8 @@ it('uses the Linket billing hierarchy without legacy payment method UI', () => {
 
   expect(screen.getByText('Billing overview')).toBeTruthy();
   expect(screen.getByText('Free plan panel')).toBeTruthy();
-  expect(screen.getByText('Usage grid')).toBeTruthy();
+  expect(screen.getByText('Usage grid').getAttribute('data-exclude-workspaces')).toBe('true');
+  expect(screen.queryByText('Manage your plan, usage, and verified Pro payments in one place.')).toBeNull();
   expect(screen.getByText('Pro subscription panel')).toBeTruthy();
   expect(screen.getByText('Invoices panel')).toBeTruthy();
 

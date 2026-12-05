@@ -83,17 +83,6 @@ export function SubscriptionBillingHistory() {
         <Card.Title>
           <Trans message="Pro subscription" />
         </Card.Title>
-        <Card.Description>
-          <Trans message="Upgrade or renew Pro with Chapa." />
-        </Card.Description>
-        <Card.Action>
-          <Link
-            to="/pricing"
-            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            <Trans message="View Pro" />
-          </Link>
-        </Card.Action>
       </Card.Header>
 
       <Card.Content className="flex flex-col gap-5">
@@ -209,11 +198,8 @@ export function SubscriptionBillingHistory() {
             <section aria-labelledby="pro-payment-history-title" className="border-t pt-5">
               <div className="mb-2">
                 <h3 id="pro-payment-history-title" className="font-medium">
-                  <Trans message="Recent Pro payments" />
+                  <Trans message="Payment history" />
                 </h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  <Trans message="Verified subscription payment activity." />
-                </p>
               </div>
 
               {payments.length ? (
@@ -221,7 +207,7 @@ export function SubscriptionBillingHistory() {
                   {payments.map(payment => (
                     <div
                       key={payment.payment_id}
-                      className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3"
                     >
                       <div className="min-w-0">
                         <p className="font-medium tabular-nums">
@@ -230,7 +216,7 @@ export function SubscriptionBillingHistory() {
                             payment.currency,
                           )}
                         </p>
-                        <p className="truncate text-sm text-muted-foreground">
+                        <p className="break-all text-xs text-muted-foreground">
                           <Trans
                             message="Reference: :reference"
                             values={{
@@ -243,9 +229,6 @@ export function SubscriptionBillingHistory() {
                           <FormattedDate
                             date={payment.paid_at ?? payment.created_at}
                           />
-                          {payment.provider
-                            ? ` · ${payment.provider.toUpperCase()}`
-                            : ''}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">

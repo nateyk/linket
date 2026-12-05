@@ -235,18 +235,12 @@ export function CreatorSetupChecklist() {
           <Card.Header>
             <Card.Title id="setup-title" role="heading" aria-level={2}>
               {isComplete ? (
-                <Trans message="Storefront setup complete" />
+                <span className="flex items-center gap-2"><CheckIcon aria-hidden="true" className="size-4 shrink-0 text-positive" /><Trans message="Storefront setup complete" /></span>
               ) : (
                 <Trans message="Get your storefront ready to sell" />
               )}
             </Card.Title>
-            <Card.Description>
-              {isComplete ? (
-                <Trans message="Your storefront and first product are ready for customers." />
-              ) : (
-                <Trans message="Create your store, add a product and get ready to launch." />
-              )}
-            </Card.Description>
+            {!isComplete && <Card.Description><Trans message="Complete the steps to start selling." /></Card.Description>}
             <Card.Action className="flex items-center gap-1">
               <CollapsibleTrigger
                 render={
@@ -279,7 +273,7 @@ export function CreatorSetupChecklist() {
             </Card.Action>
           </Card.Header>
 
-          <Card.Content className="pt-3">
+          <Card.Content className={cn(!isComplete || open ? 'pt-3' : 'sr-only')}>
             <Progress.Root value={percent} aria-valuetext={trans(progressLabel)}>
               <Progress.Label
                 className="text-sm text-muted-foreground"
