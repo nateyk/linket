@@ -223,6 +223,7 @@ class CrupdateProduct
             'is_default' => (bool) $product->is_default,
             'recommended' => (bool) $product->recommended,
             'position' => (int) $product->position,
+            'chapa_annual_price_id' => $product->chapa_annual_price_id,
             'feature_list' => $product->feature_list ?? [],
             'storefront_benefits' => $product->storefront_benefits ?? [],
             'prices' => $product->prices->map(fn (Price $price): array => [
