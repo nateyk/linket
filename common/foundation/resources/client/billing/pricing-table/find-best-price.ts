@@ -49,3 +49,37 @@ function findMonthlyPrice(prices: Price[]) {
     }
   });
 }
+
+type ChapaPricingProduct = Product & {
+  chapa_monthly_price_id?: number | null;
+  chapa_annual_price_id?: number | null;
+};
+
+export function findPlanPrice(cycle: UpsellBillingCycle, product: ChapaPricingProduct): Price | undefined {
+  const prices = product.prices ?? [];
+  if (product.system_key !== 'pro') return findBestPrice(cycle, prices);
+
+  const id = cycle === 'yearly' ? product.chapa_annual_price_id : product.chapa_monthly_price_id;
+  const supported = prices.filter(price => price.currency.toUpperCase() === 'ETB' && price.amount > 0 &&
+    (cycle === 'yearly' ? isOneYearPrice(price) : price.interval === 'month' && price.interval_count === 1));
+  // Older bootstrap payloads may omit the monthly ID, but an annual offer
+  // must always be explicitly published by the server.
+  if (cycle === 'monthly' && id === undefined) return supported[0];
+  return supported.find(price => price.id === id);
+}
+
+export function isOneYearPrice(price: Price): boolean {
+  return (price.interval === 'year' && price.interval_count === 1) ||
+    (price.interval === 'month' && price.interval_count === 12);
+}
+
+export function hasBillingCycleChoice(product: Product): boolean {
+  if (!product.active || product.hidden || product.free) return false;
+  const monthly = findPlanPrice('monthly', product);
+  const annual = findPlanPrice('yearly', product);
+  return Boolean(monthly && annual && monthly.id !== annual.id &&
+    monthly.currency.toUpperCase() === 'ETB' && annual.currency.toUpperCase() === 'ETB' &&
+    ((monthly.interval === 'month' && monthly.interval_count === 1) ||
+      (monthly.interval === 'day' && monthly.interval_count >= 30)) &&
+    isOneYearPrice(annual));
+}
