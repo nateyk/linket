@@ -11,21 +11,25 @@ export function ProductFeatureList({product}: FeatureListProps) {
     ? product.pricing_features
     : product.feature_list;
 
-  if (!features.length) {
+  const visibleFeatures = features.filter(feature => !/commission|workspace/i.test(feature));
+
+  if (!visibleFeatures.length) {
     return null;
   }
 
   return (
-    <div className="mt-8 border-t pt-6">
-      <div className="mb-2.5 text-sm font-semibold">
+    <div>
+      <div className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         <Trans message="What's included" />
       </div>
-      {features.filter(feature => !/commission/i.test(feature)).map(feature => (
-        <div key={feature} className="flex items-center gap-2.5 py-1.5 text-sm">
-          <CheckIcon className="size-4 text-primary" />
-          <Trans message={feature} />
-        </div>
-      ))}
+      <ul className="space-y-3">
+        {visibleFeatures.map(feature => (
+          <li key={feature} className="flex items-start gap-2.5 text-sm leading-5 text-foreground">
+            <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span><Trans message={feature} /></span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
