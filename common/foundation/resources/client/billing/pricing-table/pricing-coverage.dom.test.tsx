@@ -7,6 +7,7 @@
 import type {Product} from '@app/gen/schemas/product';
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+import {useState} from 'react';
 import {BillingCycleRadio} from './billing-cycle-radio';
 import {findBestPrice} from './find-best-price';
 import {PricingTable} from './pricing-table';
@@ -492,7 +493,7 @@ test('unsupported annual Pro price cannot initiate payment from the pricing card
   })]} />);
   const button = screen.getByRole('button', {name: 'Get Pro'});
   expect(button).toHaveProperty('disabled', true);
-  expect(screen.getByRole('alert').textContent).toContain('This plan price is not supported');
+  expect(screen.getByText('Price unavailable')).toBeTruthy();
   fireEvent.click(button);
   expect(state.post).not.toHaveBeenCalled();
 });
@@ -524,4 +525,44 @@ test('only Pro has a decorative branded beam and accessible Get Pro action', () 
   expect(action.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   expect(action.parentElement?.querySelector('[data-pro-beam="button"]')).toBeTruthy();
   expect(card?.querySelector('[data-pro-beam="card"] .animate-spin')?.className).toContain('motion-reduce:animate-none');
+});
+
+test('configured Pro annual switch selects the published price and charges the full annual amount', async () => {
+  state.isLoggedIn = true;
+  state.post.mockRejectedValue({status: 503});
+  const product = {
+    ...proPlan({system_key: 'pro', prices: [
+      makePrice({id: 7, amount: 400}),
+      makePrice({id: 8, amount: 500}),
+      makePrice({id: 20, amount: 3500, interval: 'year'}),
+      makePrice({id: 21, amount: 5000, interval_count: 12}),
+    ]}),
+    chapa_monthly_price_id: 8,
+    chapa_annual_price_id: 21,
+  };
+  function Pricing() {
+    const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
+    return <>
+      <BillingCycleRadio selectedCycle={cycle} onChange={setCycle} products={[product]} />
+      <PricingTable selectedCycle={cycle} products={[product]} />
+    </>;
+  }
+  render(<Pricing />);
+  const monthly = screen.getByRole('radio', {name: 'Monthly'});
+  const annual = screen.getByRole('radio', {name: 'Annual'});
+  expect(monthly).toHaveProperty('checked', true);
+  expect(screen.getByText('Save up to 17%')).toBeTruthy();
+  fireEvent.click(annual);
+  expect(annual).toHaveProperty('checked', true);
+  expect(screen.getByText('Billed annually')).toBeTruthy();
+  expect(screen.getByText(/5,?000/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
+  expect(state.post).toHaveBeenLastCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 21});
+  await waitFor(() => expect(screen.getByRole('button', {name: 'Get Pro'})).toHaveProperty('disabled', false));
+  fireEvent.click(monthly);
+  expect(monthly).toHaveProperty('checked', true);
+  expect(screen.queryByText('Billed annually')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
+  expect(state.post).toHaveBeenLastCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 8});
+  await waitFor(() => expect(screen.getByRole('button', {name: 'Get Pro'})).toHaveProperty('disabled', false));
 });
