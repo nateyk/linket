@@ -8,6 +8,7 @@ use App\Payments\Chapa\ChapaMerchantProfiles;
 use App\Payments\Chapa\ChapaModeSwitchGuard;
 use App\Payments\Chapa\ChapaProfileSettingsWriter;
 use App\Payments\Chapa\ChapaAdminModePolicy;
+use App\Payments\SubscriptionPaymentGateway;
 use Common\Settings\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -27,6 +28,7 @@ final class AdminChapaEnvironmentsController extends Controller
             'api_version' => 'v1',
             'checkout_enabled' => (bool) settings()->get('billing.chapa.enable', true)
                 && $profiles->active(\App\Payments\Chapa\ChapaProfileField::SecretKey) !== '',
+            'subscription_payments_enabled' => SubscriptionPaymentGateway::paymentsEnabled(),
             'live_switch_allowed' => (bool) config('services.chapa.live_mode_switch_allowed', false),
             'live_payouts_enabled' => (bool) config('services.chapa.payouts_enabled', false),
             'profiles' => [
@@ -102,6 +104,17 @@ final class AdminChapaEnvironmentsController extends Controller
         app(ChapaProfileSettingsWriter::class)->validateProviderSecret($profiles->active(\App\Payments\Chapa\ChapaProfileField::SecretKey));
         settings()->save(['billing.chapa.enable' => 'true']);
         Log::info('chapa.checkout.enabled', ['admin_id' => $request->user()->id, 'mode' => $mode]);
+
+        return $this->index($profiles, $guard);
+    }
+
+    public function subscriptions(Request $request, ChapaMerchantProfiles $profiles, ChapaModeSwitchGuard $guard): array
+    {
+        $this->authorizeSettings();
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        $enabled = (bool) $data['enabled'];
+        settings()->save([SubscriptionPaymentGateway::PAYMENTS_ENABLED => $enabled ? 'true' : 'false']);
+        Log::info('chapa.subscription_payments.updated', ['admin_id' => $request->user()->id, 'enabled' => $enabled]);
 
         return $this->index($profiles, $guard);
     }

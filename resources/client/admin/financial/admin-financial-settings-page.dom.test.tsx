@@ -11,7 +11,7 @@ vi.mock('@ui/i18n/format-money', () => ({formatMoney: (cents: number) => String(
 vi.mock('react-router', () => ({Link: ({to, children}: any) => <a href={to}>{children}</a>}));
 
 const merchant = {
-  active_mode: 'test', api_version: 'v1', checkout_enabled: true,
+  active_mode: 'test', api_version: 'v1', checkout_enabled: true, subscription_payments_enabled: true,
   live_switch_allowed: true, live_payouts_enabled: false,
   profiles: {
     test: {mode: 'test', configured: true, webhook_configured: true, approval_configured: true, public_key_masked: '••••1234'},
@@ -63,6 +63,17 @@ describe('Admin Chapa environment controls', () => {
     expect(screen.getByRole('button', {name: /TEST \(active\)/})).toBeTruthy();
     expect(screen.getByText('Controlled checkout activation')).toBeTruthy();
     expect(screen.getByText('Payment webhook URL')).toBeTruthy();
+  });
+
+  it('toggles only subscription payments using the shared Chapa settings', async () => {
+    api.put.mockResolvedValueOnce({data: {data: {...merchant, subscription_payments_enabled: false}}});
+    view();
+    const toggle = await screen.findByRole('switch', {name: 'Subscription payments'});
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/v1/admin/billing/chapa/subscriptions', {enabled: false}));
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(screen.getByText('Checkout enabled')).toBeTruthy();
   });
 
   it('selects LIVE without activating checkout, and requires typed confirmation', async () => {

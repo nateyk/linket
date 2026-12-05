@@ -101,6 +101,45 @@ final class ChapaEnvironmentSwitchTest extends TestCase
         ]);
     }
 
+    public function testSubscriptionSwitchDoesNotChangeMerchantModeOrPlatformCheckout(): void
+    {
+        $this->actingAdmin();
+        settings()->save(['billing.chapa.enable' => 'true', 'billing.enable' => 'true']);
+        $this->putJson('/api/v1/admin/billing/chapa/subscriptions', ['enabled' => false])
+            ->assertOk()->assertJsonPath('data.subscription_payments_enabled', false)
+            ->assertJsonPath('data.checkout_enabled', true)->assertJsonPath('data.active_mode', 'test');
+        $this->assertFalse(app(\App\Payments\ChapaGateway::class)->isEnabled());
+        $this->assertTrue(app(\App\Payments\Chapa\LinketChapaManager::class)->isEnabled());
+        $this->assertTrue((bool) settings()->get('billing.enable'));
+        $this->assertSame('CHASECK_TEST-legacy-fixture', app(\App\Payments\ChapaGateway::class)->platformSecret());
+
+        $this->putJson('/api/v1/admin/billing/chapa/subscriptions', ['enabled' => true])
+            ->assertOk()->assertJsonPath('data.subscription_payments_enabled', true);
+        $this->assertTrue(app(\App\Payments\ChapaGateway::class)->isEnabled());
+
+        $this->postJson('/api/v1/admin/billing/chapa/pause')->assertOk();
+        $this->putJson('/api/v1/admin/billing/chapa/subscriptions', ['enabled' => true])
+            ->assertOk()->assertJsonPath('data.checkout_enabled', false);
+        $this->assertFalse(app(\App\Payments\ChapaGateway::class)->isEnabled());
+    }
+
+    public function testRegularUserCannotChangeSubscriptionPayments(): void
+    {
+        $this->actingAs(User::factory()->create(), 'sanctum');
+        $this->putJson('/api/v1/admin/billing/chapa/subscriptions', ['enabled' => false])->assertForbidden();
+    }
+
+    public function testLegacySubscriptionEndpointCannotWriteMerchantKeys(): void
+    {
+        $this->actingAdmin();
+        $this->putJson('/api/v1/admin/billing/subscription-gateway', [
+            'public_key' => 'CHAPUBK_TEST-other',
+            'secret_key' => 'CHASECK_TEST-other',
+            'webhook_secret' => 'other-webhook-secret',
+        ])->assertUnprocessable();
+        $this->assertSame('CHASECK_TEST-legacy-fixture', app(\App\Payments\ChapaGateway::class)->platformSecret());
+    }
+
     public function testLiveProfileIsEncryptedAndInactiveUntilExplicitSwitch(): void
     {
         $this->actingAdmin();
