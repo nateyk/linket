@@ -225,7 +225,7 @@ function ApprovedCard({verification}: {verification?: KycVerification}) {
       titleSuffix={<StatusBadge status="approved" />}
     >
       <p className="text-sm text-muted-foreground">
-        <Trans message="Your identity has been verified. You are eligible for payouts and will be shown as a verified creator on your public pages." />
+        <Trans message="Your identity is verified for payouts and public creator verification." />
       </p>
       {verification && <VerificationDetails verification={verification} />}
     </AccountSettingsPanel>
@@ -240,7 +240,7 @@ function PendingCard({verification}: {verification?: KycVerification}) {
       titleSuffix={<StatusBadge status="pending" />}
     >
       <p className="text-sm text-muted-foreground">
-        <Trans message="Your verification request is being reviewed by our team. You will be notified once a decision has been made." />
+        <Trans message="Your request is under review. We’ll notify you when it’s complete." />
       </p>
       {verification && <VerificationDetails verification={verification} />}
     </AccountSettingsPanel>
@@ -290,7 +290,7 @@ function VerificationDetails({verification}: {verification: KycVerification}) {
         <dt className="text-muted-foreground">
           <Trans message="Document number" />
         </dt>
-        <dd className="truncate font-medium">{verification.document_number}</dd>
+        <dd className="font-medium tabular-nums">{verification.document_number.length > 4 ? `•••• ${verification.document_number.slice(-4)}` : '••••'}</dd>
       </div>
     </dl>
   );
