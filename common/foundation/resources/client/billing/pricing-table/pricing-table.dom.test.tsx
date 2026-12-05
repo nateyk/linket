@@ -60,7 +60,8 @@ test('public pricing displays the Chapa checkout summary without obsolete verifi
     />,
   );
 
-  expect(screen.getAllByText('Secure digital product payments via Chapa.')).toHaveLength(2);
+  expect(screen.getByText('Start selling online for free.')).toBeTruthy();
+  expect(screen.getByText('More room to grow your business.')).toBeTruthy();
   expect(screen.queryByText(/lifetime verified sales/i)).toBeNull();
 });
 
