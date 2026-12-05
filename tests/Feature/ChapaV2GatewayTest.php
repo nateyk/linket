@@ -17,6 +17,22 @@ class ChapaV2GatewayTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function testDisabledSubscriptionPaymentsRejectNewCheckoutBeforeCreatingRecords(): void
+    {
+        config(['services.chapa.secret' => 'platform-secret']);
+        settings()->save(['billing.chapa.subscriptions_enabled' => 'false']);
+        Http::fake();
+        $subscription = $this->subscription();
+        $before = PaymentTransaction::query()->count();
+
+        $this->actingAs($subscription->user)->postJson('/api/v1/billing/chapa/checkout', [
+            'product_id' => $subscription->product_id,
+            'price_id' => $subscription->price_id,
+        ])->assertStatus(503);
+        $this->assertSame($before, PaymentTransaction::query()->count());
+        Http::assertNothingSent();
+    }
+
     public function testPlatformCheckoutCreatesAV2HostedPayment(): void
     {
         config(['services.chapa.secret' => 'platform-secret']);
@@ -125,6 +141,7 @@ class ChapaV2GatewayTest extends TestCase
             ]),
         ]);
 
+        settings()->save(['billing.chapa.subscriptions_enabled' => 'false']);
         $this->postSignedWebhook([
             'webhook_type' => 'payment',
             'event' => 'payment.success',

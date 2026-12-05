@@ -16,7 +16,8 @@ class ChapaGateway
 {
     public function isEnabled(): bool
     {
-        return (bool) app(Settings::class)->get('billing.chapa.enable', true)
+        return SubscriptionPaymentGateway::paymentsEnabled()
+            && (bool) app(Settings::class)->get('billing.chapa.enable', true)
             && filled($this->platformSecret());
     }
 

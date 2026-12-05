@@ -293,6 +293,7 @@ Route::group(['prefix' => 'v1'], function () {
         Route::put('admin/billing/chapa/environments/{mode}', [\App\Payments\Controllers\AdminChapaEnvironmentsController::class, 'save'])->middleware(['auth:sanctum', 'throttle:10,1']);
         Route::post('admin/billing/chapa/activate', [\App\Payments\Controllers\AdminChapaEnvironmentsController::class, 'switch'])->middleware(['auth:sanctum', 'throttle:3,1']);
         Route::post('admin/billing/chapa/enable', [\App\Payments\Controllers\AdminChapaEnvironmentsController::class, 'enable'])->middleware(['auth:sanctum', 'throttle:3,1']);
+        Route::put('admin/billing/chapa/subscriptions', [\App\Payments\Controllers\AdminChapaEnvironmentsController::class, 'subscriptions'])->middleware(['auth:sanctum', 'throttle:10,1']);
         Route::post('admin/billing/chapa/pause', [\App\Payments\Controllers\AdminChapaEnvironmentsController::class, 'pause'])->middleware(['auth:sanctum', 'throttle:10,1']);
         Route::get('admin/billing/subscription-gateway', [\App\Payments\Controllers\AdminSubscriptionGatewayController::class, 'show'])->middleware('auth:sanctum');
         Route::put('admin/billing/subscription-gateway', [\App\Payments\Controllers\AdminSubscriptionGatewayController::class, 'update'])->middleware(['auth:sanctum', 'throttle:10,1']);

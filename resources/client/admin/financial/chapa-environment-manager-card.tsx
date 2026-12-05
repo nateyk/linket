@@ -5,6 +5,7 @@ import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Field} from '@shadcn/forms/field';
 import {Input} from '@shadcn/forms/input/input';
+import {Switch} from '@shadcn/forms/switch/switch';
 import {Trans} from '@ui/i18n/trans';
 import {useCallback, useEffect, useState} from 'react';
 
@@ -20,6 +21,7 @@ type EnvironmentStatus = {
   active_mode: Mode | 'unconfigured';
   api_version: string;
   checkout_enabled: boolean;
+  subscription_payments_enabled: boolean;
   live_switch_allowed: boolean;
   live_payouts_enabled: boolean;
   profiles: Record<Mode, ProfileStatus>;
@@ -133,6 +135,20 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
     }
   };
 
+  const toggleSubscriptions = async (enabled: boolean) => {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await apiClient.put(url + '/subscriptions', {enabled});
+      setStatus(response.data.data as EnvironmentStatus);
+    } catch (reason) {
+      setError(getApiErrorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (!status) {
     return <Card.Root><Card.Content><p role={error ? 'alert' : 'status'} className="text-sm">{error || 'Loading Chapa environments...'}</p></Card.Content></Card.Root>;
   }
@@ -219,6 +235,23 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
           <p className="text-xs text-muted-foreground">Both callback URLs are server-to-server. Approval must match the saved withdrawal, amount and recipient.</p>
         </div>
 
+        <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+          <div className="min-w-0">
+            <p className="text-sm font-medium"><Trans message="Subscription payments" /></p>
+            <p className="text-xs text-muted-foreground">
+              <Trans message="Accept new Pro payments and renewals using the active Chapa environment." />
+            </p>
+            {status.subscription_payments_enabled && !status.checkout_enabled && (
+              <p className="mt-1 text-xs text-muted-foreground"><Trans message="Payments are paused by platform checkout controls." /></p>
+            )}
+          </div>
+          <Switch
+            aria-label="Subscription payments"
+            checked={status.subscription_payments_enabled}
+            disabled={saving}
+            onCheckedChange={enabled => void toggleSubscriptions(enabled)}
+          />
+        </div>
         <div className="space-y-3 border-t border-border pt-4">
           <p className="text-sm font-semibold">Controlled checkout activation</p>
           <p className="text-xs text-muted-foreground">
