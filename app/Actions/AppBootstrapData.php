@@ -36,6 +36,9 @@ class AppBootstrapData extends BaseBootstrapData
             'services.unsplash.access_key',
         );
 
+        // Expose readiness only, never Chapa credentials. Match the checkout API guard.
+        $this->data['settings']['billing']['chapa']['checkout_available'] = app(\App\Payments\ChapaGateway::class)->isEnabled();
+
         // Canonical creator-sellable file formats for the product form.
         $this->data['product_file_formats'] = ProductFileFormats::forFrontend();
 
