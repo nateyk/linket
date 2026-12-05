@@ -5,7 +5,7 @@
  * states. These intentionally use the production pricing components.
  */
 import type {Product} from '@app/gen/schemas/product';
-import {cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {BillingCycleRadio} from './billing-cycle-radio';
 import {findBestPrice} from './find-best-price';
@@ -17,7 +17,13 @@ const state = vi.hoisted(() => ({
   isSubscribed: false,
   navigate: vi.fn(),
   saveSelection: vi.fn(),
+  post: vi.fn(),
+  available: true,
 }));
+
+vi.mock('@common/http/query-client', () => ({apiClient: {post: state.post}}));
+vi.mock('@common/http/errors/parsed-api-error', () => ({apiErrorStatusIs: (error: {status?: number}, status: number) => error?.status === status}));
+vi.mock('@ui/settings/use-settings', () => ({useSettings: () => ({billing: {chapa: {checkout_available: state.available}}})}));
 
 vi.mock('@common/auth/use-auth', () => ({
   useAuth: () => ({
@@ -87,9 +93,11 @@ beforeEach(() => {
   state.isSubscribed = false;
   state.navigate.mockClear();
   state.saveSelection.mockClear();
+  state.post.mockReset();
+  state.available = true;
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 test('only visible tiers render with accessible headings and a recommendation badge', () => {
   render(
@@ -162,14 +170,17 @@ test('signed-in subscribers do not see the Free tier as their current plan', () 
   expect(screen.queryByRole('button', {name: 'Current plan'})).toBeNull();
 });
 
-test('signed-in creators check out with the configured product and price', () => {
+test('signed-in creators check out directly with the configured product and price', async () => {
   state.isLoggedIn = true;
 
+  state.post.mockRejectedValue({status: 503});
   render(<PricingTable selectedCycle="monthly" products={[proPlan()]} />);
   fireEvent.click(screen.getByRole('button', {name: 'Upgrade'}));
 
-  expect(state.navigate).toHaveBeenCalledWith('/checkout/2/8');
+  expect(state.post).toHaveBeenCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 8});
+  expect(state.navigate).not.toHaveBeenCalled();
   expect(state.saveSelection).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
 });
 
 test('subscribers use change-plan confirmation, not a new checkout', () => {
@@ -195,6 +206,7 @@ test('a paid plan without a price cannot navigate to an undefined checkout ID', 
 test('annual pricing uses its actual price record, label, and checkout route', () => {
   state.isLoggedIn = true;
   const annual = makePrice({id: 21, amount: 7000, interval: 'year'});
+  state.post.mockReturnValue(new Promise(() => {}));
   render(
     <PricingTable
       selectedCycle="yearly"
@@ -204,7 +216,8 @@ test('annual pricing uses its actual price record, label, and checkout route', (
 
   expect(screen.getByText('Billed annually')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: 'Upgrade'}));
-  expect(state.navigate).toHaveBeenCalledWith('/checkout/2/21');
+  expect(state.post).toHaveBeenCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 21});
+  expect(state.navigate).not.toHaveBeenCalled();
 });
 
 test('a twelve-month price is labeled as annually billed', () => {
@@ -417,6 +430,7 @@ test('landing pricing does not offer nonexistent paid prices or checkout routes'
 test('landing yearly pricing preserves the selected annual checkout record', () => {
   state.isLoggedIn = true;
   const annual = makePrice({id: 21, amount: 7000, interval: 'year'});
+  state.post.mockReturnValue(new Promise(() => {}));
   render(
     <PricingTable
       layout="landing"
@@ -427,7 +441,8 @@ test('landing yearly pricing preserves the selected annual checkout record', () 
 
   expect(screen.getByText('Billed annually')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: 'Upgrade'}));
-  expect(state.navigate).toHaveBeenCalledWith('/checkout/2/21');
+  expect(state.post).toHaveBeenCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 21});
+  expect(state.navigate).not.toHaveBeenCalled();
 });
 
 test('standard pricing page keeps its original card footer and independent cards', () => {
@@ -437,4 +452,31 @@ test('standard pricing page keeps its original card footer and independent cards
   expect(container.querySelector('[data-pricing-layout="standard"]')).toBeTruthy();
   expect(container.querySelector('[data-slot="card-footer"]')).toBeTruthy();
   expect(screen.queryByText('Price unavailable')).toBeNull();
+});
+
+test('direct pricing action prevents duplicate submissions and redirects to Chapa', async () => {
+  state.isLoggedIn = true;
+  const assign = vi.fn();
+  vi.stubGlobal('location', {...window.location, assign});
+  let resolve!: (value: {data: {checkout_url: string}}) => void;
+  state.post.mockReturnValue(new Promise(r => {resolve = r;}));
+  render(<PricingTable selectedCycle="monthly" products={[proPlan()]} />);
+  const button = screen.getByRole('button', {name: 'Upgrade'});
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(state.post).toHaveBeenCalledTimes(1);
+  expect(button).toHaveProperty('disabled', true);
+  resolve({data: {checkout_url: 'https://checkout.chapa.global/test'}});
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.chapa.global/test'));
+});
+
+test('paused checkout disables the pricing card action without sending a request', () => {
+  state.isLoggedIn = true;
+  state.available = false;
+  render(<PricingTable selectedCycle="monthly" products={[proPlan()]} />);
+  const button = screen.getByRole('button', {name: 'Upgrade'});
+  expect(button).toHaveProperty('disabled', true);
+  expect(screen.getByRole('alert').textContent).toContain('Payments are temporarily unavailable');
+  fireEvent.click(button);
+  expect(state.post).not.toHaveBeenCalled();
 });
