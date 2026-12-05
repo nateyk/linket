@@ -130,13 +130,30 @@ describe('Admin Chapa environment controls', () => {
     expect(await screen.findByText(/Checkout is paused until separately enabled/)).toBeTruthy();
   });
 
-  it('explains live payout activation block before requesting confirmation', async () => {
+  it('resumes active LIVE checkout with payouts enabled after confirmation', async () => {
     api.get.mockResolvedValueOnce({data: {data: {...merchant, active_mode: 'live', checkout_enabled: false, live_payouts_enabled: true}}});
     view();
     const enable = await screen.findByRole('button', {name: 'Enable LIVE checkout'});
-    expect(enable.hasAttribute('disabled')).toBe(true);
+    expect(enable.hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText(/CHAPA_V1_PAYOUTS_ENABLED/)).toBeNull();
+    fireEvent.click(enable);
+    expect(screen.getByRole('button', {name: 'Confirm'}).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(screen.getByLabelText('Confirmation phrase'), {target: {value: 'ENABLE LIVE CHECKOUT'}});
+    fireEvent.change(screen.getByLabelText('Administrator password'), {target: {value: 'unit-admin-password'}});
+    fireEvent.click(screen.getByRole('button', {name: 'Confirm'}));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+      '/api/v1/admin/billing/chapa/enable',
+      {confirmation: 'ENABLE LIVE CHECKOUT', admin_password: 'unit-admin-password'},
+    ));
+  });
+
+  it('still blocks switching to LIVE while live payouts are enabled', async () => {
+    api.get.mockResolvedValueOnce({data: {data: {...merchant, live_payouts_enabled: true}}});
+    view();
+    await screen.findByText('Platform Chapa environments');
+    fireEvent.click(screen.getByRole('button', {name: 'LIVE'}));
+    expect(screen.getByRole('button', {name: 'Switch to LIVE'}).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText(/CHAPA_V1_PAYOUTS_ENABLED/)).toBeTruthy();
-    expect(screen.queryByLabelText('Administrator password')).toBeNull();
     expect(api.post).not.toHaveBeenCalled();
   });
 

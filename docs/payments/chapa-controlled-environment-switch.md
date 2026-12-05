@@ -14,7 +14,7 @@ The Linket Admin Finance screen uses the **existing Chapa v1 hosted-checkout and
 1. Check the Admin Finance in-flight counts. Resolve or independently reconcile every pending checkout, Pro payment, payout and withdrawal; never delete ledger evidence or force terminal status. Temporarily stop selling while completing the cutover.
 2. Select the other mode and choose **Switch to TEST/LIVE**. Type the exact confirmation phrase and reauthenticate using the **Linket administrator password**. The server rechecks provider authentication and outstanding items.
 3. **Every switch leaves checkout PAUSED.** Verify the displayed active environment, masked credential presence, webhook/approval statuses and server logs.
-4. Select **Enable TEST/LIVE checkout**, reauthenticate and type the confirmation phrase again. One small buyer checkout may now run in that mode. The separate live payout feature flag remains unchanged.
+4. Select **Enable TEST/LIVE checkout**, reauthenticate and type the confirmation phrase again. One small buyer checkout may now run in that mode. The separate live payout feature flag remains unchanged. Resuming checkout in an already active LIVE environment is allowed with independently authorized live payouts enabled, provided the release flag, administrator confirmation, credentials and provider authentication still pass. Switching into LIVE remains blocked while live payouts are enabled.
 5. Use **Pause checkout** to stop new checkouts. Existing transaction records, refunds, holds and payout reservations remain unchanged.
 
 ## Provider transaction acceptance

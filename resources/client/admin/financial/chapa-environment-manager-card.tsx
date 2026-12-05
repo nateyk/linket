@@ -168,7 +168,7 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
     ? 'SWITCH TO ' + selected.toUpperCase()
     : 'ENABLE ' + selected.toUpperCase() + ' CHECKOUT';
   const blockedLive = selected === 'live' && !status.live_switch_allowed;
-  const blockedPayouts = selected === 'live' && status.live_payouts_enabled;
+  const blockedPayouts = switching && selected === 'live' && status.live_payouts_enabled;
   const rotationBlocked = !switching && inFlight > 0;
   const canSave = Object.values(fields).some(Boolean) && !saving && !rotationBlocked;
   const ready = profile.configured && profile.webhook_configured && profile.approval_configured;
@@ -212,7 +212,7 @@ export function ChapaEnvironmentManagerCard({onUpdated}: {onUpdated: () => void}
           {(switching || !status.checkout_enabled) && !ready && <p className="text-sm text-muted-foreground"><Trans message="Complete the selected environment credentials below first." /></p>}
           {(switching || !status.checkout_enabled) && blockedLive && <p className="text-sm text-destructive"><Trans message="LIVE checkout requires operator approval and the server release flag." /></p>}
           {(switching || !status.checkout_enabled) && blockedPayouts && (
-            <p className="text-sm text-destructive"><Trans message="LIVE checkout activation is blocked while live payouts are enabled. Ask the server operator to review CHAPA_V1_PAYOUTS_ENABLED before activation." /></p>
+            <p className="text-sm text-destructive"><Trans message="Switching to LIVE is blocked while live payouts are enabled. Ask the server operator to review CHAPA_V1_PAYOUTS_ENABLED before changing environments." /></p>
           )}
           {error && errorArea === 'checkout' && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {notice && errorArea === 'checkout' && <p role="status" className="text-sm text-positive">{notice}</p>}
