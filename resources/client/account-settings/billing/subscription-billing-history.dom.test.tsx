@@ -52,8 +52,9 @@ it('renders creator-owned Pro payment amount, date, reference and status', async
   expect(api.get).toHaveBeenCalledWith('/api/v1/billing/chapa/history');
   expect(screen.getAllByText('50000 ETB').length).toBeGreaterThanOrEqual(4);
   expect(screen.getByText('2026-10-29T00:00:00Z')).toBeTruthy();
-  expect(screen.getByText('Recent Pro payments')).toBeTruthy();
-  expect(screen.getByRole('link', {name: 'View Pro'})).toBeTruthy();
+  expect(screen.getByText('Payment history')).toBeTruthy();
+  expect(screen.queryByRole('link', {name: 'View Pro'})).toBeNull();
+  expect(screen.getByRole('link', {name: 'Compare plan benefits'})).toBeTruthy();
   expect(screen.queryByText('Legacy billing')).toBeNull();
   expect(screen.queryByText('CM-202610-1')).toBeNull();
 });
@@ -69,7 +70,7 @@ it('starts a Chapa checkout when Pro upgrades use Chapa', async () => {
   api.post.mockResolvedValue({data: {checkout_url: 'https://checkout.chapa.global/CHPRO1'}});
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   render(<QueryClientProvider client={client}><SubscriptionBillingHistory /></QueryClientProvider>);
-  expect(await screen.findByText('Upgrade or renew Pro with Chapa.')).toBeTruthy();
+  expect(await screen.findByText('Pro subscription')).toBeTruthy();
   await userEvent.click(await screen.findByRole('button', {name: 'Upgrade to Pro'}));
   expect(api.post).toHaveBeenCalledWith('/api/v1/billing/chapa/checkout', {product_id: 4, price_id: 9});
   expect(assign).toHaveBeenCalledWith('https://checkout.chapa.global/CHPRO1');

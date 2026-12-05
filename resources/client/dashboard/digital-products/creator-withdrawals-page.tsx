@@ -543,14 +543,8 @@ function WithdrawalHistoryTable({
         <Card.Title>
           <Trans message="Withdrawal history" />
         </Card.Title>
-        <Card.Description>
-          <Trans message="Review all requested and settled disbursements" />
-        </Card.Description>
       </Card.Header>
       <Card.Content className="flex min-w-0 flex-col gap-4">
-        <p className="text-xs text-muted-foreground">
-          <Trans message="Search and status filters apply to this page." />
-        </p>
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative w-full min-w-0 sm:w-64">
             <SearchIcon
@@ -561,7 +555,7 @@ function WithdrawalHistoryTable({
               bindToHookForm={false}
               className="h-9 ps-9"
               aria-label={trans({message: 'Search withdrawals'})}
-              placeholder={trans({message: 'Search withdrawals'})}
+              placeholder={trans({message: 'Search this page'})}
               value={search}
               onChange={event => setSearch(event.target.value)}
             />
@@ -680,20 +674,9 @@ function WithdrawalHistoryTable({
                             <span className="truncate font-medium text-foreground">
                               {p.payout_method_label || p.withdrawal_method_name || p.masked_destination || '—'}
                             </span>
-                            {p.bank_code_snapshot && (
-                              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
-                                {p.bank_code_snapshot}
-                              </span>
-                            )}
                           </div>
                           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                             <span className="font-mono tabular-nums">#{p.id}</span>
-                            {p.account_holder_snapshot && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="truncate">{p.account_holder_snapshot}</span>
-                              </>
-                            )}
                           </div>
                         </div>
                       </div>
@@ -705,11 +688,6 @@ function WithdrawalHistoryTable({
                       <span className="block text-sm text-muted-foreground">
                         <FormattedDate preset="short" date={p.created_at} />
                       </span>
-                      {p.paid_at && (
-                        <span className="block text-xs text-muted-foreground">
-                          <Trans message="Settled" /> <FormattedDate preset="short" date={p.paid_at} />
-                        </span>
-                      )}
                     </Table.Cell>
                     <Table.Cell className="min-w-36 px-3 py-2.5 whitespace-nowrap">
                       <PayoutStatusBadge
@@ -880,6 +858,7 @@ function RequestWithdrawalModal({
   onSuccess: () => Promise<void>;
   minimumWithdrawalCents: number;
 }) {
+  const {trans} = useTrans();
   const approvedDestinations = destinations.filter(isApprovedDestination);
   const defaultDest = approvedDestinations.find(d => d.is_default) ?? approvedDestinations[0];
   const [selectedDestId, setSelectedDestId] = useState<number | null>(null);
@@ -926,10 +905,10 @@ function RequestWithdrawalModal({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={next => { if (!submitting) onOpenChange(next); }}>
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Content className="sm:max-w-md">
+        <Dialog.Content showCloseButton={!submitting} className="sm:max-w-md">
           <Dialog.Header>
             <Dialog.Title>
               <HandCoinsIcon />
@@ -943,7 +922,7 @@ function RequestWithdrawalModal({
                   <Trans message="No approved payout account" />
                 </p>
                 <p className="text-muted-foreground">
-                  <Trans message="Add a bank or mobile wallet and have the account approved before requesting a withdrawal." />
+                  <Trans message="Add an approved bank or mobile wallet to withdraw." />
                 </p>
                 <Button
                   variant="default"
@@ -958,7 +937,7 @@ function RequestWithdrawalModal({
               <div role="status" className="space-y-3 rounded-card-sm border border-border p-4 text-sm">
                 <p className="font-semibold"><Trans message="No withdrawable balance" /></p>
                 <p className="text-muted-foreground">
-                  <Trans message="Your verified sales may still be held for the payout hold period. Funds must be cleared before a withdrawal can be requested." />
+                  <Trans message="Only cleared earnings can be withdrawn." />
                 </p>
                 <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/dashboard/orders" />}>
                   <Trans message="Review Orders & Sales" />
@@ -979,19 +958,32 @@ function RequestWithdrawalModal({
                   <label htmlFor="withdraw-destination" className="text-xs font-medium text-muted-foreground">
                     <Trans message="Destination account" />
                   </label>
-                  <select
-                    id="withdraw-destination"
-                    className="flex h-9 w-full rounded-input border border-input bg-background px-3 text-sm transition-colors hover:border-foreground/20 focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-                    value={selectedDestId ?? ''}
-                    onChange={e => setSelectedDestId(Number(e.target.value))}
+                  <Select.Root
+                    value={selectedDestId == null ? '' : String(selectedDestId)}
+                    onValueChange={value => setSelectedDestId(value ? Number(value) : null)}
                     disabled={submitting}
                   >
-                    {activeDestinations.map(d => (
-                      <option key={d.id} value={d.id}>
-                        {d.display_label} {d.is_default ? '(Default)' : ''}
-                      </option>
-                    ))}
-                  </select>
+                    <Select.Trigger
+                      id="withdraw-destination"
+                      aria-label={trans({message: 'Destination account'})}
+                      className="h-10 w-full min-w-0"
+                    >
+                      <Select.Value placeholder={<Trans message="Select payout account" />}>
+                        {selectedDest?.display_label}
+                        {selectedDest?.is_default && <> · <Trans message="Default" /></>}
+                      </Select.Value>
+                    </Select.Trigger>
+                    <Select.Content align="start" className="max-h-[min(17rem,42dvh)] min-w-[var(--anchor-width)]">
+                      <Select.Group>
+                        {activeDestinations.map(d => (
+                          <Select.Item key={d.id} value={String(d.id)} className="min-h-10">
+                            <span className="min-w-0 whitespace-normal">{d.display_label}</span>
+                            {d.is_default && <span className="ms-1 text-xs text-muted-foreground"><Trans message="Default" /></span>}
+                          </Select.Item>
+                        ))}
+                      </Select.Group>
+                    </Select.Content>
+                  </Select.Root>
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -1000,18 +992,20 @@ function RequestWithdrawalModal({
                     <button
                       type="button"
                       className="text-primary hover:underline"
+                      disabled={submitting}
                       onClick={() => setAmountStr((maximumCents / 100).toFixed(2))}
                     >
                       <Trans message="Max" />
                     </button>
                   </div>
-                  <input
+                  <Input
+                    bindToHookForm={false}
                     id="withdraw-amount"
                     type="number"
                     step="0.01"
                     min={minimumCents / 100}
                     max={maximumCents / 100}
-                    className="flex h-9 w-full rounded-input border border-input bg-background px-3 text-sm transition-colors hover:border-foreground/20 focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+                    className="h-10 w-full tabular-nums"
                     value={amountStr}
                     onChange={e => setAmountStr(e.target.value)}
                     disabled={submitting}
@@ -1034,7 +1028,7 @@ function RequestWithdrawalModal({
               </form>
             )}
           </Dialog.Body>
-          <Dialog.Footer className="flex justify-end gap-2">
+          <Dialog.Footer variant="muted">
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
               <Trans message="Cancel" />
             </Button>
@@ -1110,6 +1104,16 @@ function WithdrawalDetailsDialog({
                   <p className="text-[11px] text-muted-foreground">{payout.account_holder_snapshot}</p>
                 )}
               </div>
+              <div>
+                <span className="text-xs text-muted-foreground"><Trans message="Requested on" /></span>
+                <p><FormattedDate preset="short" date={payout.created_at} /></p>
+              </div>
+              {payout.paid_at && (
+                <div>
+                  <span className="text-xs text-muted-foreground"><Trans message="Settled" /></span>
+                  <p><FormattedDate preset="short" date={payout.paid_at} /></p>
+                </div>
+              )}
             </div>
 
             {payout.settlement_amounts && (

@@ -85,9 +85,9 @@ export function UsageDialogContent() {
   );
 }
 
-export function UsageGrid() {
+export function UsageGrid({excludeWorkspaces = false}: {excludeWorkspaces?: boolean} = {}) {
   const {data} = useUsage();
-  const rows = Object.entries(usageLabels).map(([key, label]) => {
+  const rows = Object.entries(usageLabels).filter(([key]) => !excludeWorkspaces || key !== 'workspaces').map(([key, label]) => {
     const usage = data?.data[key as keyof typeof usageLabels];
     const unlimited = !usage || usage.total === null;
     const percentage = usage ? getUsagePercentage(usage.used, usage.total) : 0;
