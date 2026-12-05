@@ -9,6 +9,7 @@ import {useSuspenseQuery} from '@tanstack/react-query';
 import {Trans} from '@ui/i18n/trans';
 import {MessagesSquareIcon} from 'lucide-react';
 import {useState} from 'react';
+import {useSearchParams} from 'react-router';
 import {StaticPageTitle} from '../../seo/static-page-title';
 import {Footer} from '../../ui/footer/footer';
 import {Header} from '../../ui/landing-page/header/header';
@@ -17,8 +18,15 @@ import {UpsellBillingCycle} from './find-best-price';
 
 export function Component() {
   const query = useSuspenseQuery(listProductsForPricingPageOptions());
-  const [selectedCycle, setSelectedCycle] =
-    useState<UpsellBillingCycle>('yearly');
+  const [params] = useSearchParams();
+  const [selectedCycle, setSelectedCycle] = useState<UpsellBillingCycle>(() => {
+    const product = query.data?.data.find(plan => String(plan.id) === params.get('product'));
+    const price = product?.prices?.find(item => String(item.id) === params.get('price'));
+    if (!price) return 'yearly';
+    return price.interval === 'year' ||
+      (price.interval === 'month' && price.interval_count >= 12)
+      ? 'yearly' : 'monthly';
+  });
   return (
     <>
       <StaticPageTitle page="pricing">
