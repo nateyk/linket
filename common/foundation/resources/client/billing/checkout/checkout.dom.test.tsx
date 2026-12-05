@@ -82,18 +82,27 @@ test('shows the shared header, actual payable price and supported plan benefits'
   mount(<Checkout />);
   expect(await screen.findByRole('heading', {name: 'Upgrade to Pro'})).toBeTruthy();
   expect(screen.getByText('Shared Linket header')).toBeTruthy();
-  expect(screen.getByRole('heading', {name: 'Order summary'})).toBeTruthy();
-  expect(screen.getAllByText('500 ETB')).toHaveLength(2);
+  expect(screen.getByRole('heading', {name: 'Pro', exact: true})).toBeTruthy();
+  expect(screen.getAllByText('500 ETB')).toHaveLength(1);
+  expect(screen.getByText('Amount due today')).toBeTruthy();
+  expect(screen.queryByText('Payment method')).toBeNull();
+  expect(screen.queryByText('Chapa')).toBeNull();
+  expect(screen.queryByText('Order summary')).toBeNull();
+  expect(screen.getAllByRole('button', {name: 'Pay'})).toHaveLength(1);
   expect(screen.getByText('Unlimited products')).toBeTruthy();
   expect(screen.queryByText('Unlimited workspaces')).toBeNull();
-  expect(screen.getByRole('button', {name: 'Continue to Chapa'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Pay'})).toBeTruthy();
 });
 
-test('never leaves an empty payment section if the provider is unavailable', async () => {
+test('keeps the plan visible and disables payment if the provider is unavailable', async () => {
   state.available = false;
   mount(<Checkout />);
-  expect((await screen.findByRole('alert')).textContent).toContain('Checkout is unavailable');
-  expect(screen.queryByRole('button', {name: 'Continue to Chapa'})).toBeNull();
+  expect((await screen.findByRole('alert')).textContent).toContain('Payments are temporarily unavailable');
+  expect(screen.getByRole('heading', {name: 'Pro', exact: true})).toBeTruthy();
+  const button = screen.getByRole('button', {name: 'Pay'});
+  expect(button).toHaveProperty('disabled', true);
+  expect(button.getAttribute('aria-describedby')).toBe('checkout-payment-status');
+  fireEvent.click(button);
   expect(state.post).not.toHaveBeenCalled();
 });
 
@@ -101,7 +110,8 @@ test('does not offer an unsupported annual Pro price', async () => {
   state.priceId = '9';
   mount(<Checkout />);
   expect((await screen.findByRole('alert')).textContent).toContain('This plan price is not supported');
-  expect(screen.queryByRole('button', {name: 'Continue to Chapa'})).toBeNull();
+  expect(screen.getByRole('button', {name: 'Pay'})).toHaveProperty('disabled', true);
+  expect(state.post).not.toHaveBeenCalled();
 });
 
 test('starts the selected checkout once, locks the CTA and redirects to the hosted payment', async () => {
@@ -110,7 +120,7 @@ test('starts the selected checkout once, locks the CTA and redirects to the host
   let resolve!: (value: {data: {checkout_url: string}}) => void;
   state.post.mockReturnValue(new Promise(r => {resolve = r;}));
   mount(<Checkout />);
-  const button = await screen.findByRole('button', {name: 'Continue to Chapa'});
+  const button = await screen.findByRole('button', {name: 'Pay'});
   fireEvent.click(button);
   fireEvent.click(button);
   expect(state.post).toHaveBeenCalledTimes(1);
@@ -123,9 +133,18 @@ test('starts the selected checkout once, locks the CTA and redirects to the host
 test('shows a recoverable stale-price error and unlocks the CTA', async () => {
   state.post.mockRejectedValue({status: 409});
   mount(<Checkout />);
-  fireEvent.click(await screen.findByRole('button', {name: 'Continue to Chapa'}));
+  fireEvent.click(await screen.findByRole('button', {name: 'Pay'}));
   expect((await screen.findByRole('alert')).textContent).toContain('The plan price has changed');
-  expect(screen.getByRole('button', {name: 'Continue to Chapa'})).toHaveProperty('disabled', false);
+  expect(screen.getByRole('button', {name: 'Pay'})).toHaveProperty('disabled', false);
+});
+
+test('displays a concise provider failure without removing the plan or blocking retry', async () => {
+  state.post.mockRejectedValue({status: 503});
+  mount(<Checkout />);
+  fireEvent.click(await screen.findByRole('button', {name: 'Pay'}));
+  expect((await screen.findByRole('alert')).textContent).toContain('Payments are temporarily unavailable');
+  expect(screen.getByRole('heading', {name: 'Pro', exact: true})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Pay'})).toHaveProperty('disabled', false);
 });
 
 test.each([

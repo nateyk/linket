@@ -30,7 +30,7 @@ export function Component() {
         {paid ? <CheckCircle2Icon className="mx-auto size-10 text-positive" aria-hidden="true" /> : pending ? <Spinner className="mx-auto size-10 text-primary" /> : <AlertCircleIcon className="mx-auto size-10 text-destructive" aria-hidden="true" />}
         <div>
           <h1 className="text-2xl font-semibold"><Trans message={paid ? 'Subscription active' : failed ? 'Payment not completed' : unavailable ? 'Payment status unavailable' : 'Finalizing your payment'} /></h1>
-          <p className="mt-2 text-sm/6 text-muted-foreground"><Trans message={paid ? 'Your Chapa payment was confirmed.' : failed ? 'Your payment was not confirmed. Review your billing history before attempting another payment.' : unavailable ? 'We could not retrieve your payment status. Check billing or refresh the status before paying again.' : 'We are verifying your Chapa payment. Please do not pay again while verification is pending.'} /></p>
+          <p className="mt-2 text-sm/6 text-muted-foreground"><Trans message={paid ? 'Your payment was confirmed.' : failed ? 'Your payment was not confirmed. Review your billing history before attempting another payment.' : unavailable ? 'We could not retrieve your payment status. Check billing or refresh the status before paying again.' : 'We are verifying your payment. Please do not pay again while verification is pending.'} /></p>
         </div>
         <div className="flex flex-wrap justify-center gap-3">
           {txRef && !paid && !failed && <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCwIcon /><Trans message="Refresh status" /></Button>}
