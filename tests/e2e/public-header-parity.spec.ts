@@ -259,7 +259,8 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`public header visual parity in ${scheme} mode across React and Blade`, async ({page}) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.emulateMedia({reducedMotion: 'reduce'});
-    await page.goto('/');
+    await expectPublicHeader(page, '/');
+    await expect(page.locator('#root [data-slot="public-header"]')).toBeVisible();
     const toggle = page.locator('[data-slot="public-header"]')
       .getByRole('button', {name: /Switch to (dark|light) mode/});
     await expect(toggle).toBeVisible();

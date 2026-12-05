@@ -120,6 +120,9 @@ jobs:
           php -r '$f=json_decode(file_get_contents("storage/app/e2e/hc-fixture.json"), true); if (!str_contains(strtolower($f["database"] ?? ""), "test")) exit(1);'
 
       - name: Build frontend and start Laravel on loopback only
+        env:
+          APP_ENV: testing
+          LINKET_ISOLATED_E2E: '1'
         shell: bash
         run: |
           set -euo pipefail
@@ -156,6 +159,8 @@ jobs:
 
       - name: Check shared public header visual parity across page shells
         env:
+          APP_ENV: testing
+          LINKET_ISOLATED_E2E: '1'
           E2E_NO_SERVER: '1'
           E2E_BASE_URL: http://127.0.0.1:8000
           CI: 'true'
