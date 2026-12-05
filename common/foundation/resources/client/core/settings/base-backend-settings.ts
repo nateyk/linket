@@ -110,6 +110,7 @@ export interface BaseBackendSettings {
     };
     chapa?: {
       enable?: boolean;
+      checkout_available?: boolean;
     };
   };
   notifications: {
