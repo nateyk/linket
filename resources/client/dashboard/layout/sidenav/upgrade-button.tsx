@@ -1,7 +1,7 @@
 import {useAuth} from '@common/auth/use-auth';
+import {ProBeamFrame, proBeamButtonClassName} from '@common/billing/upgrade/pro-border-beam';
 import {LinkButton} from '@shadcn/button/button';
 import {Trans} from '@ui/i18n/trans';
-import {cn} from '@ui/utils/cn';
 import {Gem} from 'lucide-react';
 import {ComponentProps} from 'react';
 
@@ -36,29 +36,17 @@ export function UpgradeButton({
   }
 
   return (
-    <span
-      className={cn(
-        'relative inline-flex max-w-full rounded-button bg-border/60 p-px',
-        'focus-within:ring-2 focus-within:ring-foreground focus-within:ring-offset-2 focus-within:ring-offset-background',
-        className,
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden rounded-button"
-      >
-        <span className="absolute -inset-full animate-spin [animation-duration:4s] motion-reduce:animate-none bg-[conic-gradient(from_0deg,transparent_0deg,transparent_290deg,var(--color-primary)_335deg,transparent_360deg)]" />
-      </span>
+    <ProBeamFrame className={className}>
       <LinkButton
         to={destination}
         variant="outline"
         color={color}
-        className="relative z-10 w-full rounded-[inherit] border-0 bg-background text-foreground shadow-none hover:bg-accent focus-visible:outline-none dark:bg-background dark:hover:bg-accent"
+        className={proBeamButtonClassName}
         {...props}
       >
         <Gem aria-hidden="true" className="size-4 text-primary" />
         {label}
       </LinkButton>
-    </span>
+    </ProBeamFrame>
   );
 }
