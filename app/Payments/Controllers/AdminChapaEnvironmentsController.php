@@ -73,7 +73,7 @@ final class AdminChapaEnvironmentsController extends Controller
         $mode = $data['mode'];
         $policy = app(ChapaAdminModePolicy::class);
         $policy->assertConfirmation($request, $data, $mode, 'SWITCH TO ');
-        $policy->assertLiveAllowed($mode);
+        $policy->assertLiveSwitchAllowed($mode);
         $guard->assertNoInFlight();
         $policy->assertReady($mode, $profiles);
         app(ChapaProfileSettingsWriter::class)->validateProviderSecret($profiles->credential(\App\Payments\Chapa\ChapaProfileMode::from($mode), \App\Payments\Chapa\ChapaProfileField::SecretKey));
