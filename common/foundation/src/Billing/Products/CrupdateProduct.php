@@ -95,120 +95,155 @@ class CrupdateProduct
                 ]);
             }
 
-        if (
-            array_key_exists('permissions', $data) &&
-            is_array($data['permissions'])
-        ) {
-            $this->syncPermissions($product, $data['permissions']);
-        }
+            if (
+                array_key_exists('permissions', $data) &&
+                is_array($data['permissions'])
+            ) {
+                $this->syncPermissions($product, $data['permissions']);
+            }
 
+            $this->syncPrices($product, $data, $originalProduct);
+
+            if (!$product->free && $syncProduct) {
+                app(SyncProductOnEnabledGateways::class)->execute($product);
+            }
+
+            $after = $this->auditSnapshot($product->fresh('prices'));
+            if ($before !== $after) {
+                PlanChangeAudit::query()->create([
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'actor_id' => request()->user()?->id,
+                    'change_type' => $before === null ? 'created' : 'updated',
+                    'before' => $before,
+                    'after' => $after,
+                ]);
+            }
+
+            return $product;
+        });
+    }
+
+
+    private function syncPrices(Product $product, array $data, ?Product $originalProduct): void
+    {
         $prices = Arr::get($data, 'prices') ?? [];
-        $versionedProPriceId = null;
         $annualPriceId = $product->chapa_annual_price_id;
-        if (array_key_exists('prices', $data) && $annualPriceId && !Arr::first($prices, fn ($payload) => (int) ($payload['id'] ?? 0) === (int) $annualPriceId)) {
-            $annualPriceId = null;
-        }
+        $versionedProPriceId = null;
 
         if (array_key_exists('prices', $data)) {
-            $originalProduct?->prices->each(function (Price $price) use ($prices): void {
-                if (Arr::first($prices, fn ($payload) => isset($payload['id']) && (int) $payload['id'] === (int) $price->id)) {
-                    return;
-                }
-
-                $hasSubscriptions = $price->subscriptions()->exists();
-                $hasPendingPayments = $this->hasPendingSubscriptionPaymentForPrice((int) $price->id);
-                if (!$hasSubscriptions && !$hasPendingPayments) {
-                    $price->delete();
-                }
-            });
+            $annualPriceId = $this->retainedAnnualPriceId($annualPriceId, $prices);
+            $this->deleteUnusedPrices($originalProduct, $prices);
         }
 
-        // update existing prices and create new ones
-        foreach ($prices as $price) {
-            $isExistingPrice = isset($price['id']);
-            $pricePayload = [
-                'amount' => $price['amount'],
-                'interval_count' => $price['interval_count'],
-                'interval' => $price['interval'],
-                'currency' => $price['currency'],
-            ];
-
-            if ($isExistingPrice) {
-                $currentPrice = Price::query()->where('product_id', $product->id)->findOrFail($price['id']);
-                $hasSubscriptions = $currentPrice->subscriptions()->exists();
-                $hasPendingPayments = $this->hasPendingSubscriptionPaymentForPrice((int) $currentPrice->id);
-                $changed = (float) $currentPrice->amount !== (float) $pricePayload['amount']
-                    || strtoupper((string) $currentPrice->currency) !== strtoupper($pricePayload['currency'])
-                    || $currentPrice->interval !== $pricePayload['interval']
-                    || (int) $currentPrice->interval_count !== (int) $pricePayload['interval_count'];
-
-                if ($changed && ($hasSubscriptions || $hasPendingPayments)) {
-                    $wasDefault = (bool) $currentPrice->default;
-                    if ($wasDefault) {
-                        $product->prices()->update(['default' => false]);
-                    }
-                    $newPrice = $product->prices()->create([...$pricePayload, 'default' => $wasDefault]);
-                    if ($systemKey === 'pro' && ProCheckoutPrices::isAnnual($newPrice)) {
-                        $annualPriceId = $newPrice->id;
-                    } elseif ((int) $annualPriceId === $currentPrice->id) {
-                        $annualPriceId = null;
-                    }
-                    if ($systemKey === 'pro' && strtoupper($pricePayload['currency']) === 'ETB'
-                        && $pricePayload['interval'] === 'month' && (int) $pricePayload['interval_count'] === 1) {
-                        $versionedProPriceId = $newPrice->id;
-                    }
-                } else {
-                    $currentPrice->update($pricePayload);
-                    if ($systemKey === 'pro' && $changed && ProCheckoutPrices::isAnnual($currentPrice)) {
-                        $annualPriceId = $currentPrice->id;
-                    } elseif ((int) $annualPriceId === $currentPrice->id && !ProCheckoutPrices::isAnnual($currentPrice)) {
-                        $annualPriceId = null;
-                    }
-                }
-            } else {
-                $hasDefault = $product->prices()->where('default', true)->exists();
-                $newPrice = $product->prices()->create([...$pricePayload, 'default' => !$hasDefault]);
-                if ($systemKey === 'pro' && ProCheckoutPrices::isAnnual($newPrice)) {
-                    $annualPriceId = $newPrice->id;
-                }
+        foreach ($prices as $payload) {
+            [$price, $changed, $versioned] = $this->savePrice($product, $payload);
+            if ($product->system_key !== 'pro') {
+                continue;
+            }
+            $annualPriceId = $this->nextAnnualPriceId($annualPriceId, $payload, $price, $changed);
+            if ($versioned && $this->isMonthlyEtb($price)) {
+                $versionedProPriceId = $price->id;
             }
         }
 
-        if ($systemKey === 'pro') {
-            $product->update(['chapa_annual_price_id' => $annualPriceId]);
-            abort_unless(
-                $product->prices()->where('currency', 'ETB')->where('interval', 'month')->where('interval_count', 1)->exists(),
-                422,
-                __('Pro requires an ETB monthly price.'),
-            );
-            $proPrice = $versionedProPriceId
-                ? $product->prices()->find($versionedProPriceId)
-                : $product->prices()->where('currency', 'ETB')->where('interval', 'month')->where('interval_count', 1)
-                    ->reorder('default', 'desc')->orderByDesc('id')->first();
-            if ($proPrice) {
-                $product->prices()->where('id', '!=', $proPrice->id)->update(['default' => false]);
-                $proPrice->update(['default' => true]);
+        if ($product->system_key === 'pro') {
+            $this->publishProPrices($product, $annualPriceId, $versionedProPriceId);
+        }
+    }
+
+    private function retainedAnnualPriceId(?int $annualPriceId, array $prices): ?int
+    {
+        return $annualPriceId && $this->containsPrice($prices, $annualPriceId)
+            ? $annualPriceId : null;
+    }
+
+    private function containsPrice(array $prices, int $id): bool
+    {
+        return Arr::first($prices, fn ($payload) => (int) ($payload['id'] ?? 0) === $id) !== null;
+    }
+
+    private function deleteUnusedPrices(?Product $originalProduct, array $prices): void
+    {
+        $originalProduct?->prices->each(function (Price $price) use ($prices): void {
+            if (!$this->containsPrice($prices, $price->id) && !$this->priceIsInUse($price)) {
+                $price->delete();
             }
-        }
-
-        if (!$product->free && $syncProduct) {
-            app(SyncProductOnEnabledGateways::class)->execute($product);
-        }
-
-        $after = $this->auditSnapshot($product->fresh('prices'));
-        if ($before !== $after) {
-            PlanChangeAudit::query()->create([
-                'product_id' => $product->id,
-                'product_name' => $product->name,
-                'actor_id' => request()->user()?->id,
-                'change_type' => $before === null ? 'created' : 'updated',
-                'before' => $before,
-                'after' => $after,
-            ]);
-        }
-
-        return $product;
         });
+    }
+
+    private function priceIsInUse(Price $price): bool
+    {
+        return $price->subscriptions()->exists() || $this->hasPendingSubscriptionPaymentForPrice($price->id);
+    }
+
+    /** @return array{Price, bool, bool} Price, changed, versioned */
+    private function savePrice(Product $product, array $payload): array
+    {
+        $values = Arr::only($payload, ['amount', 'interval_count', 'interval', 'currency']);
+
+        if (!isset($payload['id'])) {
+            $hasDefault = $product->prices()->where('default', true)->exists();
+            return [$product->prices()->create([...$values, 'default' => !$hasDefault]), true, false];
+        }
+
+        $current = $product->prices()->findOrFail($payload['id']);
+        $changed = $this->priceHasChanged($current, $values);
+        if ($changed && $this->priceIsInUse($current)) {
+            return [$this->versionPrice($product, $current, $values), true, true];
+        }
+
+        $current->update($values);
+        return [$current, $changed, false];
+    }
+
+    private function priceHasChanged(Price $price, array $values): bool
+    {
+        return (float) $price->amount !== (float) $values['amount']
+            || strtoupper((string) $price->currency) !== strtoupper($values['currency'])
+            || $price->interval !== $values['interval']
+            || (int) $price->interval_count !== (int) $values['interval_count'];
+    }
+
+    private function versionPrice(Product $product, Price $current, array $values): Price
+    {
+        $wasDefault = (bool) $current->default;
+        if ($wasDefault) {
+            $product->prices()->update(['default' => false]);
+        }
+
+        return $product->prices()->create([...$values, 'default' => $wasDefault]);
+    }
+
+    private function nextAnnualPriceId(?int $annualPriceId, array $payload, Price $price, bool $changed): ?int
+    {
+        if ($changed && ProCheckoutPrices::isAnnual($price)) {
+            return $price->id;
+        }
+
+        if ((int) ($payload['id'] ?? 0) === $annualPriceId && !ProCheckoutPrices::isAnnual($price)) {
+            return null;
+        }
+
+        return $annualPriceId;
+    }
+
+    private function isMonthlyEtb(Price $price): bool
+    {
+        return strtoupper((string) $price->currency) === 'ETB'
+            && $price->interval === 'month' && $price->interval_count === 1;
+    }
+
+    private function publishProPrices(Product $product, ?int $annualPriceId, ?int $versionedProPriceId): void
+    {
+        $product->update(['chapa_annual_price_id' => $annualPriceId]);
+        $monthly = $versionedProPriceId
+            ? $product->prices()->find($versionedProPriceId)
+            : ProCheckoutPrices::monthly($product);
+
+        abort_unless($monthly, 422, __('Pro requires an ETB monthly price.'));
+        $product->prices()->where('id', '!=', $monthly->id)->update(['default' => false]);
+        $monthly->update(['default' => true]);
     }
 
     /** @return array<string, mixed> */
