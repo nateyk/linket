@@ -63,7 +63,7 @@ function DialogContent({onClose}: {onClose: () => void}) {
   const handleSubmit = (values: CrupdateBiolinkBody) => {
     createBiolink.mutate(values, {
       onSuccess: response => {
-        toast.success(<Trans message="Link in bio created" />);
+        toast.success(<Trans message="Storefront created" />);
         if (routeType === 'dashboard') {
           setSelectedBiolinkId(response.data.id);
         }
@@ -76,18 +76,21 @@ function DialogContent({onClose}: {onClose: () => void}) {
 
   return (
     <HookForm.Root form={form} onSubmit={handleSubmit}>
-      <Dialog.Content className="md:max-w-xl">
+      <Dialog.Content className="sm:max-w-lg">
         <Dialog.Header>
           <Dialog.Title>
-            <Trans message="Create new link in bio" />
+            <Trans message="Create storefront" />
           </Dialog.Title>
+          <Dialog.Description>
+            <Trans message="Choose a name and public URL for your storefront." />
+          </Dialog.Description>
         </Dialog.Header>
 
         <Dialog.Body>
           <Field.Group>
             <HookForm.Field name="name">
               <Field.Label>
-                <Trans message="Name" />
+                <Trans message="Storefront name" />
               </Field.Label>
               <Input autoFocus required minLength={3} maxLength={100} />
               <Field.Error />
@@ -97,6 +100,7 @@ function DialogContent({onClose}: {onClose: () => void}) {
               domainLabel={<Trans message="Domain" />}
               domainName="domain_id"
               backHalfName="back_half"
+              storefront
             />
           </Field.Group>
         </Dialog.Body>
@@ -106,7 +110,7 @@ function DialogContent({onClose}: {onClose: () => void}) {
             <Trans message="Cancel" />
           </Dialog.CloseButton>
           <Button type="submit" disabled={createBiolink.isPending}>
-            <Trans message="Create" />
+            <Trans message="Create storefront" />
           </Button>
         </Dialog.Footer>
       </Dialog.Content>

@@ -65,7 +65,7 @@ export function Component() {
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle>
-          <Trans message="Biolinks" />
+          <Trans message="Storefronts" />
         </DashboardLayout.SectionTitle>
         <NewBiolinkButton />
       </DashboardLayout.SectionHeader>
@@ -111,7 +111,7 @@ function NewBiolinkButton() {
       <CreateBiolinkDialog>
         <Dialog.Trigger render={<Button color="primary" />}>
           <PlusIcon data-icon="inline-start" />
-          <Trans message="New link in bio" />
+          <Trans message="New storefront" />
         </Dialog.Trigger>
       </CreateBiolinkDialog>
     </PermissionAwareButton>
@@ -127,16 +127,16 @@ function BiolinksEmptyState({isFiltering}: {isFiltering: boolean}) {
         </Empty.Media>
         <Empty.Title>
           {isFiltering ? (
-            <Trans message="No matching biolinks" />
+            <Trans message="No matching storefronts" />
           ) : (
-            <Trans message="No biolinks have been created yet" />
+            <Trans message="No storefronts have been created yet" />
           )}
         </Empty.Title>
         <Empty.Description>
           {isFiltering ? (
             <Trans message="Try another search query or different filters." />
           ) : (
-            <Trans message="Get started by creating your first link in bio." />
+            <Trans message="Get started by creating your first storefront." />
           )}
         </Empty.Description>
       </Empty.Header>

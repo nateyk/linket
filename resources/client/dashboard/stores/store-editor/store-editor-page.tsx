@@ -461,7 +461,7 @@ function BiolinkSelector() {
           </Dropdown.RadioGroup>
           <Dropdown.Item onClick={() => setCreateIsOpen(true)}>
             <PlusIcon />
-            <Trans message="New link in bio" />
+            <Trans message="New storefront" />
           </Dropdown.Item>
         </Dropdown.Content>
       </Dropdown.Root>
@@ -475,7 +475,7 @@ function AdminBreadcrumb() {
     <Breadcrumb.Root className="text-xl">
       <Breadcrumb.Item>
         <Breadcrumb.Link to="/admin/stores">
-          <Trans message="Biolinks" />
+          <Trans message="Storefronts" />
         </Breadcrumb.Link>
       </Breadcrumb.Item>
       <Breadcrumb.Separator />
@@ -542,7 +542,7 @@ function MoreActionsButton() {
             }
           >
             {isInsightsTab ? <UserRoundPenIcon /> : <ChartNoAxesCombinedIcon />}
-            <Trans message={isInsightsTab ? 'Edit profile' : 'Insights'} />
+            <Trans message={isInsightsTab ? 'Edit storefront' : 'Insights'} />
           </Dropdown.Item>
           <Dropdown.Separator />
           <Dropdown.Item
