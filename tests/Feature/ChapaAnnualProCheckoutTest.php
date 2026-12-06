@@ -166,6 +166,21 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
     }
 
+    public function testUnknownProviderReferenceDoesNotReleaseCheckoutLock(): void
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $plan->update(['active' => true]);
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $this->configureProvider(fn () => Http::response(['message' => 'Transaction not found'], 404), true);
+        $this->authenticate(User::factory()->create());
+        $reference = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
+
+        $this->checkout($plan, $monthly)->assertConflict();
+        $this->assertSame('pending', PaymentTransaction::query()->where('tx_ref', $reference)->sole()->status);
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')));
+        Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
+    }
+
     private function configureAnnual(Product $plan, Price $monthly, Price $historical): Price
     {
         $data = [
