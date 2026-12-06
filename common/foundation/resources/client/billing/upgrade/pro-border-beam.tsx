@@ -12,16 +12,23 @@ export function ProBorderBeam({card = false}: {card?: boolean}) {
       aria-hidden="true"
       data-pro-beam={card ? 'card' : 'button'}
       className={cn(
-        'pointer-events-none absolute inset-0 overflow-hidden motion-reduce:hidden',
+        'pointer-events-none absolute inset-0 overflow-hidden [container-type:size] motion-reduce:hidden',
         card
           ? 'z-10 rounded-[inherit] p-px [mask-image:linear-gradient(#fff_0_0),linear-gradient(#fff_0_0)] [mask-clip:content-box,border-box] [mask-composite:exclude]'
           : 'rounded-button',
       )}
     >
-      <span className={cn(
-        'absolute -inset-full animate-spin motion-reduce:animate-none bg-[conic-gradient(from_0deg,transparent_0deg,transparent_290deg,var(--color-primary)_335deg,transparent_360deg)]',
-        card ? '[animation-duration:4.5s] [animation-iteration-count:1]' : '[animation-duration:4s] [animation-iteration-count:1]',
-      )} />
+      {/* A centered square larger than the frame diagonal keeps the beam
+          visible throughout a rotation, including on very wide buttons. */}
+      <span className="absolute top-1/2 left-1/2 aspect-square w-[max(150cqw,150cqh)] -translate-x-1/2 -translate-y-1/2">
+        <span
+          data-pro-beam-rotor
+          className={cn(
+            'absolute inset-0 animate-spin [animation-iteration-count:infinite] motion-reduce:animate-none bg-[conic-gradient(from_0deg,transparent_0deg,transparent_290deg,var(--color-primary)_335deg,transparent_360deg)]',
+            card ? '[animation-duration:4.5s]' : '[animation-duration:4s]',
+          )}
+        />
+      </span>
     </span>
   );
 }

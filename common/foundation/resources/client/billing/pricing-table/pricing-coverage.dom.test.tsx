@@ -524,7 +524,14 @@ test('only Pro has a decorative branded beam and accessible Get Pro action', () 
   const action = screen.getByRole('button', {name: 'Get Pro'});
   expect(action.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   expect(action.parentElement?.querySelector('[data-pro-beam="button"]')).toBeTruthy();
-  expect(card?.querySelector('[data-pro-beam="card"] .animate-spin')?.className).toContain('motion-reduce:animate-none');
+  for (const beam of container.querySelectorAll('[data-pro-beam]')) {
+    const rotor = beam.querySelector('[data-pro-beam-rotor]');
+    expect(rotor?.className).toContain('[animation-iteration-count:infinite]');
+    expect(rotor?.className).not.toContain('[animation-iteration-count:1]');
+    expect(rotor?.className).toContain('motion-reduce:animate-none');
+    expect(rotor?.parentElement?.className).toContain('w-[max(150cqw,150cqh)]');
+    expect(beam.className).toContain('[container-type:size]');
+  }
 });
 
 test('configured Pro annual switch selects the published price and charges the full annual amount', async () => {

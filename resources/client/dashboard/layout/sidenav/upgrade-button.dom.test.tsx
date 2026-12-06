@@ -43,7 +43,8 @@ describe('UpgradeButton', () => {
     const animatedBorder = wrapper?.querySelector('.animate-spin');
     expect(animatedBorder).not.toBeNull();
     expect(animatedBorder?.className).toContain('motion-reduce:animate-none');
-    expect(animatedBorder?.parentElement?.getAttribute('aria-hidden')).toBe(
+    expect(animatedBorder?.className).toContain('[animation-iteration-count:infinite]');
+    expect(animatedBorder?.closest('[data-pro-beam]')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
   });
