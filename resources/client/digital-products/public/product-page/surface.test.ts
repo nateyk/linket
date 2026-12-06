@@ -48,8 +48,17 @@ describe('product page surface chrome', () => {
     expect(summary).toContain('border-t border-[var(--biolink-border)]');
     expect(summary).not.toContain('biolinkSurfaceEdgeClassName');
     expect(gallery).toContain('biolinkSurfaceEdgeClassName');
-    expect(page).toMatch(
-      /rounded-card-xs bg-\[var\(--biolink-surface\)\][\s\S]{0,80}?biolinkSurfaceEdgeClassName/,
+    expect(gallery).toContain('bg-[var(--biolink-surface)]');
+  });
+
+  test('checkout uses a solid dialog surface and retains the recap edge', () => {
+    const dialog = page.slice(
+      page.indexOf('function BuyerDetailsDialog('),
+      page.indexOf('function OrderSummary('),
+    );
+    expect(dialog).toContain('bg-[var(--biolink-surface-solid)]');
+    expect(dialog).toMatch(
+      /rounded-card-xs px-3 py-3',\s*biolinkSurfaceEdgeClassName/,
     );
   });
 });

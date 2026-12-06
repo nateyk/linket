@@ -480,5 +480,13 @@
   "Platform fee": "የመድረኩ ክፍያ",
   "Recorded payment status and delivery information for this order.": "ለዚህ ትዕዛዝ የተመዘገበው የክፍያ ሁኔታና የማስረከብ መረጃ።",
   "Sample": "ናሙና",
-  "Samples": "ናሙናዎች"
+  "Samples": "ናሙናዎች",
+  "Enter your contact details to complete checkout.": "ግዢዎን ለማጠናቀቅ የመገናኛ መረጃዎን ያስገቡ።",
+  "Enter a valid phone number, including its country code.": "የአገር ኮድን ጨምሮ ትክክለኛ የስልክ ቁጥር ያስገቡ።",
+  "Could not start checkout. Please try again.": "የግዢ ሂደቱን መጀመር አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+  "Complete payment on the secure payment page. Receipt by email; refunds are decided by the creator.": "ክፍያዎን ደህንነቱ በተጠበቀው የክፍያ ገጽ ላይ ያጠናቅቁ። ደረሰኝዎ በኢሜይል ይላካል፤ ተመላሽ ክፍያን ፈጣሪው ይወስናል።",
+  "Pay now": "አሁን ይክፈሉ",
+  "Starting checkout...": "የግዢ ሂደት በመጀመር ላይ...",
+  "Continue for free": "በነፃ ይቀጥሉ",
+  "Checkout unavailable": "የግዢ ሂደቱ አይገኝም"
 }

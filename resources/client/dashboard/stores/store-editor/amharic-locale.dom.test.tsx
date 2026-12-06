@@ -91,6 +91,25 @@ describe('SF-12 Amharic locale uses the actual React translation path', () => {
     }
   });
 
+  it('renders localized checkout action and validation messages', () => {
+    const messages = [
+      "Enter your contact details to complete checkout.",
+      "Enter a valid phone number, including its country code.",
+      "Could not start checkout. Please try again.",
+      "Complete payment on the secure payment page. Receipt by email; refunds are decided by the creator.",
+      "Pay now",
+      "Starting checkout...",
+      "Continue for free",
+      "Checkout unavailable"
+    ];
+    render(<>{messages.map(message => <span key={message}><Trans message={message} /></span>)}</>);
+    for (const message of messages) {
+      expect(lines[message]).toBeTruthy();
+      expect(lines[message]).not.toBe(message);
+      expect(screen.getByText(lines[message])).toBeTruthy();
+    }
+  });
+
   it('preserves each named interpolation placeholder', () => {
     for (const [source, translation] of Object.entries(lines)) {
       const parameters = (value: string) =>
