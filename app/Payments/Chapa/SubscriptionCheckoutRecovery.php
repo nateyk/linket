@@ -20,17 +20,21 @@ final class SubscriptionCheckoutRecovery
             $verification = $gateway->verify($transaction);
             $data = $gateway->verifiedData($verification);
             $status = strtolower((string) ($data['status'] ?? ''));
+            if (!hash_equals($transaction->tx_ref, (string) ($data['tx_ref'] ?? ''))) {
+                return 'unknown';
+            }
             if ($status === 'success') {
                 app(ChapaPaymentFulfillment::class)->fulfill($transaction, $verification);
                 return 'paid';
             }
-            if (!hash_equals($transaction->tx_ref, (string) ($data['tx_ref'] ?? ''))) {
-                return 'unknown';
-            }
             if (in_array($status, ['cancelled', 'expired'], true)) {
                 return $this->close($transaction);
             }
-            return in_array($status, ['pending', 'failed', 'incomplete'], true) ? 'unpaid' : 'unknown';
+            return match ($status) {
+                'pending' => 'unpaid',
+                'failed', 'incomplete' => 'retryable',
+                default => 'unknown',
+            };
         } catch (RequestException $e) {
             // Chapa v1 documents this specific 404 for an unpaid checkout.
             // A generic missing reference, wrong key or outage is not evidence.
@@ -38,7 +42,7 @@ final class SubscriptionCheckoutRecovery
                 && strtolower(trim((string) $e->response->json('message'))) === 'payment not paid yet'
                 ? 'unpaid' : 'unknown';
         } catch (Throwable $e) {
-            report($e);
+            // Leave the payment untouched when provider evidence is unavailable.
             return 'unknown';
         }
     }
