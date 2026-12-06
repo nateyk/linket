@@ -1,6 +1,7 @@
 import {Product} from '@app/gen/schemas/product';
 import {deleteProductOptions} from '@common/admin/subscriptions/products-queries';
 import {FormattedPrice} from '@common/billing/formatted-price';
+import {findPlanPrice, isOneYearPrice} from '@common/billing/pricing-table/find-best-price';
 import {showHttpErrorToast} from '@common/http/errors/show-http-error-toast';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Button} from '@shadcn/button/button';
@@ -28,7 +29,12 @@ export const plansDatatableColumns: ColumnDef<Product>[] = [
     ),
     cell: ({row}) => {
       const product = row.original;
-      const price = product.prices?.[0];
+      const monthly = findPlanPrice('monthly', product);
+      const annual = product.system_key === 'pro' ? findPlanPrice('yearly', product) : undefined;
+      const unpublishedAnnual = product.system_key === 'pro' && !annual
+        ? product.prices?.filter(price => price.currency.toUpperCase() === 'ETB' && price.amount > 0 && isOneYearPrice(price)) ?? []
+        : [];
+      const price = product.system_key === 'pro' ? monthly : product.prices?.[0];
 
       return (
         <div>
@@ -37,7 +43,13 @@ export const plansDatatableColumns: ColumnDef<Product>[] = [
             {product.free ? (
               <Trans message="Free" />
             ) : (
-              <FormattedPrice price={price} />
+              <>
+                <FormattedPrice price={price} />
+                {annual && <FormattedPrice price={{...annual, interval: 'year', interval_count: 1}} />}
+                {unpublishedAnnual.length > 0 && (
+                  <Trans message="Annual price not published" />
+                )}
+              </>
             )}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">

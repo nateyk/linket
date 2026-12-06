@@ -9,7 +9,12 @@
       ? $prices->first(fn ($item) => (int) ($item['id'] ?? 0) === (int) ($plan['chapa_monthly_price_id'] ?? 0) && !empty($item['id']))
       : ($annual ?? $prices->first());
   if (($plan['system_key'] ?? null) === 'pro') {
-      $annual = null;
+      $annual = $prices->first(fn ($item) => !empty($item['id'])
+          && (int) $item['id'] === (int) ($plan['chapa_annual_price_id'] ?? 0)
+          && strtoupper($item['currency'] ?? '') === 'ETB'
+          && ($item['amount'] ?? 0) > 0
+          && ((($item['interval'] ?? '') === 'year' && (int) ($item['interval_count'] ?? 0) === 1)
+              || (($item['interval'] ?? '') === 'month' && (int) ($item['interval_count'] ?? 0) === 12)));
   }
   $features = ($plan['pricing_features'] ?? []) ?: ($plan['feature_list'] ?? []);
 @endphp
@@ -33,7 +38,9 @@
       }
     @endphp
     <p>{{ $formatted }} / {{ $price['interval'] ?? 'month' }}</p>
-    @if ($annual)
+    @if ($annual && ($plan['system_key'] ?? null) === 'pro')
+      <p>{{ number_format($annual['amount'], 2) }} {{ $annual['currency'] }} / year</p>
+    @elseif ($annual)
       <p>Billed annually</p>
     @endif
   @elseif (!empty($plan['free']))

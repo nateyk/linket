@@ -126,8 +126,10 @@ function PlanManagementDetails({
   const prices = product.prices?.filter(item => item.currency.toUpperCase() === 'ETB' && item.amount > 0) ?? [];
   const monthly = findPlanPrice('monthly', product);
   const annual = findPlanPrice('yearly', product);
+  const annualCandidates = prices.filter(isOneYearPrice);
+  const publishesOnSave = product.system_key === 'pro' && !annual && annualCandidates.length === 1;
   const previewPrices = product.system_key === 'pro'
-    ? [...(monthly ? [monthly] : []), ...prices.filter(isOneYearPrice)]
+    ? [...(monthly ? [monthly] : []), ...annualCandidates]
     : prices;
 
   return (
@@ -159,9 +161,9 @@ function PlanManagementDetails({
                     {isAnnual && (
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline">
-                          <Trans message={isSelected ? 'Selected for publishing' : isPublished ? 'Published' : 'Not published'} />
+                          <Trans message={isSelected ? 'Selected for publishing' : isPublished ? 'Published' : publishesOnSave ? 'Publishes on update' : 'Not published'} />
                         </Badge>
-                        {!isPublished && (
+                        {!isPublished && !publishesOnSave && (
                           <Button
                             type="button"
                             size="sm"
@@ -176,9 +178,9 @@ function PlanManagementDetails({
                   </div>
                 );
               })}
-              {annualSelection !== undefined && (
+              {(annualSelection !== undefined || publishesOnSave) && (
                 <p className="text-sm text-muted-foreground">
-                  <Trans message="Select Update plan to publish the selected annual price." />
+                  <Trans message="Select Update plan to publish the annual price." />
                 </p>
               )}
             </div>
@@ -186,7 +188,7 @@ function PlanManagementDetails({
             <p className="text-sm text-muted-foreground"><Trans message="Price unavailable" /></p>
           )}
           <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
-            {product.pricing_features?.map(feature => <li key={feature}>{feature}</li>)}
+            {product.pricing_features?.filter(feature => !/workspace/i.test(feature)).map(feature => <li key={feature}>{feature}</li>)}
           </ul>
         </Card.Content>
       </Card.Root>

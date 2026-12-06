@@ -68,7 +68,7 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $this->travelBack();
     }
 
-    public function testExistingAnnualPriceCanBeExplicitlyPublishedWithoutChangingItsAmount(): void
+    public function testSingleExistingAnnualPriceIsPublishedOnPlanSaveWithoutChangingItsAmount(): void
     {
         $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
         $plan->update(['chapa_annual_price_id' => null]);
@@ -85,14 +85,40 @@ final class ChapaAnnualProCheckoutTest extends TestCase
             ],
         ];
         $action = app(CrupdateProduct::class);
-        $action->execute($data, $plan, false);
         $this->assertNull(ProCheckoutPrices::annual($plan->fresh()));
+        $action->execute($data, $plan, false);
+        $this->assertSame($historical->id, ProCheckoutPrices::annual($plan->fresh())->id);
 
         $action->execute([...$data, 'publish_annual_price_id' => $historical->id], $plan->fresh(), false);
         $annual = ProCheckoutPrices::annual($plan->fresh());
         $this->assertSame($historical->id, $annual->id);
         $this->assertEquals(2500, $annual->amount);
         $this->assertSame($monthly->id, ProCheckoutPrices::monthly($plan->fresh())->id);
+    }
+
+    public function testAmbiguousExistingAnnualPricesRequireAnExplicitSelection(): void
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $plan->update(['chapa_annual_price_id' => null]);
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $this->assertNotNull($monthly);
+        $first = $plan->prices()->create([
+            'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1,
+            'amount' => 2500, 'default' => false,
+        ]);
+        $second = $plan->prices()->create([
+            'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1,
+            'amount' => 3500, 'default' => false,
+        ]);
+        $data = [
+            'name' => $plan->name, 'free' => false, 'active' => true,
+            'prices' => array_map(fn (Price $price) => $price->only(['id', 'amount', 'currency', 'interval', 'interval_count']), [$monthly, $first, $second]),
+        ];
+        $action = app(CrupdateProduct::class);
+        $action->execute($data, $plan, false);
+        $this->assertNull(ProCheckoutPrices::annual($plan->fresh()));
+        $action->execute([...$data, 'publish_annual_price_id' => $first->id], $plan->fresh(), false);
+        $this->assertSame($first->id, ProCheckoutPrices::annual($plan->fresh())->id);
     }
 
     private function configureAnnual(Product $plan, Price $monthly, Price $historical): Price

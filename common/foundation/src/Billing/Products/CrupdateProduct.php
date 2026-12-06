@@ -132,6 +132,7 @@ class CrupdateProduct
         $versionedProPriceId = null;
         $requestedAnnualId = isset($data['publish_annual_price_id']) ? (int) $data['publish_annual_price_id'] : null;
         $selectedAnnualId = null;
+        $submittedAnnualIds = [];
         abort_if($requestedAnnualId !== null && $product->system_key !== 'pro', 422,
             __('Only Pro can publish an annual checkout price.'));
 
@@ -144,6 +145,9 @@ class CrupdateProduct
             [$price, $changed, $versioned] = $this->savePrice($product, $payload);
             if ($product->system_key !== 'pro') {
                 continue;
+            }
+            if (ProCheckoutPrices::isAnnual($price)) {
+                $submittedAnnualIds[$price->id] = $price->id;
             }
             $annualPriceId = $this->nextAnnualPriceId($annualPriceId, $payload, $price, $changed);
             if ($requestedAnnualId !== null && (int) ($payload['id'] ?? 0) === $requestedAnnualId) {
@@ -158,7 +162,11 @@ class CrupdateProduct
         if ($product->system_key === 'pro') {
             abort_if($requestedAnnualId !== null && $selectedAnnualId === null, 422,
                 __('Select an annual price from this plan.'));
-            $this->publishProPrices($product, $selectedAnnualId ?? $annualPriceId, $versionedProPriceId);
+            // A deliberate plan save with exactly one eligible annual price
+            // is sufficient to configure it. Never infer from historical rows
+            // omitted from the request, or choose between ambiguous prices.
+            $onlySubmittedAnnualId = count($submittedAnnualIds) === 1 ? reset($submittedAnnualIds) : null;
+            $this->publishProPrices($product, $selectedAnnualId ?? $annualPriceId ?? $onlySubmittedAnnualId, $versionedProPriceId);
         }
     }
 
