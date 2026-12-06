@@ -192,17 +192,27 @@ test('publishes a video lesson once a video URL is given', async () => {
 // P1-D: an empty chapter title is never saved — it reverts, refocuses,
 // and warns instead of PUTting "".
 test('reverts an empty chapter title on blur', async () => {
+  const user = userEvent.setup();
   mount();
   await screen.findByRole('tab', {name: 'Curriculum'});
 
+  // Wait for the selected lesson's rich-text editor to mount before moving
+  // focus to the chapter. A synthetic blur alone does not model editing.
+  await waitFor(() => expect(document.querySelector('.tiptap[contenteditable="true"]')).toBeTruthy());
   const input = screen.getByRole('textbox', {
     name: 'Chapter title',
   }) as HTMLInputElement;
-  fireEvent.change(input, {target: {value: '   '}});
+  await user.click(input);
+  await user.clear(input);
+  await user.type(input, '   ');
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe('   ');
   fireEvent.blur(input);
 
-  await waitFor(() => expect(input.value).toBe('Chapter 1'));
-  expect(document.activeElement).toBe(input);
+  await waitFor(() => {
+    expect(input.value).toBe('Chapter 1');
+    expect(document.activeElement).toBe(input);
+  });
   expect(toastDanger).toHaveBeenCalledWith("Chapter title can't be empty.");
   expect(put).not.toHaveBeenCalledWith(
     '/api/v1/course-chapters/8',

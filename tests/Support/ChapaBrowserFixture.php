@@ -41,9 +41,13 @@ final class ChapaBrowserFixture
             return Http::response(['status' => 'failed'], 400);
         }
 
-        // Stand in for the hosted provider screen by returning to the actual
-        // Linket success URL supplied by the checkout implementation.
-        return Http::response(['status' => 'success', 'data' => ['checkout_url' => $returnUrl]]);
+        // Model the HTTPS hosted payment handoff. Playwright intercepts this
+        // reserved .invalid host and redirects to the real local return URL.
+        $reference = rawurlencode((string) $request['tx_ref']);
+        $checkoutUrl = 'https://chapa-browser-fixture.invalid/checkout/'.$reference
+            .'?return_url='.rawurlencode($returnUrl);
+
+        return Http::response(['status' => 'success', 'data' => ['checkout_url' => $checkoutUrl]]);
     }
 
     private static function verify(Request $request): mixed
