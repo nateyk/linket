@@ -19,7 +19,7 @@ describe('PR-09 safe storefront preview boundary', () => {
     expect(source).toContain('aria-pressed={preview?.preset === item.id}');
     expect(source).toContain('role="alert"');
     expect(source).toContain('Before and after comparison');
-    expect(source).toContain('Illustrative button comparison only.');
+    expect(source).toContain('Apply the suggestion to see it on cards and actions in your live preview.');
     expect(source).toContain('requestVersion.current');
     expect(source).toContain('version === requestVersion.current');
     expect(source).not.toContain('updateAppearance(');

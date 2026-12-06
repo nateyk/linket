@@ -2,7 +2,7 @@ import {ShopWidgetConfig} from '@app/dashboard/stores/store-editor/content/widge
 import {WidgetRendererProps} from '@app/dashboard/stores/store-editor/content/widgets/widget-renderer-props';
 import {ProductCard} from '@app/digital-products/shared/product-card';
 import {
-  biolinkSurfaceEdgeClassName,
+  biolinkSurfaceClassName,
   resolveBiolinkButtonAppearance,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {apiClient} from '@common/http/query-client';
@@ -125,9 +125,6 @@ export function ShopWidgetRenderer({
   const buttonAppearance = resolveBiolinkButtonAppearance(
     appearance ?? biolink.appearance?.config ?? null,
   );
-  // Same Appearance → Shadow soft-pop as the creator card, so product and
-  // profile surfaces share one edge language (ring + optional shadow).
-  const buttonShadow = buttonAppearance.style.boxShadow;
 
   const productsHeadingId = 'storefront-products-heading';
   const heading = showHeading ? (
@@ -162,10 +159,7 @@ export function ShopWidgetRenderer({
     ? {'aria-labelledby': productsHeadingId}
     : {'aria-label': trans(message('Products'))};
 
-  const emptySurfaceClassName = cn(
-    'bg-[var(--biolink-surface)] py-10 text-[var(--biolink-text)] backdrop-blur-xl backdrop-saturate-150',
-    biolinkSurfaceEdgeClassName,
-  );
+  const emptySurfaceClassName = cn(biolinkSurfaceClassName, 'py-10');
 
   if (loadState === 'loading') {
     return (
@@ -264,7 +258,6 @@ export function ShopWidgetRenderer({
               // One CTA only: Appearance-styled View. Title stays text so we
               // do not stack a second link to the same URL.
               price={formatMoney(product.price_cents, product.currency)}
-              style={{boxShadow: buttonShadow}}
               action={
                 <Button
                   size="sm"
@@ -292,10 +285,7 @@ export function ShopWidgetRenderer({
                 </div>
               }
               classNames={{
-                root: cn(
-                  'bg-[var(--biolink-surface)] text-[var(--biolink-text)] backdrop-blur-xl backdrop-saturate-150',
-                  biolinkSurfaceEdgeClassName,
-                ),
+                root: biolinkSurfaceClassName,
                 // Keep ProductCard's default aspect-video — portrait 4/5
                 // stretched landscape covers into a tall distorted frame.
                 media: 'bg-[var(--biolink-surface-muted)]',

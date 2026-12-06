@@ -1,13 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, test} from 'vitest';
+import {biolinkSurfaceClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
+import {biolinkSurfaceCard} from './surface';
 
 const read = (relative: string) =>
   fs.readFileSync(path.resolve(relative), 'utf8');
 
-const surface = read(
-  'resources/client/digital-products/public/product-page/surface.ts',
-);
 const tabs = read(
   'resources/client/digital-products/public/product-page/product-tabs.tsx',
 );
@@ -34,13 +33,10 @@ const reviews = read(
 );
 
 describe('product page surface chrome', () => {
-  test('reuses the storefront glassmorphism surface, edge token, and Appearance soft-pop var', () => {
-    expect(surface).toContain('var(--biolink-surface,');
-    expect(surface).toContain('backdrop-blur-xl backdrop-saturate-150');
-    expect(surface).toContain('biolinkSurfaceEdgeClassName');
-    expect(surface).toContain(
-      '[box-shadow:var(--biolink-surface-shadow,none)]',
-    );
+  test('public product panels use the shared storefront finish, edge and shadow', () => {
+    for (const utility of biolinkSurfaceClassName.split(' ')) {
+      expect(biolinkSurfaceCard.split(' ')).toContain(utility);
+    }
   });
 
   test('public gallery surfaces keep their edges while course stats use one divider', () => {

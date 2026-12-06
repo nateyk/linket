@@ -13,7 +13,7 @@ import Color from 'colorjs.io';
 import {useCallback, useId} from 'react';
 import type {ReactNode} from 'react';
 
-export function ButtonStyle() {
+export function StorefrontStyle() {
   const updateAppearance = useBiolinkEditorStore(s => s.updateAppearance);
   const value = useBiolinkEditorStore(s => s.appearance?.btnConfig);
 
@@ -49,9 +49,9 @@ function StyleSelector({value, onChange}: StyleSelectorProps) {
   return (
     <div>
       <h3 className={appearanceHeaderClassnames.h3}>
-        <Trans message="Style" />
+        <Trans message="Finish" />
       </h3>
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2.5">
         <ButtonStyleItem
           label={<Trans message="Solid" />}
           active={selectedVariant === 'solid'}
@@ -64,7 +64,7 @@ function StyleSelector({value, onChange}: StyleSelectorProps) {
           active={selectedVariant === 'glass'}
           onClick={() => onChange({...value, variant: 'glass'})}
         >
-          <span className="block h-5 w-full rounded-button border border-border bg-background/70" />
+          <span className="block h-5 w-full rounded-button border border-border bg-linear-to-br from-foreground/25 to-background/50" />
         </ButtonStyleItem>
         <ButtonStyleItem
           label={<Trans message="Outline" />}
@@ -197,7 +197,7 @@ function ColorSelector() {
     <div className="grid gap-4 sm:grid-cols-2">
       <ColorField
         className="w-full max-w-none"
-        label={<Trans message="Color" />}
+        label={<Trans message="Button color" />}
         value={btnConfig?.color || defaultButtonColor}
         onChange={newValue => {
           updateAppearance({
@@ -210,7 +210,7 @@ function ColorSelector() {
       />
       <ColorField
         className="w-full max-w-none"
-        label={<Trans message="Text color" />}
+        label={<Trans message="Button text color" />}
         value={btnConfig?.textColor || defaultTextColor}
         onChange={newValue => {
           updateAppearance({

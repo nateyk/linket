@@ -1,6 +1,6 @@
 import {BackgroundStyle} from '@app/dashboard/stores/store-editor/appearance/background-style';
 import {StorefrontAiAppearancePreview} from './storefront-ai-appearance-preview';
-import {ButtonStyle} from '@app/dashboard/stores/store-editor/appearance/button-style';
+import {StorefrontStyle} from '@app/dashboard/stores/store-editor/appearance/button-style';
 import {resolveBiolinkThemeVariables} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {useBiolinkEditorStore} from '@app/dashboard/stores/store-editor/biolink-editor-store';
 import {BuilderSectionHeader} from '@app/dashboard/stores/store-editor/builder-section-header';
@@ -31,7 +31,7 @@ import {
   BadgeIcon,
   ChevronDownIcon,
   ImageIcon,
-  MousePointerClickIcon,
+  PaletteIcon,
   TypeIcon,
 } from 'lucide-react';
 import {useId, useState} from 'react';
@@ -70,20 +70,20 @@ export function Component() {
         </BuilderCollapsible>
 
         <BuilderCollapsible
-          open={openSection === 'buttons'}
-          onOpenChange={open => setOpenSection(open ? 'buttons' : null)}
+          open={openSection === 'style'}
+          onOpenChange={open => setOpenSection(open ? 'style' : null)}
         >
           <SectionCollapsibleTrigger>
             <BuilderSectionHeader
-              icon={MousePointerClickIcon}
-              title={<Trans message="Buttons" />}
+              icon={PaletteIcon}
+              title={<Trans message="Style" />}
               description={
-                <Trans message="Style storefront buttons and customer actions." />
+                <Trans message="Choose a finish, corner roundness, and shadow for cards and actions." />
               }
             />
           </SectionCollapsibleTrigger>
           <BuilderCollapsibleContent>
-            <ButtonStyle />
+            <StorefrontStyle />
           </BuilderCollapsibleContent>
         </BuilderCollapsible>
 

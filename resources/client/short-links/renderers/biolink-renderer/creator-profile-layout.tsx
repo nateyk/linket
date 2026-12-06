@@ -12,7 +12,7 @@ import {
 import {ShopWidgetRenderer} from '@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer';
 import {ServicesSection} from '@app/services/public/services-section';
 import {
-  biolinkSurfaceEdgeClassName,
+  biolinkSurfaceClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkContainerRadius,
   resolveBiolinkPublicAppearanceStyle,
@@ -343,8 +343,8 @@ function MobileCreatorProfile({
             // Shell + idle items use --biolink-* so the bar stays in the buyer
             // world (dashboard bg-card/muted leaked a dark pill on light pages).
             className={cn(
-              biolinkSurfaceEdgeClassName,
-              'rounded-card bg-[var(--biolink-surface)]/95 shadow-lg shadow-black/5 backdrop-blur-xl backdrop-saturate-150 supports-[backdrop-filter]:bg-[var(--biolink-surface)]',
+              biolinkSurfaceClassName,
+              'rounded-card supports-[backdrop-filter]:bg-[var(--biolink-surface)]',
             )}
             inactiveButtonClassName="text-[var(--biolink-muted-text)] hover:bg-[var(--biolink-surface-muted)] hover:text-[var(--biolink-text)]"
             activeButtonClassName={buttonAppearance.className}
@@ -622,25 +622,14 @@ const CreatorCard = memo(function CreatorCard({
     biolink.is_verified === '1';
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
   const containerRadius = resolveBiolinkContainerRadius(appearance);
-  const shadowEdge =
-    buttonAppearance.style.boxShadow &&
-    !profile.cover_url &&
-    'outline-1 -outline-offset-1 outline-(color:--biolink-border)';
-  // Appearance → Buttons → Shadow soft-pops the profile shell the same way
-  // it lifts Message / social / View actions. Empty string = flat (None).
-  const buttonShadow = buttonAppearance.style.boxShadow;
-
   return (
     <Card.Root
       className={cn(
-        'gap-0 py-0 bg-[var(--biolink-surface)] text-[var(--biolink-text)] backdrop-blur-xl backdrop-saturate-150',
-        biolinkSurfaceEdgeClassName,
-        shadowEdge,
-        profile.cover_url && 'bg-transparent backdrop-blur-none ring-0',
+        biolinkSurfaceClassName,
+        'gap-0 py-0',
         '@4xl:sticky @4xl:top-8',
         containerRadius.className,
       )}
-      style={{boxShadow: buttonShadow}}
     >
       <div
         className={cn(
@@ -659,7 +648,7 @@ const CreatorCard = memo(function CreatorCard({
         {profile.available_for_work && (
           <Badge
             variant="positive"
-            className="absolute end-2.5 top-2.5 z-10 h-auto max-w-[calc(100%-1.25rem)] gap-1 rounded-badge border-positive/20 bg-[var(--biolink-surface)] px-2 py-0.5 text-[11px] leading-tight font-medium text-[var(--biolink-positive,var(--color-positive))] backdrop-blur-md backdrop-saturate-150 sm:end-3 sm:top-3"
+            className="absolute end-2.5 top-2.5 z-10 h-auto max-w-[calc(100%-1.25rem)] gap-1 rounded-badge border-positive/20 bg-[var(--biolink-surface-strong)] px-2 py-0.5 text-[11px] leading-tight font-medium text-[var(--biolink-positive,var(--color-positive))] backdrop-blur-md backdrop-saturate-150 sm:end-3 sm:top-3"
           >
             <span
               data-slot="status-indicator"
@@ -674,20 +663,14 @@ const CreatorCard = memo(function CreatorCard({
         )}
       </div>
 
-      <Card.Content
-        className={cn(
-          'px-4 pb-4 sm:px-5 sm:pb-5',
-          profile.cover_url &&
-            'rounded-b-[inherit] border-x border-b border-[var(--biolink-border)] bg-[var(--biolink-surface)] backdrop-blur-xl backdrop-saturate-150',
-        )}
-      >
+      <Card.Content className="px-4 pb-4 sm:px-5 sm:pb-5">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3 sm:gap-4">
           {/* The avatar clips its photo; the compact verification mark is anchored on the visible lower-right
               arc, not the bottom-right corner of the square avatar box. */}
           <div className="relative z-10 -mt-10 size-22 shrink-0">
             <Avatar.Root
               className={cn(
-                'aspect-square size-full overflow-hidden bg-[var(--biolink-surface-muted)] ring-2 ring-[var(--biolink-surface)] after:rounded-[inherit] after:border-[var(--biolink-border)] after:mix-blend-normal',
+                'aspect-square size-full overflow-hidden bg-[var(--biolink-surface-muted)] ring-2 ring-[var(--biolink-surface-edge)] after:rounded-[inherit] after:border-[var(--biolink-border)] after:mix-blend-normal',
                 containerRadius.avatarClassName,
               )}
             >
@@ -950,21 +933,15 @@ function AboutSection({
   /** False inside the tab panel: the active tab already names the section. */
   showHeading?: boolean;
 }) {
-  const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
-  const buttonShadow = buttonAppearance.style.boxShadow;
   const containerRadius = resolveBiolinkContainerRadius(appearance);
 
   return (
     <Card.Root
       className={cn(
-        'min-w-0 gap-0 bg-[var(--biolink-surface)] text-[var(--biolink-text)] backdrop-blur-xl backdrop-saturate-150',
-        biolinkSurfaceEdgeClassName,
-        buttonShadow &&
-          'outline-1 -outline-offset-1 outline-(color:--biolink-border)',
+        biolinkSurfaceClassName,
+        'min-w-0 gap-0 p-5 pb-6',
         containerRadius.className,
-        'p-5 pb-6',
       )}
-      style={{boxShadow: buttonShadow}}
     >
       {(showHeading || profile.profile_title) && (
         <div className="mb-4">

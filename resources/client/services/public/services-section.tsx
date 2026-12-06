@@ -1,7 +1,7 @@
 import type {Biolink} from '@app/gen/schemas/biolink';
 import type {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
 import {apiClient} from '@common/http/query-client';
-import {biolinkSurfaceEdgeClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
+import {biolinkSurfaceClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Empty} from '@shadcn/empty/empty';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Trans} from '@ui/i18n/trans';
@@ -56,8 +56,8 @@ export function ServicesSection({
   }, [biolink.id]);
 
   const emptySurfaceClassName = cn(
-    'bg-[var(--biolink-surface)] py-10 text-[var(--biolink-text)] backdrop-blur-xl backdrop-saturate-150',
-    biolinkSurfaceEdgeClassName,
+    biolinkSurfaceClassName,
+    'py-10',
   );
 
   return (

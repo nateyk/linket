@@ -167,7 +167,7 @@ export function StorefrontAiAppearancePreview() {
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                <Trans message="Illustrative button comparison only. Existing storefront colors, content, layout and branding remain untouched." />
+                <Trans message="Apply the suggestion to see it on cards and actions in your live preview." />
               </p>
               <div className="grid gap-3 sm:grid-cols-2" aria-label="Before and after comparison">
                 {(['before', 'after'] as const).map(which => {

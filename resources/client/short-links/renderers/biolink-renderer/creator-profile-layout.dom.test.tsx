@@ -237,6 +237,8 @@ describe('creator profile on mobile', () => {
     const nav = bottomNav();
     expect(nav.className).toContain('fixed');
     expect(nav.className).toContain('bottom-[max(1rem,var(--safe-bottom');
+    expect(nav.className).toContain('shadow-(--biolink-surface-shadow)');
+    expect(nav.className).not.toContain('shadow-lg');
     expect(within(mobileBranch()).queryByTestId('mobile-storefront-section-nav')).toBeNull();
   });
 
@@ -506,18 +508,10 @@ describe('creator profile cover and verification polish', () => {
     expect(cover!.parentElement!.className).toContain('aspect-[3/1]');
     expect(cover!.parentElement!.className).toContain('overflow-hidden');
     expect(cover!.parentElement!.className).toContain('rounded-t-[inherit]');
-    // Media-backed cards drop the card root backdrop/fill behind the cover so white anti-aliasing never bleeds against a hard shadow edge.
     const card = cover!.closest('[data-slot="card"]')!;
-    expect(card.className).toContain('ring-0');
-    expect(card.className).toContain('bg-transparent');
-    expect(card.className).toContain('backdrop-blur-none');
-    const cardBody = card.querySelector('[data-slot="card-content"]');
-    expect(cardBody?.className).toContain('border-x');
-    expect(cardBody?.className).toContain('border-b');
-    expect(cardBody?.className).toContain('rounded-b-[inherit]');
-    expect(cardBody?.className).toContain('bg-[var(--biolink-surface)]');
-    expect(cardBody?.className).toContain('backdrop-blur-xl');
-    expect(cardBody?.className).toContain('backdrop-saturate-150');
+    expect(card.className).toContain('bg-[var(--biolink-surface,var(--color-background))]');
+    expect(card.className).toContain('--biolink-surface-filter');
+    expect(card.className).toContain('--biolink-surface-edge');
     expect(cover!.className).toContain('absolute');
     expect(cover!.className).toContain('-inset-px');
     expect(cover!.className).toContain('size-[calc(100%_+_2px)]');
@@ -579,8 +573,8 @@ describe('creator profile cover and verification polish', () => {
     );
     const card = mobileBranch().querySelector<HTMLElement>('[data-slot="card"]');
     expect(card).toBeTruthy();
-    expect(card!.className).toContain('ring-(color:--biolink-border)');
-    expect(card!.className).toContain('outline-(color:--biolink-border)');
+    expect(card!.className).toContain('--biolink-surface-edge');
+    expect(card!.className).toContain('--biolink-surface-shadow');
     expect(card!.className).not.toContain('ring-0');
   });
 
@@ -596,7 +590,7 @@ describe('creator profile cover and verification polish', () => {
 
     const statusLabel = within(mobileBranch()).getByText('Available for work');
     const badge = statusLabel.parentElement!;
-    expect(badge.className).toContain('bg-[var(--biolink-surface)]');
+    expect(badge.className).toContain('bg-[var(--biolink-surface-strong)]');
     expect(badge.className).toContain('backdrop-blur-md');
     expect(badge.className).toContain('backdrop-saturate-150');
     expect(badge.className).toContain('px-2');
