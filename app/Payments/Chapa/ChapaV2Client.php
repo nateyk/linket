@@ -155,6 +155,14 @@ final class ChapaV2Client
         return $data;
     }
 
+    public function cancelPayment(string $secret, string $reference): void
+    {
+        $response = $this->request($secret)
+            ->put(self::V1_BASE_URL.'/transaction/cancel/'.rawurlencode($reference));
+
+        $this->jsonOrFail($response);
+    }
+
     public function secretAuthenticates(string $secret): bool
     {
         return $this->secretStatus($secret) === 'accepted';
