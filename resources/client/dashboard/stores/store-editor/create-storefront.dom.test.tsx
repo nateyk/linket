@@ -34,7 +34,7 @@ vi.mock('@app/dashboard/links/forms/link-domain-select', () => ({
 }));
 vi.mock('@common/billing/upgrade/no-permission-button', () => ({
   NoFeaturePermissionPopover: {
-    Root: ({message, children}: {message: ReactNode; children: ReactNode}) => <>{message}{children}</>,
+    Root: ({message, children}: {message: ReactNode; children: ReactNode}) => <><span>{message}</span>{children}</>,
     ButtonTrigger: () => <button type="button">Upgrade</button>,
   },
 }));
