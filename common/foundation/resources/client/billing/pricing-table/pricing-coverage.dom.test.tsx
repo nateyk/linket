@@ -566,3 +566,21 @@ test('configured Pro annual switch selects the published price and charges the f
   expect(state.post).toHaveBeenLastCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 8});
   await waitFor(() => expect(screen.getByRole('button', {name: 'Get Pro'})).toHaveProperty('disabled', false));
 });
+
+
+test('landing pricing reserves an annual note row for Free without inventing annual billing', () => {
+  render(
+    <PricingTable
+      layout="landing"
+      selectedCycle="yearly"
+      products={[makePlan(), proPlan({prices: [makePrice({id: 21, interval: 'year'})]})]}
+    />,
+  );
+
+  const free = screen.getByRole('heading', {name: 'Free'}).closest('[data-slot="card"]');
+  const pro = screen.getByRole('heading', {name: 'Pro'}).closest('[data-slot="card"]');
+  expect(free?.querySelector('[data-slot="card-description"]')?.className).toContain('md:min-h-10');
+  expect(free?.querySelector('span[aria-hidden="true"].h-5')).toBeTruthy();
+  expect(free?.textContent).not.toContain('Billed annually');
+  expect(pro?.textContent).toContain('Billed annually');
+});
