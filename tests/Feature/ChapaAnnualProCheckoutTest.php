@@ -47,7 +47,7 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $reference = $response->json('tx_ref');
         $this->checkout($plan, $annual)->assertOk()->assertJsonPath('tx_ref', $reference);
         $this->checkout($plan, $monthly)->assertConflict();
-        Http::assertSentCount(1);
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')));
         Http::assertSent(fn ($request) => $request['amount'] === '5000.00');
         $transaction = PaymentTransaction::query()->where('tx_ref', $reference)->sole();
         $this->assertSame($annual->id, $transaction->verification_data['price_id']);
@@ -121,6 +121,31 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $this->assertSame($first->id, ProCheckoutPrices::annual($plan->fresh())->id);
     }
 
+    public function testAbandonedMonthlyCheckoutCanSwitchToAnnualAfterProviderCancellation(): void
+    {
+        $this->configureProvider();
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $annual = $plan->prices()->create([
+            'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1,
+            'amount' => 2500, 'default' => false,
+        ]);
+        $plan->update(['active' => true, 'chapa_annual_price_id' => $annual->id]);
+        $this->authenticate(User::factory()->create());
+        $oldRef = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
+        Http::fake([
+            'https://api.chapa.co/v1/transaction/cancel/'.$oldRef => Http::response(['status' => 'success']),
+        ]);
+        $newRef = $this->checkout($plan, $annual)->assertOk()->json('tx_ref');
+
+        $this->assertNotSame($oldRef, $newRef);
+        $this->assertSame('failed', PaymentTransaction::query()->where('tx_ref', $oldRef)->sole()->status);
+        $this->assertSame('pending', PaymentTransaction::query()->where('tx_ref', $newRef)->sole()->status);
+        $this->assertSame($annual->id, PaymentTransaction::query()->where('tx_ref', $newRef)->sole()->verification_data['price_id']);
+        Http::assertSent(fn ($request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/cancel/'.$oldRef));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/transaction/initialize') && $request['amount'] === '2500.00');
+    }
+
     private function configureAnnual(Product $plan, Price $monthly, Price $historical): Price
     {
         $data = [
@@ -145,6 +170,7 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         Notification::fake();
         Http::preventStrayRequests();
         Http::fake([
+            'https://api.chapa.co/v1/transaction/verify/*' => Http::response(['message' => 'Payment not paid yet'], 404),
             'https://api.chapa.co/v1/transaction/initialize' => Http::response([
                 'status' => 'success', 'data' => ['checkout_url' => 'https://checkout.chapa.global/annual-pro'],
             ]),
