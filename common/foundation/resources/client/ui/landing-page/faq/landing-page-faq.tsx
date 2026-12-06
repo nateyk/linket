@@ -45,10 +45,10 @@ export function LandingPageFaq({config}: LandingPageFaqProps) {
           ) : null}
         </div>
         {config.questions?.length ? (
-          <Accordion variant={config.variant} className="mx-auto mt-8 max-w-3xl sm:mt-10">
+          <Accordion variant={config.variant} className="mx-auto mt-10 max-w-3xl sm:mt-12">
             {config.questions.map((item, index) => (
               <Accordion.Item key={item.question} value={`${index}`}>
-                <Accordion.Trigger className="min-h-14 px-4 py-4 text-start text-base font-medium sm:px-5">
+                <Accordion.Trigger className="min-h-14 gap-3 px-4 py-4 text-start text-base/6 font-medium sm:px-5">
                   <Trans message={item.question} />
                 </Accordion.Trigger>
                 <Accordion.Content className="px-4 pb-5 text-base/7 text-muted-foreground sm:px-5">
