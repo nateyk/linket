@@ -61,6 +61,7 @@ class CrupdateProductRequest extends FormRequest
                     $this->isCreating() && !$this->boolean('free'),
                 ),
             ],
+            'publish_annual_price_id' => 'sometimes|integer|min:1',
             'prices.*.id' => 'integer',
             'prices.*.currency' => [
                 Rule::when($this->isCreating(), 'required'),
