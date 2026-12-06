@@ -49,10 +49,11 @@ export const PHONE_PREVIEW_DOCUMENT_STYLE: CSSProperties = {
 } as CSSProperties;
 
 /**
- * Map the page's logical width onto the screen's rendered width.
+ * Cover both edges with one uniform scale. The browser can round the screen's
+ * layout dimensions independently even when the aspect ratio is exact.
  */
-export function scaleFor(screenWidth: number): number {
-  return screenWidth / viewport.width;
+export function scaleFor(screenWidth: number, screenHeight: number): number {
+  return Math.max(screenWidth / viewport.width, screenHeight / viewport.height);
 }
 
 /**

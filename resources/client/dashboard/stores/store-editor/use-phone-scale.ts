@@ -2,16 +2,10 @@ import {RefObject, useLayoutEffect} from 'react';
 import {scaleFor} from './phone-preview.constants';
 
 /**
- * Keeps the page inside the phone at a 1:1 CSS-pixel viewport, whatever width
- * the frame ends up at.
- *
- * The scale is written straight to the DOM through `ref` rather than held in
- * state on purpose: a resize must not re-render the page inside the frame,
- * which would rebuild the whole subtree (and lose scroll position, focus and
- * any in-flight media) on every drag of the panel.
- *
- * Measurements are coalesced into one `requestAnimationFrame` because a
- * panel resize fires `ResizeObserver` far faster than the screen can paint.
+ * Scales the fixed-size storefront viewport to cover the phone's screen.
+ * ResizeObserver reports fractional layout dimensions before paint. Apply the
+ * transform directly so the iframe stays mounted and covers the screen during
+ * resizing.
  */
 export function usePhoneScale(screenRef: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
@@ -22,31 +16,27 @@ export function usePhoneScale(screenRef: RefObject<HTMLDivElement | null>) {
     );
     if (!screen || !document_) return;
 
-    let frame = 0;
-    let lastWidth = -1;
+    let lastScale = -1;
 
-    const apply = () => {
-      frame = 0;
-      const width = screen.clientWidth;
-      // Sub-pixel churn from a flex or grid parent is not a resize.
-      if (Math.abs(width - lastWidth) < 0.5) return;
-      lastWidth = width;
-      document_.style.transform = `scale(${scaleFor(width)})`;
+    const apply = (width: number, height: number) => {
+      const scale = scaleFor(width, height);
+      if (scale === lastScale) return;
+      lastScale = scale;
+      document_.style.transform = `scale(${scale})`;
     };
 
-    const schedule = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(apply);
-    };
-
-    apply();
-
-    const observer = new ResizeObserver(schedule);
+    // Computed layout size also works inside the drawer's animated transform.
+    const initialSize = getComputedStyle(screen);
+    apply(
+      Number.parseFloat(initialSize.width) || 0,
+      Number.parseFloat(initialSize.height) || 0,
+    );
+    const observer = new ResizeObserver(([entry]) => {
+      const {width, height} = entry.contentRect;
+      apply(width, height);
+    });
     observer.observe(screen);
 
-    return () => {
-      observer.disconnect();
-      if (frame) cancelAnimationFrame(frame);
-    };
+    return () => observer.disconnect();
   }, [screenRef]);
 }

@@ -28,20 +28,24 @@ export function PhonePreview({children, className, style}: PhonePreviewProps) {
   return (
     <div
       className={cn(
-        'relative isolate shrink-0 rounded-[12%/5.7%] bg-zinc-950 shadow-md ring-1 ring-zinc-500/40',
+        'relative isolate shrink-0 rounded-[12%/5.7%] before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-zinc-950 before:shadow-md before:ring-1 before:ring-zinc-500/40',
         className,
       )}
       style={{aspectRatio: PHONE_FRAME_ASPECT, ...style}}
     >
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <span className="absolute top-[19%] -left-[0.75%] h-[6%] w-[1.5%] rounded-sm bg-zinc-800" />
-        <span className="absolute top-[27%] -left-[0.75%] h-[6%] w-[1.5%] rounded-sm bg-zinc-800" />
-        <span className="absolute top-[22%] -right-[0.75%] h-[11%] w-[1.5%] rounded-sm bg-zinc-800" />
+      <div
+        aria-hidden
+        data-phone-preview-controls
+        className="pointer-events-none absolute inset-0 -z-10"
+      >
+        <span className="absolute top-[20%] -left-[1%] h-[5.5%] w-[2.5%] rounded-l-sm bg-linear-to-r from-zinc-600 to-zinc-900" />
+        <span className="absolute top-[27%] -left-[1%] h-[5.5%] w-[2.5%] rounded-l-sm bg-linear-to-r from-zinc-600 to-zinc-900" />
+        <span className="absolute top-[23%] -right-[1%] h-[9%] w-[2.5%] rounded-r-sm bg-linear-to-l from-zinc-600 to-zinc-900" />
       </div>
 
       <div
         ref={screenRef}
-        className="screen absolute overflow-hidden rounded-[10%/4.6%] bg-background"
+        className="screen absolute overflow-hidden rounded-[10%/4.6%] bg-zinc-950"
         style={PHONE_PREVIEW_SCREEN_STYLE}
       >
         <div style={PHONE_PREVIEW_DOCUMENT_STYLE} data-phone-preview-document>
