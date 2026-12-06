@@ -76,7 +76,7 @@ describe('stores alias (Task 4)', () => {
       path.resolve('resources/client/dashboard/stores/stores-page.tsx'),
       'utf8',
     );
-    expect(content).toContain('<Trans message="Edit profile" />');
+    expect(content).toContain('<Trans message="Edit storefront" />');
     expect(content).toContain('<Dropdown.Item onClick={onClick}>');
     expect(content).not.toContain('<Trans message="Edit" />');
   });

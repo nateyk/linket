@@ -15,11 +15,13 @@ type Props = {
   domainName: string;
   domainLabel?: ReactNode;
   disabled?: boolean;
+  storefront?: boolean;
 };
 export function ShortUrlField({
   backHalfName,
   domainName,
   domainLabel,
+  storefront = false,
   disabled: propsDisabled,
 }: Props) {
   const {links} = useSettings();
@@ -29,18 +31,20 @@ export function ShortUrlField({
   const backHalfId = useId();
 
   return (
-    <div className="flex gap-4">
-      <div className="w-64">
+    <div className={storefront ? "flex min-w-0 flex-col gap-4 sm:flex-row" : "flex gap-4"}>
+      <div className={storefront ? "min-w-0 sm:w-48 sm:shrink-0" : "w-64"}>
         <LinkDomainSelect
           name={domainName}
           disabled={anyDisabled}
           label={domainLabel || <Trans message="Domain" />}
         />
       </div>
-      <div className="text-muted-foregroun flex self-stretch pt-8.5">/</div>
+      <div aria-hidden="true" className={storefront ? "hidden text-muted-foreground sm:flex sm:self-stretch sm:pt-8.5" : "flex self-stretch pt-8.5 text-muted-foreground"}>/</div>
       <HookForm.Field name={backHalfName}>
         <Field.Label>
-          {featureDisabled ? (
+          {storefront ? (
+            <Trans message="Storefront URL slug" />
+          ) : featureDisabled ? (
             <Trans message="Back-half" />
           ) : (
             <Trans message="Back-half (optional)" />
@@ -48,7 +52,7 @@ export function ShortUrlField({
           {featureDisabled && (
             <NoFeaturePermissionPopover.Root
               message={
-                <Trans message="Your current plan does not include back-half editing." />
+                <Trans message={storefront ? "Your current plan does not include URL customization." : "Your current plan does not include back-half editing."} />
               }
             >
               <NoFeaturePermissionPopover.ButtonTrigger className="max-h-4.5" />
@@ -57,7 +61,7 @@ export function ShortUrlField({
         </Field.Label>
         <Input
           id={backHalfId}
-          placeholder={trans(message('Back-half (Optional)'))}
+          placeholder={trans(message(storefront ? 'Storefront URL slug' : 'Back-half (Optional)'))}
           pattern="[A-Za-z0-9\-]+"
           minLength={links?.back_half_min}
           maxLength={links?.back_half_max}

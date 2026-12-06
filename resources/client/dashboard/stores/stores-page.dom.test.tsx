@@ -74,7 +74,7 @@ vi.mock('@app/dashboard/stores/store-editor/create-biolink-dialog', () => ({
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
   }) => open ? (
-    <div role="dialog" aria-label="Create new link in bio">
+    <div role="dialog" aria-label="Create storefront">
       <button type="button" onClick={() => onOpenChange?.(false)}>Cancel</button>
     </div>
   ) : null,
@@ -104,9 +104,11 @@ it('opens the existing creation dialog for the checklist link and allows cancell
     </MemoryRouter>,
   );
 
-  expect(screen.getByRole('dialog', {name: 'Create new link in bio'})).toBeTruthy();
+  expect(screen.getByRole('dialog', {name: 'Create storefront'})).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
   expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('No storefront yet')).toBeTruthy();
+  expect(screen.getByText('Create a storefront to start selling your products and services.')).toBeTruthy();
 });
 
 describe('storefront profile card', () => {
@@ -170,7 +172,7 @@ describe('storefront profile card', () => {
     expect(count.className).toContain('rounded-full');
     expect(count.className).toContain('border-border');
     expect(count.textContent).toBe('4');
-    const menu = screen.getByRole('button', {name: 'Profile actions'});
+    const menu = screen.getByRole('button', {name: 'Storefront actions'});
     expect(actions.contains(menu)).toBe(true);
     expect(menu.className).toContain('size-10');
   });
@@ -189,7 +191,7 @@ describe('storefront profile card', () => {
     expect(url.className).toContain('min-w-0');
     expect(url.className).toContain('truncate');
     expect(container.querySelector('[data-slot="item-content"]')?.className).toContain('min-w-0');
-    expect(screen.getByRole('button', {name: 'Profile actions'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Storefront actions'})).toBeTruthy();
   });
 
   it('shows zero clicks when the API omits the click count', () => {
@@ -248,7 +250,7 @@ describe('storefront profile card', () => {
       <BiolinkCard biolink={store} onClick={edit} onInsights={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('button', {name: 'Profile actions'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Storefront actions'}));
     fireEvent.click(await screen.findByRole('menuitem', {name: 'Copy link'}));
 
     expect(clipboard.copy).toHaveBeenCalledWith(store.short_url);
@@ -259,7 +261,7 @@ describe('storefront profile card', () => {
     await waitFor(() => {
       expect(screen.queryByRole('menu')).toBeNull();
     });
-    fireEvent.click(screen.getByRole('button', {name: 'Profile actions'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Storefront actions'}));
     expect(await screen.findByRole('menuitem', {name: 'Link copied'})).toBeTruthy();
     expect(edit).not.toHaveBeenCalled();
   });
@@ -277,7 +279,7 @@ describe('storefront profile card', () => {
 
     fireEvent.click(container.querySelector('[data-slot="item"]') as HTMLElement);
     expect(edit).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('button', {name: 'Profile actions'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Storefront actions'})).toBeTruthy();
     expect(screen.getByRole('link', {name: 'linket.example/novalife'})).toBeTruthy();
   });
 });

@@ -43,6 +43,7 @@ export function Component() {
   const {routeType} = useDatatableRouteType();
   const navigate = useNavigate();
   const {state} = useLocation();
+  const {trans} = useTrans();
   const [createOpen, setCreateOpen] = useState(
     () => routeType === 'dashboard' && state?.openStoreCreation === true,
   );
@@ -67,21 +68,21 @@ export function Component() {
                   variant="ghost"
                   size="icon"
                   className="size-6 text-muted-foreground"
-                  aria-label="Manage your public creator profiles."
+                  aria-label={trans({message: 'Manage your public storefronts.'})}
                 />
               }
             >
               <InfoIcon className="size-4" />
             </Tooltip.Trigger>
             <Tooltip.Content>
-              <Trans message="Manage your public creator profiles." />
+              <Trans message="Manage your public storefronts." />
             </Tooltip.Content>
           </Tooltip.Root>
         </DashboardLayout.SectionTitle>
         <CreateBiolinkDialog open={createOpen} onOpenChange={setCreateOpen}>
           <Dialog.Trigger render={<Button variant="default" color="primary" />}>
             <PlusIcon data-icon="inline-start" />
-            <Trans message="New profile" />
+            <Trans message="New storefront" />
           </Dialog.Trigger>
         </CreateBiolinkDialog>
       </DashboardLayout.SectionHeader>
@@ -125,17 +126,17 @@ function EmptyState() {
           <LayoutPanelTop />
         </Empty.Media>
         <Empty.Title>
-          <Trans message="No link in bio yet" />
+          <Trans message="No storefront yet" />
         </Empty.Title>
         <Empty.Description>
-          <Trans message="This workspace has no link in bio yet. Create one to get started." />
+          <Trans message="Create a storefront to start selling your products and services." />
         </Empty.Description>
       </Empty.Header>
       <Empty.Content>
         <CreateBiolinkDialog>
           <Dialog.Trigger render={<Button variant="default" color="primary" />}>
             <PlusIcon data-icon="inline-start" />
-            <Trans message="Create link in bio" />
+            <Trans message="Create storefront" />
           </Dialog.Trigger>
         </CreateBiolinkDialog>
       </Empty.Content>
@@ -238,7 +239,7 @@ export function BiolinkCard({biolink, onClick, onInsights}: BiolinkCardProps) {
         <Dropdown.Root>
           <Dropdown.Trigger
             render={<Button variant="ghost" size="icon-sm" className="size-10 sm:size-8" />}
-            aria-label={trans(message('Profile actions'))}
+            aria-label={trans(message('Storefront actions'))}
           >
             <EllipsisVerticalIcon />
           </Dropdown.Trigger>
@@ -249,7 +250,7 @@ export function BiolinkCard({biolink, onClick, onInsights}: BiolinkCardProps) {
             </Dropdown.Item>
             <Dropdown.Item onClick={onClick}>
               <PencilIcon />
-              <Trans message="Edit profile" />
+              <Trans message="Edit storefront" />
             </Dropdown.Item>
             <Dropdown.Item
               onClick={() =>
@@ -257,7 +258,7 @@ export function BiolinkCard({biolink, onClick, onInsights}: BiolinkCardProps) {
               }
             >
               <ExternalLinkIcon />
-              <Trans message="Open profile" />
+              <Trans message="Open storefront" />
             </Dropdown.Item>
             <Dropdown.Item onClick={onInsights}>
               <BarChart3Icon />
