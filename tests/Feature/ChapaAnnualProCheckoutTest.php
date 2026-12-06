@@ -47,6 +47,7 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $reference = $response->json('tx_ref');
         $this->checkout($plan, $annual)->assertOk()->assertJsonPath('tx_ref', $reference);
         $this->checkout($plan, $monthly)->assertConflict();
+        $this->assertSame('pending', PaymentTransaction::query()->where('tx_ref', $reference)->sole()->status);
         $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')));
         Http::assertSent(fn ($request) => $request['amount'] === '5000.00');
         $transaction = PaymentTransaction::query()->where('tx_ref', $reference)->sole();
@@ -123,7 +124,7 @@ final class ChapaAnnualProCheckoutTest extends TestCase
 
     public function testAbandonedMonthlyCheckoutCanSwitchToAnnualAfterProviderCancellation(): void
     {
-        $this->configureProvider();
+        $this->configureProvider(cancelSucceeds: true);
         $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
         $monthly = ProCheckoutPrices::monthly($plan);
         $annual = $plan->prices()->create([
@@ -133,9 +134,6 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $plan->update(['active' => true, 'chapa_annual_price_id' => $annual->id]);
         $this->authenticate(User::factory()->create());
         $oldRef = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
-        Http::fake([
-            'https://api.chapa.co/v1/transaction/cancel/'.$oldRef => Http::response(['status' => 'success']),
-        ]);
         $newRef = $this->checkout($plan, $annual)->assertOk()->json('tx_ref');
 
         $this->assertNotSame($oldRef, $newRef);
@@ -185,7 +183,7 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         return ProCheckoutPrices::annual($updated->fresh());
     }
 
-    private function configureProvider(?callable $verify = null): void
+    private function configureProvider(?callable $verify = null, bool $cancelSucceeds = false): void
     {
         config(['services.chapa.secret' => 'CHASECK_TEST-annual-pro-fixture']);
         settings()->save(['billing.chapa.enable' => 'true', 'billing.chapa.subscriptions_enabled' => 'true']);
@@ -193,6 +191,9 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         Http::preventStrayRequests();
         Http::fake([
             'https://api.chapa.co/v1/transaction/verify/*' => $verify ?? Http::response(['message' => 'Payment not paid yet'], 404),
+            'https://api.chapa.co/v1/transaction/cancel/*' => $cancelSucceeds
+                ? Http::response(['status' => 'success'])
+                : Http::response(['status' => 'failed'], 409),
             'https://api.chapa.co/v1/transaction/initialize' => Http::response([
                 'status' => 'success', 'data' => ['checkout_url' => 'https://checkout.chapa.global/annual-pro'],
             ]),
