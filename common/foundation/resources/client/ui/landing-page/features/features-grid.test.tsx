@@ -7,7 +7,7 @@ vi.mock('@ui/i18n/trans', () => ({
   Trans: ({message}: {message: string}) => message,
 }));
 vi.mock('@common/ui/landing-page/config-icon', () => ({
-  ConfigIconWithBg: () => <span data-testid="legacy-feature-icon" />,
+  ConfigIcon: () => <span data-testid="legacy-feature-icon" />,
 }));
 
 const journey: FeaturesGridConfig = {
@@ -80,6 +80,8 @@ describe('Linket creator homepage journey', () => {
     expect(html).toContain('<dl');
     expect(html).toContain('lg:grid-cols-4');
     expect(html).toContain('border-t border-border pt-5');
+    expect(html).toContain('rounded-card-xs bg-primary/10 text-primary');
+    expect(html).toContain('text-base/6 font-semibold text-foreground');
     expect(html).toContain('legacy-feature-icon');
     expect(html).not.toContain('<ol');
   });
@@ -104,7 +106,7 @@ describe('Linket digital product media showcase', () => {
 
     expect(html).toContain('Sell more than just downloads');
     expect(html).toContain('sm:grid-cols-2 lg:grid-cols-4');
-    expect(html).toContain('aspect-[4/3]');
+    expect(html).toContain('aspect-[16/10]');
     expect(html).toContain('rounded-card border border-border bg-card');
     expect(html.match(/<li /g)).toHaveLength(4);
     expect(html).toContain('/uploads/ebook.webp');
