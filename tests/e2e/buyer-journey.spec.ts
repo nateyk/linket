@@ -41,6 +41,21 @@ test.describe('isolated buyer journey', () => {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
   });
 
+  test.beforeEach(async ({page}) => {
+    // Only the synthetic HTTPS provider page is intercepted. Checkout POST,
+    // return page, settlement verification and recovery use real Laravel.
+    await page.route('https://chapa-browser-fixture.invalid/checkout/**', async route => {
+      const hosted = new URL(route.request().url());
+      const returnUrl = new URL(hosted.searchParams.get('return_url') ?? '');
+      expect(returnUrl.origin).toBe('http://127.0.0.1:8081');
+      expect(returnUrl.pathname).toMatch(/\/orders\/[^/]+\/success$/);
+      expect(returnUrl.searchParams.get('tx_ref')).toBe(
+        decodeURIComponent(hosted.pathname.split('/').at(-1) ?? ''),
+      );
+      await route.fulfill({status: 302, headers: {location: returnUrl.href}});
+    });
+  });
+
   test('mobile 390px checkout states and unpaid/rejected stay locked', async ({page}) => {
     test.setTimeout(90_000);
     const fixture = loadFixture();
