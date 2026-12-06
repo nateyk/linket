@@ -69,7 +69,7 @@ class ChapaController extends Controller
                 if ($samePrice && filled($pending->checkout_url) && $state === 'unpaid') {
                     return response()->json(['checkout_url' => $pending->checkout_url, 'tx_ref' => $pending->tx_ref]);
                 }
-                if ($state === 'unpaid') {
+                if (in_array($state, ['unpaid', 'retryable'], true)) {
                     $state = $recovery->cancelUnpaid($pending);
                 }
                 abort_if($state === 'paid', 409, __('Your previous payment was confirmed. Check Billing before paying again.'));
