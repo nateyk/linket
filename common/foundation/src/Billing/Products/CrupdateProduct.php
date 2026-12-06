@@ -130,6 +130,10 @@ class CrupdateProduct
         $prices = Arr::get($data, 'prices') ?? [];
         $annualPriceId = $product->chapa_annual_price_id;
         $versionedProPriceId = null;
+        $requestedAnnualId = isset($data['publish_annual_price_id']) ? (int) $data['publish_annual_price_id'] : null;
+        $selectedAnnualId = null;
+        abort_if($requestedAnnualId !== null && $product->system_key !== 'pro', 422,
+            __('Only Pro can publish an annual checkout price.'));
 
         if (array_key_exists('prices', $data)) {
             $annualPriceId = $this->retainedAnnualPriceId($annualPriceId, $prices);
@@ -142,13 +146,19 @@ class CrupdateProduct
                 continue;
             }
             $annualPriceId = $this->nextAnnualPriceId($annualPriceId, $payload, $price, $changed);
+            if ($requestedAnnualId !== null && (int) ($payload['id'] ?? 0) === $requestedAnnualId) {
+                abort_unless(ProCheckoutPrices::isAnnual($price), 422, __('Select a valid annual ETB price.'));
+                $selectedAnnualId = $price->id;
+            }
             if ($versioned && $this->isMonthlyEtb($price)) {
                 $versionedProPriceId = $price->id;
             }
         }
 
         if ($product->system_key === 'pro') {
-            $this->publishProPrices($product, $annualPriceId, $versionedProPriceId);
+            abort_if($requestedAnnualId !== null && $selectedAnnualId === null, 422,
+                __('Select an annual price from this plan.'));
+            $this->publishProPrices($product, $selectedAnnualId ?? $annualPriceId, $versionedProPriceId);
         }
     }
 
