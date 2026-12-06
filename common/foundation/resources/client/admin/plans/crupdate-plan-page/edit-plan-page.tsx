@@ -5,6 +5,9 @@ import {
   updateProductOptions,
 } from '@common/admin/subscriptions/products-queries';
 import {Product} from '@app/gen/schemas/product';
+import {FormattedPrice} from '@common/billing/formatted-price';
+import {findPlanPrice, isOneYearPrice} from '@common/billing/pricing-table/find-best-price';
+import {useState} from 'react';
 import {onFormQueryError} from '@common/http/errors/on-form-query-error';
 import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
@@ -27,6 +30,7 @@ export function Component() {
   const {productId} = useRequiredParams(['productId']);
   const query = useSuspenseQuery(retrieveProductOptions(Number(productId)));
   const product = query.data.data;
+  const [annualSelection, setAnnualSelection] = useState<number>();
 
   const form = useForm<CrupdatePlanFormValues>({
     defaultValues: {
@@ -51,6 +55,7 @@ export function Component() {
     const payload = {
       ...values,
       feature_list: values.feature_list.map(f => f.value),
+      ...(annualSelection !== undefined ? {publish_annual_price_id: annualSelection} : {}),
     };
     updateProduct.mutate(payload, {
       onSuccess: () => {
@@ -93,7 +98,12 @@ export function Component() {
       <DashboardLayout.SectionContent>
         <DashboardLayout.ContainedContent>
           <CrupdatePlanForm />
-          <PlanManagementDetails productId={product.id} product={product} />
+          <PlanManagementDetails
+            productId={product.id}
+            product={product}
+            annualSelection={annualSelection}
+            onAnnualSelection={setAnnualSelection}
+          />
         </DashboardLayout.ContainedContent>
       </DashboardLayout.SectionContent>
     </DashboardLayout.MainSection>
@@ -103,13 +113,22 @@ export function Component() {
 function PlanManagementDetails({
   productId,
   product,
+  annualSelection,
+  onAnnualSelection,
 }: {
   productId: number;
   product: Product;
+  annualSelection?: number;
+  onAnnualSelection: (id: number | undefined) => void;
 }) {
   const subscribers = useQuery(planSubscribersOptions(productId));
   const audit = useQuery(planAuditOptions(productId));
-  const price = product.prices?.find(item => item.currency.toUpperCase() === 'ETB');
+  const prices = product.prices?.filter(item => item.currency.toUpperCase() === 'ETB' && item.amount > 0) ?? [];
+  const monthly = findPlanPrice('monthly', product);
+  const annual = findPlanPrice('yearly', product);
+  const previewPrices = product.system_key === 'pro'
+    ? [...(monthly ? [monthly] : []), ...prices.filter(isOneYearPrice)]
+    : prices;
 
   return (
     <div className="mt-10 flex flex-col gap-6">
@@ -126,13 +145,46 @@ function PlanManagementDetails({
             </Badge>
           </div>
           {product.description ? <p className="text-sm text-muted-foreground">{product.description}</p> : null}
-          <p className="text-sm">
-            {product.free ? (
-              <Trans message="Free forever" />
-            ) : (
-              <Trans message=":amount :currency per month" values={{amount: price?.amount ?? 0, currency: price?.currency ?? 'ETB'}} />
-            )}
-          </p>
+          {product.free ? (
+            <p className="text-sm"><Trans message="Free forever" /></p>
+          ) : previewPrices.length ? (
+            <div className="flex flex-col gap-2">
+              {previewPrices.map(price => {
+                const isAnnual = product.system_key === 'pro' && isOneYearPrice(price);
+                const isPublished = !isAnnual || price.id === annual?.id;
+                const isSelected = annualSelection === price.id;
+                return (
+                  <div key={price.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 last:border-0">
+                    <FormattedPrice price={isAnnual ? {...price, interval: 'year', interval_count: 1} : price} />
+                    {isAnnual && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline">
+                          <Trans message={isSelected ? 'Selected for publishing' : isPublished ? 'Published' : 'Not published'} />
+                        </Badge>
+                        {!isPublished && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onAnnualSelection(isSelected ? undefined : price.id)}
+                          >
+                            <Trans message={isSelected ? 'Cancel' : 'Publish annual price'} />
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {annualSelection !== undefined && (
+                <p className="text-sm text-muted-foreground">
+                  <Trans message="Select Update plan to publish the selected annual price." />
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground"><Trans message="Price unavailable" /></p>
+          )}
           <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
             {product.pricing_features?.map(feature => <li key={feature}>{feature}</li>)}
           </ul>
