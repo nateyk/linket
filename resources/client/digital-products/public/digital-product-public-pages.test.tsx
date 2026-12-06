@@ -77,7 +77,7 @@ describe('buyer payment dialog', () => {
     // is the single refund stance this repo can state — no money-back
     // guarantee or refund window may be promised.
     expect(page).toContain(
-      "Complete payment on the secure payment page. Receipt by email; refunds are at the creator's discretion.",
+      "Complete payment on the secure payment page. Receipt by email; refunds are decided by the creator.",
     );
     expect(page).not.toMatch(/money-back|guarantee|refund window/i);
   });

@@ -926,7 +926,7 @@ function BuyerDetailsDialog({
               {product.payment_mode === 'free' ? (
                 <Trans message="Use your checkout email to access this product in My Portal." />
               ) : product.payment_mode === 'chapa' ? (
-                <Trans message="Complete payment on the secure payment page. Receipt by email; refunds are at the creator's discretion." />
+                <Trans message="Complete payment on the secure payment page. Receipt by email; refunds are decided by the creator." />
               ) : null}
             </p>
           </div>
