@@ -47,8 +47,10 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $reference = $response->json('tx_ref');
         $this->checkout($plan, $annual)->assertOk()->assertJsonPath('tx_ref', $reference);
         $this->checkout($plan, $monthly)->assertConflict();
-        Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => $request['amount'] === '5000.00');
+        $this->assertSame('pending', PaymentTransaction::query()->where('tx_ref', $reference)->sole()->status);
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')
+            && $request['amount'] === '5000.00');
         $transaction = PaymentTransaction::query()->where('tx_ref', $reference)->sole();
         $this->assertSame($annual->id, $transaction->verification_data['price_id']);
 
@@ -121,6 +123,65 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $this->assertSame($first->id, ProCheckoutPrices::annual($plan->fresh())->id);
     }
 
+    public function testAbandonedMonthlyCheckoutCanSwitchToAnnualAfterProviderCancellation(): void
+    {
+        $this->configureProvider(cancelSucceeds: true);
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $annual = $plan->prices()->create([
+            'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1,
+            'amount' => 2500, 'default' => false,
+        ]);
+        $plan->update(['active' => true, 'chapa_annual_price_id' => $annual->id]);
+        $this->authenticate(User::factory()->create());
+        $oldRef = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
+        $newRef = $this->checkout($plan, $annual)->assertOk()->json('tx_ref');
+
+        $this->assertNotSame($oldRef, $newRef);
+        $this->assertSame('failed', PaymentTransaction::query()->where('tx_ref', $oldRef)->sole()->status);
+        $this->assertSame('pending', PaymentTransaction::query()->where('tx_ref', $newRef)->sole()->status);
+        $this->assertSame($annual->id, PaymentTransaction::query()->where('tx_ref', $newRef)->sole()->verification_data['price_id']);
+        Http::assertSent(fn ($request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/cancel/'.$oldRef));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/transaction/initialize') && $request['amount'] === '2500.00');
+    }
+
+    public function testPreviouslyPaidCheckoutIsFulfilledInsteadOfStartingAnotherCharge(): void
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $plan->update(['active' => true]);
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $this->configureProvider(fn ($request) => Http::response([
+            'status' => 'success',
+            'data' => [
+                'status' => 'success', 'tx_ref' => basename($request->url()),
+                'amount' => number_format($monthly->amount, 2, '.', ''), 'currency' => 'ETB',
+            ],
+        ]));
+        $buyer = User::factory()->create();
+        $this->authenticate($buyer);
+        $reference = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
+        $this->checkout($plan, $monthly)->assertConflict();
+        $this->assertSame('paid', PaymentTransaction::query()->where('tx_ref', $reference)->sole()->status);
+        $this->assertSame('active', Subscription::query()->where('user_id', $buyer->id)->sole()->gateway_status);
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')));
+        Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
+    }
+
+    public function testUnknownProviderReferenceDoesNotReleaseCheckoutLock(): void
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $plan->update(['active' => true]);
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $this->configureProvider(fn () => Http::response(['message' => 'Transaction not found'], 404), true);
+        $this->authenticate(User::factory()->create());
+        $reference = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
+
+        $this->checkout($plan, $monthly)->assertConflict();
+        $this->assertSame('pending', PaymentTransaction::query()->where('tx_ref', $reference)->sole()->status);
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')));
+        Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
+    }
+
     private function configureAnnual(Product $plan, Price $monthly, Price $historical): Price
     {
         $data = [
@@ -138,13 +199,17 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         return ProCheckoutPrices::annual($updated->fresh());
     }
 
-    private function configureProvider(): void
+    private function configureProvider(?callable $verify = null, bool $cancelSucceeds = false): void
     {
         config(['services.chapa.secret' => 'CHASECK_TEST-annual-pro-fixture']);
         settings()->save(['billing.chapa.enable' => 'true', 'billing.chapa.subscriptions_enabled' => 'true']);
         Notification::fake();
         Http::preventStrayRequests();
         Http::fake([
+            'https://api.chapa.co/v1/transaction/verify/*' => $verify ?? Http::response(['message' => 'Payment not paid yet'], 404),
+            'https://api.chapa.co/v1/transaction/cancel/*' => $cancelSucceeds
+                ? Http::response(['status' => 'success'])
+                : Http::response(['status' => 'failed'], 409),
             'https://api.chapa.co/v1/transaction/initialize' => Http::response([
                 'status' => 'success', 'data' => ['checkout_url' => 'https://checkout.chapa.global/annual-pro'],
             ]),
