@@ -49,7 +49,8 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $this->checkout($plan, $monthly)->assertConflict();
         $this->assertSame('pending', PaymentTransaction::query()->where('tx_ref', $reference)->sole()->status);
         $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')));
-        Http::assertSent(fn ($request) => $request['amount'] === '5000.00');
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')
+            && $request['amount'] === '5000.00');
         $transaction = PaymentTransaction::query()->where('tx_ref', $reference)->sole();
         $this->assertSame($annual->id, $transaction->verification_data['price_id']);
 
