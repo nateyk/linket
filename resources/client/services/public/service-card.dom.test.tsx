@@ -101,7 +101,7 @@ describe('service card', () => {
     const card = container.firstElementChild as HTMLElement;
     expect(card.className).toContain('rounded-card');
     expect(card.className).toContain('isolate');
-    expect(card.className).toContain('bg-[var(--biolink-surface)]');
+    expect(card.className).toContain('bg-[var(--biolink-surface,var(--color-background))]');
     expect(card.querySelector('.aspect-video')).toBeTruthy();
     expect(card.querySelector('h3')?.className).toContain('line-clamp-2');
     expect(screen.getAllByRole('link')).toHaveLength(1);

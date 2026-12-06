@@ -6,7 +6,7 @@ import {
 import {StorePreviewSection} from '@app/dashboard/stores/store-editor/store-preview-protocol';
 import {CreatorProfileLayout} from '@app/short-links/renderers/biolink-renderer/creator-profile-layout';
 import {
-  biolinkSurfaceEdgeClassName,
+  biolinkSurfaceClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkPublicAppearanceStyle,
   shouldUseLightBiolinkLogo,
@@ -166,8 +166,8 @@ function SidebarLayout({
       >
         <section
           className={cn(
-            'min-w-0 overflow-hidden rounded-card bg-[var(--biolink-surface)] p-4 text-[var(--biolink-text)] backdrop-blur-xl backdrop-saturate-150 sm:p-5',
-            biolinkSurfaceEdgeClassName,
+            biolinkSurfaceClassName,
+            'min-w-0 overflow-hidden rounded-card p-4 sm:p-5',
           )}
           aria-label="Biolink profile and links"
         >

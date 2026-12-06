@@ -67,7 +67,7 @@ describe('SF-05 public appearance parity across store surfaces', () => {
       expect(style.fontFamily).toBe(appearance?.fontConfig?.family);
       expect(style.color).toBe('var(--biolink-text)');
       expect(style['--biolink-surface-shadow']).toBe(
-        resolveBiolinkButtonAppearance(appearance).style.boxShadow || 'none',
+        resolveBiolinkButtonAppearance(appearance).style.boxShadow || '0 0 transparent',
       );
     },
   );
@@ -136,7 +136,7 @@ describe('SF-05 public appearance parity across store surfaces', () => {
       'Customize your public storefront, products, and services.',
     );
     expect(appearanceBuilder).toContain(
-      'Style storefront buttons and customer actions.',
+      'Choose a finish, corner roundness, and shadow for cards and actions.',
     );
     expect(appearanceBuilder).toContain(
       'Choose the storefront font and text color.',

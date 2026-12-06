@@ -1,7 +1,7 @@
 import type {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
 import {ProductCard} from '@app/digital-products/shared/product-card';
 import {
-  biolinkSurfaceEdgeClassName,
+  biolinkSurfaceClassName,
   resolveBiolinkButtonAppearance,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {buttonVariants} from '@shadcn/button/button';
@@ -70,12 +70,8 @@ export function ServiceCard({
         </a>
       }
       imageFallback={fallback}
-      style={{boxShadow: buttonAppearance.style.boxShadow}}
       classNames={{
-        root: cn(
-          'bg-[var(--biolink-surface)] text-[var(--biolink-text)] backdrop-blur-xl backdrop-saturate-150',
-          biolinkSurfaceEdgeClassName,
-        ),
+        root: biolinkSurfaceClassName,
         media: 'bg-[var(--biolink-surface-muted)]',
         body: 'gap-3 p-4',
         title:

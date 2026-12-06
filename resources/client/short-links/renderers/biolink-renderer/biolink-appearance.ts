@@ -19,6 +19,8 @@ type BiolinkThemeVariables = CSSProperties & {
   '--biolink-surface-strong': string;
   '--biolink-surface-solid': string;
   '--biolink-surface-muted': string;
+  '--biolink-surface-edge': string;
+  '--biolink-surface-filter': string;
   '--biolink-border': string;
   '--biolink-accent': string;
   '--biolink-accent-foreground': string;
@@ -121,25 +123,22 @@ const radiusScales: Record<
   },
 };
 
-/**
- * Shared edge for storefront surface chrome (creator card, about panel,
- * product cards, bottom nav). One `--biolink-border` ring — never a CSS
- * border stacked on a ring (that made the nav read heavier than the cards).
- * `border-0` clears BottomNavBar's default `border` so all surfaces match.
- *
- * Depth from Appearance → Buttons → Shadow is applied separately via the
- * resolved button `boxShadow` inline style on creator, about, and product
- * surfaces (and on actions). Shared ring keeps every surface edge matched.
- */
 export const biolinkSurfaceEdgeClassName =
-  'border-0 ring-1 ring-(color:--biolink-border)';
+  'border-0 ring-1 ring-[color:var(--biolink-surface-edge,var(--biolink-border))]';
+
+// Compose the selected shadow with Tailwind's ring so Outline keeps its edge
+// when the creator adds a shadow.
+export const biolinkSurfaceClassName = cn(
+  'bg-[var(--biolink-surface,var(--color-background))] text-[var(--biolink-text,var(--color-foreground))] backdrop-filter-[var(--biolink-surface-filter,none)] shadow-(--biolink-surface-shadow)',
+  biolinkSurfaceEdgeClassName,
+);
 
 /**
  * Segmented Tabs chrome for the public store (Products/Services/About +
  * product/service pages). The outer track uses `rounded-card` so it stays
  * concentric with the `rounded-button` active pill and tabs across all four
  * Corner roundness steps (`Square` 0/0, `Round` 8/6, `Rounder` 18/12,
- * `Full` 32/pill); active fill/label/shadow follow Buttons tokens.
+ * `Full` 32/pill); active fill/label/shadow follow the selected Style.
  *
  * Soft / Strong / Hard shadows need inset room inside the track — the same
  * soft-pop offset the Appearance button preview uses — otherwise the cast
@@ -157,7 +156,7 @@ export function resolveBiolinkSegmentedTabsAppearance(
   const button = resolveBiolinkButtonAppearance(appearance);
   const {
     boxShadow = '',
-    backdropFilter: _backdrop,
+    backdropFilter = 'none',
     ...buttonVars
   } = button.style as CSSProperties & {
     boxShadow?: string;
@@ -167,25 +166,24 @@ export function resolveBiolinkSegmentedTabsAppearance(
 
   return {
     listClassName: cn(
-      // Translucent frosted surface track + blur so painted gradients/images
-      // glow through behind the active pill while keeping labels legible.
       // Must beat Tabs.List's `group-data-horizontal/tabs:h-9` — plain `h-auto`
       // does not conflict with that variant in twMerge, and a fixed 36px height
       // crushes the soft-pop inset padding below.
-      'h-auto max-w-full justify-start gap-1 overflow-visible rounded-card bg-[var(--biolink-surface)] text-[var(--biolink-muted-text)] backdrop-blur-xl backdrop-saturate-150 group-data-horizontal/tabs:h-auto',
+      biolinkSurfaceClassName,
+      'h-auto max-w-full justify-start gap-1 overflow-visible rounded-card text-[var(--biolink-muted-text)] group-data-horizontal/tabs:h-auto',
       // p-2 (8px) contains the Strong/Hard cast (≤7px) on every side — the
       // previous pe-3/pb-3 inset the pill toward the top-left. No-shadow keeps
       // the tighter p-1.
       hasPopShadow ? 'p-2' : 'p-1',
-      biolinkSurfaceEdgeClassName,
     ),
     indicatorClassName:
-      'rounded-button [background:var(--biolink-button-background)]! [box-shadow:var(--biolink-tab-active-shadow,none)]',
+      'rounded-button border border-[var(--biolink-button-border)] [background:var(--biolink-button-background)]! [box-shadow:var(--biolink-tab-active-shadow,none)] [backdrop-filter:var(--biolink-tab-active-filter,none)]',
     tabClassName:
       'flex-none rounded-button px-4 py-2 text-sm font-medium text-[var(--biolink-text)]/75 not-data-active:hover:text-[var(--biolink-text)] data-active:text-[var(--biolink-button-text)]! pointer-coarse:min-h-11',
     style: {
       ...buttonVars,
       '--biolink-tab-active-shadow': boxShadow || 'none',
+      '--biolink-tab-active-filter': backdropFilter,
     } as CSSProperties,
   };
 }
@@ -352,7 +350,7 @@ export function resolveBiolinkButtonAppearance(
     // Appearance knob). Applying the setting utility class (rounded-sm|lg|…)
     // would bypass that remap and disagree with every other surface.
     className: cn(
-      'rounded-button border-[var(--biolink-button-border)]! text-[var(--biolink-button-text)]! transition-button duration-200 [background:var(--biolink-button-background)]! hover:[background:var(--biolink-button-hover)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-button-focus)]! active:[background:var(--biolink-button-pressed)]! data-pressed:[background:var(--biolink-button-pressed)]!',
+      'rounded-button border border-[var(--biolink-button-border)]! text-[var(--biolink-button-text)]! transition-button duration-200 [background:var(--biolink-button-background)]! hover:[background:var(--biolink-button-hover)]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-button-focus)]! active:[background:var(--biolink-button-pressed)]! data-pressed:[background:var(--biolink-button-pressed)]!',
     ),
     style,
   };
@@ -466,8 +464,12 @@ export function resolveBiolinkThemeVariables(
       ...radius,
       '--biolink-text': 'var(--color-foreground)',
       '--biolink-muted-text': 'var(--color-muted-foreground)',
-      '--biolink-surface':
-        'color-mix(in srgb, var(--color-background) 84%, transparent)',
+      ...resolveBiolinkSurfaceVariables(
+        appearance,
+        background,
+        'var(--color-background)',
+        84,
+      ),
       '--biolink-surface-strong':
         'color-mix(in srgb, var(--color-background) 94%, transparent)',
       '--biolink-surface-solid': 'var(--color-background)',
@@ -496,7 +498,12 @@ export function resolveBiolinkThemeVariables(
     ...radius,
     '--biolink-text': background.foreground,
     '--biolink-muted-text': mutedText,
-    '--biolink-surface': `color-mix(in srgb, ${surfaceBase} ${paintedSurfaceOpacity * 100}%, transparent)`,
+    ...resolveBiolinkSurfaceVariables(
+      appearance,
+      background,
+      surfaceBase,
+      paintedSurfaceOpacity * 100,
+    ),
     '--biolink-surface-strong': `color-mix(in srgb, ${surfaceBase} 88%, transparent)`,
     '--biolink-surface-solid': surfaceBase,
     '--biolink-surface-muted': `color-mix(in srgb, ${surfaceBase} 58%, transparent)`,
@@ -534,6 +541,34 @@ export function resolveBiolinkThemeVariables(
   };
 }
 
+function resolveBiolinkSurfaceVariables(
+  appearance: BiolinkAppearanceConfig | null | undefined,
+  {foregroundColor, sample}: BiolinkBackgroundContext,
+  base: string,
+  opacity: number,
+) {
+  const variant = appearance?.btnConfig?.variant ?? 'solid';
+  const glass = variant === 'glass';
+  const outline = variant === 'outline';
+  const wash = `color-mix(in srgb, ${base} ${opacity}%, transparent)`;
+  // Images have no reliable per-pixel foreground contrast. Use the same
+  // readable wash as Glass, with a clearer edge and no backdrop filter.
+  const outlineNeedsWash =
+    appearance?.bgConfig?.backgroundImage?.trimStart().startsWith('url(') ||
+    (foregroundColor &&
+      sample &&
+      contrastRatio(foregroundColor, sample) < MIN_TEXT_CONTRAST);
+
+  return {
+    '--biolink-surface':
+      glass || (outline && outlineNeedsWash) ? wash : outline ? 'transparent' : base,
+    '--biolink-surface-edge': outline
+      ? 'color-mix(in srgb, var(--biolink-text) 55%, transparent)'
+      : 'var(--biolink-border)',
+    '--biolink-surface-filter': glass ? 'blur(24px) saturate(1.5)' : 'none',
+  };
+}
+
 /**
  * Shared Appearance context for the public storefront, product/course and
  * service pages, plus their portaled checkout and inquiry dialogs.
@@ -547,7 +582,8 @@ export function resolveBiolinkPublicAppearanceStyle(
     color: 'var(--biolink-text)',
     fontFamily: appearance?.fontConfig?.family,
     '--biolink-surface-shadow':
-      resolveBiolinkButtonAppearance(appearance).style.boxShadow || 'none',
+      availableShadows[appearance?.btnConfig?.shadow ?? 'none'] ||
+      '0 0 transparent',
   };
 }
 

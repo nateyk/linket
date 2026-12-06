@@ -35,7 +35,7 @@ describe('ShopWidgetRenderer product action appearance', () => {
     expect(source).toContain(
       "from '@app/short-links/renderers/biolink-renderer/biolink-appearance'",
     );
-    expect(source).toContain('biolinkSurfaceEdgeClassName');
+    expect(source).toContain('biolinkSurfaceClassName');
     // Preview posts a flat draft appearance; saved config alone misses live edits.
     expect(source).toMatch(
       /resolveBiolinkButtonAppearance\(\s*appearance \?\? biolink\.appearance\?\.config \?\? null,?\s*\)/,
@@ -71,7 +71,7 @@ describe('ShopWidgetRenderer product action appearance', () => {
     expect(source).toContain('Nothing for sale yet');
     expect(source).toContain("Couldn't load products");
     expect(source).toContain('Empty.Root');
-    expect(source).toContain('biolinkSurfaceEdgeClassName');
+    expect(source).toContain('biolinkSurfaceClassName');
     expect(source).not.toContain('border-dashed');
     expect(source).not.toMatch(
       /if \(!products\.length \|\| !biolink\) return null/,

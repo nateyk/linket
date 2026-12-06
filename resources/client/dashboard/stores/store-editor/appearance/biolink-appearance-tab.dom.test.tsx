@@ -58,7 +58,7 @@ test('appearance sections use compact, theme-aware collapsible cards', () => {
 test('appearance sections start collapsed (single-open default is closed)', () => {
   renderAppearanceTab();
   expect(trigger('Background').getAttribute('aria-expanded')).toBe('false');
-  expect(trigger('Buttons').getAttribute('aria-expanded')).toBe('false');
+  expect(trigger('Style').getAttribute('aria-expanded')).toBe('false');
   expect(trigger('Text').getAttribute('aria-expanded')).toBe('false');
 });
 
@@ -67,14 +67,14 @@ test('opening one appearance section closes the one already open', () => {
   fireEvent.click(trigger('Background'));
   expect(trigger('Background').getAttribute('aria-expanded')).toBe('true');
 
-  fireEvent.click(trigger('Buttons'));
+  fireEvent.click(trigger('Style'));
   expect(trigger('Background').getAttribute('aria-expanded')).toBe('false');
-  expect(trigger('Buttons').getAttribute('aria-expanded')).toBe('true');
+  expect(trigger('Style').getAttribute('aria-expanded')).toBe('true');
 });
 
 test('appearance collapsible controls can each open and close on repeated activation', () => {
   renderAppearanceTab();
-  for (const name of ['Background', 'Buttons', 'Text']) {
+  for (const name of ['Background', 'Style', 'Text']) {
     const button = trigger(name);
     expect(button.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(button);
@@ -113,15 +113,19 @@ test('background choices fit a narrow editor and expose their active state', () 
   expect(mono.getAttribute('aria-labelledby')).not.toBe(mono.getAttribute('id'));
 });
 
-test('button style options expose aria-pressed and semantic selection chrome', () => {
+test('global finish options expose aria-pressed and semantic selection chrome', () => {
   renderAppearanceTab();
-  fireEvent.click(trigger('Buttons'));
+  fireEvent.click(trigger('Style'));
 
   const solid = trigger('Solid');
   const glass = trigger('Glass');
+  const outline = trigger('Outline');
   expect(solid.getAttribute('aria-pressed')).toBe('true');
   expect(glass.getAttribute('aria-pressed')).toBe('false');
   expect(solid.className).toContain('focus-visible:outline-ring');
   fireEvent.click(glass);
   expect(glass.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(outline);
+  expect(outline.getAttribute('aria-pressed')).toBe('true');
+  expect(glass.getAttribute('aria-pressed')).toBe('false');
 });

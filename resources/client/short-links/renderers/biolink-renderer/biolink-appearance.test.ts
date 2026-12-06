@@ -12,9 +12,12 @@ import {
 } from '@common/background-selector/gradients/gradient-backgrounds';
 import {
   BiolinkContainerRadius,
+  biolinkSurfaceClassName,
+  biolinkSurfaceEdgeClassName,
   ResolvedBiolinkButtonAppearance,
   resolveBiolinkButtonAppearance,
   resolveBiolinkContainerRadius,
+  resolveBiolinkPublicAppearanceStyle,
   resolveBiolinkRadiusVariables,
   resolveBiolinkSegmentedTabsAppearance,
   resolveBiolinkThemeVariables,
@@ -280,9 +283,9 @@ describe('storefront appearance token wiring', () => {
     });
     expect(segmented.listClassName).toContain('rounded-card');
     expect(segmented.listClassName).toContain(
-      'bg-[var(--biolink-surface)]',
+      'bg-[var(--biolink-surface,var(--color-background))]',
     );
-    expect(segmented.listClassName).toContain('backdrop-blur-xl');
+    expect(segmented.listClassName).toContain('--biolink-surface-filter');
     expect(segmented.listClassName).toContain(
       'group-data-horizontal/tabs:h-auto',
     );
@@ -317,8 +320,7 @@ describe('storefront appearance token wiring', () => {
 
   test('sidebar biolink shell paints from --biolink tokens', () => {
     const source = readSource('biolink-layout.tsx');
-    expect(source).toContain('bg-[var(--biolink-surface)]');
-    expect(source).toContain('text-[var(--biolink-text)]');
+    expect(source).toContain('biolinkSurfaceClassName');
     expect(source).not.toContain('bg-background/45');
     expect(source).not.toContain('text-foreground shadow-lg');
   });
@@ -420,7 +422,7 @@ describe('creator profile card wiring', () => {
   test('drives the card shell, avatar and About panel from one radius', () => {
     expect(source).toContain('resolveBiolinkContainerRadius(appearance)');
     expect(source).toMatch(
-      /'gap-0 py-0 bg-\[var\(--biolink-surface\)\][^']*'[\s\S]*?containerRadius\.className/,
+      /biolinkSurfaceClassName,\s*'gap-0 py-0',[\s\S]*?containerRadius\.className/,
     );
     expect(source).toMatch(
       /<Avatar\.Root\s+className=\{cn\(\s*'[^']*'[\s\S]{0,200}?containerRadius\.avatarClassName/,
@@ -455,25 +457,6 @@ describe('creator profile card wiring', () => {
     expect(source).toContain('activeButtonStyle={buttonAppearance.style}');
   });
 
-  test('shares the surface ring edge and Appearance shadow soft-pop on the shell', () => {
-    // Edge chrome = shared --biolink-border ring. Depth = Buttons → Shadow.
-    expect(source).toMatch(
-      /'gap-0 py-0 bg-\[var\(--biolink-surface\)\][\s\S]{0,120}?biolinkSurfaceEdgeClassName/,
-    );
-    expect(source).toMatch(
-      /const buttonShadow = buttonAppearance\.style\.boxShadow;[\s\S]{0,400}?style=\{\{boxShadow: buttonShadow\}\}/,
-    );
-
-    // The Card primitive itself stays flat; soft-pop is the inline style.
-    const cardPrimitive = fs.readFileSync(
-      path.resolve('common/foundation/resources/client/shadcn/card/card.tsx'),
-      'utf8',
-    );
-    const cardRoot = cardPrimitive.match(/'group\/card[^']*'/)?.[0];
-    expect(cardRoot).toBeTruthy();
-    expect(cardRoot).not.toMatch(/shadow/);
-  });
-
   test('frames the avatar at the size the editor previews', () => {
     // The overlap lives on the unclipped wrapper so the verified badge can
     // sit outside the clipped avatar without changing the 88px avatar size.
@@ -481,7 +464,7 @@ describe('creator profile card wiring', () => {
     expect(source).toContain('aspect-square size-full overflow-hidden');
     // Edge-to-edge photo — no heavy p-1 surface pad frame.
     expect(source).not.toContain('bg-[var(--biolink-surface-strong)] p-1');
-    expect(source).toContain('ring-2 ring-[var(--biolink-surface)]');
+    expect(source).toContain('ring-2 ring-[var(--biolink-surface-edge)]');
     expect(source).toContain('after:rounded-[inherit]');
     expect(source).toContain("aria-label={trans(message('Verified creator'))}");
     expect(source).toContain('fill-[var(--biolink-accent)] text-[var(--biolink-accent-foreground)]');
@@ -531,12 +514,6 @@ describe('creator profile card wiring', () => {
 
 describe('storefront surface edge chrome', () => {
   const layoutSource = readSource('creator-profile-layout.tsx');
-  const appearanceSource = fs.readFileSync(
-    path.resolve(
-      'resources/client/short-links/renderers/biolink-renderer/biolink-appearance.ts',
-    ),
-    'utf8',
-  );
   const shopSource = fs.readFileSync(
     path.resolve(
       'resources/client/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer.tsx',
@@ -544,49 +521,20 @@ describe('storefront surface edge chrome', () => {
     'utf8',
   );
 
-  test('exports one shared edge token for creator, product, and nav', () => {
-    expect(appearanceSource).toContain(
-      "export const biolinkSurfaceEdgeClassName =\n  'border-0 ring-1 ring-(color:--biolink-border)'",
-    );
-  });
-
-  test('creator card, about panel, and bottom nav share biolinkSurfaceEdgeClassName', () => {
-    expect(layoutSource).toContain('biolinkSurfaceEdgeClassName');
-    // Creator + About + BottomNavBar className — three call sites.
+  test('composes the shared ring and chosen shadow on public surfaces', () => {
+    expect(biolinkSurfaceClassName).toContain(biolinkSurfaceEdgeClassName);
+    expect(biolinkSurfaceEdgeClassName).toContain('--biolink-surface-edge');
+    expect(biolinkSurfaceClassName).toContain('--biolink-surface-shadow');
     expect(
-      layoutSource.match(/biolinkSurfaceEdgeClassName/g)?.length,
-    ).toBeGreaterThanOrEqual(3);
-  });
-
-  test('Appearance Buttons → Shadow soft-pops creator and About shells', () => {
-    // Storefront must honor the Appearance Shadow control on profile surfaces
-    // (Message/social/View already get boxShadow via buttonAppearance.style).
-    expect(
-      layoutSource.match(
-        /const buttonShadow = buttonAppearance\.style\.boxShadow;/g,
-      ),
-    ).toHaveLength(2);
-    expect(layoutSource).toMatch(
-      /'gap-0 py-0 bg-\[var\(--biolink-surface\)\][\s\S]{0,400}?style=\{\{boxShadow: buttonShadow\}\}/,
-    );
-    expect(layoutSource).toMatch(
-      /function AboutSection[\s\S]*?'p-5 pb-6',[\s\S]{0,120}?style=\{\{boxShadow: buttonShadow\}\}/,
-    );
-    expect(
-      resolveBiolinkButtonAppearance({btnConfig: {shadow: 'strong'}}).style
-        .boxShadow,
+      resolveBiolinkPublicAppearanceStyle({btnConfig: {shadow: 'strong'}})[
+        '--biolink-surface-shadow'
+      ],
     ).toBe('rgb(0 0 0 / 30%) 0.3rem 0.3rem 0.4rem 0px');
-    expect(
-      resolveBiolinkButtonAppearance({btnConfig: {shadow: 'none'}}).style
-        .boxShadow,
-    ).toBe('');
   });
 
-  test('product cards share surface edge and Appearance shadow with creator', () => {
-    expect(shopSource).toContain('biolinkSurfaceEdgeClassName');
-    expect(shopSource).toContain('style={{boxShadow: buttonShadow}}');
-    expect(shopSource).not.toContain('shadow-none');
-    expect(shopSource).toContain('text-[var(--biolink-text)]');
+  test('creator, About, nav and product cards use the same finish', () => {
+    expect(layoutSource.match(/biolinkSurfaceClassName/g)).toHaveLength(4);
+    expect(shopSource).toContain('root: biolinkSurfaceClassName');
     expect(shopSource).toContain('variant="ghost"');
     expect(shopSource).not.toContain('titleHref=');
   });
@@ -665,7 +613,7 @@ describe('storefront bottom nav appearance wiring', () => {
       ),
       'utf8',
     );
-    expect(layout).toContain('bg-[var(--biolink-surface)]/95');
+    expect(layout).toContain('supports-[backdrop-filter]:bg-[var(--biolink-surface)]');
     expect(layout).toContain('inactiveButtonClassName');
     expect(layout).toContain('text-[var(--biolink-muted-text)]');
     expect(layout).toContain(
@@ -1173,8 +1121,57 @@ describe('keyboard focus contrast on painted storefront cards', () => {
 });
 
 
-test('exposes an opaque dialog surface without changing translucent storefront surfaces', () => {
-  const defaults = resolveBiolinkThemeVariables(null);
-  expect(defaults['--biolink-surface-solid']).toBe('var(--color-background)');
-  expect(defaults['--biolink-surface']).toContain('transparent');
+describe('storefront Style finish', () => {
+  test.each([
+    {variant: 'solid', fill: '#fff', filter: 'none', edge: 'var(--biolink-border)'},
+    {variant: 'glass', fill: 'color-mix(in srgb, #fff 78%, transparent)', filter: 'blur(24px) saturate(1.5)', edge: 'var(--biolink-border)'},
+    {variant: 'outline', fill: 'transparent', filter: 'none', edge: 'color-mix(in srgb, var(--biolink-text) 55%, transparent)'},
+  ] as const)('changes the shared $variant finish and keeps an opaque dialog surface', ({variant, fill, filter, edge}) => {
+    const appearance = {
+      bgConfig: {backgroundColor: '#f0fdf4', color: '#191919'},
+      btnConfig: {variant, radius: 'rounded-lg', shadow: 'soft'},
+    } as const;
+    expect(resolveBiolinkPublicAppearanceStyle(appearance)).toMatchObject({
+      '--biolink-surface': fill,
+      '--biolink-surface-filter': filter,
+      '--biolink-surface-edge': edge,
+      '--biolink-surface-solid': '#fff',
+      '--be-radius-card': '18px',
+      '--biolink-surface-shadow': 'rgb(0 0 0 / 20%) 0.2rem 0.2rem 0.4rem 0px',
+    });
+  });
+
+  test('uses the Solid finish for older records without a variant', () => {
+    const defaults = resolveBiolinkThemeVariables(null);
+    expect(defaults['--biolink-surface']).toBe('var(--color-background)');
+    expect(defaults['--biolink-surface-solid']).toBe('var(--color-background)');
+    expect(defaults['--biolink-surface-filter']).toBe('none');
+    expect(resolveBiolinkThemeVariables({btnConfig: {radius: 'rounded-full'}}))
+      .toMatchObject({
+        '--biolink-surface': defaults['--biolink-surface'],
+        '--be-radius-card': '32px',
+      });
+  });
+
+  test('provides a contrast wash for outline cards on photos and low-contrast colors', () => {
+    for (const bgConfig of [
+      {backgroundImage: 'url("/cover.webp")', color: '#191919'},
+      {backgroundColor: '#111111', color: '#191919'},
+    ]) {
+      expect(resolveBiolinkThemeVariables({bgConfig, btnConfig: {variant: 'outline'}}))
+        .toMatchObject({
+          '--biolink-surface': 'color-mix(in srgb, #fff 78%, transparent)',
+          '--biolink-surface-filter': 'none',
+        });
+    }
+  });
+
+  test('gives the active tab a visible border with a transparent Outline fill', () => {
+    const tabs = resolveBiolinkSegmentedTabsAppearance({btnConfig: {variant: 'outline'}});
+    expect(tabs.indicatorClassName).toContain('border border-[var(--biolink-button-border)]');
+    expect(tabs.style).toMatchObject({
+      '--biolink-button-background': 'transparent',
+      '--biolink-tab-active-filter': 'none',
+    });
+  });
 });
