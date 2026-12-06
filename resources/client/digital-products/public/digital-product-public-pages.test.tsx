@@ -67,7 +67,8 @@ describe('buyer payment dialog', () => {
       'formatPrice(product.price_cents, product.currency)',
     );
     // The submit action admits that payment happens on the provider's page.
-    expect(page).toContain("'Continue to Chapa'");
+    expect(page).toContain("'Pay now'");
+    expect(page).toContain('Complete payment on the secure payment page.');
     expect(page).toContain('Checkout is temporarily unavailable.');
     // The dialog names the counterparty: store identity travels with the
     // product recap, and the provider is named (Chapa powers checkout).
@@ -76,9 +77,25 @@ describe('buyer payment dialog', () => {
     // is the single refund stance this repo can state — no money-back
     // guarantee or refund window may be promised.
     expect(page).toContain(
-      "Digital delivery is instant; refunds are at the creator's discretion.",
+      "Complete payment on the secure payment page. Receipt by email; refunds are at the creator's discretion.",
     );
     expect(page).not.toMatch(/money-back|guarantee|refund window/i);
+  });
+
+  test('uses a solid appearance surface, one action and optional telephone validation', () => {
+    const page = readPage();
+    const dialog = page.slice(page.indexOf('function BuyerDetailsDialog('), page.indexOf('function OrderSummary('));
+    expect(dialog).toContain('bg-[var(--biolink-surface-solid)]');
+    expect(dialog).toContain('dark:bg-transparent');
+    expect(dialog).toContain('inputMode="tel"');
+    expect(dialog).toContain('autoComplete="tel"');
+    expect(dialog).toContain('digital-product-buyer-phone-error');
+    expect(dialog).not.toContain('Continue to Chapa');
+    expect(dialog).not.toContain('Used only to help with your order.');
+    expect(dialog).not.toContain('<Dialog.Footer');
+    expect(dialog).not.toContain('CheckCircle2Icon');
+    expect(page).toContain('buyer_phone: normalizedPhone || undefined');
+    expect(page).toContain('if (checkoutInFlight.current) return;');
   });
 
   test('keeps a visible, translated close control and the mid-submit guard', () => {

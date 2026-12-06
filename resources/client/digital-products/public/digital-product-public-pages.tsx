@@ -18,6 +18,7 @@ import {
 import {ProductOverview} from '@app/digital-products/public/product-page/product-overview';
 import {ProductPricingCard} from '@app/digital-products/public/product-page/product-pricing-card';
 import {isSuccessfulFreeCheckoutResponse} from './free-checkout-response';
+import {normalizeBuyerPhone} from './buyer-phone';
 import {ProductSummary} from '@app/digital-products/public/product-page/product-summary';
 import {
   ProductTabs,
@@ -166,7 +167,8 @@ export function PublicDigitalProductPage({
   const [buyerName, setBuyerName] = useState('');
   const [buyerEmail, setBuyerEmail] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
-  const [buyerError, setBuyerError] = useState<'name' | 'email'>();
+  const [buyerError, setBuyerError] = useState<'name' | 'email' | 'phone'>();
+  const checkoutInFlight = useRef(false);
   const [checkoutFailed, setCheckoutFailed] = useState(false);
   const [reviewsSummary, setReviewsSummary] = useState<ProductReviewsSummary>();
   const checkoutCancelled =
@@ -195,6 +197,7 @@ export function PublicDigitalProductPage({
     // A completed free claim must never be re-submitted (also guard rapid
     // double-clicks while the first checkout request is in flight).
     if (submitting || freeCheckoutComplete) return;
+    if (checkoutInFlight.current) return;
     if (buyerName.trim().length < 2) {
       setBuyerError('name');
       return;
@@ -203,11 +206,17 @@ export function PublicDigitalProductPage({
       setBuyerError('email');
       return;
     }
+    const normalizedPhone = normalizeBuyerPhone(buyerPhone);
+    if (normalizedPhone === null) {
+      setBuyerError('phone');
+      return;
+    }
     if (data.product.payment_mode === 'unavailable') {
       setCheckoutFailed(true);
       return;
     }
 
+    checkoutInFlight.current = true;
     setSubmitting(true);
     setCheckoutFailed(false);
     setBuyerError(undefined);
@@ -219,7 +228,7 @@ export function PublicDigitalProductPage({
         {
           buyer_name: buyerName.trim(),
           buyer_email: buyerEmail.trim(),
-          buyer_phone: buyerPhone.trim() || undefined,
+          buyer_phone: normalizedPhone || undefined,
         },
       );
       const payload = response.data;
@@ -231,17 +240,19 @@ export function PublicDigitalProductPage({
         }
         setBuyerDialogOpen(false);
         setFreeCheckoutComplete(true);
+        checkoutInFlight.current = false;
         setSubmitting(false);
         return;
       }
 
       const checkoutUrl = payload?.checkout_url ?? payload?.data?.checkout_url;
-      if (typeof checkoutUrl !== 'string') {
+      if (typeof checkoutUrl !== 'string' || new URL(checkoutUrl).protocol !== 'https:') {
         throw new Error('Checkout could not be started.');
       }
 
       window.location.assign(checkoutUrl);
     } catch {
+      checkoutInFlight.current = false;
       setCheckoutFailed(true);
       setSubmitting(false);
     }
@@ -481,6 +492,7 @@ export function PublicDigitalProductPage({
         email={buyerEmail}
         phone={buyerPhone}
         error={buyerError}
+        checkoutFailed={checkoutFailed}
         onOpenChange={setBuyerDialogOpen}
         onNameChange={setBuyerName}
         onEmailChange={setBuyerEmail}
@@ -647,6 +659,7 @@ function BuyerDetailsDialog({
   email,
   phone,
   error,
+  checkoutFailed,
   onOpenChange,
   onNameChange,
   onEmailChange,
@@ -662,7 +675,8 @@ function BuyerDetailsDialog({
   name: string;
   email: string;
   phone: string;
-  error?: 'name' | 'email';
+  error?: 'name' | 'email' | 'phone';
+  checkoutFailed: boolean;
   onOpenChange: (open: boolean) => void;
   onNameChange: (value: string) => void;
   onEmailChange: (value: string) => void;
@@ -678,6 +692,8 @@ function BuyerDetailsDialog({
     biolink.profile_config?.display_name || creator?.name || biolink.name;
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
+  const inputClassName = 'h-11 border-[var(--biolink-border)] bg-transparent text-[var(--biolink-text)] dark:bg-transparent focus-visible:outline-[var(--biolink-focus)]';
 
   // Validation errors are announced (Field.Error) but focus used to stay on
   // the submit button — move it to the offending field so keyboard and SR
@@ -688,6 +704,8 @@ function BuyerDetailsDialog({
       nameInputRef.current?.focus();
     } else if (error === 'email') {
       emailInputRef.current?.focus();
+    } else if (error === 'phone') {
+      phoneInputRef.current?.focus();
     }
   }, [error, open]);
 
@@ -718,7 +736,7 @@ function BuyerDetailsDialog({
         <Dialog.Backdrop />
         <Dialog.Content
           showCloseButton={false}
-          className="bg-[var(--biolink-surface-strong)] text-[var(--biolink-text)] sm:max-w-md"
+          className="gap-4 bg-[var(--biolink-surface-solid)] text-[var(--biolink-text)] sm:max-w-md"
           style={resolveBiolinkPublicAppearanceStyle(appearance)}
         >
           <Dialog.CloseButton
@@ -726,7 +744,7 @@ function BuyerDetailsDialog({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="absolute inset-e-4 top-4"
+                className="absolute inset-e-4 top-4 text-[var(--biolink-text)]"
               />
             }
             disabled={submitting}
@@ -734,13 +752,8 @@ function BuyerDetailsDialog({
           >
             <XIcon />
           </Dialog.CloseButton>
-          <Dialog.Header>
-            <Dialog.Title className="pe-11">
-              {product.payment_mode === 'free' ? (
-                <ShoppingBagIcon aria-hidden="true" />
-              ) : (
-                <LockKeyholeIcon aria-hidden="true" />
-              )}
+          <Dialog.Header className="gap-4">
+            <Dialog.Title className="pe-11 text-lg font-semibold leading-6">
               {product.payment_mode === 'free' ? (
                 <Trans message="Get your free product" />
               ) : (
@@ -749,7 +762,7 @@ function BuyerDetailsDialog({
             </Dialog.Title>
             <div
               className={cn(
-                'flex items-center gap-3 rounded-card-xs bg-[var(--biolink-surface)] px-3 py-2.5',
+                'flex min-w-0 flex-wrap items-center gap-3 rounded-card-xs px-3 py-3',
                 biolinkSurfaceEdgeClassName,
               )}
             >
@@ -764,13 +777,13 @@ function BuyerDetailsDialog({
                   <TypeIcon className="size-5" aria-hidden="true" />
                 </span>
               )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{product.title}</p>
+              <div className="min-w-[8rem] flex-1">
+                <p className="line-clamp-2 break-words text-sm font-medium">{product.title}</p>
                 <p className="truncate text-xs font-medium text-[var(--biolink-muted-text)]">
                   <Trans message="Sold by :store" values={{store: storeName}} />
                 </p>
               </div>
-              <div className="shrink-0 text-end">
+              <div className="ms-auto shrink-0 text-end">
                 <p className="text-xs font-medium text-[var(--biolink-muted-text)]">
                   <Trans message="Total" />
                 </p>
@@ -783,14 +796,8 @@ function BuyerDetailsDialog({
                 </p>
               </div>
             </div>
-            <Dialog.Description className="text-[var(--biolink-muted-text)]">
-              {product.payment_mode === 'free' ? (
-                <Trans message="No payment details are needed for this free product." />
-              ) : product.payment_mode === 'chapa' ? (
-                <Trans message="You'll complete your payment securely via Chapa." />
-              ) : (
-                <Trans message="Checkout is temporarily unavailable." />
-              )}
+            <Dialog.Description className="sr-only">
+              <Trans message="Enter your contact details to complete checkout." />
             </Dialog.Description>
           </Dialog.Header>
           <Dialog.Body>
@@ -814,9 +821,10 @@ function BuyerDetailsDialog({
                       ? 'digital-product-buyer-name-error'
                       : undefined
                   }
-                  className="border-[var(--biolink-border)] bg-[var(--biolink-surface)] text-[var(--biolink-text)]"
+                  className={inputClassName}
                   bindToHookForm={false}
                   autoComplete="name"
+                  disabled={submitting}
                   value={name}
                   onChange={event => onNameChange(event.target.value)}
                 />
@@ -838,10 +846,11 @@ function BuyerDetailsDialog({
                       ? 'digital-product-buyer-email-error'
                       : undefined
                   }
-                  className="border-[var(--biolink-border)] bg-[var(--biolink-surface)] text-[var(--biolink-text)]"
+                  className={inputClassName}
                   bindToHookForm={false}
                   type="email"
                   autoComplete="email"
+                  disabled={submitting}
                   value={email}
                   onChange={event => onEmailChange(event.target.value)}
                 />
@@ -855,93 +864,72 @@ function BuyerDetailsDialog({
                   </Field.Error>
                 )}
               </Field.Root>
-              <Field.Root>
-                <Field.Label>
-                  <Trans message="Phone (optional)" />
-                </Field.Label>
+              <Field.Root invalid={error === 'phone' ? true : undefined}>
+                <Field.Label><Trans message="Phone (optional)" /></Field.Label>
                 <Input
-                  className="border-[var(--biolink-border)] bg-[var(--biolink-surface)] text-[var(--biolink-text)]"
+                  ref={phoneInputRef}
+                  className={inputClassName}
                   bindToHookForm={false}
                   type="tel"
+                  inputMode="tel"
                   autoComplete="tel"
+                  dir="ltr"
+                  placeholder="+251 9XX XXX XXX"
+                  maxLength={32}
+                  disabled={submitting}
+                  aria-invalid={error === 'phone' ? true : undefined}
+                  aria-describedby={error === 'phone' ? 'digital-product-buyer-phone-error' : undefined}
                   value={phone}
                   onChange={event => onPhoneChange(event.target.value)}
                 />
-                <Field.Description className="text-[var(--biolink-muted-text)]">
-                  {product.payment_mode === 'unavailable' ? (
-                    <Trans message="Checkout is temporarily unavailable." />
-                  ) : (
-                    <Trans message="Used only to help with your order." />
-                  )}
-                </Field.Description>
-              </Field.Root>
-              <ul className="flex flex-col gap-2 border-t border-[var(--biolink-border)] pt-4 text-sm text-[var(--biolink-muted-text)]">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2Icon
-                    className="mt-0.5 size-4 shrink-0 text-positive"
-                    aria-hidden="true"
-                  />
-                  {product.payment_mode === 'free' ? (
-                    <Trans message="No payment required." />
-                  ) : (
-                    <Trans message="One-time payment, no subscription." />
-                  )}
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2Icon
-                    className="mt-0.5 size-4 shrink-0 text-positive"
-                    aria-hidden="true"
-                  />
-                  {product.payment_mode === 'free' ? (
-                    <Trans message="Use your checkout email to access this product in My Portal." />
-                  ) : (
-                    <Trans message="We email your receipt and protected download links as soon as payment is confirmed." />
-                  )}
-                </li>
-                {product.payment_mode !== 'free' && (
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2Icon
-                      className="mt-0.5 size-4 shrink-0 text-positive"
-                      aria-hidden="true"
-                    />
-                    <Trans message="Digital delivery is instant; refunds are at the creator's discretion." />
-                  </li>
+                {error === 'phone' && (
+                  <Field.Error id="digital-product-buyer-phone-error">
+                    <Trans message="Enter a valid phone number, including its country code." />
+                  </Field.Error>
                 )}
-              </ul>
+              </Field.Root>
+              {checkoutFailed && (
+                <p role="alert" className="text-sm text-destructive">
+                  <Trans message="Could not start checkout. Please try again." />
+                </p>
+              )}
+              {product.payment_mode === 'unavailable' && (
+                <p role="alert" className="text-sm text-destructive">
+                  <Trans message="Checkout is temporarily unavailable." />
+                </p>
+              )}
             </form>
           </Dialog.Body>
-          <Dialog.Footer
-            className="border-[var(--biolink-border)] bg-[var(--biolink-surface)]"
-            variant="muted"
-          >
-            <Dialog.CloseButton
-              className="border-[var(--biolink-border)] bg-transparent text-[var(--biolink-text)]"
-              disabled={submitting}
-            >
-              <Trans message="Cancel" />
-            </Dialog.CloseButton>
+          <div className="flex shrink-0 flex-col gap-3">
             <Button
               form="digital-product-buyer-details"
               type="submit"
               variant="ghost"
-              className={buttonAppearance.className}
+              className={cn('min-h-11 w-full', buttonAppearance.className)}
               style={buttonAppearance.style}
               disabled={submitting || product.payment_mode === 'unavailable'}
             >
-              {submitting ? <Spinner /> : <LockKeyholeIcon />}
+              {submitting && <Spinner />}
               <Trans
                 message={
                   submitting
                     ? 'Starting checkout...'
                     : product.payment_mode === 'chapa'
-                      ? 'Continue to Chapa'
+                      ? 'Pay now'
                       : product.payment_mode === 'free'
                         ? 'Continue for free'
                         : 'Checkout unavailable'
                 }
               />
             </Button>
-          </Dialog.Footer>
+            <p className="text-center text-xs leading-5 text-[var(--biolink-muted-text)]">
+              {product.payment_mode === 'free' ? (
+                <Trans message="Use your checkout email to access this product in My Portal." />
+              ) : product.payment_mode === 'chapa' ? (
+                <Trans message="Complete payment on the secure payment page. Receipt by email; refunds are at the creator's discretion." />
+              ) : null}
+            </p>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

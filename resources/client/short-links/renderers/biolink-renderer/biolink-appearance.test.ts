@@ -1171,3 +1171,10 @@ describe('keyboard focus contrast on painted storefront cards', () => {
     expect(style).toMatchObject({'--biolink-button-focus': '#1e293b'});
   });
 });
+
+
+test('exposes an opaque dialog surface without changing translucent storefront surfaces', () => {
+  const defaults = resolveBiolinkThemeVariables(null);
+  expect(defaults['--biolink-surface-solid']).toBe('var(--color-background)');
+  expect(defaults['--biolink-surface']).toContain('transparent');
+});

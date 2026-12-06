@@ -17,6 +17,7 @@ type BiolinkThemeVariables = CSSProperties & {
   '--biolink-muted-text': string;
   '--biolink-surface': string;
   '--biolink-surface-strong': string;
+  '--biolink-surface-solid': string;
   '--biolink-surface-muted': string;
   '--biolink-border': string;
   '--biolink-accent': string;
@@ -469,6 +470,7 @@ export function resolveBiolinkThemeVariables(
         'color-mix(in srgb, var(--color-background) 84%, transparent)',
       '--biolink-surface-strong':
         'color-mix(in srgb, var(--color-background) 94%, transparent)',
+      '--biolink-surface-solid': 'var(--color-background)',
       '--biolink-surface-muted':
         'color-mix(in srgb, var(--color-muted) 82%, transparent)',
       '--biolink-border':
@@ -496,6 +498,7 @@ export function resolveBiolinkThemeVariables(
     '--biolink-muted-text': mutedText,
     '--biolink-surface': `color-mix(in srgb, ${surfaceBase} ${paintedSurfaceOpacity * 100}%, transparent)`,
     '--biolink-surface-strong': `color-mix(in srgb, ${surfaceBase} 88%, transparent)`,
+    '--biolink-surface-solid': surfaceBase,
     '--biolink-surface-muted': `color-mix(in srgb, ${surfaceBase} 58%, transparent)`,
     '--biolink-border': `color-mix(in srgb, ${background.foreground} 18%, transparent)`,
     '--biolink-accent': accent.accent,
