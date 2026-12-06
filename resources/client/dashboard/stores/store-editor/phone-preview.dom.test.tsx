@@ -5,7 +5,9 @@ import {cleanup, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 import {PhonePreview} from './phone-preview';
 import {
+  PHONE_FRAME_ASPECT,
   PHONE_GEOMETRY,
+  PHONE_PREVIEW_SCREEN_STYLE,
   PHONE_STATUS_BAR_TIME_FONT_SIZE,
   scaleFor,
 } from './phone-preview.constants';
@@ -92,24 +94,15 @@ function scaleOf(container: HTMLElement): string {
 }
 
 describe('PhonePreview', () => {
-  test('renders the device artwork around a scaled page', () => {
+  test('renders the preview and its shell without fetching images', () => {
     const {container} = render(
       <PhonePreview>
         <p>page</p>
       </PhonePreview>,
     );
 
-    const images = [...container.querySelectorAll('img')];
-    expect(images).toHaveLength(2);
-    for (const image of images) {
-      expect(image.getAttribute('aria-hidden')).toBe('true');
-      expect(image.getAttribute('draggable')).toBe('false');
-      expect(image.getAttribute('decoding')).toBe('async');
-      // Decoded off the main thread and cached as a file, not inlined.
-      expect(image.getAttribute('width')).toBe('360');
-      expect(image.getAttribute('height')).toBe('730');
-      expect(image.getAttribute('src')).toMatch(/iphone-14-pro-(back|front)/);
-    }
+    expect(container.querySelector('.screen p')?.textContent).toBe('page');
+    expect(container.querySelector('img')).toBeNull();
   });
 
   test('the page sits at the device viewport, unscaled by CSS', () => {
@@ -132,25 +125,14 @@ describe('PhonePreview', () => {
   test('the screen box matches the constants', () => {
     const {container} = render(<PhonePreview>page</PhonePreview>);
     const screen = container.querySelector<HTMLElement>('.screen')!;
-    const {screen: box, radius} = PHONE_GEOMETRY;
-
-    expect(screen.style.left).toBe(`${box.left}%`);
-    expect(screen.style.top).toBe(`${box.top}%`);
-    expect(screen.style.width).toBe(`${box.width}%`);
-    expect(screen.style.height).toBe(`${box.height}%`);
-    expect(screen.style.borderRadius).toBe(
-      `${radius.horizontal}% / ${radius.vertical}%`,
-    );
-    // The single clipped box: corners come from here, not from the page.
+    expect(screen.style.inset).toBe(PHONE_PREVIEW_SCREEN_STYLE.inset);
     expect(screen.className).toContain('overflow-hidden');
   });
 
-  test('the frame takes its ratio from the artwork', () => {
+  test('the frame uses the bezel-adjusted aspect ratio', () => {
     const {container} = render(<PhonePreview>page</PhonePreview>);
     const frame = container.firstElementChild as HTMLElement;
-    expect(frame.style.aspectRatio).toBe(
-      `${PHONE_GEOMETRY.viewBox.width} / ${PHONE_GEOMETRY.viewBox.height}`,
-    );
+    expect(frame.style.aspectRatio).toBe(PHONE_FRAME_ASPECT);
   });
 
   test('device chrome is inert', () => {
@@ -178,14 +160,13 @@ describe('PhonePreview', () => {
     expect(home!.className).toContain('z-[2]');
   });
 
-  test('the front plate never intercepts clicks meant for the page', () => {
+  test('the island shares the page scale and lets clicks pass through', () => {
     const {container} = render(<PhonePreview>page</PhonePreview>);
-    const front = [...container.querySelectorAll('img')].find(img =>
-      img.getAttribute('src')?.includes('front'),
-    )!;
-    // Above the screen in stacking order, yet transparent to the pointer.
-    expect(front.className).toContain('z-[3]');
-    expect(front.className).toContain('pointer-events-none');
+    const island = container.querySelector(
+      '[data-phone-preview-document] [data-phone-preview-island]',
+    );
+    expect(island?.getAttribute('aria-hidden')).toBe('true');
+    expect(island?.className).toContain('pointer-events-none');
   });
 
   test('status bar time keeps the device-chrome 15px exemption (font advisory)', () => {

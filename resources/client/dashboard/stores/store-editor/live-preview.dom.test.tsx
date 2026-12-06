@@ -4,6 +4,7 @@
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {beforeEach, describe, expect, test, vi} from 'vitest';
 import {
+  PHONE_FRAME_ASPECT,
   PHONE_FRAME_ASPECT_RATIO,
   PHONE_GEOMETRY,
 } from './phone-preview.constants';
@@ -87,18 +88,17 @@ describe('LivePreview fit', () => {
     expect(frame.style.width).toContain('100cqw');
     const heightBound = frame.style.width.match(/([\d.]+)cqh/);
     expect(heightBound).toBeTruthy();
-    // 100cqh times the artwork ratio, to within the precision jsdom kept.
+    // 100cqh times the frame ratio, to within the precision jsdom kept.
     expect(Number(heightBound![1])).toBeCloseTo(
       100 * PHONE_FRAME_ASPECT_RATIO,
       2,
     );
   });
 
-  test('the frame keeps the artwork ratio', () => {
+  test('the frame keeps its aspect ratio', () => {
     const {container} = render(<LivePreview />);
     const frame = frameOf(fitBoxOf(panelOf(container)));
-    const {width, height} = PHONE_GEOMETRY.viewBox;
-    expect(frame.style.aspectRatio).toBe(`${width} / ${height}`);
+    expect(frame.style.aspectRatio).toBe(PHONE_FRAME_ASPECT);
   });
 
   test('the panel cannot scroll or crop the device', () => {
