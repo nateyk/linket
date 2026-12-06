@@ -1,4 +1,4 @@
-import {ConfigIconWithBg} from '@common/ui/landing-page/config-icon';
+import {ConfigIcon} from '@common/ui/landing-page/config-icon';
 import type {LandingPageImageConfig} from '@common/ui/landing-page/landing-page-config';
 import {Trans} from '@ui/i18n/trans';
 import {IconTree} from '@ui/icons/create-svg-icon';
@@ -74,21 +74,25 @@ export default function FeaturesGrid({config}: FeaturesGridProps) {
               <div
                 key={feature.title}
                 className={cn(
-                  'flex min-w-0 items-start gap-x-4 gap-y-3 border-t border-border pt-5',
+                  'flex min-w-0 items-start gap-x-3 gap-y-3 border-t border-border pt-5',
                   config.iconsOnTop && 'flex-col items-center',
                 )}
               >
-                {feature.icon ? <ConfigIconWithBg icon={feature.icon} /> : null}
+                {feature.icon ? (
+                  <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-card-xs bg-primary/10 text-primary">
+                    <ConfigIcon icon={feature.icon} className="size-5" />
+                  </span>
+                ) : null}
                 <div
                   className={cn(
                     'min-w-0 flex-auto',
                     config.iconsOnTop && 'text-center',
                   )}
                 >
-                  <dt className="text-lg/7 font-semibold text-foreground">
+                  <dt className="text-base/6 font-semibold text-foreground">
                     <Trans message={feature.title} />
                   </dt>
-                  <dd className="mt-2 text-base/7 text-muted-foreground">
+                  <dd className="mt-1 text-base/7 text-muted-foreground">
                     <Trans message={feature.description} />
                   </dd>
                 </div>
@@ -165,7 +169,7 @@ function CreatorJourney({config}: FeaturesGridProps) {
                   <div aria-hidden="true" className="aspect-[16/10] w-full bg-linear-to-br from-primary/10 via-muted/40 to-background" />
                 )}
               </div>
-              <div className="flex flex-1 items-start gap-3 p-5 sm:p-6">
+              <div className="flex flex-1 items-start gap-3 p-5 lg:p-6">
                 <span
                   aria-hidden="true"
                   className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold tabular-nums text-primary"
@@ -173,7 +177,7 @@ function CreatorJourney({config}: FeaturesGridProps) {
                   {index + 1}
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-semibold tracking-tight text-foreground">
+                  <h3 className="text-base/6 font-semibold text-foreground">
                     <Trans message={feature.title} />
                   </h3>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -227,7 +231,7 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
               key={`${index}-${feature.title}`}
               className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-card"
             >
-              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-border bg-muted/40">
+              <div className="flex aspect-[16/10] items-center justify-center overflow-hidden border-b border-border bg-muted/40">
                 {feature.image?.src ? (
                   <img
                     alt=""
@@ -236,18 +240,18 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
                     height={feature.image.height}
                     loading="lazy"
                     decoding="async"
-                    className="size-full object-contain p-5"
+                    className="size-full object-contain p-4 sm:p-5"
                   />
                 ) : feature.icon ? (
-                  <div aria-hidden="true" className="flex size-16 items-center justify-center rounded-2xl bg-background shadow-xs">
-                    <ConfigIconWithBg icon={feature.icon} />
+                  <div aria-hidden="true" className="flex size-10 items-center justify-center rounded-card-xs bg-primary/10 text-primary">
+                    <ConfigIcon icon={feature.icon} className="size-5" />
                   </div>
                 ) : (
                   <div aria-hidden="true" className="size-16 rounded-2xl border border-border/70 bg-background/60" />
                 )}
               </div>
-              <div className="flex-1 p-5 sm:p-6">
-                <h3 className="text-lg font-semibold tracking-tight text-foreground">
+              <div className="flex-1 p-5 lg:p-6">
+                <h3 className="text-base/6 font-semibold text-foreground">
                   <Trans message={feature.title} />
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
