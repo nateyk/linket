@@ -84,12 +84,12 @@ export function FeatureWithScreenshot({config}: Props) {
               >
                 <div className="lg:max-w-lg">
                   {config.badge ? (
-                    <BadgeTag className={cn("text-base/7 font-semibold text-primary", creator && "text-sm/6")}>
+                    <BadgeTag className={cn("text-base/7 font-semibold text-primary", creator && "text-sm")}>
                       <Trans message={config.badge} />
                     </BadgeTag>
                   ) : null}
                   {config.title ? (
-                    <TitleTag className={cn("mt-2 text-4xl font-semibold tracking-tight text-pretty text-foreground sm:text-5xl", creator && "mt-3 text-3xl font-semibold leading-[1.12] sm:text-4xl lg:text-5xl")}>
+                    <TitleTag className={cn("mt-2 text-4xl font-semibold tracking-tight text-pretty text-foreground sm:text-5xl", creator && "mt-3 text-3xl font-semibold text-balance leading-[1.12] sm:text-4xl lg:text-5xl")}>
                       <Trans message={config.title} />
                     </TitleTag>
                   ) : null}
@@ -118,11 +118,11 @@ export function FeatureWithScreenshot({config}: Props) {
                             />
                           )
                         ) : null}
-                        <div>
+                        <div className="min-w-0">
                           <div className={cn("font-semibold text-foreground", creator && "text-base/6")}>
                             <Trans message={feature.title} />
                           </div>{' '}
-                          <div className={creator ? 'mt-1 text-base/7' : undefined}>
+                          <div className={creator ? 'mt-1 text-sm/6 sm:text-base/7' : undefined}>
                             <Trans message={feature.description} />
                           </div>
                         </div>
@@ -246,7 +246,7 @@ function CreatorScreenshotFrame({config}: Props) {
   return (
     <div
       data-slot="creator-screenshot-frame"
-      className="relative mx-auto w-full max-w-2xl rounded-card border border-border bg-card p-2 sm:p-3"
+      className="relative mx-auto w-full max-w-2xl"
     >
       <img
         alt={config.imageAlt ?? ''}
@@ -255,7 +255,7 @@ function CreatorScreenshotFrame({config}: Props) {
         height={config.image.height}
         loading="lazy"
         decoding="async"
-        className="block h-auto w-full rounded-card-sm bg-background"
+        className="block h-auto w-full object-contain"
       />
     </div>
   );
