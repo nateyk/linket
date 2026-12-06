@@ -48,7 +48,7 @@ test.describe('isolated buyer journey', () => {
       const hosted = new URL(route.request().url());
       const returnUrl = new URL(hosted.searchParams.get('return_url') ?? '');
       expect(returnUrl.origin).toBe('http://127.0.0.1:8081');
-      expect(returnUrl.pathname).toMatch(/\\/orders\\/[^/]+\\/success$/);
+      expect(returnUrl.pathname).toMatch(/\/orders\/[^/]+\/success$/);
       expect(returnUrl.searchParams.get('tx_ref')).toBe(
         decodeURIComponent(hosted.pathname.split('/').at(-1) ?? ''),
       );
