@@ -146,6 +146,28 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/transaction/initialize') && $request['amount'] === '2500.00');
     }
 
+    public function testPreviouslyPaidCheckoutIsFulfilledInsteadOfStartingAnotherCharge(): void
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $plan->update(['active' => true]);
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $this->configureProvider(fn ($request) => Http::response([
+            'status' => 'success',
+            'data' => [
+                'status' => 'success', 'tx_ref' => basename($request->url()),
+                'amount' => number_format($monthly->amount, 2, '.', ''), 'currency' => 'ETB',
+            ],
+        ]));
+        $buyer = User::factory()->create();
+        $this->authenticate($buyer);
+        $reference = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
+        $this->checkout($plan, $monthly)->assertConflict();
+        $this->assertSame('paid', PaymentTransaction::query()->where('tx_ref', $reference)->sole()->status);
+        $this->assertSame('active', Subscription::query()->where('user_id', $buyer->id)->sole()->gateway_status);
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/transaction/initialize')));
+        Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
+    }
+
     private function configureAnnual(Product $plan, Price $monthly, Price $historical): Price
     {
         $data = [
@@ -163,14 +185,14 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         return ProCheckoutPrices::annual($updated->fresh());
     }
 
-    private function configureProvider(): void
+    private function configureProvider(?callable $verify = null): void
     {
         config(['services.chapa.secret' => 'CHASECK_TEST-annual-pro-fixture']);
         settings()->save(['billing.chapa.enable' => 'true', 'billing.chapa.subscriptions_enabled' => 'true']);
         Notification::fake();
         Http::preventStrayRequests();
         Http::fake([
-            'https://api.chapa.co/v1/transaction/verify/*' => Http::response(['message' => 'Payment not paid yet'], 404),
+            'https://api.chapa.co/v1/transaction/verify/*' => $verify ?? Http::response(['message' => 'Payment not paid yet'], 404),
             'https://api.chapa.co/v1/transaction/initialize' => Http::response([
                 'status' => 'success', 'data' => ['checkout_url' => 'https://checkout.chapa.global/annual-pro'],
             ]),
