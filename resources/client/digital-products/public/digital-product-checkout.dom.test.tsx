@@ -113,7 +113,7 @@ describe('public product checkout interactions', () => {
     expect(post).toHaveBeenCalledTimes(1);
     expect(post.mock.calls[0][1].buyer_phone).toBeUndefined();
     expect((phone as HTMLInputElement).disabled).toBe(true);
-    expect((within(dialog).getByRole('button', {name: 'Starting checkout...'}) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(dialog).getByRole('button', {name: /Starting checkout\.\.\.$/}) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => {
       resolve({data: {checkout_url: 'http://example.com/insecure'}});
     });
