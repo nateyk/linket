@@ -68,6 +68,33 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $this->travelBack();
     }
 
+    public function testExistingAnnualPriceCanBeExplicitlyPublishedWithoutChangingItsAmount(): void
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $plan->update(['chapa_annual_price_id' => null]);
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $historical = $plan->prices()->create([
+            'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1,
+            'amount' => 2500, 'default' => false,
+        ]);
+        $data = [
+            'name' => $plan->name, 'free' => false, 'active' => true,
+            'prices' => [
+                ['id' => $monthly->id, 'amount' => $monthly->amount, 'currency' => 'ETB', 'interval' => 'month', 'interval_count' => 1],
+                ['id' => $historical->id, 'amount' => $historical->amount, 'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1],
+            ],
+        ];
+        $action = app(CrupdateProduct::class);
+        $action->execute($data, $plan, false);
+        $this->assertNull(ProCheckoutPrices::annual($plan->fresh()));
+
+        $action->execute([...$data, 'publish_annual_price_id' => $historical->id], $plan->fresh(), false);
+        $annual = ProCheckoutPrices::annual($plan->fresh());
+        $this->assertSame($historical->id, $annual->id);
+        $this->assertEquals(2500, $annual->amount);
+        $this->assertSame($monthly->id, ProCheckoutPrices::monthly($plan->fresh())->id);
+    }
+
     private function configureAnnual(Product $plan, Price $monthly, Price $historical): Price
     {
         $data = [
