@@ -54,6 +54,8 @@ describe('creator homepage product screenshot showcase', () => {
     );
     expect(html).toContain('data-slot="creator-screenshot-frame"');
     expect(html).toContain('Illustrative Chapa checkout');
+    expect(html).toContain('block h-auto w-full object-contain');
+    expect(html).not.toContain('rounded-card border border-border bg-card p-2');
     expect(html).toContain('bg-background text-foreground');
     expect(html).toContain('py-16 sm:py-20 lg:py-24');
     expect(html).not.toContain('mobile-store.png');

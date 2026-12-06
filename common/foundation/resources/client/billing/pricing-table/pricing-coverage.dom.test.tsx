@@ -524,7 +524,14 @@ test('only Pro has a decorative branded beam and accessible Get Pro action', () 
   const action = screen.getByRole('button', {name: 'Get Pro'});
   expect(action.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   expect(action.parentElement?.querySelector('[data-pro-beam="button"]')).toBeTruthy();
-  expect(card?.querySelector('[data-pro-beam="card"] .animate-spin')?.className).toContain('motion-reduce:animate-none');
+  for (const beam of container.querySelectorAll('[data-pro-beam]')) {
+    const rotor = beam.querySelector('[data-pro-beam-rotor]');
+    expect(rotor?.className).toContain('[animation-iteration-count:infinite]');
+    expect(rotor?.className).not.toContain('[animation-iteration-count:1]');
+    expect(rotor?.className).toContain('motion-reduce:animate-none');
+    expect(rotor?.parentElement?.className).toContain('w-[max(150cqw,150cqh)]');
+    expect(beam.className).toContain('[container-type:size]');
+  }
 });
 
 test('configured Pro annual switch selects the published price and charges the full annual amount', async () => {
@@ -565,4 +572,22 @@ test('configured Pro annual switch selects the published price and charges the f
   fireEvent.click(screen.getByRole('button', {name: 'Get Pro'}));
   expect(state.post).toHaveBeenLastCalledWith('/api/v1/billing/chapa/checkout', {product_id: 2, price_id: 8});
   await waitFor(() => expect(screen.getByRole('button', {name: 'Get Pro'})).toHaveProperty('disabled', false));
+});
+
+
+test('landing pricing reserves an annual note row for Free without inventing annual billing', () => {
+  render(
+    <PricingTable
+      layout="landing"
+      selectedCycle="yearly"
+      products={[makePlan(), proPlan({prices: [makePrice({id: 21, interval: 'year'})]})]}
+    />,
+  );
+
+  const free = screen.getByRole('heading', {name: 'Free'}).closest('[data-slot="card"]');
+  const pro = screen.getByRole('heading', {name: 'Pro'}).closest('[data-slot="card"]');
+  expect(free?.querySelector('[data-slot="card-description"]')?.className).toContain('md:min-h-10');
+  expect(free?.querySelector('span[aria-hidden="true"].h-5')).toBeTruthy();
+  expect(free?.textContent).not.toContain('Billed annually');
+  expect(pro?.textContent).toContain('Billed annually');
 });

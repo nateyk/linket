@@ -22,12 +22,12 @@ export function LandingPageFooter({config: _config}: Props) {
       {guides.length > 0 && (
         <nav
           aria-label="Creator guides"
-          className="mx-auto max-w-7xl border-t border-border px-5 pt-10 sm:px-6 lg:px-8"
+          className="mx-auto max-w-7xl border-t border-border px-5 pt-8 sm:px-6 sm:pt-10 lg:px-8"
         >
-          <h2 className="text-base font-semibold">Creator guides</h2>
-          <ul className="mt-4 grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+          <h2 className="text-base/6 font-semibold text-foreground">Creator guides</h2>
+          <ul className="mt-3 grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
             <li>
-              <a href="/features/about-linket" className="flex min-h-11 items-center text-sm text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline">
+              <a href="/features/about-linket" className="flex min-h-11 items-center text-sm/6 text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline">
                 About Linket
               </a>
             </li>
@@ -35,7 +35,7 @@ export function LandingPageFooter({config: _config}: Props) {
               <li key={guide.href}>
                 <a
                   href={guide.href}
-                  className="flex min-h-11 items-center text-sm text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline"
+                  className="flex min-h-11 items-center text-sm/6 text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline"
                 >
                   {guide.label}
                 </a>

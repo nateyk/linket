@@ -60,6 +60,7 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
   const navigate = useNavigate();
   const {isLoggedIn, isSubscribed} = useAuth();
   const filteredPlans = plans.filter(plan => !plan.hidden);
+  const alignAnnualNote = layout === 'landing' && selectedPeriod === 'yearly';
 
   return (
     <Fragment>
@@ -146,10 +147,10 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
                   </Badge>
                 )}
               </div>
-              <Card.Description className="mt-2 text-sm leading-5">
+              <Card.Description className={cn('mt-2 text-sm leading-5', isLanding && 'md:min-h-10')}>
                 {description}
               </Card.Description>
-              <div className="mt-5">
+              <div className={cn('mt-5', isLanding && 'md:min-h-12')}>
                 {!plan.free && !price ? (
                   <p className="text-base font-medium text-muted-foreground">
                     <Trans message="Price unavailable" />
@@ -163,11 +164,13 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
                     price={displayPrice}
                   />
                 )}
-                {billedAnnually && (
-                  <p className="mt-1 text-xs text-muted-foreground">
+                {billedAnnually ? (
+                  <p className="mt-1 text-xs/5 text-muted-foreground">
                     <Trans message="Billed annually" />
                   </p>
-                )}
+                ) : alignAnnualNote ? (
+                  <span aria-hidden="true" className="mt-1 hidden h-5 md:block" />
+                ) : null}
               </div>
               <div className="mt-5 w-full">{action}</div>
             </Card.Header>

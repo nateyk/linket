@@ -56,7 +56,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
           : "mx-auto max-w-7xl px-6 pt-10 pb-24 sm:pb-32 lg:flex lg:px-8 lg:py-40",
         directImage && "gap-8 py-14 sm:gap-10 sm:py-20 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] lg:gap-12 lg:py-24",
       )}>
-        <div className={cn("mx-auto max-w-2xl lg:mx-0 lg:shrink-0 lg:pt-8", directImage && "min-w-0 lg:pt-0")}>
+        <div className={cn("mx-auto max-w-2xl lg:mx-0 lg:shrink-0 lg:pt-8", directImage && "w-full min-w-0 lg:pt-0")}>
           {!creator && <Logo className="h-10" color={isDarkMode ? 'light' : 'dark'} url="/" />}
           {config.badge ? (
             <div className={cn("w-fit max-w-full rounded-badge bg-primary/10 px-3 py-1.5 text-sm/6 font-medium text-primary ring-1 ring-primary/10 ring-inset", creator ? "mt-2" : "mt-24 sm:mt-32 lg:mt-16")}>
@@ -64,7 +64,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
             </div>
           ) : null}
           {config.title ? (
-            <Heading className={directImage ? "mt-5 max-w-xl text-4xl! font-bold! leading-[1.08]! sm:text-5xl! xl:text-6xl!" : creator ? "mt-6 max-w-2xl text-4xl! leading-[1.08]! sm:text-6xl!" : "mt-10"}>
+            <Heading className={directImage ? "mt-5 max-w-xl text-4xl! font-bold! text-balance! leading-[1.08]! sm:text-5xl! xl:text-6xl!" : creator ? "mt-6 max-w-2xl text-4xl! leading-[1.08]! sm:text-6xl!" : "mt-10"}>
               <Trans message={config.title} />
             </Heading>
           ) : null}
