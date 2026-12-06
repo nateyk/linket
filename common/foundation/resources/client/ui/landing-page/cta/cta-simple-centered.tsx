@@ -21,7 +21,7 @@ export function CtaSimpleCentered({config}: Props) {
   return (
     <div
       className={clsx(
-        'mx-auto max-w-7xl px-5 py-12 text-foreground sm:px-6 sm:py-16 lg:px-8',
+        'mx-auto max-w-7xl px-5 py-12 text-foreground sm:px-6 sm:py-16 lg:px-8 lg:py-20',
         config.forceDarkMode && 'dark',
       )}
     >
@@ -29,7 +29,7 @@ export function CtaSimpleCentered({config}: Props) {
         'relative isolate overflow-hidden rounded-card border border-border px-5 sm:px-8',
         sparse
           ? 'bg-linear-to-br from-primary/5 via-background to-primary/10 py-14 sm:py-20'
-          : 'bg-muted/40 py-24 dark:bg-card',
+          : 'bg-muted/40 py-14 sm:py-20 dark:bg-card',
       )}>
         {sparse ? <SparseStarfield /> : null}
         <div className="relative z-10 mx-auto max-w-2xl text-center">
