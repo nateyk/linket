@@ -4,6 +4,7 @@ namespace Common\Billing\Gateways\Chapa;
 
 use App\Payments\ChapaGateway;
 use App\Payments\Chapa\ProCheckoutPrices;
+use App\Payments\Chapa\SubscriptionCheckoutRecovery;
 use Illuminate\Support\Facades\Cache;
 use App\Payments\Models\PaymentTransaction;
 use Common\API\ExcludeRoutesFromPublicDocs;
@@ -60,10 +61,23 @@ class ChapaController extends Controller
         $pending = PaymentTransaction::query()->where('payable_type', Subscription::class)
             ->whereIn('payable_id', $ownedSubscriptions)->where('status', 'pending')->latest('id')->first();
         if ($pending) {
-            if ((int) ($pending->verification_data['price_id'] ?? 0) === $price->id && filled($pending->checkout_url)) {
-                return response()->json(['checkout_url' => $pending->checkout_url, 'tx_ref' => $pending->tx_ref]);
+            $recovery = app(SubscriptionCheckoutRecovery::class);
+            $state = $recovery->refresh($pending);
+            abort_if($state === 'paid', 409, __('Your previous payment was confirmed. Check Billing before paying again.'));
+            if ($state !== 'closed') {
+                $samePrice = (int) ($pending->verification_data['price_id'] ?? 0) === $price->id;
+                if ($samePrice && filled($pending->checkout_url) && $state === 'unpaid') {
+                    return response()->json(['checkout_url' => $pending->checkout_url, 'tx_ref' => $pending->tx_ref]);
+                }
+                if ($state === 'unpaid') {
+                    $state = $recovery->cancelUnpaid($pending);
+                }
+                abort_if($state === 'paid', 409, __('Your previous payment was confirmed. Check Billing before paying again.'));
+                abort_unless($state === 'closed', 409, __('Your previous payment could not be safely closed. Check Billing or try again.'));
             }
-            abort(409, __('A subscription payment is already pending. Check Billing before starting another payment.'));
+            abort_if(PaymentTransaction::query()->where('payable_type', Subscription::class)
+                ->whereIn('payable_id', $ownedSubscriptions)->where('status', 'pending')->exists(),
+                409, __('Another subscription payment is still pending. Check Billing before paying again.'));
         }
 
         $subscription = Subscription::query()
@@ -118,6 +132,11 @@ class ChapaController extends Controller
             ->with('payable')
             ->firstOrFail();
         abort_unless($transaction->payable?->user_id === $request->user()->id, 403);
+
+        if ($transaction->status === 'pending' && Cache::add('chapa:subscription-status:'.$transaction->id, true, 10)) {
+            app(SubscriptionCheckoutRecovery::class)->refresh($transaction);
+            $transaction->refresh();
+        }
 
         return response()->json([
             'status' => $transaction->status,
