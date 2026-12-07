@@ -37,7 +37,7 @@ describe('courseLessonsDone', () => {
 });
 
 describe('portal course card enrichment', () => {
-  test('library UI renders creator and next lesson copy', async () => {
+  test('library UI renders creator and progress copy', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const source = fs.readFileSync(
@@ -47,9 +47,8 @@ describe('portal course card enrichment', () => {
       'utf8',
     );
     expect(source).toContain('creator_name');
-    expect(source).toContain('next_lesson_title');
     expect(source).toContain('courseLessonsDone');
-    expect(source).toContain('Up next: :title');
+    expect(source).toContain(':done/:total lessons');
     expect(source).toContain('by :name');
   });
 });

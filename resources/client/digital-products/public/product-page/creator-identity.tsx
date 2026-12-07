@@ -46,7 +46,7 @@ export function CreatorIdentity({
       </span>
       {verified && (
         <>
-          <BadgeCheckIcon className="size-4 fill-current" aria-hidden="true" />
+          <BadgeCheckIcon className="size-4 shrink-0 text-[var(--biolink-accent)]" aria-hidden="true" />
           <span className="sr-only">
             <Trans message="Verified creator" />
           </span>

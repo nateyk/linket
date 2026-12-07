@@ -100,9 +100,9 @@ test('bottom navbar is a labelled navigation landmark with six tabs', async () =
   });
   const tabs = within(nav).getAllByRole('button');
   expect(tabs).toHaveLength(6);
-  expect(within(nav).getByText('My Portal')).toBeTruthy();
-  expect(within(nav).getByText('My courses')).toBeTruthy();
-  expect(within(nav).getByText('Downloads')).toBeTruthy();
+  expect(within(nav).getByText('Portal')).toBeTruthy();
+  expect(within(nav).getByText('Courses')).toBeTruthy();
+  expect(within(nav).getByText('Files')).toBeTruthy();
   // Compact label: the tab reads "Audio", the full "Audio library" only
   // in the sidebar.
   expect(within(nav).getByText('Audio')).toBeTruthy();

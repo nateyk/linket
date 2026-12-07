@@ -4,12 +4,7 @@ import {Progress} from '@shadcn/progress/progress';
 import {Toggle} from '@shadcn/toggle';
 import {ToggleGroup} from '@shadcn/toggle-group/toggle-group';
 import {Trans} from '@ui/i18n/trans';
-import {
-  ArrowRightIcon,
-  BadgeCheckIcon,
-  GraduationCapIcon,
-  PlayIcon,
-} from 'lucide-react';
+import {GraduationCapIcon, PlayIcon} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {Link} from 'react-router';
 import type {PortalOrder} from './portal-order-types';
@@ -67,6 +62,7 @@ export function PortalOrderCourseLink({
       size="sm"
       variant="link"
       color="primary"
+      className="min-h-11 max-w-full justify-start px-0 text-start whitespace-normal"
       to={courseHref({course_id: order.course_id})}
     >
       <Trans message="Open course" />
@@ -129,7 +125,7 @@ export function PortalPageHeader({subtitle}: {subtitle?: ReactNode}) {
 }
 
 const courseFilterClass =
-  'h-11 shrink-0 rounded-none border-b-2 border-transparent bg-transparent px-1 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground aria-pressed:border-primary aria-pressed:bg-transparent aria-pressed:text-foreground focus-visible:ring-inset';
+  'h-11 shrink-0 rounded-none border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground aria-pressed:border-b-primary aria-pressed:bg-transparent aria-pressed:text-foreground focus-visible:outline-offset-[-3px]';
 
 export function PortalCourseFilters({
   value,
@@ -230,8 +226,8 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
   );
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-card border border-border bg-card sm:flex-row">
-      <div className="relative w-full shrink-0 overflow-hidden bg-muted before:block before:aspect-video sm:w-72 lg:w-80">
+    <article className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-card border border-border bg-card p-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:p-4">
+      <div className="relative aspect-video overflow-hidden rounded-card-xs bg-muted sm:row-span-2">
         {course.cover?.url ? (
           <img
             src={course.cover.url}
@@ -240,108 +236,75 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
-            <GraduationCapIcon className="size-8" aria-hidden="true" />
+            <GraduationCapIcon className="size-5 sm:size-7" aria-hidden />
           </div>
         )}
-        {course.is_demo ? (
-          <span className="absolute top-3 left-3 rounded-button bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-            <Trans message="Sample" />
-          </span>
+      </div>
+      <div className="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1">
+        <h2 className="text-sm leading-snug font-semibold break-words sm:text-base">
+          {course.is_demo ? (
+            course.title
+          ) : (
+            <Link
+              to={courseHref({course_id: course.course_id})}
+              className="hover:underline"
+            >
+              {course.title}
+            </Link>
+          )}
+        </h2>
+        {course.is_demo || course.creator_name ? (
+          <p className="text-xs text-muted-foreground">
+            {course.is_demo ? (
+              <Trans message="Sample course" />
+            ) : (
+              <Trans message="by :name" values={{name: course.creator_name}} />
+            )}
+          </p>
         ) : null}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 p-4 sm:p-5">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-            {complete ? (
-              <span className="inline-flex items-center gap-1 text-foreground">
-                <BadgeCheckIcon className="size-3.5" aria-hidden="true" />
-                <Trans message="Completed" />
-              </span>
-            ) : inProgress ? (
-              <Trans message="In progress" />
-            ) : (
-              <Trans message="Not started" />
-            )}
-            {course.creator_name ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="truncate">
-                  <Trans
-                    message="by :name"
-                    values={{name: course.creator_name}}
-                  />
-                </span>
-              </>
-            ) : (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>
-                  <Trans
-                    message=":count lessons"
-                    values={{count: course.total_lessons}}
-                  />
-                </span>
-              </>
-            )}
-          </div>
-          <h2 className="text-base leading-snug font-semibold text-pretty">
-            {course.is_demo ? (
-              course.title
-            ) : (
-              <Link
-                to={courseHref({course_id: course.course_id})}
-                className="hover:underline"
-              >
-                {course.title}
-              </Link>
-            )}
-          </h2>
-        </div>
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              <Trans
-                message=":done/:total lessons"
-                values={{done: lessonsDone, total: course.total_lessons}}
-              />
-            </span>
-            <span className="tabular-nums">{course.percent}%</span>
-          </div>
+      <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1 sm:col-start-2 sm:row-start-2">
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {complete ? (
+            <Trans message="Completed" />
+          ) : (
+            <Trans
+              message=":done/:total lessons"
+              values={{done: lessonsDone, total: course.total_lessons}}
+            />
+          )}
+        </span>
+        {inProgress ? (
           <Progress.Root
             value={course.percent}
             aria-label={`${course.title} progress`}
           >
-            <Progress.Track className="h-1.5">
+            <Progress.Track className="h-1">
               <Progress.Indicator />
             </Progress.Track>
           </Progress.Root>
-        </div>
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 text-sm text-pretty text-muted-foreground">
-            {!complete && course.next_lesson_title ? (
-              <Trans
-                message="Up next: :title"
-                values={{title: course.next_lesson_title}}
-              />
-            ) : null}
-          </p>
-          {course.is_demo ? (
-            <Button size="sm" variant="outline" disabled>
-              {cta}
-              <ArrowRightIcon data-icon="inline-end" />
-            </Button>
-          ) : (
-            <LinkButton
-              size="sm"
-              variant={complete ? 'outline' : 'default'}
-              to={href}
-            >
-              {inProgress ? <PlayIcon data-icon="inline-start" /> : null}
-              {cta}
-              <ArrowRightIcon data-icon="inline-end" />
-            </LinkButton>
-          )}
-        </div>
+        ) : null}
+      </div>
+      <div className="justify-self-end sm:col-start-3 sm:row-span-2 sm:row-start-1">
+        {course.is_demo ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 max-w-32 whitespace-normal sm:min-h-0 sm:max-w-40"
+            disabled
+          >
+            {cta}
+          </Button>
+        ) : (
+          <LinkButton
+            size="sm"
+            variant={inProgress ? 'default' : 'outline'}
+            className="min-h-11 max-w-32 whitespace-normal sm:min-h-0 sm:max-w-40"
+            to={href}
+          >
+            {cta}
+          </LinkButton>
+        )}
       </div>
     </article>
   );

@@ -9,8 +9,6 @@ import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
 import type {Ref} from 'react';
 import {
-  BookOpenIcon,
-  GraduationCapIcon,
   LockKeyholeIcon,
   ReceiptIcon,
   RefreshCwIcon,
@@ -44,11 +42,19 @@ export function ProductPricingCard({
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
   const isCourse = !!product.is_course;
   const isFree = product.payment_mode === 'free';
+  const lessons = product.lessons_count ?? 0;
+  const chapters = product.chapters_count ?? 0;
+  const files = product.files_count ?? 0;
 
   return (
     <Card.Root className={biolinkSurfaceCard}>
       <Card.Content className={biolinkSurfaceContent}>
-        <p className="min-w-0 text-3xl leading-none font-semibold tracking-tight tabular-nums break-words [overflow-wrap:anywhere] sm:text-4xl">
+        <p
+          className={cn(
+            'min-w-0 text-3xl leading-none font-semibold tracking-tight tabular-nums break-words [overflow-wrap:anywhere]',
+            !isCourse && 'sm:text-4xl',
+          )}
+        >
           {isFree ? (
             <Trans message="Free" />
           ) : (
@@ -142,24 +148,34 @@ export function ProductPricingCard({
 
         <ul className="flex flex-col gap-2.5 text-sm text-[var(--biolink-muted-text)]">
           {isCourse ? (
-            <>
-              {typeof product.lessons_count === 'number' && (
-                <IncludesItem icon={GraduationCapIcon}>
-                  <Trans
-                    message="[one :count lesson|other :count lessons]"
-                    values={{count: product.lessons_count}}
-                  />
-                </IncludesItem>
-              )}
-              {typeof product.chapters_count === 'number' && (
-                <IncludesItem icon={BookOpenIcon}>
-                  <Trans
-                    message="[one :count chapter|other :count chapters]"
-                    values={{count: product.chapters_count}}
-                  />
-                </IncludesItem>
-              )}
-            </>
+            (lessons > 0 || chapters > 0 || files > 0) && (
+              <li className="flex flex-wrap gap-x-3 gap-y-1 font-medium text-[var(--biolink-text)]">
+                {lessons > 0 && (
+                  <span>
+                    <Trans
+                      message="[one :count lesson|other :count lessons]"
+                      values={{count: lessons}}
+                    />
+                  </span>
+                )}
+                {chapters > 0 && (
+                  <span>
+                    <Trans
+                      message="[one :count chapter|other :count chapters]"
+                      values={{count: chapters}}
+                    />
+                  </span>
+                )}
+                {files > 0 && (
+                  <span>
+                    <Trans
+                      message="[one :count file included|other :count files included]"
+                      values={{count: files}}
+                    />
+                  </span>
+                )}
+              </li>
+            )
           ) : (
             typeof product.files_count === 'number' && (
               <IncludesItem icon={productTypeIcon(product.type)}>
@@ -170,10 +186,10 @@ export function ProductPricingCard({
               </IncludesItem>
             )
           )}
-          <IncludesItem icon={ShoppingBagIcon}>
+          <IncludesItem icon={isCourse ? undefined : ShoppingBagIcon}>
             <Trans message="Access anytime from My Portal" />
           </IncludesItem>
-          <IncludesItem icon={TimerIcon}>
+          <IncludesItem icon={isCourse ? undefined : TimerIcon}>
             {isFree ? (
               <Trans message="Free access, no payment required" />
             ) : (
@@ -181,7 +197,7 @@ export function ProductPricingCard({
             )}
           </IncludesItem>
           {!isFree && (
-            <IncludesItem icon={ReceiptIcon}>
+            <IncludesItem icon={isCourse ? undefined : ReceiptIcon}>
               <Trans message="Receipt and download links by email" />
             </IncludesItem>
           )}
@@ -195,15 +211,17 @@ function IncludesItem({
   icon: Icon,
   children,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   children: React.ReactNode;
 }) {
   return (
     <li className="flex items-start gap-2.5">
-      <Icon
-        className="mt-0.5 size-4 shrink-0 text-[var(--biolink-muted-text)]"
-        aria-hidden="true"
-      />
+      {Icon && (
+        <Icon
+          className="mt-0.5 size-4 shrink-0 text-[var(--biolink-muted-text)]"
+          aria-hidden="true"
+        />
+      )}
       <span className="min-w-0 flex-1 leading-5">{children}</span>
     </li>
   );

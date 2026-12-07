@@ -121,15 +121,6 @@ type QuizAttemptResult = {
   }>;
 };
 
-const QUESTION_TYPE_LABELS: Record<string, string> = {
-  multiple_choice: 'Multiple Choice',
-  true_false: 'True or False',
-};
-
-function questionTypeLabel(type: string): string {
-  return QUESTION_TYPE_LABELS[type] ?? type;
-}
-
 function answerLabel(value: string | null | undefined): string {
   if (value === null || value === undefined || value === '') {
     return 'No answer';
@@ -617,12 +608,15 @@ export function Component() {
           if (r.created_at)
             meta.push(new Date(r.created_at).toLocaleDateString());
           return (
-            <li key={r.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-button bg-secondary">
+            <li
+              key={r.id}
+              className="flex items-center gap-2.5 px-3 py-2 sm:px-4"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-button bg-muted">
                 <FileTextIcon className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-sm font-medium">
+                <p className="text-sm leading-snug font-medium break-words">
                   {r.display_name}
                 </p>
                 {meta.length > 0 ? (
@@ -737,7 +731,7 @@ export function Component() {
     <>
       <Card.Root
         size="sm"
-        className="gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+        className="gap-2 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
       >
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">
@@ -768,10 +762,10 @@ export function Component() {
   return (
     <MyPortalShell wide>
       <StaticPageTitle>{lessonPageTitle}</StaticPageTitle>
-      <div className="flex flex-col gap-5 py-4 sm:py-6">
-        <header className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 py-3 sm:gap-5 sm:py-6">
+        <header className="flex items-center gap-2 border-b border-border pb-2 sm:gap-3">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             className="size-11 shrink-0"
             render={<Link to="/myportal?section=courses" />}
@@ -782,7 +776,7 @@ export function Component() {
           <div className="min-w-0 flex-1">
             <Link
               to={`/myportal/courses/${courseId}`}
-              className="text-sm font-medium text-pretty text-muted-foreground hover:text-foreground hover:underline sm:text-base"
+              className="line-clamp-2 text-xs leading-snug font-medium text-muted-foreground hover:text-foreground hover:underline sm:text-sm"
             >
               {courseTitle ?? <Trans message="Course" />}
             </Link>
@@ -793,8 +787,8 @@ export function Component() {
                 render={
                   <Button
                     size="sm"
-                    variant="outline"
-                    className="min-h-11 shrink-0 lg:hidden"
+                    variant="ghost"
+                    className="min-h-11 shrink-0 px-2 lg:hidden"
                   />
                 }
               >
@@ -850,7 +844,7 @@ export function Component() {
                   </Badge>
                 ) : null}
               </div>
-              <h1 className="text-2xl font-semibold tracking-tight text-pretty sm:text-3xl">
+              <h1 className="text-xl leading-snug font-semibold tracking-tight text-pretty sm:text-3xl">
                 {lesson.title}
               </h1>
             </div>
@@ -1054,21 +1048,28 @@ function LessonQuiz({
         </Card.Root>
       ) : (
         <>
-          {quiz.questions.map((question, index) => (
-            <Card.Root key={question.id}>
-              <Card.Header className="p-4">
-                <Card.Title className="text-sm">
+          <div className="divide-y divide-border rounded-card border border-border bg-card">
+            {quiz.questions.map((question, index) => (
+              <section
+                key={question.id}
+                className="flex flex-col gap-2 p-3 sm:p-4"
+              >
+                <p className="text-xs text-muted-foreground">
                   <Trans
                     message="Question :number"
                     values={{number: index + 1}}
                   />
-                </Card.Title>
-                <Card.Description>{question.question_text}</Card.Description>
-              </Card.Header>
-              <Card.Content className="flex flex-col gap-2 p-4 pt-0">
+                </p>
+                <h3
+                  id={`quiz-question-${question.id}`}
+                  className="text-sm font-medium text-pretty"
+                >
+                  {question.question_text}
+                </h3>
                 <Field.Root>
                   {question.type === 'multiple_choice' && question.options ? (
                     <RadioGroup
+                      aria-labelledby={`quiz-question-${question.id}`}
                       value={answers[String(question.id)] ?? ''}
                       onValueChange={value =>
                         onAnswer(question.id, String(value))
@@ -1076,7 +1077,7 @@ function LessonQuiz({
                     >
                       {question.options.map(option => (
                         <Field.Item key={option}>
-                          <Field.Label>
+                          <Field.Label className="min-h-11 cursor-pointer">
                             <RadioGroupItem value={option} />
                             <Field.Title>{option}</Field.Title>
                           </Field.Label>
@@ -1085,6 +1086,7 @@ function LessonQuiz({
                     </RadioGroup>
                   ) : (
                     <RadioGroup
+                      aria-labelledby={`quiz-question-${question.id}`}
                       value={answers[String(question.id)] ?? ''}
                       onValueChange={value =>
                         onAnswer(question.id, String(value))
@@ -1092,7 +1094,7 @@ function LessonQuiz({
                     >
                       {['true', 'false'].map(value => (
                         <Field.Item key={value}>
-                          <Field.Label>
+                          <Field.Label className="min-h-11 cursor-pointer">
                             <RadioGroupItem value={value} />
                             <Field.Title>
                               {value === 'true' ? (
@@ -1107,12 +1109,9 @@ function LessonQuiz({
                     </RadioGroup>
                   )}
                 </Field.Root>
-                <p className="text-xs text-muted-foreground">
-                  {questionTypeLabel(question.type)}
-                </p>
-              </Card.Content>
-            </Card.Root>
-          ))}
+              </section>
+            ))}
+          </div>
           <Button
             className="w-fit"
             disabled={!allAnswered || submitting}
@@ -1124,45 +1123,48 @@ function LessonQuiz({
         </>
       )}
 
-      <Card.Root>
-        <Card.Header className="p-4">
-          <Card.Title className="text-sm">
-            <Trans message="Attempt history" />
-          </Card.Title>
-        </Card.Header>
-        <Card.Content className="flex flex-col gap-2 p-4 pt-0">
-          {attemptsLoading ? (
-            <Skeleton className="h-12 w-full rounded-card" />
-          ) : attempts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              <Trans message="No attempts yet." />
-            </p>
-          ) : (
-            attempts.map(attempt => (
-              <div
-                key={attempt.id}
-                className="flex items-center justify-between gap-3 rounded-card border p-3 text-sm"
-              >
-                <span className="text-muted-foreground">
-                  {new Date(attempt.created_at).toLocaleString()}
-                </span>
-                <span className="flex items-center gap-2">
-                  <span>
-                    <Trans message=":score%" values={{score: attempt.score}} />
+      {attemptsLoading || attempts.length > 0 ? (
+        <Card.Root size="sm" className="gap-3 p-3 sm:p-4">
+          <Card.Header className="p-0">
+            <Card.Title className="text-sm">
+              <Trans message="Attempt history" />
+            </Card.Title>
+          </Card.Header>
+          <Card.Content className="flex flex-col gap-2 p-0">
+            {attemptsLoading ? (
+              <Skeleton className="h-12 w-full rounded-card" />
+            ) : (
+              attempts.map(attempt => (
+                <div
+                  key={attempt.id}
+                  className="flex items-center justify-between gap-3 rounded-card border p-3 text-sm"
+                >
+                  <span className="text-muted-foreground">
+                    {new Date(attempt.created_at).toLocaleString()}
                   </span>
-                  <Badge variant={attempt.passed ? 'positive' : 'destructive'}>
-                    {attempt.passed ? (
-                      <Trans message="Passed" />
-                    ) : (
-                      <Trans message="Not passed" />
-                    )}
-                  </Badge>
-                </span>
-              </div>
-            ))
-          )}
-        </Card.Content>
-      </Card.Root>
+                  <span className="flex items-center gap-2">
+                    <span>
+                      <Trans
+                        message=":score%"
+                        values={{score: attempt.score}}
+                      />
+                    </span>
+                    <Badge
+                      variant={attempt.passed ? 'positive' : 'destructive'}
+                    >
+                      {attempt.passed ? (
+                        <Trans message="Passed" />
+                      ) : (
+                        <Trans message="Not passed" />
+                      )}
+                    </Badge>
+                  </span>
+                </div>
+              ))
+            )}
+          </Card.Content>
+        </Card.Root>
+      ) : null}
     </div>
   );
 }

@@ -55,7 +55,6 @@ import {
   DownloadIcon,
   FileDownIcon,
   FileIcon,
-  GraduationCapIcon,
   LockKeyholeIcon,
   RefreshCwIcon,
   ShoppingBagIcon,
@@ -174,6 +173,7 @@ export function PublicDigitalProductPage({
   const checkoutInFlight = useRef(false);
   const [checkoutFailed, setCheckoutFailed] = useState(false);
   const [reviewsSummary, setReviewsSummary] = useState<ProductReviewsSummary>();
+  const isCourse = !!data.product.is_course;
   const checkoutCancelled =
     new URLSearchParams(window.location.search).get('checkout') === 'cancelled';
   const buttonAppearance = resolveBiolinkButtonAppearance(data.appearance);
@@ -308,7 +308,7 @@ export function PublicDigitalProductPage({
     });
   }
 
-  if (data.product.is_course && data.product.course_id) {
+  if (isCourse && data.product.course_id) {
     tabSections.push({
       value: 'curriculum',
       label: <Trans message="Curriculum" />,
@@ -340,12 +340,29 @@ export function PublicDigitalProductPage({
     });
   }
 
+  const summary = (
+    <Card.Content
+      className={cn(
+        'flex min-w-0 flex-col p-5',
+        isCourse ? 'sm:p-6' : 'gap-6 sm:p-7',
+      )}
+    >
+      <ProductSummary
+        product={data.product}
+        creator={data.creator}
+        biolink={data.biolink}
+        reviews={reviewsSummary}
+      />
+    </Card.Content>
+  );
+
   return (
     <PublicProductShell
       appearance={data.appearance}
       backUrl={data.back_url}
       backLabel={<Trans message="Back to bio" />}
       wide
+      quietBack={isCourse}
     >
       <div
         className="flex w-full flex-col gap-4 pb-24 sm:gap-5 lg:pb-0"
@@ -391,30 +408,31 @@ export function PublicDigitalProductPage({
           </section>
         )}
         <ProductSamplePlayer samples={audioSamples}>
-        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-6">
-          <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-1">
+        <div
+          className={cn(
+            'grid min-w-0 items-start gap-5 lg:gap-6',
+            isCourse
+              ? 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,30%)]'
+              : 'lg:grid-cols-[minmax(0,1fr)_24rem]',
+          )}
+        >
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
             <Card.Root
               className={cn(
                 biolinkSurfaceCard,
                 resolveBiolinkContainerRadius(data.appearance).className,
               )}
             >
+              {isCourse && summary}
               {audioSamples.length > 0 ? (
                 <ProductSampleStage
                   product={data.product}
                   appearance={data.appearance}
                 />
-              ) : (
+              ) : !isCourse || data.product.cover?.url ? (
                 <ProductGallery product={data.product} />
-              )}
-              <Card.Content className="flex min-w-0 flex-col gap-6 p-5 sm:p-7">
-                <ProductSummary
-                  product={data.product}
-                  creator={data.creator}
-                  biolink={data.biolink}
-                  reviews={reviewsSummary}
-                />
-              </Card.Content>
+              ) : null}
+              {!isCourse && summary}
             </Card.Root>
           </div>
 
@@ -435,6 +453,7 @@ export function PublicDigitalProductPage({
             <ProductTabs
               sections={tabSections}
               appearance={data.appearance}
+              variant={isCourse ? 'line' : 'segmented'}
             />
           </div>
         </div>
@@ -1066,12 +1085,14 @@ function PublicProductShell({
   backUrl,
   backLabel,
   wide = false,
+  quietBack = false,
   children,
 }: {
   appearance?: BiolinkAppearanceConfig | null;
   backUrl?: string | null;
   backLabel: ReactNode;
   wide?: boolean;
+  quietBack?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -1098,7 +1119,9 @@ function PublicProductShell({
             wide ? 'max-w-5xl' : 'max-w-xl',
           )}
         >
-          <BackToBio backUrl={backUrl}>{backLabel}</BackToBio>
+          <BackToBio backUrl={backUrl} quiet={quietBack}>
+            {backLabel}
+          </BackToBio>
           {children}
           <ProductBranding appearance={appearance} />
         </main>
@@ -1145,14 +1168,21 @@ function ProductBranding({
 
 function BackToBio({
   backUrl,
+  quiet,
   children,
 }: {
   backUrl?: string | null;
+  quiet: boolean;
   children: ReactNode;
 }) {
   const className = cn(
-    'inline-flex h-9 w-fit items-center gap-2 self-start rounded-button bg-[var(--biolink-surface-strong)] px-3 text-sm font-medium text-[var(--biolink-text)] [box-shadow:var(--biolink-surface-shadow,none)] transition-colors hover:bg-[var(--biolink-surface)] focus-visible:outline-2 focus-visible:outline-offset-4',
-    biolinkSurfaceEdgeClassName,
+    'inline-flex h-9 w-fit items-center gap-2 self-start rounded-button px-3 text-sm font-medium text-[var(--biolink-text)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--biolink-focus)] pointer-coarse:min-h-11',
+    quiet
+      ? 'bg-[var(--biolink-surface-solid)] hover:underline'
+      : cn(
+          'bg-[var(--biolink-surface-strong)] [box-shadow:var(--biolink-surface-shadow,none)] transition-colors hover:bg-[var(--biolink-surface)]',
+          biolinkSurfaceEdgeClassName,
+        ),
   );
 
   if (backUrl) {
@@ -1375,35 +1405,33 @@ function CourseCurriculum({
     };
   }, [courseId, attempt]);
 
-  const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
   const chapters = curriculum?.chapters ?? [];
 
   if (status === 'loading') {
     return (
-      <CurriculumStateCard>
-        <div className="flex flex-col items-center gap-3 rounded-card border border-dashed px-4 py-8 text-center">
-          <Spinner className="size-5 text-[var(--biolink-muted-text)]" />
-          <p className="text-sm text-[var(--biolink-muted-text)]">
-            <Trans message="Loading the course curriculum..." />
-          </p>
+      <CurriculumCard>
+        <div
+          role="status"
+          className="flex items-center gap-2 text-sm text-[var(--biolink-muted-text)]"
+        >
+          <Spinner aria-hidden="true" />
+          <Trans message="Loading the course curriculum..." />
         </div>
-      </CurriculumStateCard>
+      </CurriculumCard>
     );
   }
 
   if (status === 'error') {
+    const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
     return (
-      <CurriculumStateCard>
-        <div className="flex flex-col items-center gap-1 rounded-card border border-dashed px-4 py-6 text-center">
-          <p className="text-sm font-medium">
+      <CurriculumCard>
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="text-sm text-[var(--biolink-text)]">
             <Trans message="We could not load the course curriculum." />
-          </p>
-          <p className="text-sm text-[var(--biolink-muted-text)]">
-            <Trans message="It may still be publishing. Try again in a moment." />
           </p>
           <Button
             variant="ghost"
-            className={cn('mt-3', buttonAppearance.className)}
+            className={buttonAppearance.className}
             style={buttonAppearance.style}
             onClick={() => setAttempt(current => current + 1)}
           >
@@ -1411,170 +1439,112 @@ function CourseCurriculum({
             <Trans message="Try again" />
           </Button>
         </div>
-      </CurriculumStateCard>
+      </CurriculumCard>
     );
   }
 
   if (!chapters.length) {
     return (
-      <CurriculumStateCard>
-        <p className="rounded-card border border-dashed px-4 py-6 text-center text-sm text-[var(--biolink-muted-text)]">
+      <CurriculumCard>
+        <p className="text-sm text-[var(--biolink-muted-text)]">
           <Trans message="No chapters have been published yet." />
         </p>
-      </CurriculumStateCard>
+      </CurriculumCard>
     );
   }
 
-  const lessonCount = chapters.reduce(
-    (total, chapter) => total + chapter.lessons.length,
-    0,
-  );
-  const timedLessonCount = chapters.reduce(
-    (total, chapter) =>
-      total +
-      chapter.lessons.filter(lesson => (lesson.duration_seconds ?? 0) > 0)
-        .length,
-    0,
-  );
-  // Only surface a total when every lesson carries a real duration, so the
-  // strip never understates a partially timed course.
-  const hasFullDurations = lessonCount > 0 && timedLessonCount === lessonCount;
-  const totalSeconds = chapters.reduce(
-    (total, chapter) =>
-      total +
-      chapter.lessons.reduce(
-        (sum, lesson) => sum + (lesson.duration_seconds ?? 0),
-        0,
-      ),
-    0,
-  );
-
+  const lessons = chapters.flatMap(chapter => chapter.lessons);
   return (
-    <Card.Root className={biolinkSurfaceCard}>
-      <Card.Content className="flex min-w-0 flex-col gap-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 className={biolinkSectionTitle}>
-            <Trans message="Course curriculum" />
-          </h2>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-[var(--biolink-muted-text)]">
-            <span className="inline-flex items-center gap-1.5">
-              <BookOpenIcon className="size-3.5" aria-hidden="true" />
-              <Trans
-                message="[one :count chapter|other :count chapters]"
-                values={{count: chapters.length}}
-              />
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <GraduationCapIcon className="size-3.5" aria-hidden="true" />
-              <Trans
-                message="[one :count lesson|other :count lessons]"
-                values={{count: lessonCount}}
-              />
-            </span>
-            {hasFullDurations && totalSeconds > 0 && (
-              <span className="inline-flex items-center gap-1.5">
-                <ClockIcon className="size-3.5" aria-hidden="true" />
-                <DurationLabel totalSeconds={totalSeconds} />
-              </span>
-            )}
-          </div>
-        </div>
+    <CurriculumCard duration={completeDuration(lessons)}>
+      <Accordion.Root defaultValue={[String(chapters[0].id)]}>
+        {chapters.map(chapter => {
+          const duration = completeDuration(chapter.lessons);
 
-        <Accordion.Root
-          defaultValue={[String(chapters[0].id)]}
-          className="flex flex-col gap-2"
-        >
-          {chapters.map((chapter, index) => {
-            const chapterSeconds = chapter.lessons.reduce(
-              (sum, lesson) => sum + (lesson.duration_seconds ?? 0),
-              0,
-            );
-            const chapterIsTimed =
-              chapter.lessons.length > 0 &&
-              chapter.lessons.every(
-                lesson => (lesson.duration_seconds ?? 0) > 0,
-              );
-
-            return (
-              <Accordion.Item
-                key={chapter.id}
-                value={String(chapter.id)}
-                className={cn(
-                  'rounded-card bg-[var(--biolink-surface)]',
-                  biolinkSurfaceEdgeClassName,
-                )}
-              >
-                <Accordion.Trigger>
-                  <span className="flex min-w-0 flex-1 items-center gap-3">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-card-xs bg-[var(--biolink-surface-strong)] text-xs font-semibold text-[var(--biolink-text)] tabular-nums ring-1 ring-(color:--biolink-border)">
-                      {index + 1}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                      <span className="truncate text-sm font-medium text-[var(--biolink-text)]">
-                        {chapter.title}
-                      </span>
-                      <span className="shrink-0 text-xs font-normal text-[var(--biolink-muted-text)]">
-                        <Trans
-                          message="[one :count lesson|other :count lessons]"
-                          values={{count: chapter.lessons.length}}
-                        />
-                        {chapterIsTimed && (
-                          <>
-                            {' · '}
-                            <DurationLabel totalSeconds={chapterSeconds} />
-                          </>
-                        )}
-                      </span>
-                    </span>
+          return (
+            <Accordion.Item
+              key={chapter.id}
+              value={String(chapter.id)}
+              className="border-[var(--biolink-border)]"
+            >
+              <Accordion.Trigger className="min-h-11 rounded-button px-2 focus-visible:outline-[var(--biolink-focus)]">
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                  <span className="min-w-0 text-[var(--biolink-text)] [overflow-wrap:anywhere]">
+                    {chapter.title}
                   </span>
-                </Accordion.Trigger>
-                <Accordion.Content className="px-3 pb-3.5">
-                  {chapter.lessons.length > 0 ? (
-                    <ul className="flex flex-col">
-                      {chapter.lessons.map(lesson => (
-                        <li
-                          key={lesson.id}
-                          className="flex items-center gap-2 border-t border-[var(--biolink-border)] py-2 text-sm"
-                        >
-                          <GraduationCapIcon
-                            className="size-4 shrink-0 text-[var(--biolink-muted-text)]"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 flex-1 truncate text-[var(--biolink-text)]">
-                            {lesson.title}
+                  <span className="shrink-0 text-xs font-normal text-[var(--biolink-muted-text)]">
+                    <Trans
+                      message="[one :count lesson|other :count lessons]"
+                      values={{count: chapter.lessons.length}}
+                    />
+                    {duration > 0 && (
+                      <>
+                        {' · '}
+                        <DurationLabel totalSeconds={duration} />
+                      </>
+                    )}
+                  </span>
+                </span>
+              </Accordion.Trigger>
+              <Accordion.Content className="px-2 pb-4">
+                {chapter.lessons.length > 0 ? (
+                  <ul className="flex flex-col gap-2 border-s border-[var(--biolink-border)] ps-3">
+                    {chapter.lessons.map(lesson => (
+                      <li
+                        key={lesson.id}
+                        className="flex items-start justify-between gap-3 text-sm text-[var(--biolink-muted-text)]"
+                      >
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {lesson.title}
+                        </span>
+                        {(lesson.duration_seconds ?? 0) > 0 && (
+                          <span className="shrink-0 text-xs tabular-nums">
+                            <DurationLabel totalSeconds={lesson.duration_seconds!} />
                           </span>
-                          {(lesson.duration_seconds ?? 0) > 0 && (
-                            <span className="shrink-0 text-xs text-[var(--biolink-muted-text)] tabular-nums">
-                              <DurationLabel
-                                totalSeconds={lesson.duration_seconds!}
-                              />
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="border-t border-[var(--biolink-border)] py-3 text-sm text-[var(--biolink-muted-text)]">
-                      <Trans message="No published lessons yet." />
-                    </p>
-                  )}
-                </Accordion.Content>
-              </Accordion.Item>
-            );
-          })}
-        </Accordion.Root>
-      </Card.Content>
-    </Card.Root>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-[var(--biolink-muted-text)]">
+                    <Trans message="No published lessons yet." />
+                  </p>
+                )}
+              </Accordion.Content>
+            </Accordion.Item>
+          );
+        })}
+      </Accordion.Root>
+    </CurriculumCard>
   );
 }
 
-function CurriculumStateCard({children}: {children: ReactNode}) {
+function completeDuration(lessons: CurriculumLesson[]) {
+  // A partially timed curriculum must not imply a total running time.
+  if (lessons.some(lesson => (lesson.duration_seconds ?? 0) <= 0)) return 0;
+  return lessons.reduce((sum, lesson) => sum + (lesson.duration_seconds ?? 0), 0);
+}
+
+function CurriculumCard({
+  children,
+  duration = 0,
+}: {
+  children: ReactNode;
+  duration?: number;
+}) {
   return (
     <Card.Root className={biolinkSurfaceCard}>
-      <Card.Content className="flex min-w-0 flex-col gap-4 p-5 sm:p-6">
-        <h2 className={biolinkSectionTitle}>
-          <Trans message="Course curriculum" />
-        </h2>
+      <Card.Content className="flex min-w-0 flex-col gap-3 p-5 sm:p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className={biolinkSectionTitle}>
+            <Trans message="Course curriculum" />
+          </h2>
+          {duration > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--biolink-muted-text)]">
+              <ClockIcon className="size-3.5" aria-hidden="true" />
+              <DurationLabel totalSeconds={duration} />
+            </span>
+          )}
+        </div>
         {children}
       </Card.Content>
     </Card.Root>
