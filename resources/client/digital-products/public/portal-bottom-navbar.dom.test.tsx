@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import {cleanup, fireEvent, render, screen, within} from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 import {createMemoryRouter, RouterProvider} from 'react-router';
 import {PortalBottomNavbar} from './portal-bottom-navbar';
@@ -18,7 +24,8 @@ if (typeof Element.prototype.getAnimations !== 'function') {
 
 const state = vi.hoisted(() => ({
   compact: true,
-  user: null as {unread_notifications_count?: number} | null,
+  user: null as {id: number; unread_notifications_count?: number} | null,
+  ownsStore: false,
   navigateFn: vi.fn(),
   logoutFn: vi.fn(),
 }));
@@ -36,6 +43,10 @@ vi.mock('@common/auth/use-auth', () => ({
   }),
 }));
 
+vi.mock('./use-owns-portal-store', () => ({
+  useOwnsPortalStore: () => state.ownsStore,
+}));
+
 vi.mock('@common/auth/requests/use-logout', () => ({
   useLogout: () => ({mutate: state.logoutFn}),
 }));
@@ -48,6 +59,7 @@ afterEach(() => {
   cleanup();
   state.compact = true;
   state.user = null;
+  state.ownsStore = false;
   state.navigateFn.mockClear();
   state.logoutFn.mockClear();
 });
@@ -140,9 +152,10 @@ test('tickets pages mark no tab current', async () => {
 test('Account opens the portal account menu for guests', async () => {
   renderNav({mode: 'guest', activeSection: 'overview'});
   fireEvent.click(screen.getByRole('button', {name: 'Account'}));
+  expect(await screen.findByRole('menuitem', {name: 'Tickets'})).toBeTruthy();
   expect(
-    await screen.findByRole('menuitem', {name: 'Seller dashboard'}),
-  ).toBeTruthy();
+    screen.queryByRole('menuitem', {name: 'Back to seller dashboard'}),
+  ).toBeNull();
   expect(screen.getByRole('menuitem', {name: 'Account settings'})).toBeTruthy();
   expect(screen.getByRole('menuitem', {name: 'Create account'})).toBeTruthy();
   expect(screen.getByRole('menuitem', {name: 'Login'})).toBeTruthy();
@@ -150,20 +163,25 @@ test('Account opens the portal account menu for guests', async () => {
   expect(screen.queryByRole('menuitem', {name: 'Log out'})).toBeNull();
 });
 
-test('Seller dashboard in the account menu goes to /dashboard', async () => {
-  renderNav({mode: 'guest', activeSection: 'overview'});
+test('store owners can return to the seller dashboard', async () => {
+  state.ownsStore = true;
+  state.user = {id: 7};
+  renderNav({mode: 'auth', activeSection: 'overview'});
   fireEvent.click(screen.getByRole('button', {name: 'Account'}));
   fireEvent.click(
-    await screen.findByRole('menuitem', {name: 'Seller dashboard'}),
+    await screen.findByRole('menuitem', {name: 'Back to seller dashboard'}),
   );
   expect(state.navigateFn).toHaveBeenCalledWith('/dashboard');
 });
 
 test('Account menu shows Log out for signed-in buyers', async () => {
-  state.user = {unread_notifications_count: 0};
+  state.user = {id: 7, unread_notifications_count: 0};
   renderNav({mode: 'auth', activeSection: 'overview'});
   fireEvent.click(screen.getByRole('button', {name: 'Account'}));
   const logout = await screen.findByRole('menuitem', {name: 'Log out'});
+  expect(
+    screen.queryByRole('menuitem', {name: 'Back to seller dashboard'}),
+  ).toBeNull();
   expect(screen.queryByRole('menuitem', {name: 'Create account'})).toBeNull();
   fireEvent.click(logout);
   expect(state.logoutFn).toHaveBeenCalled();

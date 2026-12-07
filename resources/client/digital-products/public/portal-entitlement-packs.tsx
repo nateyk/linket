@@ -56,8 +56,8 @@ export function PortalEntitlementPack({
 
   return (
     <article className="overflow-hidden rounded-card border border-border bg-card">
-      <div className="flex items-center gap-4 border-b border-border p-4">
-        <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-button bg-muted">
+      <div className="flex flex-wrap items-center gap-3 p-4 sm:gap-4">
+        <div className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-button bg-muted sm:w-28">
           {order.product_cover ? (
             <img
               src={order.product_cover}
@@ -71,9 +71,9 @@ export function PortalEntitlementPack({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold">
+          <h2 className="font-semibold break-words">
             {order.product_title || <Trans message="Digital product" />}
-          </h3>
+          </h2>
           <p className="text-sm text-muted-foreground">
             {order.is_demo ? (
               <Trans message="Sample pack" />
@@ -86,30 +86,36 @@ export function PortalEntitlementPack({
               <Trans message="Paid purchase" />
             )}
             {' · '}
-            <Trans
-              message=":count files"
-              values={{count: downloads.length}}
-            />
+            {downloads.length ? (
+              <Trans
+                message=":count files"
+                values={{count: downloads.length}}
+              />
+            ) : (
+              <Trans message="No files available" />
+            )}
           </p>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          render={
-            <Link
-              to={
-                variant === 'audio'
-                  ? `/myportal/audio/${order.id}`
-                  : `/myportal/downloads/${order.id}`
-              }
-            />
-          }
-        >
-          <Trans message="Open" />
-        </Button>
+        {downloads.length ? (
+          <Button
+            size="sm"
+            variant="outline"
+            render={
+              <Link
+                to={
+                  variant === 'audio'
+                    ? `/myportal/audio/${order.id}`
+                    : `/myportal/downloads/${order.id}`
+                }
+              />
+            }
+          >
+            <Trans message="Open" />
+          </Button>
+        ) : null}
       </div>
       {downloads.length ? (
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border border-t border-border">
           {downloads.map(download => {
             const Icon = fileIcon(download.name);
             return (
@@ -150,11 +156,7 @@ export function PortalEntitlementPack({
             );
           })}
         </ul>
-      ) : (
-        <p className="px-4 py-5 text-sm text-muted-foreground">
-          <Trans message="No downloadable files are available for this purchase right now." />
-        </p>
-      )}
+      ) : null}
     </article>
   );
 }

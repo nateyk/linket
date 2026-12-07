@@ -10,7 +10,8 @@ import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
 import {useMediaQuery} from '@ui/utils/hooks/use-media-query';
 import {
-  LayoutDashboardIcon,
+  ArrowLeftIcon,
+  LifeBuoyIcon,
   LogInIcon,
   LogOutIcon,
   MailIcon,
@@ -22,6 +23,7 @@ import {use} from 'react';
 import {useLocation} from 'react-router';
 import {portalLibraryItems} from './portal-nav-items';
 import type {PortalSection} from './portal-section';
+import {useOwnsPortalStore} from './use-owns-portal-store';
 
 export type PortalBottomNavProps = {
   mode: 'auth' | 'guest';
@@ -37,8 +39,7 @@ export type PortalBottomNavProps = {
  * `font-semibold text-foreground` — but portal sections are `?section=`
  * query params, so items call `onSectionChange` instead of linking.
  * Six tabs max: the five library destinations plus Account. Tickets is
- * not a tab; it stays reachable from the sidebar and the footer
- * Support link.
+ * reachable through the Account menu.
  */
 export function PortalBottomNavbar({
   mode,
@@ -92,7 +93,11 @@ export function PortalBottomNavbar({
           </button>
         );
       })}
-      <PortalAccountTab mode={mode} email={email} onSectionChange={onSectionChange} />
+      <PortalAccountTab
+        mode={mode}
+        email={email}
+        onSectionChange={onSectionChange}
+      />
     </nav>
   );
 }
@@ -107,6 +112,7 @@ function PortalAccountTab({
   onSectionChange: (section: PortalSection) => void;
 }) {
   const {user} = useAuth();
+  const ownsStore = useOwnsPortalStore(user?.id);
   const navigate = useNavigate();
   const logout = useLogout();
   const hasUnreadNotif = !!user?.unread_notifications_count;
@@ -135,9 +141,15 @@ function PortalAccountTab({
         </span>
       </Dropdown.Trigger>
       <Dropdown.Content side="top" align="center">
-        <Dropdown.Item onClick={() => navigate('/dashboard')}>
-          <LayoutDashboardIcon />
-          <Trans message="Seller dashboard" />
+        {mode === 'auth' && ownsStore ? (
+          <Dropdown.Item onClick={() => navigate('/dashboard')}>
+            <ArrowLeftIcon />
+            <Trans message="Back to seller dashboard" />
+          </Dropdown.Item>
+        ) : null}
+        <Dropdown.Item onClick={() => navigate('/myportal/tickets')}>
+          <LifeBuoyIcon />
+          <Trans message="Tickets" />
         </Dropdown.Item>
         <Dropdown.Item onClick={() => onSectionChange('settings')}>
           <SettingsIcon />

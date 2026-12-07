@@ -42,11 +42,11 @@ describe('course curriculum list', () => {
     expect(source).toContain('position');
   });
 
-  test('clamps lesson titles to two lines and closes the drawer on open', () => {
+  test('wraps lesson titles and closes the drawer on open', () => {
     // Fix #2 (E): two-line clamp instead of single-line truncate, so
     // titles are not cut mid-word; rows report back so the player's
     // drawer can close on navigation.
-    expect(source).toContain('line-clamp-2 min-w-0 flex-1');
+    expect(source).toContain('min-w-0 flex-1 break-words');
     expect(source).toContain('onLessonNavigate');
   });
 });

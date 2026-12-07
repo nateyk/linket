@@ -4,7 +4,6 @@ import {Progress} from '@shadcn/progress/progress';
 import {Toggle} from '@shadcn/toggle';
 import {ToggleGroup} from '@shadcn/toggle-group/toggle-group';
 import {Trans} from '@ui/i18n/trans';
-import {cn} from '@ui/utils/cn';
 import {
   ArrowRightIcon,
   BadgeCheckIcon,
@@ -12,6 +11,7 @@ import {
   PlayIcon,
 } from 'lucide-react';
 import type {ReactNode} from 'react';
+import {Link} from 'react-router';
 import type {PortalOrder} from './portal-order-types';
 
 export type PortalCourse = {
@@ -128,6 +128,9 @@ export function PortalPageHeader({subtitle}: {subtitle?: ReactNode}) {
   );
 }
 
+const courseFilterClass =
+  'h-11 shrink-0 rounded-none border-b-2 border-transparent bg-transparent px-1 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground aria-pressed:border-primary aria-pressed:bg-transparent aria-pressed:text-foreground focus-visible:ring-inset';
+
 export function PortalCourseFilters({
   value,
   onChange,
@@ -137,8 +140,8 @@ export function PortalCourseFilters({
 }) {
   return (
     <ToggleGroup
-      variant="segmented"
-      buttonVariant="outline"
+      render={<div />}
+      className="flex w-full gap-4 overflow-x-auto border-b border-border sm:gap-6"
       value={[value]}
       onValueChange={next => {
         const selected = next[0] as CourseFilter | undefined;
@@ -148,13 +151,13 @@ export function PortalCourseFilters({
       }}
       aria-label="Filter purchased courses"
     >
-      <Toggle value="all">
+      <Toggle value="all" variant="ghost" className={courseFilterClass}>
         <Trans message="All" />
       </Toggle>
-      <Toggle value="in_progress">
+      <Toggle value="in_progress" variant="ghost" className={courseFilterClass}>
         <Trans message="In progress" />
       </Toggle>
-      <Toggle value="completed">
+      <Toggle value="completed" variant="ghost" className={courseFilterClass}>
         <Trans message="Completed" />
       </Toggle>
     </ToggleGroup>
@@ -192,17 +195,15 @@ export function PortalContinueStrip({courses}: {courses: PortalCourse[]}) {
                 )}
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <p className="line-clamp-2 text-sm font-semibold">{course.title}</p>
+                <p className="line-clamp-2 text-sm font-semibold">
+                  {course.title}
+                </p>
                 <Progress.Root value={course.percent}>
                   <Progress.Track className="h-1.5">
                     <Progress.Indicator />
                   </Progress.Track>
                 </Progress.Root>
-                <LinkButton
-                  size="sm"
-                  className="w-fit"
-                  to={courseHref(course)}
-                >
+                <LinkButton size="sm" className="w-fit" to={courseHref(course)}>
                   <PlayIcon />
                   <Trans message="Continue" />
                 </LinkButton>
@@ -229,20 +230,16 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
   );
 
   return (
-    <article
-      className={cn(
-        'flex flex-col overflow-hidden rounded-card border border-border bg-card sm:flex-row',
-      )}
-    >
-      <div className="relative aspect-video w-full shrink-0 bg-muted sm:w-64 sm:self-center">
+    <article className="flex flex-col overflow-hidden rounded-card border border-border bg-card sm:flex-row">
+      <div className="relative w-full shrink-0 overflow-hidden bg-muted before:block before:aspect-video sm:w-72 lg:w-80">
         {course.cover?.url ? (
           <img
             src={course.cover.url}
             alt=""
-            className="size-full object-contain"
+            className="absolute inset-0 size-full object-cover"
           />
         ) : (
-          <div className="flex size-full min-h-36 items-center justify-center text-muted-foreground">
+          <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
             <GraduationCapIcon className="size-8" aria-hidden="true" />
           </div>
         )}
@@ -252,7 +249,7 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
           </span>
         ) : null}
       </div>
-      <div className="flex flex-1 flex-col gap-4 p-5">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 p-4 sm:p-5">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
             {complete ? (
@@ -287,9 +284,18 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
               </>
             )}
           </div>
-          <h3 className="leading-snug font-semibold text-pretty">
-            {course.title}
-          </h3>
+          <h2 className="text-base leading-snug font-semibold text-pretty">
+            {course.is_demo ? (
+              course.title
+            ) : (
+              <Link
+                to={courseHref({course_id: course.course_id})}
+                className="hover:underline"
+              >
+                {course.title}
+              </Link>
+            )}
+          </h2>
         </div>
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -311,19 +317,13 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
           </Progress.Root>
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            {complete ? (
-              <Trans message="Course complete" />
-            ) : course.next_lesson_title ? (
+          <p className="min-w-0 flex-1 text-sm text-pretty text-muted-foreground">
+            {!complete && course.next_lesson_title ? (
               <Trans
                 message="Up next: :title"
                 values={{title: course.next_lesson_title}}
               />
-            ) : inProgress ? (
-              <Trans message="Continue where you left off" />
-            ) : (
-              <Trans message="Ready to start" />
-            )}
+            ) : null}
           </p>
           {course.is_demo ? (
             <Button size="sm" variant="outline" disabled>

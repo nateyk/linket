@@ -1,10 +1,10 @@
+import {stripLessonHtmlToText} from '@app/dashboard/courses/lesson-dirty';
 import {StaticPageTitle} from '@common/seo/static-page-title';
 import {MyPortalShell} from '@app/digital-products/public/my-portal-shell';
 import {Alert} from '@shadcn/alert/alert';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
-import {Empty} from '@shadcn/empty/empty';
 import {Field} from '@shadcn/forms/field';
 import {
   RadioGroup,
@@ -37,7 +37,6 @@ import {apiClient} from '@common/http/query-client';
 import {isAxiosError} from 'axios';
 import {
   ArrowLeftIcon,
-  BookOpenIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -306,8 +305,7 @@ export function Component() {
         const flat = targetCourse.chapters.flatMap((ch: any) => ch.lessons);
         const idx = flat.findIndex((l: any) => l.id === Number(lessonId));
         const next = flat[idx + 1];
-        if (next)
-          navigate(`/myportal/courses/${courseId}/lessons/${next.id}`);
+        if (next) navigate(`/myportal/courses/${courseId}/lessons/${next.id}`);
         else navigate(`/myportal/courses/${courseId}`);
       } else {
         navigate(`/myportal/courses/${courseId}`);
@@ -472,9 +470,7 @@ export function Component() {
   ) : null;
 
   const unlockedLessonIds: number[] =
-    course?.unlocked_lesson_ids ??
-    course?.progress?.unlocked_lesson_ids ??
-    [];
+    course?.unlocked_lesson_ids ?? course?.progress?.unlocked_lesson_ids ?? [];
   const completedLessonIds: number[] =
     course?.progress?.completed_lesson_ids ?? [];
   const progressPercent: number = course?.progress?.percent ?? 0;
@@ -503,9 +499,7 @@ export function Component() {
   // from the previous lesson) is the flicker. `isStaleLesson` alone
   // is not enough — the course must also be this lesson's course.
   const courseLoadedForLesson =
-    course !== null &&
-    !isStaleLesson &&
-    course.id === Number(courseId);
+    course !== null && !isStaleLesson && course.id === Number(courseId);
   const prevLesson =
     courseLoadedForLesson && lessonIndex > 0
       ? flatLessons[lessonIndex - 1]
@@ -539,7 +533,7 @@ export function Component() {
         <Progress.Label className="text-sm font-medium">
           <Trans message="Your progress" />
         </Progress.Label>
-        <Progress.Value className="text-sm tabular-nums text-muted-foreground">
+        <Progress.Value className="text-sm text-muted-foreground tabular-nums">
           {(_formattedValue, value) => `${value}%`}
         </Progress.Value>
         <Progress.Track className="h-1.5">
@@ -561,19 +555,16 @@ export function Component() {
   // the drawer when a row is opened.
   const renderCurriculumCard = (inSheet: boolean) =>
     course ? (
-      <Card.Root size="sm" className={cn("gap-0 overflow-hidden py-0", inSheet && "pt-4")}>
+      <Card.Root
+        size="sm"
+        className={cn('gap-0 overflow-hidden py-0', inSheet && 'pt-4')}
+      >
         {inSheet ? null : (
           <Card.Header className="px-4 py-4">
-            <Card.Title className="flex items-center justify-between gap-2">
-              <h2>
+            <Card.Title>
+              <h2 className="text-base font-semibold">
                 <Trans message="Course curriculum" />
               </h2>
-              <span className="text-xs font-normal tabular-nums text-muted-foreground">
-                <Trans
-                  message=":count lessons"
-                  values={{count: progressTotal}}
-                />
-              </span>
             </Card.Title>
           </Card.Header>
         )}
@@ -664,42 +655,37 @@ export function Component() {
       </ul>
     ) : null;
 
-  const overviewEmpty = (
-    <Empty.Root className="p-6">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <BookOpenIcon aria-hidden="true" />
-        </Empty.Media>
-        <Empty.Title>
-          <Trans message="No summary added for this lesson yet." />
-        </Empty.Title>
-        <Empty.Description>
-          {lesson.resources.length > 0 ? (
-            <Trans message="Check the Resources tab for attachments." />
-          ) : (
-            <Trans message="Check back later, or continue to the next lesson." />
-          )}
-        </Empty.Description>
-      </Empty.Header>
-    </Empty.Root>
-  );
-
   const overviewHtml =
     lesson.content_type === 'video' ? lesson.summary : lesson.content;
-  const overviewBody = overviewHtml ? (
-    <Card.Root className="min-w-0 gap-0 py-4 sm:py-6">
-      <Card.Content className="min-w-0 px-4 sm:px-6">
-        <article
-          className="prose mx-auto w-full max-w-prose overflow-x-auto break-words text-base leading-relaxed text-foreground prose-headings:font-semibold prose-headings:text-foreground prose-h2:text-xl prose-h3:text-lg prose-p:text-foreground prose-li:text-foreground prose-strong:text-foreground prose-a:text-primary dark:prose-invert"
-          dangerouslySetInnerHTML={{
-            __html: demoteLessonHeadings(overviewHtml),
-          }}
-        />
-      </Card.Content>
-    </Card.Root>
-  ) : (
-    overviewEmpty
-  );
+  const hasOverview =
+    lesson.content_type !== 'video' ||
+    Boolean(
+      overviewHtml &&
+      (stripLessonHtmlToText(overviewHtml) ||
+        /<(?:img|table|hr)\b/i.test(overviewHtml)),
+    );
+  const firstLessonTab = hasOverview
+    ? 'overview'
+    : lesson.resources.length
+      ? 'resources'
+      : 'quiz';
+  const overviewBody =
+    hasOverview && overviewHtml ? (
+      <Card.Root className="min-w-0 gap-0 py-4 sm:py-6">
+        <Card.Content className="min-w-0 px-4 sm:px-6">
+          <article
+            className="mx-auto prose w-full max-w-prose overflow-x-auto text-base leading-relaxed break-words text-foreground dark:prose-invert prose-headings:font-semibold prose-headings:text-foreground prose-h2:text-xl prose-h3:text-lg prose-p:text-foreground prose-a:text-primary prose-strong:text-foreground prose-li:text-foreground"
+            dangerouslySetInnerHTML={{
+              __html: demoteLessonHeadings(overviewHtml),
+            }}
+          />
+        </Card.Content>
+      </Card.Root>
+    ) : (
+      <p className="text-sm text-muted-foreground">
+        <Trans message="Reading content is unavailable." />
+      </p>
+    );
 
   const lessonActions = (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:shrink-0">
@@ -711,9 +697,7 @@ export function Component() {
         aria-label="Previous lesson"
         onClick={() => {
           if (prevLesson) {
-            navigate(
-              `/myportal/courses/${courseId}/lessons/${prevLesson.id}`,
-            );
+            navigate(`/myportal/courses/${courseId}/lessons/${prevLesson.id}`);
           }
         }}
       >
@@ -725,11 +709,7 @@ export function Component() {
         disabled={completing || isStaleLesson || !courseLoadedForLesson}
         onClick={() => void complete()}
       >
-        {completing ? (
-          <Spinner />
-        ) : (
-          <CheckIcon data-icon="inline-start" />
-        )}
+        {completing ? <Spinner /> : <CheckIcon data-icon="inline-start" />}
         {isLessonComplete ? (
           <Trans message="Completed" />
         ) : (
@@ -744,9 +724,7 @@ export function Component() {
         aria-label="Next lesson"
         onClick={() => {
           if (nextLesson) {
-            navigate(
-              `/myportal/courses/${courseId}/lessons/${nextLesson.id}`,
-            );
+            navigate(`/myportal/courses/${courseId}/lessons/${nextLesson.id}`);
           }
         }}
       >
@@ -757,13 +735,16 @@ export function Component() {
 
   const lessonNavigation = (
     <>
-      <Card.Root size="sm" className="gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card.Root
+        size="sm"
+        className="gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+      >
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">
             <Trans message="Up next" />
           </p>
           {courseLoadedForLesson ? (
-            <p className="break-words text-sm font-medium">
+            <p className="text-sm font-medium break-words">
               {nextLesson ? (
                 nextLesson.title
               ) : (
@@ -799,14 +780,12 @@ export function Component() {
             <ArrowLeftIcon aria-hidden="true" />
           </Button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-pretty text-base font-semibold tracking-tight sm:text-xl">
+            <Link
+              to={`/myportal/courses/${courseId}`}
+              className="text-sm font-medium text-pretty text-muted-foreground hover:text-foreground hover:underline sm:text-base"
+            >
               {courseTitle ?? <Trans message="Course" />}
-            </h1>
-            {course?.instructor?.name ? (
-              <p className="text-sm text-muted-foreground">
-                {course.instructor.name}
-              </p>
-            ) : null}
+            </Link>
           </div>
           {course ? (
             <Sheet open={curriculumOpen} onOpenChange={setCurriculumOpen}>
@@ -841,7 +820,7 @@ export function Component() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
           <div
             className={cn(
-              'flex min-w-0 flex-col gap-4 sm:gap-6 motion-safe:transition-opacity motion-safe:duration-150',
+              'flex min-w-0 flex-col gap-4 motion-safe:transition-opacity motion-safe:duration-150 sm:gap-6',
               isStaleLesson && 'opacity-60',
             )}
           >
@@ -854,7 +833,9 @@ export function Component() {
                       {lessonPositionLabel ? ' · ' : null}
                       {lessonPositionLabel}
                     </>
-                  ) : lessonPositionLabel}
+                  ) : (
+                    lessonPositionLabel
+                  )}
                 </p>
                 <Badge variant="outline">
                   {lesson.content_type === 'video' ? (
@@ -869,9 +850,9 @@ export function Component() {
                   </Badge>
                 ) : null}
               </div>
-              <h2 className="text-pretty text-2xl font-semibold tracking-tight">
+              <h1 className="text-2xl font-semibold tracking-tight text-pretty sm:text-3xl">
                 {lesson.title}
-              </h2>
+              </h1>
             </div>
 
             {lesson.content_type === 'video' ? (
@@ -880,7 +861,7 @@ export function Component() {
                 videoUrl={lesson.video_url}
                 fileUrl={lesson.video?.url}
                 posterUrl={course?.product?.cover?.url ?? null}
-                onShowOverview={showOverview}
+                onShowOverview={hasOverview ? showOverview : undefined}
               />
             ) : null}
 
@@ -888,14 +869,23 @@ export function Component() {
 
             {lesson.resources.length > 0 || quiz ? (
               <Tabs.Root
-                value={activeTab}
+                value={
+                  activeTab === 'overview' && !hasOverview
+                    ? firstLessonTab
+                    : activeTab
+                }
                 onValueChange={setActiveTab}
                 className="w-full gap-4"
               >
-                <Tabs.List variant="line" className="h-11! max-w-full justify-start overflow-x-auto">
-                  <Tabs.Tab value="overview">
-                    <Trans message="Overview" />
-                  </Tabs.Tab>
+                <Tabs.List
+                  variant="line"
+                  className="h-11! max-w-full justify-start overflow-x-auto"
+                >
+                  {hasOverview ? (
+                    <Tabs.Tab value="overview">
+                      <Trans message="Overview" />
+                    </Tabs.Tab>
+                  ) : null}
                   {lesson.resources.length > 0 ? (
                     <Tabs.Tab value="resources">
                       <Trans
@@ -915,9 +905,11 @@ export function Component() {
                     </Tabs.Tab>
                   ) : null}
                 </Tabs.List>
-                <Tabs.Panel value="overview" id="lesson-overview">
-                  {overviewBody}
-                </Tabs.Panel>
+                {hasOverview ? (
+                  <Tabs.Panel value="overview" id="lesson-overview">
+                    {overviewBody}
+                  </Tabs.Panel>
+                ) : null}
                 {lesson.resources.length > 0 ? (
                   <Tabs.Panel value="resources">{resourcesList}</Tabs.Panel>
                 ) : null}
@@ -925,9 +917,9 @@ export function Component() {
                   <Tabs.Panel value="quiz">{quizSection}</Tabs.Panel>
                 ) : null}
               </Tabs.Root>
-            ) : (
+            ) : hasOverview ? (
               <section id="lesson-overview">{overviewBody}</section>
-            )}
+            ) : null}
 
             {lesson.content_type !== 'video' ? lessonNavigation : null}
           </div>
@@ -1156,14 +1148,9 @@ function LessonQuiz({
                 </span>
                 <span className="flex items-center gap-2">
                   <span>
-                    <Trans
-                      message=":score%"
-                      values={{score: attempt.score}}
-                    />
+                    <Trans message=":score%" values={{score: attempt.score}} />
                   </span>
-                  <Badge
-                    variant={attempt.passed ? 'positive' : 'destructive'}
-                  >
+                  <Badge variant={attempt.passed ? 'positive' : 'destructive'}>
                     {attempt.passed ? (
                       <Trans message="Passed" />
                     ) : (

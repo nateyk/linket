@@ -218,6 +218,7 @@ describe('lesson player loading gate', () => {
     const {container} = renderPlayer('38');
     await screen.findByText('Reading body.');
     expect(container.querySelectorAll('h1')).toHaveLength(1);
+    expect(screen.getByRole('heading', {level: 1, name: 'Second lesson'})).toBeTruthy();
     const heading = screen.getByText('Creator heading');
     expect(heading.tagName).toBe('H2');
   });
@@ -243,6 +244,15 @@ describe('lesson player loading gate', () => {
 });
 
 describe('lesson player resources tab', () => {
+  test('opens Resources when a video has attachments and no written summary', async () => {
+    api.lessons[37] = {...lesson37, summary: '<p><br /></p>', resources: lesson38.resources};
+    renderPlayer('37');
+
+    expect(await screen.findByText('Course guide')).toBeTruthy();
+    expect(screen.queryByRole('tab', {name: 'Overview'})).toBeNull();
+    expect(document.getElementById('lesson-overview')).toBeNull();
+  });
+
   test('hides the Resources tab at 0 and shows metadata at > 0', async () => {
     const {unmount} = renderPlayer('37');
     await screen.findByText('No video for this lesson yet');

@@ -27,23 +27,32 @@ const orders = [
 ];
 
 describe('PortalOverview', () => {
-  test('hides the continue card when there is no in-progress course', () => {
+  test('shows library shortcuts when there is no course to resume', () => {
+    const onNavigate = vi.fn();
     render(
       <MemoryRouter>
         <PortalOverview
           firstName="Abel"
           courses={[]}
           orders={[]}
-          onNavigate={vi.fn()}
+          onNavigate={onNavigate}
         />
       </MemoryRouter>,
     );
 
     expect(screen.queryByText('Continue learning')).toBeNull();
     expect(screen.getByText('Welcome back, Abel')).toBeTruthy();
+    for (const [label, section] of [
+      ['My courses', 'courses'],
+      ['Downloads', 'downloads'],
+      ['Audio library', 'audio'],
+    ]) {
+      fireEvent.click(screen.getByRole('button', {name: label}));
+      expect(onNavigate).toHaveBeenCalledWith(section);
+    }
   });
 
-  test('shows continue learning and navigates from jump cards', () => {
+  test('prioritizes the resume action and recent orders', () => {
     const onNavigate = vi.fn();
     render(
       <MemoryRouter>
@@ -59,13 +68,11 @@ describe('PortalOverview', () => {
     expect(screen.getByText('Continue learning')).toBeTruthy();
     expect(screen.getByText('Advanced AI Applications')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', {name: /Courses/i}));
-    expect(onNavigate).toHaveBeenCalledWith('courses');
-
-    fireEvent.click(screen.getByRole('button', {name: /Files/i}));
-    expect(onNavigate).toHaveBeenCalledWith('downloads');
-
-    fireEvent.click(screen.getByRole('button', {name: /Tracks/i}));
-    expect(onNavigate).toHaveBeenCalledWith('audio');
+    expect(
+      screen.getByRole('link', {name: 'Resume lesson'}).getAttribute('href'),
+    ).toBe('/myportal/courses/1/lessons/16');
+    expect(screen.queryByRole('button', {name: 'My courses'})).toBeNull();
+    fireEvent.click(screen.getByRole('button', {name: 'View all'}));
+    expect(onNavigate).toHaveBeenCalledWith('orders');
   });
 });

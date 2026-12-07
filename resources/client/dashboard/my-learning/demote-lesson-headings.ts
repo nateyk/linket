@@ -1,6 +1,6 @@
 /**
  * Demote creator `<h1>`s in lesson content/summary to `<h2>` at render
- * time, so the lesson page keeps exactly one H1 (the course title).
+ * time, so the lesson page keeps exactly one H1 (the lesson title).
  *
  * The stored content is never changed — this runs on the HTML string
  * just before it is rendered. It parses with DOMParser, the same

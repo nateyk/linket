@@ -1,7 +1,13 @@
 import {Accordion} from '@shadcn/accordion/accordion';
 import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
-import {CheckIcon, CircleIcon, ClockIcon, LockIcon, PlayIcon} from 'lucide-react';
+import {
+  CheckIcon,
+  CircleIcon,
+  ClockIcon,
+  LockIcon,
+  PlayIcon,
+} from 'lucide-react';
 import {Link} from 'react-router';
 
 export type CurriculumLesson = {
@@ -66,7 +72,7 @@ function CurriculumLessonRow({
     <>
       <span
         aria-hidden="true"
-        className="w-4 shrink-0 text-center text-xs tabular-nums text-muted-foreground"
+        className="w-4 shrink-0 text-center text-xs text-muted-foreground tabular-nums"
       >
         {position}
       </span>
@@ -93,7 +99,7 @@ function CurriculumLessonRow({
       </div>
       <span
         className={cn(
-          'line-clamp-2 min-w-0 flex-1',
+          'min-w-0 flex-1 break-words',
           isActive ? 'font-medium text-primary' : 'text-foreground',
           completed && !isActive ? 'text-muted-foreground' : null,
         )}
@@ -101,7 +107,7 @@ function CurriculumLessonRow({
         {lesson.title}
       </span>
       {duration ? (
-        <span className="ml-auto flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
+        <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
           <ClockIcon className="size-3" aria-hidden="true" />
           {duration}
         </span>
@@ -132,7 +138,7 @@ function CurriculumLessonRow({
       aria-current={isActive ? 'page' : undefined}
       onClick={onLessonNavigate}
       className={cn(
-        'flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+        'flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-start text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
         isActive ? 'bg-primary/10 font-medium text-primary' : 'hover:bg-accent',
       )}
     >
@@ -172,6 +178,7 @@ export function CourseCurriculumList({
     <Accordion.Root
       key={`${courseId}:${defaultChapter?.id ?? ''}`}
       multiple
+      className="gap-2 p-3"
       defaultValue={defaultChapter ? [String(defaultChapter.id)] : []}
     >
       {chapters.map((chapter, chapterIndex) => {
@@ -182,7 +189,7 @@ export function CourseCurriculumList({
           completedLessonIds.includes(lesson.id),
         ).length;
         const lessonRows = (
-          <div className="flex flex-col bg-muted/40">
+          <div className="flex flex-col divide-y divide-border bg-background">
             {chapter.lessons.map((lesson, lessonIndex) => (
               <CurriculumLessonRow
                 key={lesson.id}
@@ -206,16 +213,27 @@ export function CourseCurriculumList({
           chapters.length === 1 &&
           !shouldShowChapterHeader(chapter, courseTitle)
         ) {
-          return <div key={chapter.id}>{lessonRows}</div>;
+          return (
+            <div
+              key={chapter.id}
+              className="overflow-hidden rounded-card-sm border border-border"
+            >
+              {lessonRows}
+            </div>
+          );
         }
 
         return (
-          <Accordion.Item key={chapter.id} value={String(chapter.id)}>
+          <Accordion.Item
+            key={chapter.id}
+            value={String(chapter.id)}
+            className="rounded-card-sm border border-border data-open:bg-muted/50"
+          >
             <Accordion.Trigger
               headingRender={<h3 />}
-              className="min-h-11 gap-2 px-4 py-3 hover:no-underline"
+              className="min-h-12 gap-2 px-3 py-3 font-semibold hover:bg-accent/70 hover:no-underline"
             >
-              <span className="min-w-0 flex-1 break-words text-start">
+              <span className="min-w-0 flex-1 text-start break-words">
                 {chapter.title.trim() || (
                   <Trans
                     message="Chapter :number"
@@ -223,11 +241,22 @@ export function CourseCurriculumList({
                   />
                 )}
               </span>
-              <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
-                {completedCount}/{chapter.lessons.length}
+              <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+                <span aria-hidden="true">
+                  {completedCount}/{chapter.lessons.length}
+                </span>
+                <span className="sr-only">
+                  <Trans
+                    message=":completed of :total completed"
+                    values={{
+                      completed: completedCount,
+                      total: chapter.lessons.length,
+                    }}
+                  />
+                </span>
               </span>
             </Accordion.Trigger>
-            <Accordion.Content className="px-0 pb-0">
+            <Accordion.Content className="border-t border-border px-0 pb-0">
               {lessonRows}
             </Accordion.Content>
           </Accordion.Item>

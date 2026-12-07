@@ -119,7 +119,7 @@ describe('my-portal account sidebar', () => {
     const navItems = read('portal-nav-items.ts');
     expect(sidebar).toContain('Sidebar.Root');
     expect(sidebar).toContain('PortalSidebar');
-    expect(sidebar).toContain('portalLibraryItems(counts)');
+    expect(sidebar).toContain('portalLibraryItems()');
     // Library labels live in the shared nav-items module now.
     expect(navItems).toContain('My Portal');
     expect(navItems).toContain('My courses');

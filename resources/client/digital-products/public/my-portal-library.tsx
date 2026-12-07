@@ -289,11 +289,6 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
           email={portalEmail || auth.user?.email || undefined}
           activeSection={activeSection}
           onSectionChange={setActiveSection}
-          counts={{
-            courses: 0,
-            downloads: 0,
-            audio: 0,
-          }}
         />
         <PortalSectionLayout title={sectionTitle}>
           <div className="flex min-h-40 items-center justify-center">
@@ -326,11 +321,6 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
         email={portalEmail || auth.user?.email || undefined}
         activeSection={activeSection}
         onSectionChange={setActiveSection}
-        counts={{
-          courses: displayCourses.length,
-          downloads: purchasesProblem ? undefined : downloadOrders.length,
-          audio: purchasesProblem ? undefined : audioOrders.length,
-        }}
       />
       <PortalSectionLayout title={sectionTitle}>
         <div className="flex flex-col gap-6">
@@ -360,14 +350,6 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
                 portalEmail?.split('@')[0] ||
                 'there'
               }
-              memberSince={
-                auth.user?.created_at
-                  ? new Date(auth.user.created_at).toLocaleDateString(
-                      undefined,
-                      {month: 'short', year: 'numeric'},
-                    )
-                  : null
-              }
               courses={usingDemoLibrary ? [] : displayCourses}
               orders={usingDemoLibrary ? [] : orders}
               purchasesProblem={purchasesProblem}
@@ -377,9 +359,6 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
 
           {activeSection === 'courses' ? (
             <section className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">
-                <Trans message="Pick up right where you left off." />
-              </p>
               <PortalCourseFilters value={filter} onChange={setFilter} />
               {courseFailed && !courses.length ? (
                 <Alert variant="warning" fillStyle="subtleFill">
@@ -417,9 +396,6 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
 
           {activeSection === 'downloads' && !purchasesProblem ? (
             <section className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">
-                <Trans message="Every file you own, always up to date." />
-              </p>
               {downloadOrders.length ? (
                 <div className="flex flex-col gap-4">
                   {downloadOrders.map(order => (
