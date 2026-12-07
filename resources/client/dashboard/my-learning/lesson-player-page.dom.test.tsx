@@ -221,13 +221,23 @@ describe('lesson player loading gate', () => {
     expect(heading.tagName).toBe('H2');
   });
 
-  test('reading lessons get the course cover in the video-sized slot', async () => {
+  test('reading lessons prioritize content and put completion after reading', async () => {
     const {container} = renderPlayer('38');
-    await screen.findByText('Reading body.');
-    const img = container.querySelector(
-      '.aspect-video img[src="https://example.com/cover.jpg"]',
-    );
-    expect(img).not.toBeNull();
+    const body = await screen.findByText('Reading body.');
+    expect(
+      container.querySelector('.aspect-video img[src="https://example.com/cover.jpg"]'),
+    ).toBeNull();
+    const complete = screen.getByRole('button', {name: 'Mark complete'});
+    expect(
+      body.compareDocumentPosition(complete) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  test('omits the overview-only tab list', async () => {
+    renderPlayer('37');
+    await screen.findByText('Video lesson summary.');
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(document.getElementById('lesson-overview')).not.toBeNull();
   });
 });
 
