@@ -280,7 +280,9 @@ describe('lesson player curriculum drawer', () => {
     const second = within(dialog).getByRole('button', {name: /Chapter Two/});
     expect(first.getAttribute('aria-expanded')).toBe('false');
     expect(second.getAttribute('aria-expanded')).toBe('true');
-    expect(within(dialog).getByRole('link', {name: /Second lesson/}).getAttribute('aria-current')).toBe('page');
+    expect(
+      within(dialog).getByRole('link', {name: /Second lesson/}).getAttribute('aria-current'),
+    ).toBe('page');
     fireEvent.click(first);
     await waitFor(() => expect(first.getAttribute('aria-expanded')).toBe('true'));
     expect(await within(dialog).findByRole('link', {name: /First lesson/})).toBeTruthy();

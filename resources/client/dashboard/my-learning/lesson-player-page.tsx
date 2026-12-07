@@ -533,7 +533,7 @@ export function Component() {
       />
     ) : null;
 
-  const progressCard = course ? (
+  const courseProgress = course ? (
     <div className="flex flex-col gap-2 px-4 pb-4">
       <Progress.Root value={progressPercent} aria-label="Course progress">
         <Progress.Label className="text-sm font-medium">
@@ -561,13 +561,13 @@ export function Component() {
   // the drawer when a row is opened.
   const renderCurriculumCard = (inSheet: boolean) =>
     course ? (
-      <Card.Root size="sm" className="gap-0 overflow-hidden py-0">
+      <Card.Root size="sm" className={cn("gap-0 overflow-hidden py-0", inSheet && "pt-4")}>
         {inSheet ? null : (
           <Card.Header className="px-4 py-4">
             <Card.Title className="flex items-center justify-between gap-2">
-              <span>
+              <h2>
                 <Trans message="Course curriculum" />
-              </span>
+              </h2>
               <span className="text-xs font-normal tabular-nums text-muted-foreground">
                 <Trans
                   message=":count lessons"
@@ -577,8 +577,7 @@ export function Component() {
             </Card.Title>
           </Card.Header>
         )}
-        {inSheet ? <div className="pt-4" /> : null}
-        {progressCard}
+        {courseProgress}
         <Card.Content className="border-t border-border p-0">
           <ScrollArea className="max-h-[60dvh] lg:max-h-[calc(100dvh-16rem)]">
             <ScrollAreaViewport>
@@ -809,34 +808,34 @@ export function Component() {
               </p>
             ) : null}
           </div>
-        {course ? (
-          <Sheet open={curriculumOpen} onOpenChange={setCurriculumOpen}>
-            <SheetTrigger
-              render={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="min-h-11 shrink-0 lg:hidden"
-                />
-              }
-            >
-              <ListIcon data-icon="inline-start" />
-              <Trans message="Curriculum" />
-            </SheetTrigger>
-            <SheetContent
-              side="right"
-              showCloseButton
-              className="w-full max-w-md overflow-y-auto p-4 sm:max-w-md"
-            >
-              <SheetHeader className="mb-4 p-0">
-                <SheetTitle>
-                  <Trans message="Course curriculum" />
-                </SheetTitle>
-              </SheetHeader>
-              {renderCurriculumAside(true)}
-            </SheetContent>
-          </Sheet>
-        ) : null}
+          {course ? (
+            <Sheet open={curriculumOpen} onOpenChange={setCurriculumOpen}>
+              <SheetTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11 shrink-0 lg:hidden"
+                  />
+                }
+              >
+                <ListIcon data-icon="inline-start" />
+                <Trans message="Curriculum" />
+              </SheetTrigger>
+              <SheetContent
+                side="right"
+                showCloseButton
+                className="w-full max-w-md overflow-y-auto p-4 sm:max-w-md"
+              >
+                <SheetHeader className="mb-4 p-0">
+                  <SheetTitle>
+                    <Trans message="Course curriculum" />
+                  </SheetTitle>
+                </SheetHeader>
+                {renderCurriculumAside(true)}
+              </SheetContent>
+            </Sheet>
+          ) : null}
         </header>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
