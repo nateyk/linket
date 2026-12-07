@@ -687,9 +687,9 @@ export function Component() {
   const overviewBody =
     lesson.content_type === 'video' ? (
       lesson.summary ? (
-        <div className="rounded-card border border-border bg-card p-5">
+        <div className="rounded-card border border-border bg-card p-4 sm:p-6">
           <div
-            className="prose prose-sm max-w-none text-pretty leading-relaxed text-muted-foreground"
+            className="prose mx-auto w-full max-w-prose leading-relaxed text-foreground prose-headings:font-semibold prose-headings:text-foreground prose-strong:text-foreground prose-a:text-primary dark:prose-invert"
             dangerouslySetInnerHTML={{
               __html: demoteLessonHeadings(lesson.summary),
             }}
@@ -699,7 +699,7 @@ export function Component() {
         overviewEmpty
       )
     ) : lesson.content ? (
-      <div className="rounded-card border border-border bg-card p-5">
+      <div className="rounded-card border border-border bg-card p-4 sm:p-6">
         <div
           className="prose prose-sm max-w-none text-pretty leading-relaxed"
           dangerouslySetInnerHTML={{
@@ -712,10 +712,11 @@ export function Component() {
     );
 
   const lessonActions = (
-    <div className="flex shrink-0 flex-wrap items-center gap-2">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:shrink-0">
       <Button
         variant="outline"
         size="icon"
+        className="size-11 sm:size-9"
         disabled={!prevLesson || completing}
         aria-label="Previous lesson"
         onClick={() => {
@@ -730,7 +731,8 @@ export function Component() {
       </Button>
       <Button
         variant={isLessonComplete ? 'outline' : 'default'}
-        disabled={completing}
+        className="min-h-11 min-w-0 whitespace-normal sm:min-h-9"
+        disabled={completing || isStaleLesson || !courseLoadedForLesson}
         onClick={() => void complete()}
       >
         {completing ? (
@@ -747,6 +749,7 @@ export function Component() {
       <Button
         variant="outline"
         size="icon"
+        className="size-11 sm:size-9"
         disabled={!nextLesson || completing}
         aria-label="Next lesson"
         onClick={() => {
@@ -762,15 +765,44 @@ export function Component() {
     </div>
   );
 
+  const lessonNavigation = (
+    <>
+      <Card.Root size="sm" className="gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground">
+            <Trans message="Up next" />
+          </p>
+          {courseLoadedForLesson ? (
+            <p className="break-words text-sm font-medium">
+              {nextLesson ? (
+                nextLesson.title
+              ) : (
+                <Trans message="This is the last lesson." />
+              )}
+            </p>
+          ) : (
+            <Skeleton className="h-5 w-40" aria-hidden="true" />
+          )}
+        </div>
+        {lessonActions}
+      </Card.Root>
+      {progressError ? (
+        <Alert.Root variant="warning" fillStyle="subtleFill">
+          <Alert.Description>{progressError}</Alert.Description>
+        </Alert.Root>
+      ) : null}
+    </>
+  );
+
   return (
     <MyPortalShell wide>
       <StaticPageTitle>{lessonPageTitle}</StaticPageTitle>
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-6 py-4 sm:py-6">
+        <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               to="/myportal?section=courses"
-              className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
             >
               <ArrowLeftIcon className="size-4" aria-hidden="true" />
               <Trans message="My courses" />
@@ -782,7 +814,7 @@ export function Component() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="shrink-0 lg:hidden"
+                      className="min-h-11 shrink-0 lg:hidden"
                     />
                   }
                 >
@@ -820,14 +852,20 @@ export function Component() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
           <div
             className={cn(
-              'flex min-w-0 flex-col gap-6 transition-opacity duration-150',
+              'flex min-w-0 flex-col gap-4 sm:gap-6 motion-safe:transition-opacity motion-safe:duration-150',
               isStaleLesson && 'opacity-60',
             )}
           >
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-medium text-muted-foreground">
-                  {informativeChapter ?? lessonPositionLabel}
+                  {informativeChapter ? (
+                    <>
+                      {informativeChapter}
+                      {lessonPositionLabel ? ' · ' : null}
+                      {lessonPositionLabel}
+                    </>
+                  ) : lessonPositionLabel}
                 </p>
                 <Badge variant="outline">
                   {lesson.content_type === 'video' ? (
@@ -855,90 +893,58 @@ export function Component() {
                 posterUrl={course?.product?.cover?.url ?? null}
                 onShowOverview={showOverview}
               />
-            ) : (
-              <div className="relative aspect-video overflow-hidden rounded-card border border-border bg-muted">
-                {course?.product?.cover?.url ? (
-                  <img
-                    src={course.product.cover.url}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <div className="flex size-full items-center justify-center text-muted-foreground">
-                    <BookOpenIcon className="size-10" aria-hidden="true" />
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-none sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  <Trans message="Up next" />
-                </p>
-                {courseLoadedForLesson ? (
-                  <p className="truncate text-sm font-medium">
-                    {nextLesson ? (
-                      nextLesson.title
-                    ) : (
-                      <Trans message="This is the last lesson." />
-                    )}
-                  </p>
-                ) : (
-                  <Skeleton className="h-5 w-40" aria-hidden="true" />
-                )}
-              </div>
-              {lessonActions}
-            </div>
-
-            {progressError ? (
-              <Alert.Root variant="warning" fillStyle="subtleFill">
-                <Alert.Description>{progressError}</Alert.Description>
-              </Alert.Root>
             ) : null}
 
-            <Tabs.Root
-              value={activeTab}
-              onValueChange={setActiveTab}
-              className="w-full gap-4"
-            >
-              <Tabs.List variant="line" className="w-full">
-                <Tabs.Tab value="overview">
-                  <Trans message="Overview" />
-                </Tabs.Tab>
-                {lesson.resources.length > 0 ? (
-                  <Tabs.Tab value="resources">
-                    <Trans
-                      message="Resources (:count)"
-                      values={{count: lesson.resources.length}}
-                    />
+            {lesson.content_type === 'video' ? lessonNavigation : null}
+
+            {lesson.resources.length > 0 || quiz ? (
+              <Tabs.Root
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="w-full gap-4"
+              >
+                <Tabs.List variant="line" className="h-11! max-w-full justify-start overflow-x-auto">
+                  <Tabs.Tab value="overview">
+                    <Trans message="Overview" />
                   </Tabs.Tab>
+                  {lesson.resources.length > 0 ? (
+                    <Tabs.Tab value="resources">
+                      <Trans
+                        message="Resources (:count)"
+                        values={{count: lesson.resources.length}}
+                      />
+                    </Tabs.Tab>
+                  ) : null}
+                  {quiz ? (
+                    <Tabs.Tab value="quiz">
+                      <Trans message="Quiz" />
+                      {quiz.require_pass_to_progress ? (
+                        <Badge variant="outline">
+                          <Trans message="Required" />
+                        </Badge>
+                      ) : null}
+                    </Tabs.Tab>
+                  ) : null}
+                </Tabs.List>
+                <Tabs.Panel value="overview" id="lesson-overview">
+                  {overviewBody}
+                </Tabs.Panel>
+                {lesson.resources.length > 0 ? (
+                  <Tabs.Panel value="resources">{resourcesList}</Tabs.Panel>
                 ) : null}
                 {quiz ? (
-                  <Tabs.Tab value="quiz">
-                    <Trans message="Quiz" />
-                    {quiz.require_pass_to_progress ? (
-                      <Badge variant="outline">
-                        <Trans message="Required" />
-                      </Badge>
-                    ) : null}
-                  </Tabs.Tab>
+                  <Tabs.Panel value="quiz">{quizSection}</Tabs.Panel>
                 ) : null}
-              </Tabs.List>
-              <Tabs.Panel value="overview" id="lesson-overview">
-                {overviewBody}
-              </Tabs.Panel>
-              {lesson.resources.length > 0 ? (
-                <Tabs.Panel value="resources">{resourcesList}</Tabs.Panel>
-              ) : null}
-              {quiz ? (
-                <Tabs.Panel value="quiz">{quizSection}</Tabs.Panel>
-              ) : null}
-            </Tabs.Root>
+              </Tabs.Root>
+            ) : (
+              <section id="lesson-overview">{overviewBody}</section>
+            )}
+
+            {lesson.content_type !== 'video' ? lessonNavigation : null}
           </div>
 
           <div className="hidden lg:block">
-            <div className="sticky top-6 self-start">
+            <div className="sticky top-20 self-start">
               {renderCurriculumAside(false)}
             </div>
           </div>

@@ -37,7 +37,7 @@ describe('lesson player composition', () => {
   test('shows the lesson header above the video', () => {
     // The learner must know which lesson they are on before the video.
     const headerUse = lessonPage.indexOf(
-      '{informativeChapter ?? lessonPositionLabel}',
+      '{informativeChapter ? (',
     );
     expect(headerUse).toBeGreaterThan(-1);
     expect(headerUse).toBeLessThan(lessonPage.indexOf('<LessonVideo'));
@@ -66,7 +66,12 @@ describe('lesson player composition', () => {
 
   test('keeps the action bar under the video with prev/complete/next', () => {
     const videoIndex = lessonPage.indexOf('<LessonVideo');
-    const actionsIndex = lessonPage.indexOf('message="Up next"');
+    const actionsIndex = lessonPage.indexOf(
+      "{lesson.content_type === 'video' ? lessonNavigation : null}",
+    );
+    expect(lessonPage).toContain(
+      "{lesson.content_type !== 'video' ? lessonNavigation : null}",
+    );
     expect(videoIndex).toBeGreaterThan(-1);
     expect(actionsIndex).toBeGreaterThan(videoIndex);
     expect(lessonPage).toContain('Mark complete');
