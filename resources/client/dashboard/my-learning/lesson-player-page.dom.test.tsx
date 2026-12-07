@@ -264,6 +264,28 @@ describe('lesson player resources tab', () => {
 });
 
 describe('lesson player curriculum drawer', () => {
+  test('opens the active chapter and permits expanding another chapter', async () => {
+    api.course = {
+      ...courseFixture,
+      chapters: [
+        {...courseFixture.chapters[0], lessons: [courseFixture.chapters[0].lessons[0]]},
+        {id: 2, title: 'Chapter Two', lessons: [courseFixture.chapters[0].lessons[1]]},
+      ],
+    };
+    renderPlayer('38');
+    await screen.findByText('Reading body.');
+    fireEvent.click(await screen.findByRole('button', {name: 'Curriculum'}));
+    const dialog = await screen.findByRole('dialog');
+    const first = within(dialog).getByRole('button', {name: /Chapter One/});
+    const second = within(dialog).getByRole('button', {name: /Chapter Two/});
+    expect(first.getAttribute('aria-expanded')).toBe('false');
+    expect(second.getAttribute('aria-expanded')).toBe('true');
+    expect(within(dialog).getByRole('link', {name: /Second lesson/}).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(first);
+    await waitFor(() => expect(first.getAttribute('aria-expanded')).toBe('true'));
+    expect(await within(dialog).findByRole('link', {name: /First lesson/})).toBeTruthy();
+  });
+
   test('has a close control and closes when a row is opened', async () => {
     renderPlayer('37');
     await screen.findByText('No video for this lesson yet');

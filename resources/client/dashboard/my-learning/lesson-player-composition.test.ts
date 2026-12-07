@@ -116,8 +116,8 @@ describe('lesson player composition', () => {
   test('demotes creator h1s so the page keeps one h1', () => {
     // Fix #2 (D3): the course title stays the H1; creator h1s in
     // lesson content/summary become h2 at render time.
-    expect(lessonPage).toContain('demoteLessonHeadings(lesson.summary)');
-    expect(lessonPage).toContain('demoteLessonHeadings(lesson.content)');
+    expect(lessonPage).toContain('demoteLessonHeadings(overviewHtml)');
+    expect(lessonPage).toContain('lesson.summary : lesson.content');
   });
 
   test('drawer closes on navigation and has a visible close control', () => {

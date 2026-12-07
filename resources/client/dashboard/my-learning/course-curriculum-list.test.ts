@@ -15,6 +15,13 @@ describe('course curriculum list', () => {
     expect(source).toContain('courseTitle');
   });
 
+  test('uses the shared accordion and opens the active chapter', () => {
+    expect(source).toContain('Accordion.Root');
+    expect(source).toContain('Accordion.Trigger');
+    expect(source).toContain('Accordion.Content');
+    expect(source).toContain('activeChapter ?? chapters[0]');
+  });
+
   test('shows duration on the trailing edge of lesson rows', () => {
     expect(source).toContain('tabular-nums');
     expect(source).toContain('ml-auto');
@@ -24,7 +31,7 @@ describe('course curriculum list', () => {
     // Fix #2 (D1): the sticky action bar is the one next action, so
     // the drawer row no longer carries an "Up next" badge.
     expect(source).toContain("aria-current={isActive ? 'page' : undefined}");
-    expect(source).toContain('bg-secondary font-medium');
+    expect(source).toContain('bg-primary/10 font-medium text-primary');
     expect(source).not.toContain('Up next');
     expect(source).not.toContain('nextUpId');
   });
