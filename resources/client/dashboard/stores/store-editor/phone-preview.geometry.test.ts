@@ -24,10 +24,13 @@ describe('phone preview geometry', () => {
     expect(PHONE_FRAME_ASPECT_RATIO).toBeCloseTo(frameWidth / frameHeight, 12);
   });
 
-  test('scale maps the page viewport onto the screen width', () => {
-    expect(scaleFor(PHONE_GEOMETRY.viewport.width)).toBe(1);
-    expect(scaleFor(0)).toBe(0);
-    expect(scaleFor(196.5)).toBe(0.5);
+  test('scale covers both screen dimensions without stretching the viewport', () => {
+    const {width, height} = PHONE_GEOMETRY.viewport;
+    expect(scaleFor(width, height)).toBe(1);
+    expect(scaleFor(0, 0)).toBe(0);
+    expect(scaleFor(196.5, 426)).toBe(0.5);
+    expect(scaleFor(196.75, 426)).toBe(196.75 / width);
+    expect(scaleFor(196.5, 426.25)).toBe(426.25 / height);
   });
 
   test('safe areas sit inside the viewport', () => {

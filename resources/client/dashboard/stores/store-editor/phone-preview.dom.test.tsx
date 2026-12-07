@@ -13,24 +13,24 @@ import {
 } from './phone-preview.constants';
 
 /**
- * jsdom has no layout, so the screen's width is whatever the test says it is.
- * Driving the observer callback directly is what a real resize does, and it
- * keeps the assertions about the rendered output rather than about jsdom's
- * (absent) box model.
+ * Supply fractional browser layout measurements to the initial render and
+ * ResizeObserver because jsdom has no layout.
  */
 let observers: Array<{callback: ResizeObserverCallback; targets: Element[]}> =
   [];
-let screenWidth = 320;
+const {viewport} = PHONE_GEOMETRY;
+const initialSize = {width: 197.4, height: 428.01};
+let screenSize = initialSize;
 
 function setScreenWidth(width: number) {
-  screenWidth = width;
+  screenSize = {width, height: (width / viewport.width) * viewport.height};
 }
 
 function fireResize() {
   for (const observer of observers) {
     const entries = observer.targets.map(target => ({
       target,
-      contentRect: {width: screenWidth, height: 600} as DOMRectReadOnly,
+      contentRect: screenSize as DOMRectReadOnly,
       borderBoxSize: [],
       contentBoxSize: [],
       devicePixelContentBoxSize: [],
@@ -39,26 +39,9 @@ function fireResize() {
   }
 }
 
-/**
- * Runs animation frames inline so a resize is observable without awaiting.
- * Restored automatically by the `restoreAllMocks` in the shared setup.
- */
-function runFramesInline() {
-  return vi
-    .spyOn(globalThis, 'requestAnimationFrame')
-    .mockImplementation(cb => {
-      cb(0);
-      // The callback runs before the handle is assigned back to the hook, and it
-      // clears that handle itself. Returning a non-zero id here would leave the
-      // hook believing a frame is still pending and every later resize would be
-      // dropped.
-      return 0;
-    });
-}
-
 beforeEach(() => {
   observers = [];
-  screenWidth = 320;
+  screenSize = initialSize;
 
   class FakeResizeObserver {
     constructor(private callback: ResizeObserverCallback) {}
@@ -72,13 +55,15 @@ beforeEach(() => {
   }
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 
-  // The screen's measured width.
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-    configurable: true,
-    get() {
-      return this.classList.contains('screen') ? screenWidth : 0;
-    },
-  });
+  const readStyle = window.getComputedStyle;
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(element =>
+    element.classList.contains('screen')
+      ? {
+          width: `${screenSize.width}px`,
+          height: `${screenSize.height}px`,
+        } as CSSStyleDeclaration
+      : readStyle(element),
+  );
 });
 
 afterEach(() => {
@@ -135,6 +120,15 @@ describe('PhonePreview', () => {
     expect(frame.style.aspectRatio).toBe(PHONE_FRAME_ASPECT);
   });
 
+  test('the side buttons sit behind the bezel without intercepting the preview', () => {
+    const {container} = render(<PhonePreview>page</PhonePreview>);
+    const controls = container.querySelector('[data-phone-preview-controls]')!;
+    expect(controls.getAttribute('aria-hidden')).toBe('true');
+    expect(controls.className).toContain('pointer-events-none');
+    expect(controls.className).toContain('-z-10');
+    expect(controls.children).toHaveLength(3);
+  });
+
   test('device chrome is inert', () => {
     const {container} = render(<PhonePreview>page</PhonePreview>);
 
@@ -189,59 +183,41 @@ describe('PhonePreview', () => {
 });
 
 describe('usePhoneScale', () => {
-  test('applies the scale for the measured width', () => {
-    runFramesInline();
+  test('covers the initial fractional screen before the observer runs', () => {
     const {container} = render(<PhonePreview>page</PhonePreview>);
-    setScreenWidth(320);
-    fireResize();
 
-    expect(scaleOf(container)).toBe(`scale(${scaleFor(320)})`);
+    expect(scaleOf(container)).toBe(
+      `scale(${scaleFor(initialSize.width, initialSize.height)})`,
+    );
   });
 
-  test('coalesces a burst of resizes into one write per frame', () => {
-    // Queue the callback instead of running it, so several resize events can
-    // land before the frame runs.
-    const queue: FrameRequestCallback[] = [];
-    const raf = vi
-      .spyOn(globalThis, 'requestAnimationFrame')
-      .mockImplementation(cb => {
-        queue.push(cb);
-        return 7;
-      });
-
-    const {container} = render(<PhonePreview>page</PhonePreview>);
-    const mountFrames = raf.mock.calls.length;
-
-    setScreenWidth(200);
-    fireResize();
-    setScreenWidth(240);
-    fireResize();
-    setScreenWidth(280);
-    fireResize();
-
-    // One frame requested for the whole burst, not one per event.
-    expect(raf.mock.calls.length).toBe(mountFrames + 1);
-
-    queue.forEach(cb => cb(0));
-    expect(scaleOf(container)).toBe(`scale(${scaleFor(280)})`);
-  });
-
-  test('ignores sub-pixel churn', () => {
-    runFramesInline();
+  test('updates even when a resize changes the screen by less than a pixel', () => {
     const {container} = render(<PhonePreview>page</PhonePreview>);
     setScreenWidth(320);
     fireResize();
     const before = scaleOf(container);
 
-    // 0.2px is flex/grid rounding, not a resize.
     setScreenWidth(320.2);
     fireResize();
 
-    expect(scaleOf(container)).toBe(before);
+    expect(scaleOf(container)).not.toBe(before);
+    expect(scaleOf(container)).toBe(
+      `scale(${scaleFor(screenSize.width, screenSize.height)})`,
+    );
+  });
+
+  test('covers the bottom when the screen height rounds up independently', () => {
+    const {container} = render(<PhonePreview>page</PhonePreview>);
+    screenSize = {width: 196.5, height: 426.2};
+    fireResize();
+
+    const expected = `scale(${426.2 / viewport.height})`;
+    expect(scaleOf(container)).toBe(expected);
+    fireResize();
+    expect(scaleOf(container)).toBe(expected);
   });
 
   test('the page inside does not re-render when only the scale changes', () => {
-    runFramesInline();
     let renders = 0;
     function Page() {
       renders += 1;
@@ -262,27 +238,17 @@ describe('usePhoneScale', () => {
 
     // The whole point of writing the scale to the DOM instead of state.
     expect(renders).toBe(afterMount);
-    expect(scaleOf(container)).toBe(`scale(${scaleFor(360)})`);
+    expect(scaleOf(container)).toBe(
+      `scale(${scaleFor(screenSize.width, screenSize.height)})`,
+    );
   });
 
-  test('stops observing and cancels a pending frame on unmount', () => {
-    const cancel = vi
-      .spyOn(globalThis, 'cancelAnimationFrame')
-      .mockImplementation(() => {});
-    // Hold a frame open so there is something to cancel.
-    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 42);
-
+  test('disconnects the screen observer on unmount', () => {
     const {unmount} = render(<PhonePreview>page</PhonePreview>);
-    expect(observers.length).toBeGreaterThan(0);
-
-    // A resize arrives and leaves its frame pending.
-    setScreenWidth(300);
-    fireResize();
-    expect(cancel).not.toHaveBeenCalled();
+    expect(observers).toHaveLength(1);
 
     unmount();
 
-    expect(cancel).toHaveBeenCalledWith(42);
     expect(observers).toHaveLength(0);
   });
 });
