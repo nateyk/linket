@@ -66,14 +66,14 @@ class ChapaPaymentFulfillment
 
     private function syncPlatformOrder(StorefrontOrder $order): void
     {
-        if (!$order->isPending()) {
+        if (! $order->isPending() && ! $order->isVerifying()) {
             return;
         }
         $attempt = StorefrontPaymentAttempt::query()
             ->where('order_id', $order->id)
             ->where('merchant_reference', $order->chapa_tx_ref)
             ->first();
-        if (!$attempt || $attempt->isSuccessful() || !Cache::add('marketplace:buyer-verification:'.$attempt->id, true, 10)) {
+        if (!$attempt || !Cache::add('marketplace:buyer-verification:'.$attempt->id, true, 10)) {
             return;
         }
 

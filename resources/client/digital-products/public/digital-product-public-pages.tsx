@@ -149,11 +149,14 @@ export type DigitalProductOrder = {
   paid_at?: string | null;
   product_title?: string | null;
   downloads?: DigitalProductDownload[];
+  checkout_url?: string | null;
+  cancel_endpoint?: string | null;
 };
 
 export type DigitalProductOrderSuccessPageData = DigitalProductPageData & {
   order: DigitalProductOrder;
   status_endpoint?: string;
+  retry_url?: string;
 };
 
 export function PublicDigitalProductPage({
@@ -510,11 +513,18 @@ export function PublicDigitalProductOrderSuccessPage({
 }) {
   const [order, setOrder] = useState(data.order);
   const [refreshError, setRefreshError] = useState(false);
+  const [cancelError, setCancelError] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const cancelInFlight = useRef(false);
+  const requestVersion = useRef(0);
   const paid = isPaid(order);
+  const closed = ['cancelled', 'expired', 'failed_verification', 'failed', 'refunded'].includes(order.status);
   const isCourse = !!data.product.is_course;
   const buttonAppearance = resolveBiolinkButtonAppearance(data.appearance);
 
   const refreshOrder = useCallback(async () => {
+    if (cancelInFlight.current) return;
+    const version = ++requestVersion.current;
     setRefreshError(false);
 
     if (!data.status_endpoint) {
@@ -525,19 +535,40 @@ export function PublicDigitalProductOrderSuccessPage({
     try {
       const {data: payload} = await apiClient.get(data.status_endpoint);
       const nextOrder = payload?.data?.order ?? payload?.order ?? payload?.data;
-      if (nextOrder && typeof nextOrder === 'object') {
+      if (version === requestVersion.current && nextOrder && typeof nextOrder === 'object') {
+        setCancelError(false);
         setOrder(current => ({...current, ...nextOrder}));
       }
     } catch {
-      setRefreshError(true);
+      if (version === requestVersion.current) setRefreshError(true);
     }
   }, [data.status_endpoint]);
 
+  const cancelCheckout = async () => {
+    if (cancelInFlight.current || !order.cancel_endpoint || !data.status_endpoint) return;
+    const reference = new URL(data.status_endpoint, window.location.origin).searchParams.get('tx_ref');
+    if (!reference) return;
+
+    cancelInFlight.current = true;
+    requestVersion.current++;
+    setCancelling(true);
+    setCancelError(false);
+    try {
+      const response = await apiClient.post(order.cancel_endpoint, {tx_ref: reference});
+      setOrder(current => ({...current, ...response.data.data}));
+    } catch {
+      setCancelError(true);
+    } finally {
+      cancelInFlight.current = false;
+      setCancelling(false);
+    }
+  };
+
   useEffect(() => {
-    if (paid) return;
-    const timer = window.setInterval(() => void refreshOrder(), 3000);
+    if (paid || closed) return;
+    const timer = window.setInterval(() => void refreshOrder(), 5000);
     return () => window.clearInterval(timer);
-  }, [paid, refreshOrder]);
+  }, [paid, closed, refreshOrder]);
 
   return (
     <PublicProductShell
@@ -572,6 +603,18 @@ export function PublicDigitalProductOrderSuccessPage({
                 </p>
               </div>
             </div>
+          ) : closed ? (
+            <div role="status">
+              <h1 className="text-xl font-semibold tracking-tight">
+                {order.status === 'refunded' ? (
+                  <Trans message="Payment refunded" />
+                ) : order.status === 'expired' || order.status === 'cancelled' ? (
+                  <Trans message="Checkout cancelled" />
+                ) : (
+                  <Trans message="Payment could not be completed" />
+                )}
+              </h1>
+            </div>
           ) : (
             <div className="flex items-start gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-button bg-[color-mix(in_srgb,var(--biolink-accent,var(--color-primary))_12%,transparent)] text-[var(--biolink-accent,var(--color-primary))]">
@@ -579,10 +622,10 @@ export function PublicDigitalProductOrderSuccessPage({
               </span>
               <div className="flex min-w-0 flex-col gap-1">
                 <h1 className="text-xl font-semibold tracking-tight">
-                  <Trans message="Finalizing your payment" />
+                  <Trans message="Awaiting payment confirmation" />
                 </h1>
                 <p className="text-sm text-[var(--biolink-muted-text)]">
-                  <Trans message="This usually takes just a few seconds. Keep this page open." />
+                  <Trans message="You can check this page again for the latest payment status." />
                 </p>
               </div>
             </div>
@@ -590,10 +633,10 @@ export function PublicDigitalProductOrderSuccessPage({
         </div>
 
         <div className="flex flex-col gap-5 p-5 sm:p-6">
-          {order.buyer_email && (
+          {paid && order.buyer_email && (
             <p className="text-sm text-[var(--biolink-muted-text)]">
               <Trans
-                message={paid ? 'A receipt will be sent to :email.' : 'Your receipt is being sent to :email.'}
+                message="A receipt will be sent to :email."
                 values={{email: order.buyer_email}}
               />
             </p>
@@ -635,10 +678,24 @@ export function PublicDigitalProductOrderSuccessPage({
                 )}
               </div>
             </>
+          ) : closed ? (
+            data.retry_url && order.status !== 'refunded' && (
+              <Button
+                className={buttonAppearance.className}
+                style={buttonAppearance.style}
+                render={<a href={data.retry_url} />}
+              >
+                <Trans message="Try checkout again" />
+              </Button>
+            )
           ) : (
             <PendingOrderState
               appearance={data.appearance}
               failed={refreshError}
+              cancelFailed={cancelError}
+              cancelling={cancelling}
+              checkoutUrl={order.checkout_url}
+              onCancel={order.cancel_endpoint ? () => void cancelCheckout() : undefined}
               onRetry={() => void refreshOrder()}
             />
           )}
@@ -1122,44 +1179,54 @@ function BackToBio({
 function PendingOrderState({
   appearance,
   failed,
+  cancelFailed,
+  cancelling,
+  checkoutUrl,
+  onCancel,
   onRetry,
 }: {
   appearance?: BiolinkAppearanceConfig | null;
   failed: boolean;
+  cancelFailed: boolean;
+  cancelling: boolean;
+  checkoutUrl?: string | null;
+  onCancel?: () => void;
   onRetry: () => void;
 }) {
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
 
   return (
-    <div className="rounded-card border border-dashed px-4 py-5 text-center">
-      {failed ? (
-        <>
-          <p className="text-sm font-medium">
-            <Trans message="We could not refresh your payment status." />
-          </p>
-          <p className="mt-1 text-sm text-[var(--biolink-muted-text)]">
-            <Trans message="Your payment is safe. Try again in a moment." />
-          </p>
-          <Button
-            className={cn('mt-4', buttonAppearance.className)}
-            style={buttonAppearance.style}
-            variant="ghost"
-            onClick={onRetry}
-          >
-            <RefreshCwIcon />
-            <Trans message="Refresh status" />
-          </Button>
-        </>
-      ) : (
-        <>
-          <p className="text-sm font-medium">
-            <Trans message="Checking for payment confirmation..." />
-          </p>
-          <p className="mt-1 text-sm text-[var(--biolink-muted-text)]">
-            <Trans message="Your download links will appear here automatically." />
-          </p>
-        </>
+    <div className="flex flex-col gap-3">
+      {failed && (
+        <p role="alert" className="text-sm">
+          <Trans message="We could not refresh your payment status." />
+        </p>
       )}
+      {cancelFailed && (
+        <p role="alert" className="text-sm">
+          <Trans message="Could not confirm cancellation. Check your payment status before trying again." />
+        </p>
+      )}
+      {checkoutUrl?.startsWith('https://') && !cancelling && !cancelFailed && (
+        <Button
+          className={buttonAppearance.className}
+          style={buttonAppearance.style}
+          render={<a href={checkoutUrl} />}
+        >
+          <Trans message="Continue payment" />
+        </Button>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={cancelling} onClick={onRetry}>
+          <RefreshCwIcon aria-hidden="true" />
+          <Trans message="Refresh status" />
+        </Button>
+        {onCancel && (
+          <Button variant="ghost" disabled={cancelling} onClick={onCancel}>
+            {cancelling ? <Trans message="Cancelling checkout..." /> : <Trans message="Cancel checkout" />}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -1515,7 +1582,7 @@ function CurriculumStateCard({children}: {children: ReactNode}) {
 }
 
 function isPaid(order: DigitalProductOrder) {
-  return order.status === 'paid' || order.payment_status === 'paid';
+  return ['paid', 'fulfilled', 'completed'].includes(order.status) || order.payment_status === 'paid';
 }
 
 function shortReference(reference: string) {

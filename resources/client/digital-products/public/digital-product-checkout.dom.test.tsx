@@ -4,10 +4,15 @@ import {useBootstrapDataStore} from '@ui/bootstrap-data/bootstrap-data-store';
 import type {ReactNode} from 'react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {PublicDigitalProductPage, type DigitalProductPageData} from './digital-product-public-pages';
+import {
+  PublicDigitalProductOrderSuccessPage,
+  PublicDigitalProductPage,
+  type DigitalProductOrder,
+  type DigitalProductPageData,
+} from './digital-product-public-pages';
 
-const {post} = vi.hoisted(() => ({post: vi.fn()}));
-vi.mock('@common/http/query-client', () => ({apiClient: {post}}));
+const {get, post} = vi.hoisted(() => ({get: vi.fn(), post: vi.fn()}));
+vi.mock('@common/http/query-client', () => ({apiClient: {get, post}}));
 vi.mock('@ui/settings/use-settings', () => ({
   useSettings: () => ({branding: {}, biolink: {}}),
 }));
@@ -38,6 +43,7 @@ vi.mock('@app/digital-products/public/product-page/product-tabs', () => ({
 vi.mock('./product-reviews-block', () => ({ProductReviewsBlock: () => null}));
 
 beforeEach(() => {
+  get.mockReset();
   post.mockReset();
   useBootstrapDataStore.setState({data: null} as never);
   useBootstrapDataStore.getState().mergeData({
@@ -141,5 +147,89 @@ describe('public product checkout interactions', () => {
     expect((within(dialog).getByRole('button', {name: 'Checkout unavailable'}) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.submit(form);
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+const statusEndpoint = '/api/v1/public/biolinks/1/digital-products/7/orders/order-7?tx_ref=payment-ref';
+const cancelEndpoint = '/api/v1/storefront/orders/order-7/cancel';
+
+function orderSuccessPage(order: Partial<DigitalProductOrder> = {}) {
+  render(<MemoryRouter><PublicDigitalProductOrderSuccessPage data={{
+    biolink: {id: 1, name: 'Test store'},
+    product: {
+      id: 7,
+      title: 'Test product',
+      price_cents: 10000,
+      currency: 'ETB',
+      payment_mode: 'chapa',
+    },
+    back_url: '/test-store',
+    status_endpoint: statusEndpoint,
+    retry_url: '/test-store/products/7?checkout=cancelled',
+    order: {
+      id: 'order-7',
+      uuid: 'order-7',
+      status: 'pending_payment',
+      buyer_email: 'buyer@example.com',
+      checkout_url: 'https://checkout.chapa.co/checkout/payment/payment-ref',
+      cancel_endpoint: cancelEndpoint,
+      ...order,
+    },
+  }} /></MemoryRouter>);
+}
+
+describe('product payment return', () => {
+  it('resumes the existing hosted checkout and offers a fresh attempt after confirmed cancellation', async () => {
+    orderSuccessPage();
+    expect(screen.getByRole('heading', {name: 'Awaiting payment confirmation'})).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'Continue payment'}).getAttribute('href'))
+      .toBe('https://checkout.chapa.co/checkout/payment/payment-ref');
+    expect(screen.queryByText(/receipt will be sent/i)).toBeNull();
+    post.mockResolvedValueOnce({data: {data: {status: 'expired', checkout_url: null, cancel_endpoint: null}}});
+
+    fireEvent.click(screen.getByRole('button', {name: 'Cancel checkout'}));
+
+    expect(post).toHaveBeenCalledWith(cancelEndpoint, {tx_ref: 'payment-ref'});
+    expect(await screen.findByRole('heading', {name: 'Checkout cancelled'})).toBeTruthy();
+    expect(screen.queryByRole('link', {name: 'Continue payment'})).toBeNull();
+    expect(screen.queryByRole('button', {name: 'Refresh status'})).toBeNull();
+    expect(screen.getByRole('link', {name: 'Try checkout again'}).getAttribute('href'))
+      .toBe('/test-store/products/7?checkout=cancelled');
+  });
+
+  it('keeps checkout pending until status refresh confirms payment and releases the download', async () => {
+    orderSuccessPage();
+    post.mockRejectedValueOnce(new Error('Cancellation pending'));
+    get.mockRejectedValueOnce(new Error('Verification unavailable')).mockResolvedValueOnce({
+      data: {data: {
+        status: 'paid',
+        downloads: [{id: 'download-7', name: 'guide.pdf', url: '/downloads/guide', remaining_downloads: 3}],
+        checkout_url: null,
+        cancel_endpoint: null,
+      }},
+    });
+
+    fireEvent.click(screen.getByRole('button', {name: 'Cancel checkout'}));
+    expect(await screen.findByText(/Could not confirm cancellation/)).toBeTruthy();
+    expect(screen.queryByRole('link', {name: 'Try checkout again'})).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh status'}));
+    expect(await screen.findByText('We could not refresh your payment status.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh status'}));
+
+    expect(get).toHaveBeenCalledWith(statusEndpoint);
+    expect(await screen.findByRole('heading', {name: 'Payment successful!'})).toBeTruthy();
+    expect(screen.getByText(/a receipt will be sent to buyer@example.com/i)).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'Download guide.pdf'}).getAttribute('href')).toBe('/downloads/guide');
+  });
+
+  it.each([
+    ['failed_verification', 'Payment could not be completed', true],
+    ['refunded', 'Payment refunded', false],
+  ])('renders a terminal %s status with the appropriate action', (status, title, canRetry) => {
+    orderSuccessPage({status});
+    expect(screen.getByRole('heading', {name: title})).toBeTruthy();
+    expect(screen.queryByRole('button', {name: 'Cancel checkout'})).toBeNull();
+    expect(Boolean(screen.queryByRole('link', {name: 'Try checkout again'}))).toBe(canRetry);
   });
 });

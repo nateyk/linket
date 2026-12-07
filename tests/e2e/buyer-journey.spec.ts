@@ -48,10 +48,8 @@ test.describe('isolated buyer journey', () => {
       const hosted = new URL(route.request().url());
       const returnUrl = new URL(hosted.searchParams.get('return_url') ?? '');
       expect(returnUrl.origin).toBe('http://127.0.0.1:8081');
-      expect(returnUrl.pathname).toMatch(/\/orders\/[^/]+\/success$/);
-      expect(returnUrl.searchParams.get('tx_ref')).toBe(
-        decodeURIComponent(hosted.pathname.split('/').at(-1) ?? ''),
-      );
+      const reference = decodeURIComponent(hosted.pathname.split('/').at(-1) ?? '');
+      expect(returnUrl.pathname).toBe('/storefront/chapa/return/' + reference);
       await route.fulfill({status: 302, headers: {location: returnUrl.href}});
     });
   });
@@ -78,7 +76,7 @@ test.describe('isolated buyer journey', () => {
       await page.getByRole('button', {name: /Continue|Start payment|Pay/i}).first().click();
     }
     await expect(page).toHaveURL(/\/orders\/[^/]+\/success\?tx_ref=/, {timeout: 30000});
-    await expect(page.getByRole('heading', {name: /Finalizing your payment/i})).toBeVisible();
+    await expect(page.getByRole('heading', {name: /Awaiting payment confirmation/i})).toBeVisible();
     await expect(page.getByRole('heading', {name: /Payment successful/i})).toHaveCount(0);
     await expect(page.getByLabel(/Transaction reference/i)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -97,6 +95,12 @@ test.describe('isolated buyer journey', () => {
     statusUrl.searchParams.set('tx_ref', 'wrong-reference');
     expect((await page.request.get(statusUrl.toString(), {headers})).status()).toBe(403);
     await expect(page.getByRole('link', {name: /Download e2e-guide\.pdf/i})).toHaveCount(0);
+
+    await expect(page.getByRole('link', {name: 'Continue payment'})).toBeVisible();
+    await page.getByRole('button', {name: 'Cancel checkout'}).click();
+    await expect(page.getByRole('heading', {name: 'Checkout cancelled'})).toBeVisible();
+    await page.getByRole('link', {name: 'Try checkout again'}).click();
+    await expect(page.getByRole('button', {name: /Buy now/i}).first()).toBeVisible();
   });
 
   test('storefront → checkout → verified payment → download → recovery → re-download', async ({page}) => {

@@ -203,7 +203,6 @@ class StorefrontPaymentVerificationServiceTest extends TestCase
         return [
             'amount mismatch' => ['SUCCESS', 5000, 'ETB'],
             'currency mismatch' => ['SUCCESS', 15000, 'USD'],
-            'status failed' => ['FAILED', 15000, 'ETB'],
             'status reversed' => ['REVERSED', 15000, 'ETB'],
         ];
     }
@@ -214,8 +213,7 @@ class StorefrontPaymentVerificationServiceTest extends TestCase
         [$order, $attempt] = $this->createOrderAndAttempt(ref: $ref);
         Http::fake([
             'https://api.chapa.co/v1/transaction/verify/*' => Http::sequence()
-                ->push($this->verificationPayload('pending', 15000, 'ETB', $ref))
-                ->push($this->verificationPayload('success', 15000, 'ETB', $ref))
+                ->push($this->verificationPayload('failed', 15000, 'ETB', $ref))
                 ->push($this->verificationPayload('success', 15000, 'ETB', $ref)),
         ]);
         $manager = $this->createMock(LinketChapaManager::class);
@@ -239,6 +237,7 @@ class StorefrontPaymentVerificationServiceTest extends TestCase
         $this->assertSame(1, $reconciliation->reconcilePendingPaymentAttempts(staleMinutes: 0));
         $this->assertSame(StorefrontOrder::STATUS_COMPLETED, $order->fresh()->status);
         $this->assertSame(StorefrontPaymentAttempt::STATUS_SUCCESSFUL, $attempt->fresh()->status);
+        Http::assertSentCount(2);
     }
 
     public function testScheduledReconciliationRecoversPreviouslyMisclassifiedPendingVerification(): void
@@ -265,6 +264,43 @@ class StorefrontPaymentVerificationServiceTest extends TestCase
         $this->assertSame(1, $reconciliation->reconcilePendingPaymentAttempts(staleMinutes: 0));
         $this->assertSame(StorefrontPaymentAttempt::STATUS_SUCCESSFUL, $attempt->fresh()->status);
         $this->assertNull($attempt->fresh()->error_message);
+    }
+
+    public function testReconciliationClosesProviderExpiredCheckoutWithMatchingReference(): void
+    {
+        [$order, $attempt] = $this->createOrderAndAttempt();
+        $this->fakeChapaVerification('expired', ref: $attempt->merchant_reference);
+        $manager = $this->createMock(LinketChapaManager::class);
+        $manager->method('platformSecret')->willReturn('platform-secret');
+        $handler = $this->createMock(StorefrontWebhookHandler::class);
+        $handler->expects($this->never())->method('fulfill');
+        $verification = new StorefrontPaymentVerificationService($manager, $handler);
+
+        $reconciliation = new MarketplaceReconciliationService($manager, $verification);
+
+        $this->assertSame(1, $reconciliation->reconcilePendingPaymentAttempts(staleMinutes: 0));
+        $this->assertSame(StorefrontOrder::STATUS_CANCELLED, $order->fresh()->status);
+        $this->assertSame(StorefrontPaymentAttempt::STATUS_EXPIRED, $attempt->fresh()->status);
+        Http::assertSentCount(1);
+    }
+
+    public function testCancellationCannotCloseCheckoutFromAnotherProviderReference(): void
+    {
+        [$order, $attempt] = $this->createOrderAndAttempt();
+        $this->fakeChapaVerification('cancelled', ref: 'unrelated-reference');
+        $manager = $this->createMock(LinketChapaManager::class);
+        $manager->method('platformSecret')->willReturn('platform-secret');
+        $handler = $this->createMock(StorefrontWebhookHandler::class);
+        $handler->expects($this->never())->method('fulfill');
+        $verification = new StorefrontPaymentVerificationService($manager, $handler);
+
+        $this->expectException(RuntimeException::class);
+        try {
+            $verification->verifyAndFulfill($attempt->merchant_reference);
+        } finally {
+            $this->assertSame(StorefrontOrder::STATUS_PENDING, $order->fresh()->status);
+            $this->assertFalse($attempt->fresh()->isExpired());
+        }
     }
 
     public function testRefundedOrderCannotBeFulfilledAgainByAStaleBrowserReturn(): void
