@@ -100,8 +100,6 @@ trait MarketplaceTestDatabaseTrait
             $table->timestamps();
         });
 
-        (new (require database_path('migrations/2026_11_09_120000_add_verification_attempts_and_delivery_state_to_storefront_orders.php')))->up();
-
         Schema::create('download_entitlements', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('storefront_order_id');
