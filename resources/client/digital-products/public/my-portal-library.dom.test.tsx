@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import {render, screen, within} from '@testing-library/react';
+import {fireEvent, render, screen, within} from '@testing-library/react';
 import {AxiosError} from 'axios';
 import type {ReactNode} from 'react';
 import {MemoryRouter} from 'react-router';
@@ -90,6 +90,11 @@ test('shows verified purchases beside account courses without replacing account 
   expect(courses).toHaveLength(2);
   expect(
     within(courses[0])
+      .getByRole('link', {name: accountCourse.title})
+      .getAttribute('href'),
+  ).toBe('/myportal/courses/1');
+  expect(
+    within(courses[0])
       .getByRole('link', {name: 'Continue'})
       .getAttribute('href'),
   ).toBe('/myportal/courses/1/lessons/12');
@@ -98,6 +103,15 @@ test('shows verified purchases beside account courses without replacing account 
       .getByRole('link', {name: 'Start course'})
       .getAttribute('href'),
   ).toBe('/myportal/courses/2/lessons/21');
+
+  const inProgress = screen.getByRole('button', {name: 'In progress'});
+  fireEvent.click(inProgress);
+  expect(inProgress.getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expect(screen.queryByText(purchasedCourse.title)).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', {name: 'All'}));
+  expect(screen.getAllByRole('article')).toHaveLength(2);
 });
 
 test.each(['overview', 'orders'])(
@@ -158,7 +172,8 @@ test('does not imply an empty purchases library while email verification is pend
   expect(
     await screen.findByRole('link', {name: 'Verify purchase email'}),
   ).toBeTruthy();
-  expect(screen.getAllByText('Verification required')).toHaveLength(3);
+  expect(screen.getByText('Verify your purchase email')).toBeTruthy();
+  expect(screen.queryByText('Recent orders')).toBeNull();
   expect(screen.queryByText('No files yet')).toBeNull();
   expect(screen.queryByText('No tracks yet')).toBeNull();
 });

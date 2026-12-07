@@ -3,15 +3,15 @@ import path from 'node:path';
 import {describe, expect, test} from 'vitest';
 
 const lessonPage = fs.readFileSync(
-  path.resolve(
-    'resources/client/dashboard/my-learning/lesson-player-page.tsx',
-  ),
+  path.resolve('resources/client/dashboard/my-learning/lesson-player-page.tsx'),
   'utf8',
 );
 
 describe('lesson player composition', () => {
   test('uses product title for course heading and Your progress aside', () => {
-    expect(lessonPage).toMatch(/course\?\.product\?\.title|course\.product\.title/);
+    expect(lessonPage).toMatch(
+      /course\?\.product\?\.title|course\.product\.title/,
+    );
     expect(lessonPage).toContain('Your progress');
     expect(lessonPage).toContain('section=courses');
     expect(lessonPage).not.toContain('message="Notes"');
@@ -19,9 +19,7 @@ describe('lesson player composition', () => {
 
   test('keeps shell state across lesson switches instead of nulling both', () => {
     // Full-page flash came from clearing both before every refetch.
-    expect(lessonPage).not.toMatch(
-      /setLesson\(null\);\s*setCourse\(null\);/,
-    );
+    expect(lessonPage).not.toMatch(/setLesson\(null\);\s*setCourse\(null\);/);
   });
 
   test('does not render course progress in the page header region', () => {
@@ -36,9 +34,7 @@ describe('lesson player composition', () => {
 
   test('shows the lesson header above the video', () => {
     // The learner must know which lesson they are on before the video.
-    const headerUse = lessonPage.indexOf(
-      '{informativeChapter ? (',
-    );
+    const headerUse = lessonPage.indexOf('{informativeChapter ? (');
     expect(headerUse).toBeGreaterThan(-1);
     expect(headerUse).toBeLessThan(lessonPage.indexOf('<LessonVideo'));
     expect(lessonPage).toContain('lessonPositionLabel');
@@ -87,11 +83,11 @@ describe('lesson player composition', () => {
     expect(lessonPage).toContain('lesson.resources.length > 0');
   });
 
-  test('uses an Empty state for the overview', () => {
-    expect(lessonPage).toContain('Empty.Root');
-    expect(lessonPage).toContain('No summary added for this lesson yet.');
-    // Fix #2 (D5): the Resources tab is hidden at 0, so its empty
-    // panel is unreachable and removed with the tab.
+  test('omits optional video overview when it has no content', () => {
+    expect(lessonPage).toContain(
+      'onShowOverview={hasOverview ? showOverview : undefined}',
+    );
+    expect(lessonPage).not.toContain('No summary added for this lesson yet.');
     expect(lessonPage).not.toContain('No attachments added yet.');
   });
 
@@ -114,7 +110,7 @@ describe('lesson player composition', () => {
   });
 
   test('demotes creator h1s so the page keeps one h1', () => {
-    // Fix #2 (D3): the course title stays the H1; creator h1s in
+    // Fix #2 (D3): the lesson title stays the H1; creator h1s in
     // lesson content/summary become h2 at render time.
     expect(lessonPage).toContain('demoteLessonHeadings(overviewHtml)');
     expect(lessonPage).toContain('lesson.summary : lesson.content');

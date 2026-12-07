@@ -6,7 +6,7 @@ import {Logo} from '@common/ui/navigation/navbar/logo';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {Trans} from '@ui/i18n/trans';
 import {
-  LayoutDashboardIcon,
+  ArrowLeftIcon,
   LifeBuoyIcon,
   LogInIcon,
   LogOutIcon,
@@ -14,15 +14,14 @@ import {
   SettingsIcon,
   UserPlusIcon,
 } from 'lucide-react';
-import {Fragment, use, type ReactNode} from 'react';
+import {use, type ReactNode} from 'react';
 import {Link, useLocation} from 'react-router';
-import {portalLibraryItems, type PortalNavCounts} from './portal-nav-items';
+import {portalLibraryItems} from './portal-nav-items';
 import type {PortalSection} from './portal-section';
+import {useOwnsPortalStore} from './use-owns-portal-store';
 
 /** @deprecated Use PortalSection — kept for older imports. */
 export type PortalNavSection = PortalSection;
-
-export type {PortalNavCounts};
 
 /**
  * Buyer-library sidebar. Uses the same Sidebar primitives as Account Settings
@@ -33,13 +32,11 @@ export function PortalSidebar({
   email,
   activeSection,
   onSectionChange,
-  counts,
 }: {
   mode: 'auth' | 'guest';
   email?: string;
   activeSection: PortalSection;
   onSectionChange: (section: PortalSection) => void;
-  counts?: PortalNavCounts;
 }) {
   const {isMobileMode} = use(DashboardLayoutContext);
   const {pathname} = useLocation();
@@ -53,7 +50,8 @@ export function PortalSidebar({
     ? `/register?email=${encodeURIComponent(displayEmail)}`
     : '/register';
 
-  const libraryItems = portalLibraryItems(counts);
+  const ownsStore = useOwnsPortalStore(user?.id);
+  const libraryItems = portalLibraryItems();
 
   return (
     <Sidebar.Root
@@ -102,37 +100,19 @@ export function PortalSidebar({
               {libraryItems.map(item => {
                 const ItemIcon = item.icon;
                 return (
-                  <Fragment key={item.section}>
-                    <Sidebar.MenuItem>
-                      <Sidebar.MenuButton
-                        icon={<ItemIcon aria-hidden />}
-                        aria-current={
-                          !ticketsActive && activeSection === item.section
-                            ? 'page'
-                            : undefined
-                        }
-                        rightIcon={
-                          item.count != null ? (
-                            <Sidebar.MenuBadge>{item.count}</Sidebar.MenuBadge>
-                          ) : undefined
-                        }
-                        onClick={() => onSectionChange(item.section)}
-                      >
-                        <Trans message={item.label} />
-                      </Sidebar.MenuButton>
-                    </Sidebar.MenuItem>
-                    {item.section === 'downloads' ? (
-                      <Sidebar.MenuItem>
-                        <Sidebar.MenuButton
-                          render={<Link to="/myportal/tickets" />}
-                          icon={<LifeBuoyIcon aria-hidden />}
-                          aria-current={ticketsActive ? 'page' : undefined}
-                        >
-                          <Trans message="Tickets" />
-                        </Sidebar.MenuButton>
-                      </Sidebar.MenuItem>
-                    ) : null}
-                  </Fragment>
+                  <Sidebar.MenuItem key={item.section}>
+                    <Sidebar.MenuButton
+                      icon={<ItemIcon aria-hidden />}
+                      aria-current={
+                        !ticketsActive && activeSection === item.section
+                          ? 'page'
+                          : undefined
+                      }
+                      onClick={() => onSectionChange(item.section)}
+                    >
+                      <Trans message={item.label} />
+                    </Sidebar.MenuButton>
+                  </Sidebar.MenuItem>
                 );
               })}
             </Sidebar.Menu>
@@ -145,12 +125,23 @@ export function PortalSidebar({
           </Sidebar.GroupLabel>
           <Sidebar.GroupContent>
             <Sidebar.Menu>
+              {mode === 'auth' && ownsStore ? (
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton
+                    render={<Link to="/dashboard" />}
+                    icon={<ArrowLeftIcon aria-hidden />}
+                  >
+                    <Trans message="Back to seller dashboard" />
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              ) : null}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton
-                  render={<Link to="/dashboard" />}
-                  icon={<LayoutDashboardIcon aria-hidden />}
+                  render={<Link to="/myportal/tickets" />}
+                  icon={<LifeBuoyIcon aria-hidden />}
+                  aria-current={ticketsActive ? 'page' : undefined}
                 >
-                  <Trans message="Seller dashboard" />
+                  <Trans message="Tickets" />
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
               <Sidebar.MenuItem>
@@ -217,14 +208,12 @@ export function PortalAccountLayout({
   email,
   activeSection,
   onSectionChange,
-  counts,
   children,
 }: {
   mode: 'auth' | 'guest';
   email?: string;
   activeSection: PortalSection;
   onSectionChange: (section: PortalSection) => void;
-  counts?: PortalNavCounts;
   children: ReactNode;
 }) {
   return (
@@ -234,7 +223,6 @@ export function PortalAccountLayout({
         email={email}
         activeSection={activeSection}
         onSectionChange={onSectionChange}
-        counts={counts}
       />
       {children}
     </>

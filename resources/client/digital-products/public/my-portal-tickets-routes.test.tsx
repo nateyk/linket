@@ -3,7 +3,7 @@ import path from 'node:path';
 import {describe, expect, test} from 'vitest';
 
 describe('my portal tickets', () => {
-  test('mounts buyer tickets beside downloads and reuses the tickets portal', () => {
+  test('mounts buyer tickets under Account and reuses the tickets portal', () => {
     const router = fs.readFileSync(
       path.resolve('resources/client/app-router.tsx'),
       'utf8',
@@ -60,17 +60,13 @@ describe('my portal tickets', () => {
     expect(router).toContain("path: ':conversationId'");
 
     expect(sidebar).toContain('to="/myportal/tickets"');
-    expect(sidebar).toContain('portalLibraryItems(counts)');
+    expect(sidebar).toContain('portalLibraryItems()');
     // Library labels live in the shared nav-items module now.
     expect(navItems).toContain("label: 'Downloads'");
     expect(navItems).toContain("label: 'Audio library'");
-    const afterDownloads = sidebar.slice(
-      sidebar.indexOf("item.section === 'downloads'"),
+    expect(sidebar.indexOf('<Trans message="Tickets" />')).toBeGreaterThan(
+      sidebar.indexOf('<Trans message="Account" />'),
     );
-    expect(afterDownloads.startsWith("item.section === 'downloads'")).toBe(
-      true,
-    );
-    expect(afterDownloads).toContain('<Trans message="Tickets" />');
 
     expect(layout).toContain('PortalLibraryLayout');
     expect(layout).toContain('PortalSidebar');

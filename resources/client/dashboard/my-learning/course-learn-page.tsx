@@ -2,7 +2,6 @@ import {fetchPortalCourseLearn} from '@app/digital-products/public/my-portal-api
 import {StaticPageTitle} from '@common/seo/static-page-title';
 import {MyPortalShell} from '@app/digital-products/public/my-portal-shell';
 import {Alert} from '@shadcn/alert/alert';
-import {Avatar} from '@shadcn/avatar/avatar';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Progress} from '@shadcn/progress/progress';
@@ -10,7 +9,6 @@ import {Spinner} from '@shadcn/spinner/spinner';
 import {Trans} from '@ui/i18n/trans';
 import {
   ArrowLeftIcon,
-  BookOpenIcon,
   CheckIcon,
   GraduationCapIcon,
   PlayIcon,
@@ -21,6 +19,28 @@ import {
   CourseCurriculumList,
   type CurriculumChapter,
 } from './course-curriculum-list';
+
+function courseDescriptionText(description: string): string {
+  const template = document.createElement('template');
+  template.innerHTML = description;
+  template.content
+    .querySelectorAll('script, style, template')
+    .forEach(element => element.remove());
+
+  // Keep paragraph breaks when a storefront description was saved as rich text.
+  for (const block of template.content.querySelectorAll(
+    'p, div, li, h1, h2, h3, h4, h5, h6, blockquote, br',
+  )) {
+    block.after(document.createTextNode('\n'));
+  }
+  return (
+    template.content.textContent
+      ?.split(/\n+/)
+      .map(line => line.trim())
+      .filter(Boolean)
+      .join('\n\n') ?? ''
+  );
+}
 
 type CourseData = {
   id: number;
@@ -114,18 +134,27 @@ export function Component() {
     course.unlocked_lesson_ids ?? course.progress.unlocked_lesson_ids ?? [];
   const continueLessonId =
     course.next_lesson_id ??
-    course.chapters.flatMap(chapter => chapter.lessons).find(lesson => {
-      const unlocked =
-        !course.require_sequential_completion ||
-        unlockedLessonIds.includes(lesson.id);
-      return (
-        unlocked && !course.progress.completed_lesson_ids.includes(lesson.id)
-      );
-    })?.id;
+    course.chapters
+      .flatMap(chapter => chapter.lessons)
+      .find(lesson => {
+        const unlocked =
+          !course.require_sequential_completion ||
+          unlockedLessonIds.includes(lesson.id);
+        return (
+          unlocked && !course.progress.completed_lesson_ids.includes(lesson.id)
+        );
+      })?.id;
   const continueTo = continueLessonId
     ? `/myportal/courses/${course.id}/lessons/${continueLessonId}`
     : `/myportal/courses/${course.id}`;
-  const outcomes = (course.product.learning_outcomes ?? []).filter(Boolean);
+  const description = courseDescriptionText(course.product.description ?? '');
+  const outcomes = [
+    ...new Set(
+      (course.product.learning_outcomes ?? [])
+        .map(outcome => outcome.trim())
+        .filter(Boolean),
+    ),
+  ];
   const isComplete =
     course.progress.percent === 100 ||
     (course.progress.total > 0 &&
@@ -134,16 +163,10 @@ export function Component() {
   const curriculumPanel = (
     <Card.Root className="gap-0 overflow-hidden py-0 shadow-none">
       <Card.Header className="border-b px-4 py-4">
-        <Card.Title className="flex items-center justify-between gap-2 text-sm">
-          <span>
+        <Card.Title>
+          <h2 className="text-base font-semibold">
             <Trans message="Course curriculum" />
-          </span>
-          <span className="text-xs font-normal tabular-nums text-muted-foreground">
-            <Trans
-              message=":count lessons"
-              values={{count: course.progress.total}}
-            />
-          </span>
+          </h2>
         </Card.Title>
         <Progress.Root
           value={course.progress.percent}
@@ -153,7 +176,7 @@ export function Component() {
           <Progress.Label className="text-sm font-medium">
             <Trans message="Your progress" />
           </Progress.Label>
-          <Progress.Value className="text-sm tabular-nums text-muted-foreground">
+          <Progress.Value className="text-sm text-muted-foreground tabular-nums">
             {(_formattedValue, value) => `${value}%`}
           </Progress.Value>
           <Progress.Track className="h-1.5">
@@ -200,13 +223,7 @@ export function Component() {
           </Link>
           <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div className="flex min-w-0 flex-col gap-1">
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                <Trans message="Course" />
-                {course.instructor?.name
-                  ? ` · ${course.instructor.name}`
-                  : null}
-              </p>
-              <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
                 {course.product.title}
               </h1>
               <p className="text-sm text-muted-foreground">
@@ -214,9 +231,22 @@ export function Component() {
                   message=":count lessons"
                   values={{count: course.progress.total}}
                 />
+                {course.instructor?.name ? (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <Trans
+                      message="by :name"
+                      values={{name: course.instructor.name}}
+                    />
+                  </>
+                ) : null}
               </p>
             </div>
-            <Button className="w-fit shrink-0" render={<Link to={continueTo} />}>
+            <Button
+              className="w-fit shrink-0"
+              render={<Link to={continueTo} />}
+            >
               <PlayIcon data-icon="inline-start" />
               {isComplete ? (
                 <Trans message="Review course" />
@@ -234,7 +264,7 @@ export function Component() {
                 <img
                   src={course.product.cover.url}
                   alt=""
-                  className="size-full object-cover"
+                  className="size-full object-contain"
                 />
               ) : (
                 <div className="flex size-full items-center justify-center text-muted-foreground">
@@ -243,90 +273,47 @@ export function Component() {
               )}
             </div>
 
-            {course.product.description ? (
-              <div className="rounded-card border border-border bg-card p-5">
-                <h2 className="mb-2 font-semibold">
-                  <Trans message="Overview" />
-                </h2>
-                <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
-                  {course.product.description}
-                </p>
-              </div>
-            ) : null}
-
-            {outcomes.length ? (
-              <div className="rounded-card border border-border bg-card p-5">
-                <h2 className="mb-3 flex items-center gap-2 font-semibold">
-                  <BookOpenIcon className="size-4" aria-hidden="true" />
-                  <Trans message="What you'll learn" />
-                </h2>
-                <ul className="flex flex-col gap-2">
-                  {outcomes.map(outcome => (
-                    <li
-                      key={outcome}
-                      className="flex items-start gap-2.5 text-sm"
-                    >
-                      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <CheckIcon className="size-2.5" />
-                      </span>
-                      <span className="text-muted-foreground">{outcome}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {course.instructor ? (
-              <div className="rounded-card border border-border bg-card p-5">
-                <h2 className="mb-3 font-semibold">
-                  <Trans message="Instructor" />
-                </h2>
-                <div className="flex gap-4">
-                  <Avatar.Root className="size-14 shrink-0 rounded-xl">
-                    {course.instructor.avatar_url ? (
-                      <Avatar.Image
-                        src={course.instructor.avatar_url}
-                        alt={course.instructor.name}
-                      />
-                    ) : null}
-                    <Avatar.Fallback className="rounded-xl text-sm font-semibold">
-                      {course.instructor.name
-                        .split(/\s+/)
-                        .map(part => part[0])
-                        .join('')
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </Avatar.Fallback>
-                  </Avatar.Root>
-                  <div className="flex flex-col gap-1">
-                    <p className="font-semibold">{course.instructor.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      <Trans message="Course instructor" />
+            {description || outcomes.length ? (
+              <section className="space-y-6 rounded-card border border-border bg-card p-5 sm:p-7">
+                {description ? (
+                  <div className="max-w-prose space-y-2">
+                    <h2 className="text-lg font-semibold">
+                      <Trans message="About this course" />
+                    </h2>
+                    <p className="text-sm leading-relaxed break-words whitespace-pre-line text-muted-foreground sm:text-base">
+                      {description}
                     </p>
                   </div>
-                </div>
-              </div>
+                ) : null}
+                {outcomes.length ? (
+                  <div className="max-w-prose space-y-3">
+                    <h2 className="text-lg font-semibold">
+                      <Trans message="What you'll learn" />
+                    </h2>
+                    <ul className="space-y-2">
+                      {outcomes.map(outcome => (
+                        <li
+                          key={outcome}
+                          className="flex items-start gap-2.5 text-sm leading-relaxed"
+                        >
+                          <CheckIcon
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                          <span>{outcome}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </section>
             ) : null}
 
             <div className="lg:hidden">{curriculumPanel}</div>
           </div>
 
           <div className="hidden lg:block">
-            <div className="sticky top-6 flex flex-col gap-4">
-              <Button
-                size="lg"
-                className="w-full"
-                render={<Link to={continueTo} />}
-              >
-                <PlayIcon data-icon="inline-start" />
-                {isComplete ? (
-                  <Trans message="Review course" />
-                ) : (
-                  <Trans message="Continue learning" />
-                )}
-              </Button>
-              {curriculumPanel}
-            </div>
+            <div className="sticky top-6">{curriculumPanel}</div>
           </div>
         </div>
       </div>

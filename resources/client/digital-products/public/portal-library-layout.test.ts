@@ -40,9 +40,7 @@ const bottomNav = fs.readFileSync(
   'utf8',
 );
 const navItems = fs.readFileSync(
-  path.resolve(
-    'resources/client/digital-products/public/portal-nav-items.ts',
-  ),
+  path.resolve('resources/client/digital-products/public/portal-nav-items.ts'),
   'utf8',
 );
 
@@ -70,7 +68,7 @@ describe('portal home is labelled My Portal', () => {
     expect(library).not.toContain('<Trans message="Overview" />');
     // The label lives in the shared nav-items module; the sidebar renders
     // it from portalLibraryItems.
-    expect(sidebar).toContain('portalLibraryItems(counts)');
+    expect(sidebar).toContain('portalLibraryItems()');
     expect(navItems).toContain(`section: 'overview',`);
     expect(navItems).toContain(`label: 'My Portal',`);
     expect(navItems).not.toContain(`label: 'Overview',`);
@@ -85,7 +83,7 @@ describe('portal home is labelled My Portal', () => {
 describe('portal sidebar and bottom nav share one item source', () => {
   test('both render the same library destinations from portal-nav-items', () => {
     expect(sidebar).toContain("from './portal-nav-items'");
-    expect(sidebar).toContain('portalLibraryItems(counts)');
+    expect(sidebar).toContain('portalLibraryItems()');
     expect(bottomNav).toContain("from './portal-nav-items'");
     expect(bottomNav).toContain('portalLibraryItems()');
     // The shared module, not either component, owns the labels.
@@ -97,18 +95,22 @@ describe('portal sidebar and bottom nav share one item source', () => {
     expect(sidebar).not.toContain(`label: 'Audio library',`);
   });
 
-  test('Tickets stays a route link, not a bottom-nav tab', () => {
+  test('Tickets is available in Account on desktop and mobile', () => {
     expect(sidebar).toContain('<Link to="/myportal/tickets" />');
     expect(navItems).not.toContain(`label: 'Tickets',`);
-    expect(bottomNav).not.toContain('<Trans message="Tickets" />');
+    expect(bottomNav).toContain("navigate('/myportal/tickets')");
+    expect(navItems.indexOf("section: 'downloads'")).toBeLessThan(
+      navItems.indexOf("section: 'audio'"),
+    );
+    expect(sidebar).not.toContain('Sidebar.MenuBadge');
   });
 
   test('portal logo goes home and the account menu links back to the seller', () => {
     expect(sidebar).toContain('url="/myportal"');
-    expect(sidebar).toContain('<Trans message="Seller dashboard" />');
+    expect(sidebar).toContain('<Trans message="Back to seller dashboard" />');
     expect(sidebar).toContain('<Link to="/dashboard" />');
     expect(bottomNav).toContain(`navigate('/dashboard')`);
-    expect(bottomNav).toContain('<Trans message="Seller dashboard" />');
+    expect(bottomNav).toContain('<Trans message="Back to seller dashboard" />');
   });
 
   test('library layout mounts the bottom nav on compact widths', () => {
@@ -121,6 +123,8 @@ describe('portal sidebar and bottom nav share one item source', () => {
     expect(library).toContain('parsePortalSection(searchParams.get(');
     expect(library).toContain('activeSection === null');
     expect(library).toContain('<Navigate to="/myportal" replace />');
-    expect(library).not.toContain(`parsePortalSection(searchParams.get('section')) ?? 'overview'`);
+    expect(library).not.toContain(
+      `parsePortalSection(searchParams.get('section')) ?? 'overview'`,
+    );
   });
 });

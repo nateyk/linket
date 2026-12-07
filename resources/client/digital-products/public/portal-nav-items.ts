@@ -8,19 +8,12 @@ import {
 import type {ComponentType, SVGProps} from 'react';
 import type {PortalSection} from './portal-section';
 
-export type PortalNavCounts = {
-  courses?: number;
-  downloads?: number;
-  audio?: number;
-};
-
 export type PortalLibraryNavItem = {
   section: PortalSection;
   label: string;
   /** Compact bottom-nav label — a true shortening of `label`. */
   shortLabel: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  count?: number;
 };
 
 /**
@@ -30,9 +23,7 @@ export type PortalLibraryNavItem = {
  * Tickets is a route (`/myportal/tickets`), not a section, so it is not
  * listed here — the sidebar renders it as a route link.
  */
-export function portalLibraryItems(
-  counts?: PortalNavCounts,
-): PortalLibraryNavItem[] {
+export function portalLibraryItems(): PortalLibraryNavItem[] {
   return [
     {
       section: 'overview',
@@ -45,21 +36,18 @@ export function portalLibraryItems(
       label: 'My courses',
       shortLabel: 'My courses',
       icon: GraduationCapIcon,
-      count: counts?.courses,
     },
     {
       section: 'downloads',
       label: 'Downloads',
       shortLabel: 'Downloads',
       icon: DownloadIcon,
-      count: counts?.downloads,
     },
     {
       section: 'audio',
       label: 'Audio library',
       shortLabel: 'Audio',
       icon: HeadphonesIcon,
-      count: counts?.audio,
     },
     {
       section: 'orders',
