@@ -4,6 +4,7 @@ import {Spinner} from '@shadcn/spinner/spinner';
 import {Empty} from '@shadcn/empty/empty';
 import {Trans} from '@ui/i18n/trans';
 import {message} from '@ui/i18n/message';
+import {useSettings} from '@ui/settings/use-settings';
 import {toast} from '@ui/toast/toast';
 import {
   GraduationCapIcon,
@@ -78,6 +79,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
   >();
   const [busy, setBusy] = useState<string>();
   const [reviewOrderId, setReviewOrderId] = useState<string>();
+  const reviewsEnabled = useSettings()?.storefront?.reviews_enabled !== false;
   const portalEmail = (() => {
     try {
       return sessionStorage.getItem(PORTAL_EMAIL_KEY) ?? undefined;
@@ -457,7 +459,9 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
                 orders={orders}
                 busy={busy}
                 onResend={resend as any}
-                onReview={order => setReviewOrderId(order.id)}
+                onReview={
+                  reviewsEnabled ? order => setReviewOrderId(order.id) : undefined
+                }
               />
             </section>
           ) : null}
@@ -471,11 +475,18 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
             />
           ) : null}
 
-          {reviewingOrder && !reviewingOrder.is_demo ? (
+          {reviewsEnabled && reviewingOrder && !reviewingOrder.is_demo ? (
             <PortalReviewDialog
+              key={reviewingOrder.id}
               order={reviewingOrder}
               onClose={() => setReviewOrderId(undefined)}
-              onSaved={load}
+              onSaved={review =>
+                setOrders(current =>
+                  current.map(order =>
+                    order.id === reviewingOrder.id ? {...order, review} : order,
+                  ),
+                )
+              }
             />
           ) : null}
         </div>

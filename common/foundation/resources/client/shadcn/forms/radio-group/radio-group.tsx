@@ -59,17 +59,21 @@ function RadioGroupItem({
       data-slot="radio-group-item"
       onBlur={mergedOnBlur}
       className={cn(
-        'group/radio-group-item peer relative flex aspect-square size-4 shrink-0 rounded-full border border-input outline-none after:absolute after:-inset-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive focus-visible:aria-invalid:ring-destructive dark:bg-input/30 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:aria-invalid:bg-destructive dark:data-checked:bg-primary',
+        'group/radio-group-item peer relative flex aspect-square size-4 shrink-0 rounded-full border border-input outline-none after:absolute after:-inset-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive focus-visible:aria-invalid:ring-destructive',
+        children == null &&
+          'dark:bg-input/30 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:aria-invalid:bg-destructive dark:data-checked:bg-primary',
         className,
       )}
       {...props}
     >
-      <RadioPrimitive.Indicator
-        data-slot="radio-group-indicator"
-        className="flex size-full items-center justify-center"
-      >
-        <span className="absolute inset-s-1/2 top-1/2 size-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground rtl:translate-x-1/2" />
-      </RadioPrimitive.Indicator>
+      {children ?? (
+        <RadioPrimitive.Indicator
+          data-slot="radio-group-indicator"
+          className="flex size-full items-center justify-center"
+        >
+          <span className="absolute inset-s-1/2 top-1/2 size-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground rtl:translate-x-1/2" />
+        </RadioPrimitive.Indicator>
+      )}
     </RadioPrimitive.Root>
   );
 }
