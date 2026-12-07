@@ -533,8 +533,8 @@ export function Component() {
       />
     ) : null;
 
-  const progressCard = course ? (
-    <Card.Root className="gap-3 p-4 shadow-none">
+  const courseProgress = course ? (
+    <div className="flex flex-col gap-2 px-4 pb-4">
       <Progress.Root value={progressPercent} aria-label="Course progress">
         <Progress.Label className="text-sm font-medium">
           <Trans message="Your progress" />
@@ -552,7 +552,7 @@ export function Component() {
           values={{completed: progressCompleted, total: progressTotal}}
         />
       </p>
-    </Card.Root>
+    </div>
   ) : null;
 
   // One name per surface: the sheet has its own "Course curriculum"
@@ -561,13 +561,13 @@ export function Component() {
   // the drawer when a row is opened.
   const renderCurriculumCard = (inSheet: boolean) =>
     course ? (
-      <Card.Root className="gap-0 overflow-hidden py-0 shadow-none">
+      <Card.Root size="sm" className={cn("gap-0 overflow-hidden py-0", inSheet && "pt-4")}>
         {inSheet ? null : (
-          <Card.Header className="border-b px-4 py-4">
-            <Card.Title className="flex items-center justify-between gap-2 text-sm">
-              <span>
+          <Card.Header className="px-4 py-4">
+            <Card.Title className="flex items-center justify-between gap-2">
+              <h2>
                 <Trans message="Course curriculum" />
-              </span>
+              </h2>
               <span className="text-xs font-normal tabular-nums text-muted-foreground">
                 <Trans
                   message=":count lessons"
@@ -577,8 +577,9 @@ export function Component() {
             </Card.Title>
           </Card.Header>
         )}
-        <Card.Content className="p-0">
-          <ScrollArea className="max-h-[60vh] lg:max-h-[calc(100vh-14rem)]">
+        {courseProgress}
+        <Card.Content className="border-t border-border p-0">
+          <ScrollArea className="max-h-[60dvh] lg:max-h-[calc(100dvh-16rem)]">
             <ScrollAreaViewport>
               <CourseCurriculumList
                 courseId={Number(courseId)}
@@ -602,10 +603,9 @@ export function Component() {
   const renderCurriculumAside = (inSheet: boolean) =>
     course ? (
       <aside
-        className="flex flex-col gap-4"
+        className="min-w-0"
         aria-label={inSheet ? undefined : 'Course curriculum'}
       >
-        {progressCard}
         {renderCurriculumCard(inSheet)}
       </aside>
     ) : null;
@@ -684,32 +684,22 @@ export function Component() {
     </Empty.Root>
   );
 
-  const overviewBody =
-    lesson.content_type === 'video' ? (
-      lesson.summary ? (
-        <div className="rounded-card border border-border bg-card p-4 sm:p-6">
-          <div
-            className="prose mx-auto w-full max-w-prose leading-relaxed text-foreground prose-headings:font-semibold prose-headings:text-foreground prose-strong:text-foreground prose-a:text-primary dark:prose-invert"
-            dangerouslySetInnerHTML={{
-              __html: demoteLessonHeadings(lesson.summary),
-            }}
-          />
-        </div>
-      ) : (
-        overviewEmpty
-      )
-    ) : lesson.content ? (
-      <div className="rounded-card border border-border bg-card p-4 sm:p-6">
-        <div
-          className="prose prose-sm max-w-none text-pretty leading-relaxed"
+  const overviewHtml =
+    lesson.content_type === 'video' ? lesson.summary : lesson.content;
+  const overviewBody = overviewHtml ? (
+    <Card.Root className="min-w-0 gap-0 py-4 sm:py-6">
+      <Card.Content className="min-w-0 px-4 sm:px-6">
+        <article
+          className="prose mx-auto w-full max-w-prose overflow-x-auto break-words text-base leading-relaxed text-foreground prose-headings:font-semibold prose-headings:text-foreground prose-h2:text-xl prose-h3:text-lg prose-p:text-foreground prose-li:text-foreground prose-strong:text-foreground prose-a:text-primary dark:prose-invert"
           dangerouslySetInnerHTML={{
-            __html: demoteLessonHeadings(lesson.content),
+            __html: demoteLessonHeadings(overviewHtml),
           }}
         />
-      </div>
-    ) : (
-      overviewEmpty
-    );
+      </Card.Content>
+    </Card.Root>
+  ) : (
+    overviewEmpty
+  );
 
   const lessonActions = (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:shrink-0">
@@ -797,59 +787,58 @@ export function Component() {
   return (
     <MyPortalShell wide>
       <StaticPageTitle>{lessonPageTitle}</StaticPageTitle>
-      <div className="flex flex-col gap-6 py-4 sm:py-6">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link
-              to="/myportal?section=courses"
-              className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
-            >
-              <ArrowLeftIcon className="size-4" aria-hidden="true" />
-              <Trans message="My courses" />
-            </Link>
-            {course ? (
-              <Sheet open={curriculumOpen} onOpenChange={setCurriculumOpen}>
-                <SheetTrigger
-                  render={
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="min-h-11 shrink-0 lg:hidden"
-                    />
-                  }
-                >
-                  <ListIcon data-icon="inline-start" />
-                  <Trans message="Curriculum" />
-                </SheetTrigger>
-                <SheetContent
-                  side="right"
-                  showCloseButton
-                  className="w-full max-w-md overflow-y-auto p-4 sm:max-w-md"
-                >
-                  <SheetHeader className="mb-4 p-0">
-                    <SheetTitle>
-                      <Trans message="Course curriculum" />
-                    </SheetTitle>
-                  </SheetHeader>
-                  {renderCurriculumAside(true)}
-                </SheetContent>
-              </Sheet>
-            ) : null}
-          </div>
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              <Trans message="Course" />
-              {course?.instructor?.name
-                ? ` · ${course.instructor.name}`
-                : null}
-            </p>
-            <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
+      <div className="flex flex-col gap-5 py-4 sm:py-6">
+        <header className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-11 shrink-0"
+            render={<Link to="/myportal?section=courses" />}
+            aria-label="My courses"
+          >
+            <ArrowLeftIcon aria-hidden="true" />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-pretty text-base font-semibold tracking-tight sm:text-xl">
               {courseTitle ?? <Trans message="Course" />}
             </h1>
+            {course?.instructor?.name ? (
+              <p className="text-sm text-muted-foreground">
+                {course.instructor.name}
+              </p>
+            ) : null}
           </div>
-        </div>
+          {course ? (
+            <Sheet open={curriculumOpen} onOpenChange={setCurriculumOpen}>
+              <SheetTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11 shrink-0 lg:hidden"
+                  />
+                }
+              >
+                <ListIcon data-icon="inline-start" />
+                <Trans message="Curriculum" />
+              </SheetTrigger>
+              <SheetContent
+                side="right"
+                showCloseButton
+                className="w-full max-w-md overflow-y-auto p-4 sm:max-w-md"
+              >
+                <SheetHeader className="mb-4 p-0">
+                  <SheetTitle>
+                    <Trans message="Course curriculum" />
+                  </SheetTitle>
+                </SheetHeader>
+                {renderCurriculumAside(true)}
+              </SheetContent>
+            </Sheet>
+          ) : null}
+        </header>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
           <div
             className={cn(
               'flex min-w-0 flex-col gap-4 sm:gap-6 motion-safe:transition-opacity motion-safe:duration-150',
@@ -880,7 +869,7 @@ export function Component() {
                   </Badge>
                 ) : null}
               </div>
-              <h2 className="text-pretty text-xl font-semibold tracking-tight">
+              <h2 className="text-pretty text-2xl font-semibold tracking-tight">
                 {lesson.title}
               </h2>
             </div>

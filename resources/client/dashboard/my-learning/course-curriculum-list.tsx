@@ -1,3 +1,4 @@
+import {Accordion} from '@shadcn/accordion/accordion';
 import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
 import {CheckIcon, CircleIcon, ClockIcon, LockIcon, PlayIcon} from 'lucide-react';
@@ -25,15 +26,11 @@ function formatDuration(seconds?: number | null): string | null {
 }
 
 function shouldShowChapterHeader(
-  chapters: CurriculumChapter[],
   chapter: CurriculumChapter,
   courseTitle?: string | null,
 ): boolean {
   const title = chapter.title.trim();
   if (!title) {
-    return false;
-  }
-  if (chapters.length === 1) {
     return false;
   }
   if (/^course curriculum$/i.test(title)) {
@@ -43,6 +40,105 @@ function shouldShowChapterHeader(
     return false;
   }
   return true;
+}
+
+function CurriculumLessonRow({
+  lesson,
+  position,
+  courseId,
+  completed,
+  unlocked,
+  isActive,
+  onLessonNavigate,
+}: {
+  lesson: CurriculumLesson;
+  position: number;
+  courseId: number;
+  completed: boolean;
+  unlocked: boolean;
+  isActive: boolean;
+  onLessonNavigate?: () => void;
+}) {
+  const duration = formatDuration(lesson.duration_seconds);
+  const canOpen = lesson.status === 'published' && unlocked;
+
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className="w-4 shrink-0 text-center text-xs tabular-nums text-muted-foreground"
+      >
+        {position}
+      </span>
+      <div className="shrink-0">
+        {completed ? (
+          <span className="flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <CheckIcon className="size-2.5" aria-hidden="true" />
+          </span>
+        ) : isActive ? (
+          <span className="flex size-4 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <PlayIcon className="size-3" aria-hidden="true" />
+          </span>
+        ) : !unlocked ? (
+          <LockIcon
+            className="size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+        ) : (
+          <CircleIcon
+            className="size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
+      </div>
+      <span
+        className={cn(
+          'line-clamp-2 min-w-0 flex-1',
+          isActive ? 'font-medium text-primary' : 'text-foreground',
+          completed && !isActive ? 'text-muted-foreground' : null,
+        )}
+      >
+        {lesson.title}
+      </span>
+      {duration ? (
+        <span className="ml-auto flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
+          <ClockIcon className="size-3" aria-hidden="true" />
+          {duration}
+        </span>
+      ) : null}
+      <span className="sr-only">
+        {completed ? <Trans message="(completed)" /> : null}
+        {isActive ? <Trans message="(current lesson)" /> : null}
+        {!canOpen ? <Trans message="(locked)" /> : null}
+      </span>
+    </>
+  );
+
+  if (!canOpen) {
+    return (
+      <div
+        key={lesson.id}
+        className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-start text-sm"
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      key={lesson.id}
+      to={`/myportal/courses/${courseId}/lessons/${lesson.id}`}
+      aria-current={isActive ? 'page' : undefined}
+      onClick={onLessonNavigate}
+      className={cn(
+        'flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+        isActive ? 'bg-primary/10 font-medium text-primary' : 'hover:bg-accent',
+      )}
+    >
+      {content}
+    </Link>
+  );
 }
 
 export function CourseCurriculumList({
@@ -67,8 +163,17 @@ export function CourseCurriculumList({
   // overview page renders the same list with no drawer to close.
   onLessonNavigate?: () => void;
 }) {
+  const activeChapter = chapters.find(chapter =>
+    chapter.lessons.some(lesson => lesson.id === activeLessonId),
+  );
+  const defaultChapter = activeChapter ?? chapters[0];
+
   return (
-    <div className="flex flex-col">
+    <Accordion.Root
+      key={`${courseId}:${defaultChapter?.id ?? ''}`}
+      multiple
+      defaultValue={defaultChapter ? [String(defaultChapter.id)] : []}
+    >
       {chapters.map((chapter, chapterIndex) => {
         const chapterStart = chapters
           .slice(0, chapterIndex)
@@ -76,108 +181,56 @@ export function CourseCurriculumList({
         const completedCount = chapter.lessons.filter(lesson =>
           completedLessonIds.includes(lesson.id),
         ).length;
-        return (
-          <div key={chapter.id} className="border-b last:border-b-0">
-            {shouldShowChapterHeader(chapters, chapter, courseTitle) ? (
-              <div className="flex items-center justify-between gap-2 bg-secondary/50 px-4 py-2">
-                <p className="min-w-0 truncate text-sm font-medium text-foreground">
-                  {chapter.title}
-                </p>
-                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                  {completedCount}/{chapter.lessons.length}
-                </span>
-              </div>
-            ) : null}
-            <div className="flex flex-col">
-              {chapter.lessons.map((lesson, lessonIndex) => {
-                const position = chapterStart + lessonIndex + 1;
-                const completed = completedLessonIds.includes(lesson.id);
-                const unlocked = unlockedLessonIds
-                  ? unlockedLessonIds.includes(lesson.id)
-                  : !requireSequential || lesson.locked !== true;
-                const isActive = activeLessonId === lesson.id;
-                const duration = formatDuration(lesson.duration_seconds);
-                const canOpen = lesson.status === 'published' && unlocked;
-
-                const content = (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="w-4 shrink-0 text-center text-xs tabular-nums text-muted-foreground"
-                    >
-                      {position}
-                    </span>
-                    <div className="shrink-0">
-                      {completed ? (
-                        <span className="flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                          <CheckIcon className="size-2.5" aria-hidden="true" />
-                        </span>
-                      ) : isActive ? (
-                        <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-primary">
-                          <PlayIcon className="size-3.5" aria-hidden="true" />
-                        </span>
-                      ) : !unlocked ? (
-                        <LockIcon
-                          className="size-4 text-muted-foreground/50"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <CircleIcon
-                          className="size-4 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                    <span
-                      className={cn(
-                        'line-clamp-2 min-w-0 flex-1',
-                        isActive ? 'font-medium text-foreground' : 'text-foreground',
-                        completed && !isActive ? 'text-muted-foreground' : null,
-                      )}
-                    >
-                      {lesson.title}
-                    </span>
-                    {duration ? (
-                      <span className="ml-auto flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
-                        <ClockIcon className="size-3" aria-hidden="true" />
-                        {duration}
-                      </span>
-                    ) : null}
-                    <span className="sr-only">
-                      {completed ? <Trans message="(completed)" /> : null}
-                      {isActive ? <Trans message="(current lesson)" /> : null}
-                    </span>
-                  </>
-                );
-
-                if (!canOpen) {
-                  return (
-                    <div
-                      key={lesson.id}
-                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm opacity-70"
-                    >
-                      {content}
-                    </div>
-                  );
+        const lessonRows = (
+          <div className="flex flex-col bg-muted/40">
+            {chapter.lessons.map((lesson, lessonIndex) => (
+              <CurriculumLessonRow
+                key={lesson.id}
+                lesson={lesson}
+                position={chapterStart + lessonIndex + 1}
+                courseId={courseId}
+                completed={completedLessonIds.includes(lesson.id)}
+                unlocked={
+                  unlockedLessonIds
+                    ? unlockedLessonIds.includes(lesson.id)
+                    : !requireSequential || lesson.locked !== true
                 }
-
-                return (
-                  <Link
-                    key={lesson.id}
-                    to={`/myportal/courses/${courseId}/lessons/${lesson.id}`}
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={onLessonNavigate}
-                    className={cn(
-                      'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                      isActive ? 'bg-secondary font-medium' : 'hover:bg-secondary/50',
-                    )}
-                  >
-                    {content}
-                  </Link>
-                );
-              })}
-            </div>
+                isActive={activeLessonId === lesson.id}
+                onLessonNavigate={onLessonNavigate}
+              />
+            ))}
           </div>
+        );
+
+        if (
+          chapters.length === 1 &&
+          !shouldShowChapterHeader(chapter, courseTitle)
+        ) {
+          return <div key={chapter.id}>{lessonRows}</div>;
+        }
+
+        return (
+          <Accordion.Item key={chapter.id} value={String(chapter.id)}>
+            <Accordion.Trigger
+              headingRender={<h3 />}
+              className="min-h-11 gap-2 px-4 py-3 hover:no-underline"
+            >
+              <span className="min-w-0 flex-1 break-words text-start">
+                {chapter.title.trim() || (
+                  <Trans
+                    message="Chapter :number"
+                    values={{number: chapterIndex + 1}}
+                  />
+                )}
+              </span>
+              <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
+                {completedCount}/{chapter.lessons.length}
+              </span>
+            </Accordion.Trigger>
+            <Accordion.Content className="px-0 pb-0">
+              {lessonRows}
+            </Accordion.Content>
+          </Accordion.Item>
         );
       })}
       {!chapters.length ? (
@@ -185,6 +238,6 @@ export function CourseCurriculumList({
           <Trans message="No lessons published yet." />
         </p>
       ) : null}
-    </div>
+    </Accordion.Root>
   );
 }
