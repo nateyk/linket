@@ -1,4 +1,4 @@
-import {Button} from '@shadcn/button/button';
+import {Button, LinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Progress} from '@shadcn/progress/progress';
 import {Toggle} from '@shadcn/toggle';
@@ -12,7 +12,7 @@ import {
   PlayIcon,
 } from 'lucide-react';
 import type {ReactNode} from 'react';
-import {Link} from 'react-router';
+import type {PortalOrder} from './portal-order-types';
 
 export type PortalCourse = {
   course_id: number;
@@ -47,13 +47,34 @@ export function courseLessonsDone(course: PortalCourse): number {
 
 export type CourseFilter = 'all' | 'in_progress' | 'completed';
 
-export function courseHref(course: PortalCourse): string {
+export function courseHref(
+  course: Pick<PortalCourse, 'course_id' | 'next_lesson_id' | 'is_demo'>,
+): string {
   if (course.is_demo) {
     return '#portal-courses';
   }
   return course.next_lesson_id
     ? `/myportal/courses/${course.course_id}/lessons/${course.next_lesson_id}`
     : `/myportal/courses/${course.course_id}`;
+}
+
+export function PortalOrderCourseLink({
+  order,
+}: {
+  order: Pick<PortalOrder, 'course_id' | 'is_demo'>;
+}) {
+  if (!order.course_id || order.is_demo) return null;
+
+  return (
+    <LinkButton
+      size="sm"
+      variant="link"
+      color="primary"
+      to={courseHref({course_id: order.course_id})}
+    >
+      <Trans message="Open course" />
+    </LinkButton>
+  );
 }
 
 export function isCourseComplete(course: PortalCourse): boolean {
@@ -180,14 +201,14 @@ export function PortalContinueStrip({courses}: {courses: PortalCourse[]}) {
                     <Progress.Indicator />
                   </Progress.Track>
                 </Progress.Root>
-                <Button
+                <LinkButton
                   size="sm"
                   className="w-fit"
-                  render={<Link to={courseHref(course)} />}
+                  to={courseHref(course)}
                 >
                   <PlayIcon />
                   <Trans message="Continue" />
-                </Button>
+                </LinkButton>
               </div>
             </div>
           </Card.Root>
@@ -313,15 +334,15 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
               <ArrowRightIcon data-icon="inline-end" />
             </Button>
           ) : (
-            <Button
+            <LinkButton
               size="sm"
               variant={complete ? 'outline' : 'default'}
-              render={<Link to={href} />}
+              to={href}
             >
               {inProgress ? <PlayIcon data-icon="inline-start" /> : null}
               {cta}
               <ArrowRightIcon data-icon="inline-end" />
-            </Button>
+            </LinkButton>
           )}
         </div>
       </div>

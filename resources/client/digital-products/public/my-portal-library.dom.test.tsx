@@ -1,0 +1,142 @@
+/** @vitest-environment jsdom */
+import {render, screen, within} from '@testing-library/react';
+import {AxiosError} from 'axios';
+import type {ReactNode} from 'react';
+import {MemoryRouter} from 'react-router';
+import {afterEach, expect, test, vi} from 'vitest';
+import {MyPortalLibrary} from './my-portal-library';
+
+const get = vi.hoisted(() => vi.fn());
+
+vi.mock('@common/http/query-client', () => ({apiClient: {get}}));
+vi.mock('@common/auth/use-auth', () => ({
+  auth: {user: {name: 'Buyer'}, isLoggedIn: true},
+}));
+vi.mock('@ui/i18n/formatted-date', () => ({
+  FormattedDate: ({date}: {date: string}) => <>{date}</>,
+}));
+vi.mock('./my-portal-sidebar', () => ({PortalSidebar: () => null}));
+vi.mock('./portal-library-layout', () => ({
+  PortalLibraryLayout: ({children}: {children: ReactNode}) => <>{children}</>,
+}));
+vi.mock('./portal-section-layout', () => ({
+  PortalSectionLayout: ({children}: {children: ReactNode}) => <>{children}</>,
+}));
+vi.mock('./portal-settings-panel', () => ({PortalSettingsPanel: () => null}));
+vi.mock('./portal-review-dialog', () => ({PortalReviewDialog: () => null}));
+vi.mock('./portal-recovery', () => ({RecoveryRequest: () => null}));
+
+const accountCourse = {
+  course_id: 1,
+  title: 'Existing course',
+  total_lessons: 5,
+  percent: 20,
+  lessons_done: 1,
+  next_lesson_id: 12,
+};
+
+const purchasedCourse = {
+  course_id: 2,
+  title: 'Free demo course',
+  total_lessons: 6,
+  percent: 0,
+  next_lesson_id: 21,
+};
+
+const purchasedOrder = {
+  id: 'free-order',
+  product_title: purchasedCourse.title,
+  product_type: 'course',
+  course_id: purchasedCourse.course_id,
+  currency: 'ETB',
+  gross_amount_cents: 0,
+  paid_at: '2026-12-07T00:00:00Z',
+  review: null,
+};
+
+function renderPortal(section: string) {
+  return render(
+    <MemoryRouter initialEntries={[`/myportal?section=${section}`]}>
+      <MyPortalLibrary mode="auth" />
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => get.mockReset());
+
+test('shows verified purchases beside account courses without replacing account progress', async () => {
+  get.mockImplementation(async (url: string) =>
+    url === '/api/v1/my-courses'
+      ? {data: {data: [accountCourse]}}
+      : {
+          data: {
+            orders: [purchasedOrder],
+            courses: [
+              {
+                ...accountCourse,
+                percent: 0,
+                lessons_done: 0,
+                next_lesson_id: 11,
+              },
+              purchasedCourse,
+            ],
+          },
+        },
+  );
+
+  renderPortal('courses');
+
+  const courses = await screen.findAllByRole('article');
+  expect(courses).toHaveLength(2);
+  expect(
+    within(courses[0])
+      .getByRole('link', {name: 'Continue'})
+      .getAttribute('href'),
+  ).toBe('/myportal/courses/1/lessons/12');
+  expect(
+    within(courses[1]).getByRole('link', {name: 'Open'}).getAttribute('href'),
+  ).toBe('/myportal/courses/2/lessons/21');
+});
+
+test.each(['overview', 'orders'])(
+  'links the paid course from the %s order table',
+  async section => {
+    get.mockImplementation(async (url: string) =>
+      url === '/api/v1/my-courses'
+        ? {data: {data: []}}
+        : {data: {orders: [purchasedOrder], courses: [purchasedCourse]}},
+    );
+
+    renderPortal(section);
+
+    const orderRow = await screen.findByRole('row', {name: /Free demo course/});
+    expect(
+      within(orderRow)
+        .getByRole('link', {name: 'Open course'})
+        .getAttribute('href'),
+    ).toBe('/myportal/courses/2');
+  },
+);
+
+test('offers purchase email verification while keeping account courses available', async () => {
+  const error = new AxiosError('Purchase email not verified');
+  error.response = {status: 403, data: {}} as NonNullable<
+    AxiosError['response']
+  >;
+  get.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/my-courses') {
+      return {data: {data: [accountCourse]}};
+    }
+    throw error;
+  });
+
+  renderPortal('courses');
+
+  expect(
+    await screen.findByRole('link', {name: 'Verify purchase email'}),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('link', {name: 'Continue'}).getAttribute('href'),
+  ).toBe('/myportal/courses/1/lessons/12');
+  expect(screen.queryByText(purchasedCourse.title)).toBeNull();
+});

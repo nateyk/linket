@@ -1,5 +1,5 @@
 import {Alert} from '@shadcn/alert/alert';
-import {Button} from '@shadcn/button/button';
+import {Button, LinkButton} from '@shadcn/button/button';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {Empty} from '@shadcn/empty/empty';
 import {Trans} from '@ui/i18n/trans';
@@ -100,24 +100,31 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
           apiClient.get('/api/v1/my-courses'),
           apiClient.get('/api/v1/public/my-portal/library'),
         ]);
-        if (coursesResult.status === 'fulfilled') {
-          setCourses(coursesResult.value.data.data ?? []);
-        } else {
-          setCourseFailed(true);
-        }
+        const accountCourses: EnrolledCourse[] =
+          coursesResult.status === 'fulfilled'
+            ? coursesResult.value.data.data ?? []
+            : [];
+        const coursesById = new Map(
+          accountCourses.map(course => [course.course_id, course]),
+        );
         if (purchasesResult.status === 'fulfilled') {
           const payload = purchasesResult.value.data;
           setOrders(payload?.orders ?? payload?.data?.orders ?? []);
-          const libraryCourses =
+          const libraryCourses: EnrolledCourse[] =
             payload?.courses ?? payload?.data?.courses ?? [];
-          if (coursesResult.status !== 'fulfilled' && libraryCourses.length) {
-            setCourses(libraryCourses);
-            setCourseFailed(false);
+          for (const course of libraryCourses) {
+            if (!coursesById.has(course.course_id)) {
+              coursesById.set(course.course_id, course);
+            }
           }
         } else {
           setOrders([]);
           setPurchasesProblem(purchaseAccessProblem(purchasesResult.reason));
         }
+        setCourses([...coursesById.values()]);
+        setCourseFailed(
+          coursesResult.status === 'rejected' && coursesById.size === 0,
+        );
       }
     } catch (reason) {
       if (mode === 'guest') {
@@ -225,8 +232,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
   const usingDemoLibrary =
     !loading &&
     !courses.length &&
-    !realDownloadOrders.length &&
-    !realAudioOrders.length &&
+    !orders.length &&
     !courseFailed &&
     !purchasesProblem;
   const displayCourses = usingDemoLibrary ? DEMO_PORTAL_COURSES : courses;
@@ -328,7 +334,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
       />
       <PortalSectionLayout title={sectionTitle}>
         <div className="flex flex-col gap-6">
-          {purchasesProblem && activeSection !== 'courses' && activeSection !== 'settings' ? (
+          {purchasesProblem && activeSection !== 'settings' ? (
             <PurchaseAccessAlert problem={purchasesProblem} retry={load} />
           ) : null}
           {usingDemoLibrary && activeSection !== 'overview' ? (
@@ -526,16 +532,15 @@ function PurchaseAccessAlert({
             <p>
               <Trans message="Verify the email you used at checkout to see your purchases in this browser." />
             </p>
-            <Button
+            <LinkButton
               className="mt-3"
               size="sm"
               variant="outline"
-              render={
-                <Link to={{pathname, search, hash}} state={{forceRecovery: true}} />
-              }
+              to={{pathname, search, hash}}
+              state={{forceRecovery: true}}
             >
               <Trans message="Verify purchase email" />
-            </Button>
+            </LinkButton>
           </>
         ) : (
           <>

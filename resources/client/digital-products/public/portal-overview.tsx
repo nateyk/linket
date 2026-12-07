@@ -1,4 +1,4 @@
-import {Button} from '@shadcn/button/button';
+import {Button, LinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Progress} from '@shadcn/progress/progress';
 import {formatMoney as formatPrice} from '@ui/i18n/format-money';
@@ -9,10 +9,10 @@ import {
   PlayCircleIcon,
 } from 'lucide-react';
 import type {ReactNode} from 'react';
-import {Link} from 'react-router';
 import {
   continueCourses,
   courseHref,
+  PortalOrderCourseLink,
   type PortalCourse,
 } from './my-portal-library-ui';
 import type {PortalSection} from './portal-section';
@@ -21,6 +21,7 @@ export type PortalOverviewOrder = {
   id: string;
   product_title: string | null;
   product_type?: string | null;
+  course_id?: number | null;
   currency: string;
   gross_amount_cents: number;
   paid_at: string | null;
@@ -154,13 +155,13 @@ export function PortalOverview({
                 </Progress.Track>
               </Progress.Root>
             </div>
-            <Button
+            <LinkButton
               className="w-fit"
-              render={<Link to={courseHref(current)} />}
+              to={courseHref(current)}
             >
               <PlayCircleIcon data-icon="inline-start" />
               <Trans message="Resume lesson" />
-            </Button>
+            </LinkButton>
           </Card.Content>
         </Card.Root>
       ) : null}
@@ -239,6 +240,7 @@ export function PortalOverview({
                         <p className="font-mono text-xs text-muted-foreground">
                           {order.id}
                         </p>
+                        <PortalOrderCourseLink order={order} />
                       </td>
                       <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground sm:table-cell">
                         {order.paid_at
