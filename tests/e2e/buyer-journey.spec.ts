@@ -190,10 +190,13 @@ test.describe('isolated buyer journey', () => {
     expect(fileResponse.headers()['content-type'] ?? '').toMatch(/pdf|octet-stream/i);
 
     await page.getByRole('button', {name: /^Orders$/i}).click();
-    await expect(page.getByRole('button', {name: /^Report$/i}).first()).toBeVisible({
-      timeout: 15000,
-    });
-    await page.getByRole('button', {name: /^Report$/i}).first().click();
+    await page.setViewportSize({width: 390, height: 844});
+    const orders = page.getByRole('table', {name: 'Order history'});
+    const order = orders.getByRole('row').filter({hasText: fixture.product_title});
+    await expect(order.getByRole('rowheader')).toBeVisible({timeout: 15000});
+    expect(await orders.evaluate(table => table.scrollWidth <= table.clientWidth)).toBe(true);
+    await order.getByRole('button', {name: `Order actions for ${fixture.product_title}`}).click();
+    await page.getByRole('menuitem', {name: 'Report', exact: true}).click();
     await expect(page.getByRole('heading', {name: /Report a payment problem/i})).toBeVisible({
       timeout: 15000,
     });

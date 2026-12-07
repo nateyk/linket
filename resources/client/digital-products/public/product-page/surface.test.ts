@@ -39,9 +39,10 @@ describe('product page surface chrome', () => {
     }
   });
 
-  test('public gallery surfaces keep their edges while course stats use one divider', () => {
-    expect(summary).toContain('<dl');
-    expect(summary).toContain('border-t border-[var(--biolink-border)]');
+  test('keeps the product gallery label and a plain course summary', () => {
+    expect(summary).toContain('<Trans message="Course" />');
+    expect(summary).not.toContain('chapters_count');
+    expect(gallery).toContain('!product.is_course');
     expect(summary).not.toContain('biolinkSurfaceEdgeClassName');
     expect(gallery).toContain('biolinkSurfaceEdgeClassName');
     expect(gallery).toContain('bg-[var(--biolink-surface)]');
@@ -60,12 +61,14 @@ describe('product page surface chrome', () => {
 });
 
 describe('product page tabs', () => {
-  test('shares Appearance segmented Tabs chrome with the storefront', () => {
+  test('keeps standard segmented tabs and gives course tabs a quiet theme-aware strip', () => {
     expect(tabs).toContain('resolveBiolinkSegmentedTabsAppearance');
-    expect(tabs).toContain('style={segmented.style}');
+    expect(tabs).toContain('style={segmented?.style}');
     expect(tabs).toContain('appearance');
     expect(tabs).toContain('-mx-1');
-    expect(tabs).not.toContain('variant="line"');
+    expect(tabs).toContain("variant={segmented ? 'default' : 'line'}");
+    expect(tabs).toContain('bg-[var(--biolink-surface-solid)]');
+    expect(tabs).toContain('var(--biolink-accent)');
     expect(tabs).not.toContain('rounded-full');
   });
 });

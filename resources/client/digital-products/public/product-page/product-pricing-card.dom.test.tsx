@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import {render, screen} from '@testing-library/react';
+import {render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {describe, expect, it, vi} from 'vitest';
 import type {PublicDigitalProduct} from '../digital-product-public-pages';
@@ -47,6 +47,16 @@ describe('SF-09 — product pricing and truthful free-access state', () => {
     ).toBeNull();
     await userEvent.click(screen.getByRole('button', {name: 'Get for free'}));
     expect(onBuy).toHaveBeenCalledTimes(1);
+  });
+
+  it('groups course contents once and keeps supplemental files visible', () => {
+    renderPricingCard({...baseProduct, files_count: 3});
+
+    const facts = screen.getByRole('list');
+    const contents = within(facts).getByText('5 lessons').closest('li')!;
+    expect(within(contents).getByText('2 chapters')).toBeTruthy();
+    expect(within(contents).getByText('3 files included')).toBeTruthy();
+    expect(within(facts).getAllByText('5 lessons')).toHaveLength(1);
   });
 
   it('preserves paid checkout labels and concise fulfillment facts without nested note boxes', () => {

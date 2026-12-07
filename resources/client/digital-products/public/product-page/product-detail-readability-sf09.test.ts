@@ -20,11 +20,10 @@ describe('SF-09 product detail reading hierarchy', () => {
     expect(faq).toContain('[overflow-wrap:anywhere]');
   });
 
-  test('presents course metrics in one lightweight divider group instead of nested cards', () => {
+  test('keeps course totals out of the title and creator summary', () => {
     const summary = read('product-summary.tsx');
-    expect(summary).toContain('border-t border-[var(--biolink-border)]');
-    expect(summary).toContain('stats.length > 2');
-    expect(summary).toContain('tabular-nums');
+    expect(summary).not.toContain('lessons_count');
+    expect(summary).not.toContain('chapters_count');
     expect(summary).not.toContain('biolinkSurfaceEdgeClassName');
   });
 

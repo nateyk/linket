@@ -18,12 +18,17 @@ export type ProductTabSection = {
 export function ProductTabs({
   sections,
   appearance,
+  variant = 'segmented',
 }: {
   sections: ProductTabSection[];
   appearance?: BiolinkAppearanceConfig | null;
+  variant?: 'segmented' | 'line';
 }) {
   const {trans} = useTrans();
-  const segmented = resolveBiolinkSegmentedTabsAppearance(appearance);
+  const segmented =
+    variant === 'segmented'
+      ? resolveBiolinkSegmentedTabsAppearance(appearance)
+      : undefined;
 
   if (sections.length === 0) return null;
   if (sections.length === 1) return sections[0].content;
@@ -32,18 +37,37 @@ export function ProductTabs({
     <Tabs.Root defaultValue={sections[0].value} className="min-w-0 gap-4">
       {/* Padding (not bare overflow-x) keeps soft-pop tab shadows inside the
           scrollport — overflow-x:auto forces y-clip that would shear Hard. */}
-      <div className="sticky top-0 z-20 -mx-1 flex snap-x snap-mandatory scroll-px-1 scrollbar-none overflow-x-auto overscroll-x-contain px-1 pt-1 pb-3">
+      <div
+        className={cn(
+          'sticky top-0 z-20 flex snap-x snap-mandatory scrollbar-none overflow-x-auto overscroll-x-contain',
+          segmented
+            ? '-mx-1 scroll-px-1 px-1 pt-1 pb-3'
+            : 'rounded-card bg-[var(--biolink-surface-solid)] ring-1 ring-(color:--biolink-border)',
+        )}
+      >
         <Tabs.List
           aria-label={trans({message: 'Product information'})}
-          style={segmented.style}
-          indicatorClass={segmented.indicatorClassName}
-          className={cn('w-max shrink-0', segmented.listClassName)}
+          variant={segmented ? 'default' : 'line'}
+          style={segmented?.style}
+          indicatorClass={
+            segmented?.indicatorClassName ??
+            'group-data-[variant=line]/tabs-list:bottom-0 [background:var(--biolink-accent)]!'
+          }
+          className={cn(
+            'w-max shrink-0',
+            segmented?.listClassName ??
+              'min-h-11 gap-1 px-2 py-0 group-data-horizontal/tabs:h-auto',
+          )}
         >
           {sections.map(section => (
             <Tabs.Tab
               key={section.value}
               value={section.value}
-              className={cn(segmented.tabClassName, 'snap-start')}
+              className={cn(
+                'snap-start',
+                segmented?.tabClassName ??
+                  'h-auto min-h-11 flex-none rounded-button px-3 text-[var(--biolink-muted-text)] hover:text-[var(--biolink-text)] data-active:text-[var(--biolink-accent)]!',
+              )}
             >
               {section.label}
             </Tabs.Tab>
