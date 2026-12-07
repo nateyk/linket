@@ -264,17 +264,21 @@ class CustomerOrderPortalController extends Controller
             'title' => ['nullable', 'string', 'max:120'],
             'review' => ['nullable', 'string', 'max:5000'],
         ]);
-        $storefrontOrder = app(OrderRecoveryService::class)->paidOrders($this->recovery($request))
-            ->where('uuid', $order)
-            ->firstOrFail();
+        $recovery = $this->recovery($request);
         $created = false;
 
-        $review = DB::transaction(function () use ($storefrontOrder, $data, &$created) {
+        $review = DB::transaction(function () use ($recovery, $order, $data, &$created) {
+            $storefrontOrder = app(OrderRecoveryService::class)->paidOrders($recovery)
+                ->where('uuid', $order)
+                ->lockForUpdate()
+                ->firstOrFail();
+            abort_unless($storefrontOrder->product, 404, __('This product is no longer available for review.'));
+
             $existing = ProductReview::query()->where('storefront_order_id', $storefrontOrder->id)->first();
 
             if ($existing) {
                 $existing->update([
-                    'review' => $data['review'] ?: null,
+                    'review' => $data['review'] ?? null,
                     'title' => $data['title'] ?? null,
                     'recommend' => $data['stars'] >= 4,
                     'approved' => $existing->hidden_at === null,
@@ -286,7 +290,7 @@ class CustomerOrderPortalController extends Controller
 
             $created = true;
             $review = $storefrontOrder->product->addReview([
-                'review' => $data['review'] ?: null,
+                'review' => $data['review'] ?? null,
                 'recommend' => $data['stars'] >= 4,
                 'approved' => true,
                 'ratings' => ['overall' => $data['stars']],

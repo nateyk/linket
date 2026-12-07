@@ -41,7 +41,7 @@ describe('my-portal protected actions', () => {
       /await apiClient\.post\(\s*`\/api\/v1\/public\/my-portal\/purchases\/\$\{order\.id\}\/resend-receipt`/,
     );
     expect(review).toMatch(
-      /await apiClient\.post\(\s*`\/api\/v1\/public\/my-portal\/purchases\/\$\{order\.id\}\/review`/,
+      /await apiClient\.post(?:<[^>]+>)?\(\s*`\/api\/v1\/public\/my-portal\/purchases\/\$\{order\.id\}\/review`/,
     );
     expect(recovery.match(/<RecoveryProblem error=\{error\} \/>/g)).toHaveLength(
       2,
