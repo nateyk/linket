@@ -4,6 +4,7 @@ import {MemoryRouter, Route, Routes} from 'react-router';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 import {Component as LessonPlayerPage} from './lesson-player-page';
 import {CourseCurriculumList} from './course-curriculum-list';
+import {apiClient} from '@common/http/query-client';
 
 // Base UI's ScrollArea calls viewport.getAnimations(), which jsdom
 // does not implement. Stubbed here only: it must NOT go into the
@@ -426,4 +427,87 @@ describe('shared curriculum states', () => {
     expect(screen.queryByRole('link', {name: /Flag-locked lesson/})).toBeNull();
     expect(screen.getByText('Flag-locked lesson')).toBeTruthy();
   });
+});
+
+test('answers both quiz question types and refreshes attempt history after submission', async () => {
+  const endpoint = '/api/v1/quizzes/3/attempts';
+  const initialHistory = deferred<{data: {data: []}}>();
+  const attempts = [
+    {id: 1, score: 50, passed: false, created_at: '2026-12-07T10:00:00Z'},
+    {id: 2, score: 100, passed: true, created_at: '2026-12-07T11:00:00Z'},
+  ];
+  const quiz = {
+    id: 3,
+    require_pass_to_progress: false,
+    passing_score: 70,
+    questions: [
+      {
+        id: 11,
+        type: 'multiple_choice',
+        question_text: 'Choose a file type',
+        options: ['PDF', 'ZIP'],
+      },
+      {
+        id: 12,
+        type: 'true_false',
+        question_text: 'A customer can test the download',
+        options: null,
+      },
+    ],
+  };
+  let historyRequests = 0;
+  vi.mocked(apiClient.get).mockImplementation(async url => {
+    if (url !== endpoint) return {data: {data: quiz}};
+    return historyRequests++ === 0
+      ? initialHistory.promise
+      : {data: {data: attempts}};
+  });
+  vi.mocked(apiClient.post).mockResolvedValueOnce({
+    data: {
+      data: {
+        id: 2,
+        score: 100,
+        passed: true,
+        correct: 2,
+        total: 2,
+        details: [],
+      },
+    },
+  });
+
+  try {
+    renderPlayer('37');
+    fireEvent.click(await screen.findByRole('tab', {name: /quiz/i}));
+    expect(await screen.findByText('Attempt history')).toBeTruthy();
+    initialHistory.resolve({data: {data: []}});
+    await waitFor(() =>
+      expect(screen.queryByText('Attempt history')).toBeNull(),
+    );
+
+    const file = screen.getByRole('radiogroup', {name: 'Choose a file type'});
+    const delivery = screen.getByRole('radiogroup', {
+      name: 'A customer can test the download',
+    });
+    const submit = screen.getByRole('button', {name: 'Submit quiz'});
+    expect(submit).toHaveProperty('disabled', true);
+    fireEvent.click(within(file).getByRole('radio', {name: 'PDF'}));
+    expect(submit).toHaveProperty('disabled', true);
+    fireEvent.click(within(delivery).getByRole('radio', {name: 'True'}));
+    expect(submit).toHaveProperty('disabled', false);
+    fireEvent.click(submit);
+    expect(apiClient.post).toHaveBeenCalledWith(endpoint, {
+      answers: {11: 'PDF', 12: 'true'},
+    });
+    expect(await screen.findByText('Attempt history')).toBeTruthy();
+    expect(
+      within(
+        screen.getByText('Attempt history').closest('[data-slot="card"]')!,
+      ).getByText('Passed'),
+    ).toBeTruthy();
+    expect(screen.getByText('Not passed')).toBeTruthy();
+  } finally {
+    vi.mocked(apiClient.get).mockImplementation(async () => ({
+      data: {data: null},
+    }));
+  }
 });

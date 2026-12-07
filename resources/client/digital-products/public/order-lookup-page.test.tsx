@@ -102,7 +102,7 @@ describe('my-portal library home', () => {
     expect(libraryUi).toContain('value="completed"');
     expect(libraryUi).toContain('estimateLessonsDone');
     expect(libraryUi).toContain('Review course');
-    expect(libraryUi).toContain('sm:flex-row');
+    expect(libraryUi).toContain('sm:grid-cols-');
     expect(libraryUi).not.toContain('Wishlist');
     expect(libraryUi).not.toContain('$249');
     expect(libraryUi).not.toContain('View more');

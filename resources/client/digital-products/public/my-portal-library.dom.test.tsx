@@ -6,6 +6,11 @@ import {MemoryRouter} from 'react-router';
 import {afterEach, expect, test, vi} from 'vitest';
 import {MyPortalLibrary} from './my-portal-library';
 
+// Base UI checks for pending viewport animations when the order menu opens.
+if (typeof Element.prototype.getAnimations !== 'function') {
+  Element.prototype.getAnimations = () => [];
+}
+
 const get = vi.hoisted(() => vi.fn());
 
 vi.mock('@common/http/query-client', () => ({apiClient: {get}}));
@@ -133,6 +138,24 @@ test.each(['overview', 'orders'])(
     ).toBe('/myportal/courses/2');
   },
 );
+
+test('keeps secondary purchase actions in the order menu', async () => {
+  get.mockImplementation(async (url: string) =>
+    url === '/api/v1/my-courses'
+      ? {data: {data: []}}
+      : {data: {orders: [purchasedOrder], courses: [purchasedCourse]}},
+  );
+  renderPortal('orders');
+
+  const menu = await screen.findByRole('button', {
+    name: 'Order actions for Free demo course',
+  });
+  expect(screen.queryByRole('menuitem', {name: 'Receipt'})).toBeNull();
+  fireEvent.keyDown(menu, {key: 'ArrowDown'});
+  for (const name of ['Review', 'Receipt', 'Report', 'Copy order reference']) {
+    expect(await screen.findByRole('menuitem', {name})).toBeTruthy();
+  }
+});
 
 test('offers purchase email verification while keeping account courses available', async () => {
   const error = new AxiosError('Purchase email not verified');

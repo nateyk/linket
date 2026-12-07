@@ -138,7 +138,7 @@ export function PortalOverview({
           {recent.length ? (
             <div className="overflow-hidden rounded-card border border-border bg-card">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full table-fixed text-sm">
                   <caption className="sr-only">
                     <Trans message="Recent orders" />
                   </caption>
@@ -155,7 +155,7 @@ export function PortalOverview({
                       </th>
                       <th
                         scope="col"
-                        className="px-4 py-3 text-right font-medium"
+                        className="w-28 px-3 py-3 text-right font-medium sm:w-36"
                       >
                         <Trans message="Amount" />
                       </th>
@@ -165,13 +165,10 @@ export function PortalOverview({
                     {recent.map(order => (
                       <tr key={order.id}>
                         <td className="px-4 py-3">
-                          <p className="font-medium">
+                          <p className="font-medium break-words">
                             {order.product_title || (
                               <Trans message="Purchase" />
                             )}
-                          </p>
-                          <p className="font-mono text-xs text-muted-foreground">
-                            {order.id}
                           </p>
                           <PortalOrderCourseLink order={order} />
                         </td>
@@ -180,7 +177,7 @@ export function PortalOverview({
                             ? new Date(order.paid_at).toLocaleDateString()
                             : '—'}
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                        <td className="px-3 py-3 text-right break-words text-muted-foreground tabular-nums">
                           {formatPrice(
                             order.gross_amount_cents,
                             order.currency,
