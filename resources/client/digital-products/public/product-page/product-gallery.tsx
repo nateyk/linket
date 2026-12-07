@@ -25,6 +25,7 @@ export function ProductGallery({product}: {product: PublicDigitalProduct}) {
       className={cn(
         'relative overflow-hidden bg-[var(--biolink-surface)]',
         product.cover?.url ? 'aspect-video' : 'min-h-64 sm:min-h-80',
+        product.is_course && 'mx-5 mb-5 rounded-card-sm sm:mx-6 sm:mb-6',
       )}
     >
       {product.cover?.url ? (
@@ -39,15 +40,17 @@ export function ProductGallery({product}: {product: PublicDigitalProduct}) {
         fallback
       )}
 
-      <span
-        className={cn(
-          'absolute start-4 top-4 inline-flex h-5 items-center gap-1.5 rounded-card-sm bg-[var(--biolink-surface-strong)] px-2 text-xs font-medium text-[var(--biolink-text)]',
-          biolinkSurfaceEdgeClassName,
-        )}
-      >
-        <TypeIcon className="size-3.5 shrink-0" aria-hidden="true" />
-        <ProductTypeLabel type={product.type} />
-      </span>
+      {!product.is_course && (
+        <span
+          className={cn(
+            'absolute start-4 top-4 inline-flex h-5 items-center gap-1.5 rounded-card-sm bg-[var(--biolink-surface-strong)] px-2 text-xs font-medium text-[var(--biolink-text)]',
+            biolinkSurfaceEdgeClassName,
+          )}
+        >
+          <TypeIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          <ProductTypeLabel type={product.type} />
+        </span>
+      )}
     </div>
   );
 }
