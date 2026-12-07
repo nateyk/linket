@@ -143,9 +143,9 @@
     },
     {
       "name": "feature-with-screenshot",
-      "title": "A clearer path from checkout to confirmed orders.",
-      "description": "Eligible customers use Chapa checkout. Linket grants paid-product access after payment verification. Creators can request withdrawals of eligible earnings, with transfers subject to approval and verified settlement.",
-      "badge": "Chapa checkout for eligible digital products",
+      "title": "Sell with confidence. Get paid with Chapa.",
+      "description": "Accept payments for eligible digital products through Chapa, manage confirmed orders, and track your earnings from one dashboard.",
+      "badge": "Payments built for Ethiopian creators",
       "presentation": "creator",
       "forceDarkMode": true,
       "wrapIconsInBg": false,
@@ -159,22 +159,22 @@
       "features": [
         {
           "icon": "settings",
-          "title": "Hosted checkout",
-          "description": "Buyers pay through Chapa for eligible digital products."
+          "title": "Secure checkout",
+          "description": "Give customers a simple, hosted payment experience through Chapa."
         },
         {
           "icon": "insights",
           "title": "Verified purchases",
-          "description": "Orders and digital access update only after payment confirmation."
+          "description": "Unlock paid digital products after payment confirmation."
         },
         {
           "icon": "stores",
-          "title": "Withdrawal tracking",
-          "description": "Request eligible earnings and follow payout review and settlement status."
+          "title": "Manage your earnings",
+          "description": "Request withdrawals of eligible earnings and track approval and verified settlement status."
         }
       ],
       "mediaVariant": "checkout",
-      "imageAlt": "Illustration of a digital product checkout"
+      "imageAlt": "Illustrative Chapa checkout, payment confirmation and withdrawal request flow"
     },
     {
       "name": "features-grid",
