@@ -164,7 +164,10 @@ test.describe('isolated buyer journey', () => {
     // Avoid matching the sidebar "Downloads" nav button; file actions are "Download <name>".
     const fileDownload = page.getByRole('button', {name: /Download e2e-guide\.pdf/i});
     if (!(await fileDownload.count())) {
-      await page.getByRole('button', {name: /^Downloads\b/i}).click();
+      await page
+        .getByRole('navigation', {name: 'Main navigation', exact: true})
+        .getByRole('button', {name: 'Downloads', exact: true})
+        .click();
       await expect(fileDownload).toBeVisible({timeout: 15000});
     }
 
