@@ -4,7 +4,9 @@ import {DashboardLayoutContext} from '@common/ui/dashboard/dashboard-layout-cont
 import {Sidebar} from '@common/ui/dashboard/sidebar';
 import {Logo} from '@common/ui/navigation/navbar/logo';
 import {Avatar} from '@shadcn/avatar/avatar';
+import {Button} from '@shadcn/button/button';
 import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
 import {
   ArrowLeftIcon,
   LifeBuoyIcon,
@@ -13,6 +15,7 @@ import {
   MailIcon,
   SettingsIcon,
   UserPlusIcon,
+  XIcon,
 } from 'lucide-react';
 import {use, type ReactNode} from 'react';
 import {Link, useLocation} from 'react-router';
@@ -38,7 +41,8 @@ export function PortalSidebar({
   activeSection: PortalSection;
   onSectionChange: (section: PortalSection) => void;
 }) {
-  const {isMobileMode} = use(DashboardLayoutContext);
+  const {isMobileMode, leftSidebar} = use(DashboardLayoutContext);
+  const {trans} = useTrans();
   const {pathname} = useLocation();
   const ticketsActive = pathname.startsWith('/myportal/tickets');
   const logout = useLogout();
@@ -59,22 +63,42 @@ export function PortalSidebar({
       width="w-54"
       className="data-[variant=floating]:bg-background/60 dark:data-[variant=floating]:bg-card/60"
     >
-      <Sidebar.Header>
-        {isMobileMode ? (
-          <Sidebar.Item>
-            <Logo color="auto" className="max-w-40" url="/myportal" />
-          </Sidebar.Item>
-        ) : null}
-        <div className="flex flex-col items-center gap-2 px-2 py-3 group-data-[collapsible=icon]:hidden">
-          <Avatar.Root className="size-14">
-            {avatarUrl ? (
-              <Avatar.Image src={avatarUrl} alt={displayName} />
-            ) : null}
-            <Avatar.ColorFallback className="text-base font-semibold">
+      <Sidebar.Header className="gap-0 p-0">
+        <Sidebar.Item className="flex min-h-14 items-center justify-between gap-2 border-b border-border px-4 py-1 group-data-[collapsible=icon]:justify-center">
+          {isMobileMode || leftSidebar.status !== 'collapsed' ? (
+            <Logo
+              color="auto"
+              className="h-6 max-w-32 object-contain"
+              url="/myportal"
+            />
+          ) : (
+            <Logo
+              color="auto"
+              logoType="compact"
+              className="size-6 object-contain"
+              url="/myportal"
+            />
+          )}
+          {isMobileMode ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11"
+              aria-label={trans({message: 'Close navigation'})}
+              onClick={() => leftSidebar.setStatus('collapsed')}
+            >
+              <XIcon aria-hidden />
+            </Button>
+          ) : null}
+        </Sidebar.Item>
+        <div className="flex items-center gap-3 px-4 py-3 group-data-[collapsible=icon]:hidden">
+          <Avatar.Root className="size-9 shrink-0">
+            {avatarUrl ? <Avatar.Image src={avatarUrl} alt="" /> : null}
+            <Avatar.ColorFallback className="text-sm font-semibold">
               {displayName}
             </Avatar.ColorFallback>
           </Avatar.Root>
-          <div className="w-full min-w-0 text-center">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium" title={displayName}>
               {displayName}
             </p>

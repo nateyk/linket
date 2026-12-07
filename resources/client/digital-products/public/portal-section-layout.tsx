@@ -1,4 +1,7 @@
-import {StaticPageTitle, type TitleMetaTagChildren} from '@common/seo/static-page-title';
+import {
+  StaticPageTitle,
+  type TitleMetaTagChildren,
+} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import type {ReactNode} from 'react';
 
@@ -26,7 +29,7 @@ export function PortalSectionLayout({
         {headerRightContent}
       </DashboardLayout.SectionHeader>
       <div className="w-full flex-auto overflow-y-auto">
-        <div className="mx-auto w-full max-w-6xl p-6">{children}</div>
+        <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">{children}</div>
       </div>
     </DashboardLayout.MainSection>
   );
