@@ -47,7 +47,7 @@ class ChapaV2GatewayTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function testPlatformCheckoutCreatesAV2HostedPayment(): void
+    public function testPlatformCheckoutCreatesHostedPaymentWithChapaLocalPhoneFormat(): void
     {
         config(['services.chapa.secret' => 'platform-secret']);
         Http::fake([
@@ -79,7 +79,7 @@ class ChapaV2GatewayTest extends TestCase
                 && $request['return_url'] === 'https://linket.test/return?tx_ref='.$transaction->tx_ref
                 && $request['email'] === 'abebe@example.test'
                 && $request['first_name'] === 'Abebe'
-                && $request['phone_number'] === '251911000000';
+                && $request['phone_number'] === '0911000000';
         });
     }
 
