@@ -460,6 +460,8 @@ Route::group(['prefix' => 'v1'], function () {
     };
     $registerCustomerPortal('my-portal');
     $registerCustomerPortal('my-order');
+    Route::post('storefront/orders/{order}/cancel', [StorefrontCheckoutController::class, 'cancel'])
+        ->middleware('throttle:10,1')->name('storefront.order.cancel');
     Route::get('storefront/products/{digitalProduct}/public', [StorefrontCheckoutController::class, 'show']);
     Route::post('storefront/products/{digitalProduct}/checkout', [StorefrontCheckoutController::class, 'store'])->middleware('throttle:20,1');
     Route::get('digital-products/{digitalProduct}/public', [StorefrontCheckoutController::class, 'show']);

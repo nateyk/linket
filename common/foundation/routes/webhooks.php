@@ -35,7 +35,11 @@ Route::match(['get', 'post'], 'billing/chapa/callback/{txRef}', [
 Route::match(['get', 'post'], 'storefront/chapa/return/{txRef}', [
     ChapaStorefrontReturnController::class,
     'handle',
-])->middleware('throttle:60,1');
+])->middleware('throttle:60,1')->name('storefront.chapa.return');
+Route::match(['get', 'post'], 'storefront/chapa/callback/{txRef}', [
+    ChapaStorefrontReturnController::class,
+    'callback',
+])->middleware('throttle:60,1')->name('storefront.chapa.callback');
 
 Route::get('storefront/downloads/{token}', [DownloadController::class, 'show'])->name('storefront.download');
 Route::get('storefront/orders/{order}/success', [StorefrontCheckoutController::class, 'success'])->name('storefront.order.success');

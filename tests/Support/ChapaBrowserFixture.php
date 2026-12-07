@@ -21,6 +21,7 @@ final class ChapaBrowserFixture
         Http::fake([
             'https://api.chapa.co/v1/transaction/initialize' => static fn (Request $request) => self::initialize($request),
             'https://api.chapa.co/v1/transaction/verify/*' => static fn (Request $request) => self::verify($request),
+            'https://api.chapa.co/v1/transaction/cancel/*' => static fn (Request $request) => self::cancel($request),
         ]);
     }
 
@@ -48,6 +49,17 @@ final class ChapaBrowserFixture
             .'?return_url='.rawurlencode($returnUrl);
 
         return Http::response(['status' => 'success', 'data' => ['checkout_url' => $checkoutUrl]]);
+    }
+
+    private static function cancel(Request $request): mixed
+    {
+        $reference = basename((string) parse_url($request->url(), PHP_URL_PATH));
+        $attempt = StorefrontPaymentAttempt::query()->where('merchant_reference', $reference)->firstOrFail();
+        if ($request->method() !== 'PUT' || ! str_starts_with((string) $attempt->order->buyer_email, 'e2e-reject-')) {
+            return Http::response(['status' => 'failed'], 422);
+        }
+
+        return Http::response(['status' => 'success']);
     }
 
     private static function verify(Request $request): mixed

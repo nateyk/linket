@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Storefront\Services;
 
-use App\Payments\Chapa\ChapaV2Client;
 use App\Payments\Chapa\LinketChapaManager;
+use App\Payments\PaymentVerificationException;
 use App\Storefront\Ledger\AccountCodes;
 use App\Storefront\Ledger\BalanceQuery;
 use App\Storefront\Ledger\CreatorLedgerService;
@@ -124,9 +124,11 @@ class MarketplaceReconciliationService
                 StorefrontPaymentAttempt::STATUS_PENDING,
             ])
                 ->orWhere(function (Builder $query): void {
-                    // Older verification code wrote provider PENDING responses as failures.
                     $query->where('status', StorefrontPaymentAttempt::STATUS_FAILED)
-                        ->where('verification_data->status', 'PENDING');
+                        ->whereNotNull('verification_data')
+                        ->whereHas('order', fn (Builder $orders) => $orders->whereIn('status', [
+                            StorefrontOrder::STATUS_PENDING, StorefrontOrder::STATUS_VERIFYING, 'pending',
+                        ]));
                 });
         });
 
@@ -176,38 +178,18 @@ class MarketplaceReconciliationService
     private function reconcileSinglePaymentAttempt(StorefrontPaymentAttempt $attempt): bool
     {
         try {
-            $verified = app(ChapaV2Client::class)->verifyPayment(
-                (string) $this->manager()->platformSecret(),
-                $attempt->merchant_reference,
-            );
-            $status = strtoupper((string) ($verified['status'] ?? ''));
-            $amountCents = ChapaV2Client::centsFromMajor((string) ($verified['amount'] ?? '0'));
-            $currency = strtoupper((string) ($verified['currency'] ?? ''));
-            $reference = (string) ($verified['merchant_reference'] ?? '');
-            $matches = $status === 'SUCCESS'
-                && $amountCents === (int) $attempt->amount_cents
-                && $currency === strtoupper((string) $attempt->currency)
-                && $reference !== ''
-                && hash_equals($reference, $attempt->merchant_reference);
+            $this->verificationService()->verifyAndFulfill($attempt->merchant_reference);
 
-            if ($matches) {
-                $this->verificationService()->verifyAndFulfill($attempt->merchant_reference);
-                return true;
-            }
+            $attempt->refresh();
 
-            if ($status === 'FAILED') {
-                $attempt->update([
-                    'status' => StorefrontPaymentAttempt::STATUS_FAILED,
-                    'error_message' => 'Payment verification confirmed failed by Chapa API.',
-                    'verification_data' => $verified,
-                ]);
-                return true;
-            }
+            return $attempt->isSuccessful() || $attempt->isExpired();
+        } catch (PaymentVerificationException) {
+            return false;
         } catch (\Throwable $e) {
             Log::warning('marketplace.reconciliation.payment_attempt_failed', [
                 'attempt_id' => $attempt->id,
                 'reference' => $attempt->merchant_reference,
-                'error' => $e->getMessage(),
+                'exception' => $e::class,
             ]);
         }
 
@@ -318,14 +300,11 @@ class MarketplaceReconciliationService
         return (int) StorefrontJournalLine::query()->where('account_code', $accountCode)->sum($column);
     }
 
-    private function manager(): LinketChapaManager
-    {
-        return $this->chapaManager ?? app(LinketChapaManager::class);
-    }
-
     private function verificationService(): StorefrontPaymentVerificationService
     {
-        return $this->verificationService ?? app(StorefrontPaymentVerificationService::class);
+        return $this->verificationService ?? ($this->chapaManager
+            ? new StorefrontPaymentVerificationService($this->chapaManager)
+            : app(StorefrontPaymentVerificationService::class));
     }
 
     private function payoutProcessingService(): StorefrontPayoutProcessingService

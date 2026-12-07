@@ -14,8 +14,12 @@ use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentAttempt;
 use App\Storefront\VisitorAttributes;
+use Illuminate\Http\Client\HttpClientException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final class ChapaStorefrontCheckout
 {
@@ -70,17 +74,56 @@ final class ChapaStorefrontCheckout
             return [$order, $attempt];
         }, 3);
 
-        $session = $this->initiatePlatformSession($order, $product, $buyer, $reference, $attempt->idempotency_key);
+        try {
+            $session = $this->initiatePlatformSession($order, $buyer, $attempt->idempotency_key);
+        } catch (HttpClientException|RuntimeException $exception) {
+            $this->handleInitializationFailure($attempt, $exception);
+            abort(502, __('Could not start checkout. Please try again.'));
+        }
 
-        $attempt->update([
-            'status' => StorefrontPaymentAttempt::STATUS_PENDING,
-            'chapa_reference' => $session['chapa_reference'],
-            'checkout_url' => $session['checkout_url'],
-        ]);
+        StorefrontPaymentAttempt::query()->whereKey($attempt->id)
+            ->where('status', StorefrontPaymentAttempt::STATUS_INITIALIZING)
+            ->update([
+                'status' => StorefrontPaymentAttempt::STATUS_PENDING,
+                'chapa_reference' => $session['chapa_reference'],
+                'checkout_url' => $session['checkout_url'],
+            ]);
 
-        $order->setAttribute('chapaCheckoutUrl', $session['checkout_url']);
+        $order->refresh()->setAttribute(
+            'chapaCheckoutUrl',
+            $order->isPending() ? $session['checkout_url'] : StorefrontChapaReturnUrls::verificationHandler($reference),
+        );
 
         return $order;
+    }
+
+    private function handleInitializationFailure(StorefrontPaymentAttempt $attempt, HttpClientException|RuntimeException $exception): void
+    {
+        $httpStatus = $exception instanceof RequestException ? $exception->response->status() : null;
+        Log::warning('marketplace.checkout.initialization_failed', [
+            'attempt_id' => $attempt->id,
+            'reference' => $attempt->merchant_reference,
+            'provider_http_status' => $httpStatus,
+            'exception' => $exception::class,
+        ]);
+
+        if (! in_array($httpStatus, [400, 401, 403, 422], true)) {
+            return;
+        }
+
+        DB::transaction(function () use ($attempt): void {
+            $locked = StorefrontPaymentAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+            $order = $locked->order()->lockForUpdate()->firstOrFail();
+            if ($locked->status !== StorefrontPaymentAttempt::STATUS_INITIALIZING || ! $order->isPending()) {
+                return;
+            }
+
+            $locked->update([
+                'status' => StorefrontPaymentAttempt::STATUS_FAILED,
+                'error_message' => 'Chapa rejected checkout initialization.',
+            ]);
+            $order->update(['status' => StorefrontOrder::STATUS_FAILED]);
+        }, 3);
     }
 
     private function validateProductAndCreator(DigitalProduct $product, User $creator): void
@@ -132,32 +175,29 @@ final class ChapaStorefrontCheckout
         return $order;
     }
 
-    /** @param array<string, mixed> $buyer */
-    /** @param array<string, mixed> $buyer
+    /**
+     * @param array<string, mixed> $buyer
      * @return array{checkout_url: string, chapa_reference: string|null}
      */
     private function initiatePlatformSession(
         StorefrontOrder $order,
-        DigitalProduct $product,
         array $buyer,
-        string $reference,
         string $idempotencyKey,
     ): array {
         $customer = $this->formatCustomer($buyer);
-        $returnUrl = StorefrontChapaReturnUrls::browserSuccessUrl($order);
-        $callbackUrl = url('billing/chapa/webhook');
+        $reference = $order->chapa_tx_ref;
 
         return app(ChapaV2Client::class)->createHostedPayment((string) $this->manager()->platformSecret(), [
-            'amount_cents' => (int) $product->price_cents,
-            'currency' => 'ETB',
+            'amount_cents' => $order->gross_amount_cents,
+            'currency' => $order->currency,
             'merchant_reference' => $reference,
             'idempotency_key' => $idempotencyKey,
-            'callback_url' => $callbackUrl,
-            'return_url' => $returnUrl,
+            'callback_url' => route('storefront.chapa.callback', ['txRef' => $reference]),
+            'return_url' => StorefrontChapaReturnUrls::verificationHandler($reference),
             'customer' => $customer === [] ? null : $customer,
             'customization' => [
                 'title' => (string) config('app.name'),
-                'description' => Str::limit((string) $product->title, 150),
+                'description' => 'Storefront purchase',
             ],
         ]);
     }

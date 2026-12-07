@@ -102,14 +102,18 @@ class ChapaWebhookController extends Controller
         }
 
         try {
-            app(StorefrontPaymentVerificationService::class)->verifyAndFulfill($txRef);
+            $order = app(StorefrontPaymentVerificationService::class)->verifyAndFulfill($txRef);
+        } catch (PaymentVerificationException) {
+            $deliveryLogger->record($txRef, true, 'processed');
+
+            return response()->json(['message' => 'Payment is pending.'], 202);
         } catch (\Throwable $e) {
             $deliveryLogger->record($txRef, true, 'failed', 'verification_error');
             Log::warning('Chapa marketplace payment verification failed.', ['tx_ref' => $txRef, 'message' => $e->getMessage()]);
             return response()->json(['message' => 'Payment verification failed.'], 422);
         }
 
-        $deliveryLogger->record($txRef, true, 'fulfilled');
+        $deliveryLogger->record($txRef, true, $order->isCompleted() ? 'fulfilled' : 'processed');
 
         return response()->json(['message' => 'Payment processed.']);
     }

@@ -81,7 +81,7 @@ class PublicDigitalProductPageController extends Controller
         abort_unless($expectedReference && hash_equals((string) $expectedReference, (string) $paymentReference), 403);
 
         app(ChapaPaymentFulfillment::class)->syncPendingStorefrontOrder($storefrontOrder);
-        $storefrontOrder->refresh()->load(['product', 'entitlements.file']);
+        $storefrontOrder->refresh()->load(['product', 'entitlements.file', 'latestPaymentAttempt']);
 
         return $this->clientSideOrPrerenderedResponse([
             'loader' => 'digitalProductOrderSuccessPage',
@@ -94,6 +94,11 @@ class PublicDigitalProductPageController extends Controller
                     'creator' => ['name' => $product->creator->name],
                     'product' => (new PublicDigitalProductResource($product))->resolve(),
                     'order' => (new PublicStorefrontOrderResource($storefrontOrder))->resolve(),
+                    'retry_url' => route('digital-products.public.show', [
+                        'storeSlug' => $storeSlug,
+                        'digitalProduct' => $product->id,
+                        'checkout' => 'cancelled',
+                    ]),
                     'status_endpoint' => "/api/v1/public/biolinks/{$biolink->id}/digital-products/{$product->id}/orders/{$storefrontOrder->uuid}?" . ($storefrontOrder->chapa_tx_ref ? 'tx_ref=' . urlencode((string) $request->string('tx_ref')) : 'session_id=' . urlencode((string) $request->string('session_id'))),
                     'back_url' => $biolink->short_url,
                 ],

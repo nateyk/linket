@@ -52,6 +52,7 @@ class MarketplaceAdminAndConcurrencyTest extends TestCase
 
         $this->createCoreTables();
         $this->createStorefrontTables();
+        (new (require database_path('migrations/2026_11_09_120000_add_verification_attempts_and_delivery_state_to_storefront_orders.php')))->up();
         $this->createLedgerTables();
 
         $this->creatorLedger = new CreatorLedgerService(new JournalPostingService());
@@ -171,6 +172,9 @@ class MarketplaceAdminAndConcurrencyTest extends TestCase
 
         $this->assertSame($result1->id, $result2->id);
         $this->assertSame('paid', $result1->status);
+        $this->assertSame(StorefrontOrder::DELIVERY_DELIVERED, $result2->delivery_status);
+        $this->assertNotNull($result2->delivered_at);
+        Http::assertSentCount(1);
 
         $saleEntries = $order->journalEntries()->where('event_type', 'sale_settled')->count();
         $this->assertSame(1, $saleEntries);
