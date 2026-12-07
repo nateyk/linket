@@ -382,7 +382,9 @@ describe('shared curriculum states', () => {
     });
     const completed = screen.getByRole('link', {name: /Completed lesson/});
     expect(completed.getAttribute('aria-current')).toBe('page');
-    expect(within(completed).getByText('(completed)')).toBeTruthy();
+    // Both status labels share a single screen-reader-only span.
+    expect(completed.textContent).toContain('(completed)');
+    expect(completed.textContent).toContain('(current lesson)');
     expect(within(completed).getByText('2:05')).toBeTruthy();
     expect(screen.getByRole('button', {name: /Chapter One/}).textContent).toContain('1/3');
     expect(screen.queryByRole('link', {name: /Locked lesson/})).toBeNull();
