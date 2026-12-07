@@ -6,14 +6,14 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    private const TITLE = 'Sell with confidence. Get paid with Chapa.';
+    private const TITLE = 'You create. We make selling simpler.';
 
-    private const DESCRIPTION = 'Accept payments for eligible digital products through Chapa, manage confirmed orders, and track your earnings from one dashboard.';
+    private const DESCRIPTION = 'Give your customers a seamless buying experience while you manage orders, deliver digital products, and track your earnings — all with Linket.';
 
     private const FEATURES = [
-        ['icon' => 'settings', 'title' => 'Secure checkout', 'description' => 'Give customers a simple, hosted payment experience through Chapa.'],
-        ['icon' => 'insights', 'title' => 'Verified purchases', 'description' => 'Unlock paid digital products after payment confirmation.'],
-        ['icon' => 'stores', 'title' => 'Manage your earnings', 'description' => 'Request withdrawals of eligible earnings and track approval and verified settlement status.'],
+        ['icon' => 'settings', 'title' => 'A better buying experience', 'description' => 'Make it easy for customers to purchase directly from your storefront.'],
+        ['icon' => 'insights', 'title' => 'Automatic product delivery', 'description' => 'Give customers access to eligible digital purchases after payment confirmation.'],
+        ['icon' => 'stores', 'title' => 'Stay on top of your earnings', 'description' => 'Track sales, manage your balance, and follow your withdrawal requests from one place.'],
     ];
 
     public function up(): void
@@ -57,6 +57,7 @@ return new class extends Migration
         $description = (string) ($section->description ?? '');
 
         return $title === 'Your sales. Your customers. Your money.'
+            || $title === 'Sell with confidence. Get paid with Chapa.'
             || ($title === 'A clearer path from checkout to confirmed orders.'
                 && str_contains($description, 'Eligible customers use Chapa checkout.'))
             || str_contains(strtolower($description), 'verify.et');
@@ -65,14 +66,14 @@ return new class extends Migration
     private function updatePaymentSection(stdClass $section): void
     {
         $section->title = self::TITLE;
-        $section->badge = 'Payments built for Ethiopian creators';
+        $section->badge = 'Built for your business';
         $section->description = self::DESCRIPTION;
         $section->features = self::FEATURES;
         $section->presentation = 'creator';
         $section->mediaVariant = 'checkout';
 
         if (($section->image->src ?? null) === 'images/landing/creator-checkout.svg') {
-            $section->imageAlt = 'Illustrative Chapa checkout, payment confirmation and withdrawal request flow';
+            $section->imageAlt = 'Illustration of Linket order confirmation, digital product access and earnings management';
         }
     }
 
