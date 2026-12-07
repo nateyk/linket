@@ -143,9 +143,9 @@
     },
     {
       "name": "feature-with-screenshot",
-      "title": "Sell with confidence. Get paid with Chapa.",
-      "description": "Accept payments for eligible digital products through Chapa, manage confirmed orders, and track your earnings from one dashboard.",
-      "badge": "Payments built for Ethiopian creators",
+      "title": "You create. We make selling simpler.",
+      "description": "Give your customers a seamless buying experience while you manage orders, deliver digital products, and track your earnings — all with Linket.",
+      "badge": "Built for your business",
       "presentation": "creator",
       "forceDarkMode": true,
       "wrapIconsInBg": false,
@@ -159,22 +159,22 @@
       "features": [
         {
           "icon": "settings",
-          "title": "Secure checkout",
-          "description": "Give customers a simple, hosted payment experience through Chapa."
+          "title": "A better buying experience",
+          "description": "Make it easy for customers to purchase directly from your storefront."
         },
         {
           "icon": "insights",
-          "title": "Verified purchases",
-          "description": "Unlock paid digital products after payment confirmation."
+          "title": "Automatic product delivery",
+          "description": "Give customers access to eligible digital purchases after payment confirmation."
         },
         {
           "icon": "stores",
-          "title": "Manage your earnings",
-          "description": "Request withdrawals of eligible earnings and track approval and verified settlement status."
+          "title": "Stay on top of your earnings",
+          "description": "Track sales, manage your balance, and follow your withdrawal requests from one place."
         }
       ],
       "mediaVariant": "checkout",
-      "imageAlt": "Illustrative Chapa checkout, payment confirmation and withdrawal request flow"
+      "imageAlt": "Illustration of Linket order confirmation, digital product access and earnings management"
     },
     {
       "name": "features-grid",
