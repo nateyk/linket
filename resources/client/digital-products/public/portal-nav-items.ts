@@ -28,19 +28,19 @@ export function portalLibraryItems(): PortalLibraryNavItem[] {
     {
       section: 'overview',
       label: 'My Portal',
-      shortLabel: 'My Portal',
+      shortLabel: 'Portal',
       icon: LayoutGridIcon,
     },
     {
       section: 'courses',
       label: 'My courses',
-      shortLabel: 'My courses',
+      shortLabel: 'Courses',
       icon: GraduationCapIcon,
     },
     {
       section: 'downloads',
       label: 'Downloads',
-      shortLabel: 'Downloads',
+      shortLabel: 'Files',
       icon: DownloadIcon,
     },
     {

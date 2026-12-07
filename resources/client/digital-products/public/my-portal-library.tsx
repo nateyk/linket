@@ -453,9 +453,6 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
 
           {activeSection === 'orders' && !purchasesProblem ? (
             <section className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">
-                <Trans message="Receipts for every purchase you've made." />
-              </p>
               <PortalOrdersTable
                 orders={orders}
                 busy={busy}

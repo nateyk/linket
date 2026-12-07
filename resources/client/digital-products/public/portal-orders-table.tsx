@@ -1,10 +1,20 @@
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
+import {Dropdown} from '@shadcn/dropdown/dropdown';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {formatMoney as formatPrice} from '@ui/i18n/format-money';
 import {FormattedDate} from '@ui/i18n/formatted-date';
 import {Trans} from '@ui/i18n/trans';
-import {FlagIcon, MailIcon, StarIcon} from 'lucide-react';
+import {useTrans} from '@ui/i18n/use-trans';
+import useClipboard from '@ui/utils/hooks/use-clipboard';
+import {
+  CheckIcon,
+  CopyIcon,
+  EllipsisIcon,
+  FlagIcon,
+  MailIcon,
+  StarIcon,
+} from 'lucide-react';
 import {useState} from 'react';
 import {PortalOrderCourseLink} from './my-portal-library-ui';
 import {PortalPaymentDisputeDialog} from './portal-payment-dispute-dialog';
@@ -60,115 +70,91 @@ export function PortalOrdersTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-card">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <caption className="sr-only">
-            <Trans message="Order history" />
-          </caption>
-          <thead className="bg-secondary/50 text-left text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-medium">
-                <Trans message="Order" />
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">
-                <Trans message="Product" />
-              </th>
+    <div className="min-w-0 overflow-hidden rounded-card border border-border bg-card">
+      <table className="w-full table-fixed text-sm">
+        <caption className="sr-only">
+          <Trans message="Order history" />
+        </caption>
+        <thead className="border-b border-border bg-muted/50 text-start text-xs text-muted-foreground">
+          <tr>
+            <th
+              scope="col"
+              className="px-3 py-2.5 text-start font-medium sm:px-4"
+            >
+              <Trans message="Product" />
+            </th>
+            <th
+              scope="col"
+              className="hidden w-28 px-3 py-2.5 text-start font-medium md:table-cell"
+            >
+              <Trans message="Date" />
+            </th>
+            <th
+              scope="col"
+              className="hidden w-24 px-3 py-2.5 text-start font-medium md:table-cell"
+            >
+              <Trans message="Status" />
+            </th>
+            <th
+              scope="col"
+              className="w-20 px-2 py-2.5 text-end font-medium md:w-32"
+            >
+              <Trans message="Amount" />
+            </th>
+            <th scope="col" className="w-12 sm:w-14">
+              <span className="sr-only">
+                <Trans message="Actions" />
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {orders.map(order => (
+            <tr key={order.id} className="align-top">
               <th
-                scope="col"
-                className="hidden px-4 py-3 font-medium sm:table-cell"
+                scope="row"
+                className="px-3 py-3 text-start font-normal sm:px-4"
               >
-                <Trans message="Date" />
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">
-                <Trans message="Status" />
-              </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
-                <Trans message="Amount" />
-              </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
-                <span className="sr-only">
-                  <Trans message="Actions" />
-                </span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {orders.map(order => (
-              <tr key={order.id}>
-                <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                  {order.id}
-                </td>
-                <td className="px-4 py-3">
-                  <p className="font-medium">
-                    {order.product_title || <Trans message="Purchase" />}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    <ProductTypeLabel type={order.product_type} />
-                  </p>
-                </td>
-                <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground sm:table-cell">
+                <p className="leading-snug font-medium break-words">
+                  {order.product_title || <Trans message="Purchase" />}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <ProductTypeLabel type={order.product_type} />
                   {order.paid_at ? (
-                    <FormattedDate date={order.paid_at} />
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <Badge variant="secondary">
+                    <span className="md:hidden">
+                      <FormattedDate date={order.paid_at} />
+                    </span>
+                  ) : null}
+                  <span className="md:hidden">
                     <Trans message="Paid" />
-                  </Badge>
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                  {formatPrice(order.gross_amount_cents, order.currency)}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap items-center justify-end gap-1">
-                    <PortalOrderCourseLink order={order} />
-                    {onReview && !order.is_demo ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onReview(order)}
-                      >
-                        <StarIcon data-icon="inline-start" />
-                        {order.review ? (
-                          <Trans message="Edit review" />
-                        ) : (
-                          <Trans message="Review" />
-                        )}
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy === `receipt-${order.id}`}
-                      onClick={() => void onResend(order)}
-                    >
-                      {busy === `receipt-${order.id}` ? (
-                        <Spinner />
-                      ) : (
-                        <MailIcon data-icon="inline-start" />
-                      )}
-                      <Trans message="Receipt" />
-                    </Button>
-                    {!order.is_demo ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setDisputeOrder(order)}
-                      >
-                        <FlagIcon data-icon="inline-start" />
-                        <Trans message="Report" />
-                      </Button>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  </span>
+                </div>
+                <PortalOrderCourseLink order={order} />
+              </th>
+              <td className="hidden px-3 py-3 text-muted-foreground md:table-cell">
+                {order.paid_at ? <FormattedDate date={order.paid_at} /> : '—'}
+              </td>
+              <td className="hidden px-3 py-3 md:table-cell">
+                <Badge variant="secondary">
+                  <Trans message="Paid" />
+                </Badge>
+              </td>
+              <td className="px-2 py-3 text-end font-medium break-words tabular-nums">
+                {formatPrice(order.gross_amount_cents, order.currency)}
+              </td>
+              <td className="py-1 text-center">
+                <OrderActions
+                  order={order}
+                  busy={busy === `receipt-${order.id}`}
+                  onResend={() => void onResend(order)}
+                  onReview={onReview ? () => onReview(order) : undefined}
+                  onReport={() => setDisputeOrder(order)}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {disputeOrder ? (
         <PortalPaymentDisputeDialog
           orderId={disputeOrder.id}
@@ -180,5 +166,69 @@ export function PortalOrdersTable({
         />
       ) : null}
     </div>
+  );
+}
+
+function OrderActions({
+  order,
+  busy,
+  onResend,
+  onReview,
+  onReport,
+}: {
+  order: PortalOrdersTableOrder;
+  busy: boolean;
+  onResend: () => void;
+  onReview?: () => void;
+  onReport: () => void;
+}) {
+  const {trans} = useTrans();
+  const [copied, copyReference] = useClipboard(order.id);
+
+  return (
+    <Dropdown.Root>
+      <Dropdown.Trigger
+        render={<Button variant="ghost" size="icon" className="size-11" />}
+        aria-label={trans({
+          message: 'Order actions for :product',
+          values: {product: order.product_title || order.id},
+        })}
+      >
+        {busy ? (
+          <Spinner />
+        ) : copied ? (
+          <CheckIcon aria-hidden />
+        ) : (
+          <EllipsisIcon aria-hidden />
+        )}
+      </Dropdown.Trigger>
+      <Dropdown.Content align="end">
+        {onReview && !order.is_demo ? (
+          <Dropdown.Item onClick={onReview}>
+            <StarIcon />
+            {order.review ? (
+              <Trans message="Edit review" />
+            ) : (
+              <Trans message="Review" />
+            )}
+          </Dropdown.Item>
+        ) : null}
+        <Dropdown.Item disabled={busy} onClick={onResend}>
+          <MailIcon />
+          <Trans message="Receipt" />
+        </Dropdown.Item>
+        {!order.is_demo ? (
+          <Dropdown.Item onClick={onReport}>
+            <FlagIcon />
+            <Trans message="Report" />
+          </Dropdown.Item>
+        ) : null}
+        <Dropdown.Separator />
+        <Dropdown.Item onClick={copyReference}>
+          <CopyIcon />
+          <Trans message="Copy order reference" />
+        </Dropdown.Item>
+      </Dropdown.Content>
+    </Dropdown.Root>
   );
 }
