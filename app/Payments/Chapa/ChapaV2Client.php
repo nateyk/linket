@@ -49,19 +49,21 @@ final class ChapaV2Client
             'email' => $customer['email'] ?? null,
             'first_name' => $customer['first_name'] ?? null,
             'last_name' => $customer['last_name'] ?? null,
-            'phone_number' => $customer['phone_number'] ?? null,
+            'phone_number' => $this->hostedPaymentPhone($customer['phone_number'] ?? null),
             'tx_ref' => $payment['merchant_reference'],
             'callback_url' => $payment['callback_url'] ?? null,
             'return_url' => $payment['return_url'] ?? null,
             'customization' => $payment['customization'] ?? null,
         ], fn (mixed $value): bool => $value !== null);
 
-        $response = $this->send($secret)
-            ->post(self::V1_BASE_URL.'/transaction/initialize', $body);
+        $response = $this->request($secret)
+            ->post(self::V1_BASE_URL.'/transaction/initialize', $body)
+            ->throw();
 
         $payload = $this->jsonOrFail($response);
         $checkoutUrl = data_get($payload, 'data.checkout_url');
-        if (!is_string($checkoutUrl) || $checkoutUrl === '') {
+        if (!is_string($checkoutUrl) || ! str_starts_with($checkoutUrl, 'https://')
+            || filter_var($checkoutUrl, FILTER_VALIDATE_URL) === false) {
             throw new RuntimeException('Chapa did not return a checkout URL.');
         }
 
@@ -278,6 +280,16 @@ final class ChapaV2Client
         }
 
         return (string) $amount;
+    }
+
+    private function hostedPaymentPhone(?string $phone): ?string
+    {
+        $digits = preg_replace('/[\s().-]/', '', (string) $phone);
+        if (preg_match('/^(?:0|(?:\+|00)?251)([79]\d{8})$/D', $digits, $matches) !== 1) {
+            return null;
+        }
+
+        return '0'.$matches[1];
     }
 
     private function referenceFromCheckoutUrl(string $checkoutUrl): ?string

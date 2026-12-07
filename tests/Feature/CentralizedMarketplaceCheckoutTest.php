@@ -6,13 +6,16 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Stores\Models\Store;
+use App\Storefront\Jobs\SendStorefrontReceipt;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentAttempt;
 use Common\Files\FileEntry;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -61,6 +64,7 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $response = $this->postJson("/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}/checkout", [
             'buyer_name' => 'Sara Buyer',
             'buyer_email' => 'sara@example.test',
+            'buyer_phone' => '+251912345678',
         ]);
 
         $response->assertOk()
@@ -82,6 +86,12 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $this->assertSame(StorefrontPaymentAttempt::STATUS_PENDING, $attempt->status);
         $this->assertSame('https://checkout.chapa.global/mock-session-42', $attempt->checkout_url);
         $this->assertSame('mock-session-42', $attempt->chapa_reference);
+        Http::assertSent(fn (Request $request): bool =>
+            $request['phone_number'] === '0912345678'
+            && $request['tx_ref'] === $attempt->merchant_reference
+            && str_ends_with($request['return_url'], '/storefront/chapa/return/'.$attempt->merchant_reference)
+            && str_ends_with($request['callback_url'], '/storefront/chapa/callback/'.$attempt->merchant_reference)
+        );
     }
 
     public function testDirectCheckoutEndpointAlsoRoutesToPlatformChapa(): void
@@ -163,6 +173,154 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $this->getJson("/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}")
             ->assertOk()
             ->assertJsonMissingPath('data.receiving_accounts');
+    }
+
+    public function testInitializationRejectionClosesOrderAndAllowsFreshCheckout(): void
+    {
+        config(['services.chapa.secret' => 'platform-sec-test']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.chapa.co/v1/transaction/initialize' => Http::sequence()
+                ->push(['status' => 'failed'], 422)
+                ->push(['status' => 'success', 'data' => ['checkout_url' => 'https://checkout.chapa.co/checkout/payment/retry']]),
+        ]);
+        [$store, $product] = $this->createStoreProduct();
+        $endpoint = "/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}/checkout";
+        $buyer = ['buyer_name' => 'Sara Buyer', 'buyer_email' => 'retry@example.test'];
+
+        $this->postJson($endpoint, $buyer)->assertStatus(502);
+        $order = StorefrontOrder::query()->whereBelongsTo($product, 'product')->sole();
+        $this->assertSame(StorefrontOrder::STATUS_FAILED, $order->status);
+        $this->assertSame(StorefrontPaymentAttempt::STATUS_FAILED, $order->paymentAttempts()->sole()->status);
+        $this->assertCount(0, $order->entitlements);
+
+        $this->postJson($endpoint, $buyer)->assertOk()
+            ->assertJsonPath('checkout_url', 'https://checkout.chapa.co/checkout/payment/retry')
+            ->assertJsonMissing(['order_id' => $order->uuid]);
+    }
+
+    public function testPendingCheckoutCanBeCancelledAndRetriedWithoutDelivery(): void
+    {
+        config(['services.chapa.secret' => 'platform-sec-test']);
+        Queue::fake([SendStorefrontReceipt::class]);
+        [$store, $product] = $this->createStoreProduct();
+        $reference = null;
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.chapa.co/v1/transaction/initialize' => function (Request $request) use (&$reference) {
+                $reference = $request['tx_ref'];
+
+                return Http::response(['status' => 'success', 'data' => ['checkout_url' => 'https://checkout.chapa.co/checkout/payment/'.$reference]]);
+            },
+            'https://api.chapa.co/v1/transaction/verify/*' => Http::response(['status' => 'failed', 'message' => 'Payment not paid yet'], 404),
+            'https://api.chapa.co/v1/transaction/cancel/*' => Http::response(['status' => 'success']),
+        ]);
+        $base = "/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}";
+        $buyer = ['buyer_name' => 'Sara Buyer', 'buyer_email' => 'cancel@example.test'];
+        $uuid = $this->postJson($base.'/checkout', $buyer)->assertOk()->json('order_id');
+        $order = StorefrontOrder::query()->where('uuid', $uuid)->firstOrFail();
+        $status = $this->getJson($base.'/orders/'.$uuid.'?tx_ref='.$reference)->assertOk()
+            ->assertJsonPath('data.status', StorefrontOrder::STATUS_PENDING)
+            ->assertJsonPath('data.checkout_url', 'https://checkout.chapa.co/checkout/payment/'.$reference)
+            ->assertJsonPath('data.downloads', []);
+        $cancelUrl = $status->json('data.cancel_endpoint');
+
+        $this->postJson($cancelUrl, ['tx_ref' => 'wrong-reference'])->assertForbidden();
+        $this->postJson($cancelUrl, ['tx_ref' => $reference])->assertOk()
+            ->assertJsonPath('data.status', StorefrontOrder::STATUS_CANCELLED)
+            ->assertJsonPath('data.checkout_url', null)
+            ->assertJsonPath('data.downloads', []);
+        $this->assertSame(StorefrontPaymentAttempt::STATUS_EXPIRED, $order->paymentAttempts()->sole()->status);
+        Queue::assertNotPushed(SendStorefrontReceipt::class);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+            && $request->url() === 'https://api.chapa.co/v1/transaction/cancel/'.$reference);
+
+        $oldReference = $reference;
+        $this->postJson($base.'/checkout', $buyer)->assertOk()->assertJsonMissing(['order_id' => $uuid]);
+        $this->assertNotSame($oldReference, $reference);
+    }
+
+    public function testBrowserReturnVerifiesAndDeliversPaidProductOnce(): void
+    {
+        config(['services.chapa.secret' => 'platform-sec-test']);
+        Queue::fake([SendStorefrontReceipt::class]);
+        [$store, $product] = $this->createStoreProduct();
+        $reference = null;
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.chapa.co/v1/transaction/initialize' => function (Request $request) use (&$reference) {
+                $reference = $request['tx_ref'];
+
+                return Http::response(['status' => 'success', 'data' => ['checkout_url' => 'https://checkout.chapa.co/checkout/payment/'.$reference]]);
+            },
+            'https://api.chapa.co/v1/transaction/verify/*' => function () use (&$reference) {
+                return Http::response(['status' => 'success', 'data' => [
+                    'status' => 'success', 'tx_ref' => $reference, 'amount' => '56.00', 'currency' => 'ETB',
+                    'email' => 'payer@example.test',
+                ]]);
+            },
+        ]);
+        $base = "/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}";
+        $uuid = $this->postJson($base.'/checkout', [
+            'buyer_name' => 'Sara Buyer',
+            'buyer_email' => 'delivery@example.test',
+        ])->assertOk()->json('order_id');
+
+        $returnPath = "/storefront/chapa/return/{$reference}";
+        $this->get($returnPath)->assertRedirect("/{$store->back_half}/products/{$product->id}/orders/{$uuid}/success?tx_ref={$reference}");
+        $this->get($returnPath)->assertRedirect();
+
+        $status = $this->getJson($base.'/orders/'.$uuid.'?tx_ref='.$reference)->assertOk()
+            ->assertJsonPath('data.status', StorefrontOrder::STATUS_COMPLETED)
+            ->assertJsonPath('data.buyer_email', 'delivery@example.test')
+            ->assertJsonPath('data.delivery_status', StorefrontOrder::DELIVERY_DELIVERED)
+            ->assertJsonCount(1, 'data.downloads');
+        $order = StorefrontOrder::query()->where('uuid', $uuid)->firstOrFail();
+        $this->assertSame(StorefrontPaymentAttempt::STATUS_SUCCESSFUL, $order->paymentAttempts()->sole()->status);
+        $this->assertNotNull($order->delivered_at);
+        $this->assertCount(1, $order->entitlements);
+        $this->assertStringContainsString('/storefront/downloads/', $status->json('data.downloads.0.url'));
+        Queue::assertPushed(SendStorefrontReceipt::class, 1);
+        Http::assertSentCount(2);
+    }
+
+    public function testRejectedCancellationKeepsPendingOrderAndDoesNotExposeDownloads(): void
+    {
+        config(['services.chapa.secret' => 'platform-sec-test']);
+        $this->mockPlatformChapaClient('https://checkout.chapa.co/checkout/payment/retry', 'retry');
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.chapa.co/v1/transaction/verify/*' => Http::response(['status' => 'failed', 'message' => 'Payment not paid yet'], 404),
+            'https://api.chapa.co/v1/transaction/cancel/*' => Http::response(['status' => 'failed'], 422),
+        ]);
+        [$store, $product] = $this->createStoreProduct();
+        $base = "/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}";
+        $uuid = $this->postJson($base.'/checkout', [
+            'buyer_name' => 'Sara Buyer',
+            'buyer_email' => 'pending@example.test',
+        ])->assertOk()->json('order_id');
+        $order = StorefrontOrder::query()->where('uuid', $uuid)->firstOrFail();
+
+        $this->postJson(route('storefront.order.cancel', ['order' => $uuid]), [
+            'tx_ref' => $order->chapa_tx_ref,
+        ])->assertConflict();
+
+        $this->assertSame(StorefrontOrder::STATUS_PENDING, $order->fresh()->status);
+        $this->assertSame(StorefrontPaymentAttempt::STATUS_PENDING, $order->paymentAttempts()->sole()->status);
+        $this->assertCount(0, $order->entitlements);
+        Http::assertSentCount(4);
+    }
+
+    /** @return array{Store, DigitalProduct} */
+    private function createStoreProduct(): array
+    {
+        $creator = User::factory()->create();
+        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
+        $store = Store::factory()->create(['workspace_id' => $workspace->id, 'user_id' => $creator->id]);
+        $product = $this->createApprovedProduct($creator, $workspace, 5600);
+        $product->biolinks()->attach($store->id);
+
+        return [$store, $product];
     }
 
     private function createApprovedProduct(User $creator, $workspace, int $priceCents): DigitalProduct

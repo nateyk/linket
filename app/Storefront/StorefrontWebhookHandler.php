@@ -72,8 +72,19 @@ class StorefrontWebhookHandler
                 app(\App\Courses\Services\EnrollmentService::class)->grantFromOrder($order->fresh('product.course'));
             }
         } catch (\Throwable $e) {
+            if ($order->isPlatformCollected()) {
+                throw $e;
+            }
+
             Log::warning('store.course.enrollment_failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
+        if ($order->isPlatformCollected()) {
+            $order->update([
+                'delivery_status' => StorefrontOrder::DELIVERY_DELIVERED,
+                'delivered_at' => now(),
+            ]);
+        }
+
         SendStorefrontReceipt::dispatch($order->id)->afterCommit();
         if (($order->payment_gateway ?? '') === 'chapa') {
             app(CreatorFinanceNotifications::class)->sale($order, $verifiedMode);

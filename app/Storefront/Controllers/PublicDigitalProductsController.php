@@ -69,7 +69,7 @@ class PublicDigitalProductsController extends Controller
         abort_unless($expectedReference && hash_equals((string) $expectedReference, (string) $paymentReference), 403);
 
         app(ChapaPaymentFulfillment::class)->syncPendingStorefrontOrder($storefrontOrder);
-        $storefrontOrder->refresh()->load(['product', 'entitlements.file']);
+        $storefrontOrder->refresh()->load(['product', 'entitlements.file', 'latestPaymentAttempt']);
 
         return new PublicStorefrontOrderResource($storefrontOrder);
     }

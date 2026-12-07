@@ -3,6 +3,7 @@
 namespace App\Storefront\Resources;
 
 use App\Storefront\Models\StorefrontOrder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\URL;
@@ -12,6 +13,11 @@ use Illuminate\Support\Facades\URL;
  */
 class PublicStorefrontOrderResource extends JsonResource
 {
+    public function withResponse(Request $request, JsonResponse $response): void
+    {
+        $response->headers->set('Cache-Control', 'private, no-store');
+    }
+
     public function toArray(Request $request): array
     {
         $isPaid = $this->resource->isCompleted();
@@ -24,11 +30,24 @@ class PublicStorefrontOrderResource extends JsonResource
             && $deliveryStatus === StorefrontOrder::DELIVERY_DELIVERED
             && $hasEntitlements;
 
+        $checkoutUrl = $this->resource->isPlatformCollected() && $this->resource->isPending()
+            && $this->relationLoaded('latestPaymentAttempt')
+            && $this->latestPaymentAttempt?->merchant_reference === $this->chapa_tx_ref
+            && strtoupper((string) data_get($this->latestPaymentAttempt?->verification_data, 'status')) !== 'SUCCESS'
+            ? $this->latestPaymentAttempt?->checkout_url
+            : null;
+        if (! is_string($checkoutUrl) || ! str_starts_with($checkoutUrl, 'https://')
+            || filter_var($checkoutUrl, FILTER_VALIDATE_URL) === false) {
+            $checkoutUrl = null;
+        }
+
         return [
             'id' => $this->uuid,
             'uuid' => $this->uuid,
             'status' => $this->status,
             'status_label' => $this->resource->statusLabel(),
+            'checkout_url' => $checkoutUrl,
+            'cancel_endpoint' => $checkoutUrl === null ? null : route('storefront.order.cancel', ['order' => $this->uuid]),
             'buyer_name' => $this->buyer_name,
             'buyer_email' => $this->buyer_email,
             'product_title' => $this->whenLoaded('product', fn() => $this->product->title),
@@ -44,6 +63,7 @@ class PublicStorefrontOrderResource extends JsonResource
             ],
             'downloads' => $downloadsReady
                 ? $this->entitlements->map(fn($entitlement) => [
+                    'id' => $entitlement->getKey(),
                     'name' => $entitlement->file?->getNameWithExtension() ?? 'Downloadable File',
                     'remaining_downloads' => max(0, $entitlement->download_limit - $entitlement->download_count),
                     'download_limit' => $entitlement->download_limit,

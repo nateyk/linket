@@ -12,7 +12,7 @@ final class StorefrontChapaReturnUrls
 {
     public static function verificationHandler(string $merchantReference): string
     {
-        return url('storefront/chapa/return/'.$merchantReference);
+        return route('storefront.chapa.return', ['txRef' => $merchantReference]);
     }
 
     public static function browserSuccessUrl(StorefrontOrder $order): string
