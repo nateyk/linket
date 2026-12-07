@@ -311,6 +311,46 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         Http::assertSentCount(4);
     }
 
+    public function testPaymentCompletedDuringCancellationGrantsCourseAccess(): void
+    {
+        config(['services.chapa.secret' => 'platform-sec-test']);
+        Queue::fake([SendStorefrontReceipt::class]);
+        [$store, $product] = $this->createStoreProduct();
+        $product->update(['type' => 'course']);
+        $product->files()->detach();
+        $course = $product->course()->create(['published_at' => now()]);
+        $this->mockPlatformChapaClient('https://checkout.chapa.co/checkout/payment/course', 'course');
+        Http::preventStrayRequests();
+        $base = "/api/v1/public/biolinks/{$store->id}/digital-products/{$product->id}";
+        $email = 'course-buyer@example.test';
+        $uuid = $this->postJson($base.'/checkout', [
+            'buyer_name' => 'Sara Buyer',
+            'buyer_email' => $email,
+        ])->assertOk()->json('order_id');
+        $order = StorefrontOrder::query()->where('uuid', $uuid)->firstOrFail();
+        $reference = $order->chapa_tx_ref;
+        Http::fake([
+            'https://api.chapa.co/v1/transaction/verify/'.$reference => Http::sequence()
+                ->push(['status' => 'failed', 'message' => 'Payment not paid yet'], 404)
+                ->push(['status' => 'success', 'data' => [
+                    'status' => 'success', 'tx_ref' => $reference, 'amount' => '56.00', 'currency' => 'ETB',
+                ]]),
+            'https://api.chapa.co/v1/transaction/cancel/'.$reference => Http::response(['status' => 'failed'], 422),
+        ]);
+
+        $this->postJson(route('storefront.order.cancel', ['order' => $uuid]), ['tx_ref' => $reference])
+            ->assertOk()
+            ->assertJsonPath('data.status', StorefrontOrder::STATUS_COMPLETED)
+            ->assertJsonPath('data.delivery_status', StorefrontOrder::DELIVERY_DELIVERED)
+            ->assertJsonPath('data.downloads', []);
+
+        $enrollment = $course->enrollments()->sole();
+        $this->assertSame($order->id, $enrollment->storefront_order_id);
+        $this->assertSame(hash('sha256', $email), $enrollment->portal_email_hash);
+        $this->assertSame('active', $enrollment->status);
+        Queue::assertPushed(SendStorefrontReceipt::class, 1);
+    }
+
     /** @return array{Store, DigitalProduct} */
     private function createStoreProduct(): array
     {
