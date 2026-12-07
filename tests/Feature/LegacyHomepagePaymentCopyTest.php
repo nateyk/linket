@@ -42,6 +42,7 @@ class LegacyHomepagePaymentCopyTest extends TestCase
         $this->assertTrue($actual['forceDarkMode']);
         $this->assertTrue($actual['alignLeft']);
         $this->assertStringNotContainsString('Verify.et', json_encode($actual));
+        $this->assertStringNotContainsString('Chapa', json_encode($actual));
         $migration->up();
         $this->assertSame($page, $this->storedPage());
     }
@@ -62,14 +63,16 @@ class LegacyHomepagePaymentCopyTest extends TestCase
 
         $this->assertSame($section['image'], $actual['image']);
         $this->assertSame($section['imageAlt'], $actual['imageAlt']);
-        $this->assertStringContainsString('Chapa', $actual['description']);
+        $this->assertStringContainsString('Linket', $actual['description']);
+        $this->assertStringNotContainsString('Chapa', json_encode($actual));
     }
 
     public function test_checkout_artwork_has_no_legacy_direct_payment_claims(): void
     {
         $svg = file_get_contents(public_path('images/landing/creator-checkout.svg'));
-        $this->assertStringContainsString('Continue to Chapa', $svg);
-        $this->assertStringContainsString('Withdrawal request', $svg);
+        $this->assertStringContainsString('Linket', $svg);
+        $this->assertStringNotContainsString('Chapa', $svg);
+        $this->assertStringContainsString('Earnings overview', $svg);
         $this->assertStringContainsString('Not a live transaction', $svg);
         $this->assertStringNotContainsString('Pay directly to the creator', $svg);
         $this->assertStringNotContainsString('Verify.et', $svg);
