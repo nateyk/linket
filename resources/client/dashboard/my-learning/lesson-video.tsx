@@ -19,8 +19,10 @@ import {
 import {buildPrivacyEmbedUrl} from '@app/courses/video-player/privacy-embed-url';
 import {Button} from '@shadcn/button/button';
 import {Empty} from '@shadcn/empty/empty';
+import {Spinner} from '@shadcn/spinner/spinner';
 import {Trans} from '@ui/i18n/trans';
 import {VideoOffIcon} from 'lucide-react';
+import {useState} from 'react';
 
 export function LessonVideo({
   title,
@@ -42,28 +44,11 @@ export function LessonVideo({
 }) {
   if (fileUrl) {
     return (
-      <VideoPlayer>
-        <VideoPlayerContent
-          src={fileUrl}
-          poster={posterUrl ?? undefined}
-          preload="metadata"
-        />
-        <VideoPlayerLoadingIndicator slot="centered-chrome" noAutohide />
-        <VideoPlayerErrorDialog slot="dialog" />
-        <VideoPlayerControlBar>
-          <VideoPlayerPlayButton />
-          <VideoPlayerSeekBackwardButton />
-          <VideoPlayerSeekForwardButton />
-          <VideoPlayerTimeRange />
-          <VideoPlayerTimeDisplay showDuration={true} />
-          <VideoPlayerMuteButton />
-          <VideoPlayerVolumeRange />
-          <VideoPlayerCaptionsButton />
-          <VideoPlayerPlaybackRateButton rates={[0.5, 0.75, 1, 1.25, 1.5, 2]} />
-          <VideoPlayerPipButton />
-          <VideoPlayerFullscreenButton />
-        </VideoPlayerControlBar>
-      </VideoPlayer>
+      <UploadedLessonVideo
+        key={fileUrl}
+        fileUrl={fileUrl}
+        posterUrl={posterUrl}
+      />
     );
   }
 
@@ -107,5 +92,57 @@ export function LessonVideo({
         </div>
       </Empty.Content>
     </Empty.Root>
+  );
+}
+
+function UploadedLessonVideo({
+  fileUrl,
+  posterUrl,
+}: {
+  fileUrl: string;
+  posterUrl?: string | null;
+}) {
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  return (
+    <VideoPlayer>
+      <VideoPlayerContent
+        src={fileUrl}
+        poster={posterUrl ?? undefined}
+        preload="metadata"
+        onLoadedMetadata={() => setState('ready')}
+        onError={event => {
+          if (event.currentTarget.error) setState('error');
+        }}
+      />
+      {state === 'loading' ? (
+        <div
+          slot="centered-chrome"
+          role="status"
+          className="flex items-center gap-2 rounded-button bg-background px-3 py-2 text-sm text-foreground"
+        >
+          <Spinner />
+          <Trans message="Loading video" />
+        </div>
+      ) : null}
+      {state === 'error' ? <VideoPlayerErrorDialog slot="dialog" /> : null}
+      {state === 'ready' ? (
+        <VideoPlayerLoadingIndicator slot="centered-chrome" noAutohide />
+      ) : null}
+      {state === 'ready' ? (
+        <VideoPlayerControlBar>
+          <VideoPlayerPlayButton />
+          <VideoPlayerSeekBackwardButton />
+          <VideoPlayerSeekForwardButton />
+          <VideoPlayerTimeRange />
+          <VideoPlayerTimeDisplay showDuration={true} />
+          <VideoPlayerMuteButton />
+          <VideoPlayerVolumeRange />
+          <VideoPlayerCaptionsButton />
+          <VideoPlayerPlaybackRateButton rates={[0.5, 0.75, 1, 1.25, 1.5, 2]} />
+          <VideoPlayerPipButton />
+          <VideoPlayerFullscreenButton />
+        </VideoPlayerControlBar>
+      ) : null}
+    </VideoPlayer>
   );
 }

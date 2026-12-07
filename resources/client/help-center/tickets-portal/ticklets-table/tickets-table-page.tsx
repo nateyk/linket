@@ -18,7 +18,8 @@ import {Table} from '@common/ui/tables/table';
 import {useSuspenseQuery} from '@tanstack/react-query';
 import {Breadcrumb} from '@ui/breadcrumbs/breadcrumb';
 import {BreadcrumbItem} from '@ui/breadcrumbs/breadcrumb-item';
-import {Button as PortalButton} from '@shadcn/button/button';
+import {LinkButton as PortalButton} from '@shadcn/button/button';
+import {Empty} from '@shadcn/empty/empty';
 import {Button} from '@ui/buttons/button';
 import {TextField} from '@ui/forms/input-field/text-field/text-field';
 import {Item} from '@ui/forms/listbox/item';
@@ -35,22 +36,7 @@ export function Component() {
   const paths = useTicketsPortalPaths();
 
   if (paths.surface === 'portal') {
-    return (
-      <PortalSectionLayout
-        title={<Trans message="Tickets" />}
-        headerRightContent={
-          <PortalButton
-            size="sm"
-            variant="outline"
-            render={<Link to={paths.newTicket} />}
-          >
-            <Trans message="New ticket" />
-          </PortalButton>
-        }
-      >
-        <TicketTable />
-      </PortalSectionLayout>
-    );
+    return <TicketTable />;
   }
 
   return (
@@ -59,7 +45,7 @@ export function Component() {
         <HcSearchBar />
       </Navbar>
       <main className="container mx-auto px-6 pb-12">
-        <Breadcrumb size="sm" className="mb-12 mt-8.5">
+        <Breadcrumb size="sm" className="mt-8.5 mb-12">
           <BreadcrumbItem onSelected={() => navigate(paths.home)}>
             <Trans message="Help center" />
           </BreadcrumbItem>
@@ -103,6 +89,35 @@ function TicketTable() {
 
   const isFiltering = !!searchParams.query || !!searchParams.statusId;
 
+  const newTicketLink = (
+    <PortalButton size="sm" to={paths.newTicket}>
+      <Trans message="New ticket" />
+    </PortalButton>
+  );
+
+  if (
+    paths.surface === 'portal' &&
+    !data.length &&
+    !isFiltering &&
+    Number(searchParams.page ?? 1) <= 1
+  ) {
+    return (
+      <PortalSectionLayout title={<Trans message="Tickets" />}>
+        <Empty.Root className="border border-border bg-card">
+          <Empty.Header>
+            <Empty.Title>
+              <Trans message="You have not created any tickets yet" />
+            </Empty.Title>
+            <Empty.Description>
+              <Trans message="Create a ticket if you need help with a purchase." />
+            </Empty.Description>
+          </Empty.Header>
+          <Empty.Content>{newTicketLink}</Empty.Content>
+        </Empty.Root>
+      </PortalSectionLayout>
+    );
+  }
+
   const content = !data.length ? (
     <StateMessage isFiltering={isFiltering} />
   ) : (
@@ -130,7 +145,7 @@ function TicketTable() {
     </Fragment>
   );
 
-  return (
+  const table = (
     <Fragment>
       <form
         className="mb-8.5 items-end justify-between gap-6 md:flex"
@@ -154,6 +169,16 @@ function TicketTable() {
       </form>
       {content}
     </Fragment>
+  );
+  return paths.surface === 'portal' ? (
+    <PortalSectionLayout
+      title={<Trans message="Tickets" />}
+      headerRightContent={newTicketLink}
+    >
+      {table}
+    </PortalSectionLayout>
+  ) : (
+    table
   );
 }
 

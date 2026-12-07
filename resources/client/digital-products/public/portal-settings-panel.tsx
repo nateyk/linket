@@ -44,7 +44,7 @@ export function PortalSettingsPanel({
                 <Trans message="Password, security, and payouts live in your full account settings." />
               </p>
               <Button render={<Link to="/account-settings" />}>
-                <Trans message="Open account settings" />
+                <Trans message="Manage account" />
               </Button>
             </div>
           </>
