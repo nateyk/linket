@@ -2,9 +2,7 @@ import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
 import type {ReactNode} from 'react';
 import {
-  BookOpenIcon,
   FileDownIcon,
-  GraduationCapIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type {
@@ -33,48 +31,6 @@ export function ProductSummary({
   const reviewCount = reviews?.rating_stats?.total ?? 0;
   const showRating = typeof average === 'number' && reviewCount > 0;
 
-  const stats: {
-    id: string;
-    icon: LucideIcon;
-    label: ReactNode;
-    value: number;
-  }[] = [];
-  if (isCourse) {
-    if (
-      typeof product.lessons_count === 'number' &&
-      product.lessons_count > 0
-    ) {
-      stats.push({
-        id: 'lessons',
-        icon: GraduationCapIcon,
-        label: <Trans message="Lessons" />,
-        value: product.lessons_count,
-      });
-    }
-    if (
-      typeof product.chapters_count === 'number' &&
-      product.chapters_count > 0
-    ) {
-      stats.push({
-        id: 'chapters',
-        icon: BookOpenIcon,
-        label: <Trans message="Chapters" />,
-        value: product.chapters_count,
-      });
-    }
-    if (typeof product.files_count === 'number' && product.files_count > 0) {
-      stats.push({
-        id: 'files',
-        icon: FileDownIcon,
-        label: <Trans message="Files" />,
-        value: product.files_count,
-      });
-    }
-  }
-
-  // The gallery overlay already carries the product type and courses get
-  // stat tiles below, so the meta row carries the file count for
-  // download/ebook/audio products — every type leaves a filled meta row.
   const filesChip =
     !isCourse && typeof product.files_count === 'number' ? (
       <StatChip icon={FileDownIcon}>
@@ -91,7 +47,17 @@ export function ProductSummary({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <h1 className="max-w-3xl text-3xl leading-tight font-semibold tracking-tight text-balance break-words [overflow-wrap:anywhere] sm:text-4xl">
+      {isCourse && (
+        <p className="text-sm font-medium text-[var(--biolink-muted-text)]">
+          <Trans message="Course" />
+        </p>
+      )}
+      <h1
+        className={cn(
+          'max-w-3xl leading-tight font-semibold tracking-tight text-balance break-words [overflow-wrap:anywhere]',
+          isCourse ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl',
+        )}
+      >
         {product.title}
       </h1>
 
@@ -117,26 +83,7 @@ export function ProductSummary({
         {filesChip}
       </div>
 
-      {stats.length > 0 && (
-        <dl
-          className={cn(
-            'grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--biolink-border)] pt-4',
-            stats.length > 2 && 'sm:grid-cols-3',
-          )}
-        >
-          {stats.map(stat => (
-            <div key={stat.id} className="flex min-w-0 flex-col gap-1">
-              <dt className="flex min-w-0 items-center gap-2 text-xs text-[var(--biolink-muted-text)]">
-                <stat.icon className="size-4 shrink-0" aria-hidden="true" />
-                {stat.label}
-              </dt>
-              <dd className="ps-6 text-base font-semibold tabular-nums">
-                {stat.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+
     </div>
   );
 }
