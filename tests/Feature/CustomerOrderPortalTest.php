@@ -301,6 +301,31 @@ class CustomerOrderPortalTest extends TestCase
         $this->assertSame('Excellent guide', $review->title);
     }
 
+    public function testVerifiedBuyerCanSaveAStarOnlyReviewAndClearOptionalText(): void
+    {
+        settings()->save(['storefront.reviews_enabled' => true]);
+        $order = $this->createPaidOrder('buyer@example.test');
+        $session = $this->portalSessionFor('buyer@example.test');
+        $controller = new \App\Storefront\Controllers\CustomerOrderPortalController();
+        $path = '/api/v1/public/my-portal/purchases/' . $order->uuid . '/review';
+        $cookies = [OrderRecoveryService::COOKIE => $session['cookie']];
+
+        $response = $controller->review(Request::create($path, 'POST', ['stars' => 4], $cookies), $order->uuid);
+        $this->assertSame(['stars' => 4, 'title' => null, 'review' => null], $response['review']);
+
+        $controller->review(Request::create($path, 'POST', [
+            'stars' => 5,
+            'title' => 'Excellent guide',
+            'review' => 'Exactly what I needed.',
+        ], $cookies), $order->uuid);
+        $response = $controller->review(Request::create($path, 'POST', ['stars' => 2], $cookies), $order->uuid);
+
+        $this->assertSame(['stars' => 2, 'title' => null, 'review' => null], $response['review']);
+        $review = ProductReview::query()->where('storefront_order_id', $order->id)->sole();
+        $this->assertSame(2, (int) $review->ratings()->where('key', 'overall')->sole()->value);
+        $this->assertFalse($review->recommend);
+    }
+
     public function testPortalVerificationEncryptsItsSessionCookieWithoutCsrfValidation(): void
     {
         $route = collect(app('router')->getRoutes()->getRoutes())

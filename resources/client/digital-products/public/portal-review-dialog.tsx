@@ -1,3 +1,5 @@
+import {apiClient} from '@common/http/query-client';
+import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
 import {Alert} from '@shadcn/alert/alert';
 import {Button} from '@shadcn/button/button';
 import {Dialog} from '@shadcn/dialog/dialog';
@@ -9,15 +11,17 @@ import {
 } from '@shadcn/forms/radio-group/radio-group';
 import {Textarea} from '@shadcn/forms/textarea/textarea';
 import {Spinner} from '@shadcn/spinner/spinner';
+import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
-import {message} from '@ui/i18n/message';
 import {toast} from '@ui/toast/toast';
+import {cn} from '@ui/utils/cn';
 import {StarIcon} from 'lucide-react';
-import {apiClient} from '@common/http/query-client';
-import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
-import {useState} from 'react';
-import type {PortalOrder} from './portal-order-types';
+import {useRef, useState, type FormEvent} from 'react';
+import type {PortalOrder, PortalOrderReview} from './portal-order-types';
+import {portalCsrfHeaders} from './portal-pack-actions';
+
+const ratingOptions = [1, 2, 3, 4, 5];
 
 export function PortalReviewDialog({
   order,
@@ -26,53 +30,53 @@ export function PortalReviewDialog({
 }: {
   order: PortalOrder;
   onClose: () => void;
-  onSaved: () => Promise<void>;
+  onSaved: (review: PortalOrderReview) => void;
 }) {
   const [stars, setStars] = useState(order.review?.stars ?? 0);
   const [title, setTitle] = useState(order.review?.title ?? '');
   const [review, setReview] = useState(order.review?.review ?? '');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<'stars' | 'save' | {api: string}>();
+  const [error, setError] = useState<string>();
+  const saving = useRef(false);
   const {trans} = useTrans();
+  const hasRating = ratingOptions.includes(stars);
 
-  const submit = async () => {
-    if (!stars) {
-      setError('stars');
-      return;
-    }
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!hasRating || saving.current) return;
 
+    saving.current = true;
     setSubmitting(true);
     setError(undefined);
+    let savedReview: PortalOrderReview;
     try {
-      await fetch('/sanctum/csrf-cookie', {credentials: 'same-origin'});
-      const token = document.cookie
-        .split('; ')
-        .find(value => value.startsWith('XSRF-TOKEN='))
-        ?.split('=')[1];
-      await apiClient.post(
+      const headers = await portalCsrfHeaders();
+      const response = await apiClient.post<{review: PortalOrderReview}>(
         `/api/v1/public/my-portal/purchases/${order.id}/review`,
         {
           stars,
-          title: title.trim() || undefined,
-          review: review.trim() || undefined,
+          title: title.trim() || null,
+          review: review.trim() || null,
         },
-        {
-          headers: {
-            ...(token ? {'X-XSRF-TOKEN': decodeURIComponent(token)} : {}),
-          },
-        },
+        {headers},
       );
-      await onSaved();
-      onClose();
-      toast(message('Your review has been saved.'));
+      savedReview = response.data.review;
     } catch (reason) {
       const apiMessage = getApiErrorMessage(reason);
       setError(
-        apiMessage !== 'An error occurred.' ? {api: apiMessage} : 'save',
+        apiMessage === 'An error occurred.'
+          ? trans(message('We could not save your review. Please try again.'))
+          : apiMessage,
       );
+      return;
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
+
+    onSaved(savedReview);
+    onClose();
+    toast(message('Your review has been saved.'));
   };
 
   return (
@@ -82,95 +86,134 @@ export function PortalReviewDialog({
     >
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Content className="sm:max-w-md">
-          <Dialog.Header>
-            <Dialog.Title>
-              <StarIcon className="text-warning" />
+        <Dialog.Content
+          className="gap-4 sm:max-w-sm"
+          showCloseButton={!submitting}
+        >
+          <Dialog.Header className="px-5 text-center">
+            <Dialog.Title className="justify-center text-base">
               {order.review ? (
                 <Trans message="Edit your review" />
               ) : (
                 <Trans message="Write a review" />
               )}
             </Dialog.Title>
+            {order.product_title ? (
+              <Dialog.Description className="break-words">
+                {order.product_title}
+              </Dialog.Description>
+            ) : null}
           </Dialog.Header>
-          <Dialog.Body>
-            <div className="flex flex-col gap-4">
-              <RadioGroup
-                orientation="horizontal"
-                value={stars ? String(stars) : null}
-                onValueChange={next => setStars(Number(next))}
-                aria-label={trans({message: 'Star rating'})}
-                aria-invalid={error === 'stars' ? true : undefined}
-                disabled={submitting}
-                className="w-auto gap-1"
-              >
-                {[1, 2, 3, 4, 5].map(value => (
-                  <RadioGroupItem
-                    key={value}
-                    value={String(value)}
-                    aria-label={trans({
-                      message: '[one :value star|other :value stars]',
-                      values: {value},
-                    })}
-                    className="size-9 rounded-button border-0 bg-transparent after:hidden focus-visible:ring-2 data-checked:border-transparent data-checked:bg-transparent [&_[data-slot=radio-group-indicator]]:hidden"
+          <form
+            className="flex min-h-0 flex-col gap-4"
+            onSubmit={submit}
+            aria-busy={submitting}
+          >
+            <Dialog.Body>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col items-center gap-1">
+                  <RadioGroup
+                    orientation="horizontal"
+                    value={String(stars)}
+                    onValueChange={next => setStars(Number(next))}
+                    aria-label={trans(message('Star rating'))}
+                    disabled={submitting}
+                    className="w-auto gap-0"
                   >
-                    <StarIcon
-                      className={
-                        value <= stars
-                          ? 'fill-current text-warning'
-                          : 'text-muted-foreground'
-                      }
-                    />
-                  </RadioGroupItem>
-                ))}
-              </RadioGroup>
-              <Field.Root>
-                <Field.Label>
-                  <Trans message="Headline (optional)" />
-                </Field.Label>
-                <Input
-                  value={title}
-                  onChange={event => setTitle(event.target.value)}
-                  bindToHookForm={false}
-                  maxLength={120}
-                />
-              </Field.Root>
-              <Field.Root>
-                <Field.Label>
-                  <Trans message="Review (optional)" />
-                </Field.Label>
-                <Textarea
-                  rows={4}
-                  value={review}
-                  onChange={event => setReview(event.target.value)}
-                  bindToHookForm={false}
-                  maxLength={5000}
-                />
-              </Field.Root>
-              {error && (
-                <Alert variant="destructive" fillStyle="subtleFill">
-                  <Alert.Description>
-                    {error === 'stars' && (
-                      <Trans message="Choose a star rating to continue." />
+                    {ratingOptions.map(value => (
+                      <RadioGroupItem
+                        key={value}
+                        value={String(value)}
+                        aria-label={trans({
+                          message: '[one :value star|other :value stars]',
+                          values: {value},
+                        })}
+                        className="size-11 cursor-pointer items-center justify-center rounded-button border-none bg-transparent after:hidden hover:bg-accent focus-visible:ring-offset-0 data-checked:bg-transparent"
+                      >
+                        <StarIcon
+                          aria-hidden="true"
+                          className={cn(
+                            'size-6',
+                            value <= stars
+                              ? 'fill-current text-warning'
+                              : 'text-muted-foreground',
+                          )}
+                        />
+                      </RadioGroupItem>
+                    ))}
+                  </RadioGroup>
+                  <p
+                    className="min-h-5 text-center text-xs text-muted-foreground"
+                    aria-live="polite"
+                  >
+                    {stars === 0 ? (
+                      <Trans message="Select a rating" />
+                    ) : stars <= 2 ? (
+                      <Trans message="We're sorry to hear that." />
+                    ) : stars === 3 ? (
+                      <Trans message="Thanks for your feedback." />
+                    ) : (
+                      <Trans message="Glad you enjoyed it!" />
                     )}
-                    {error === 'save' && (
-                      <Trans message="We could not save your review." />
-                    )}
-                    {typeof error === 'object' ? error.api : null}
-                  </Alert.Description>
-                </Alert>
-              )}
-            </div>
-          </Dialog.Body>
-          <Dialog.Footer>
-            <Button variant="outline" disabled={submitting} onClick={onClose}>
-              <Trans message="Cancel" />
-            </Button>
-            <Button disabled={submitting} onClick={() => void submit()}>
-              {submitting && <Spinner />}
-              <Trans message="Save review" />
-            </Button>
-          </Dialog.Footer>
+                  </p>
+                </div>
+                <Field.Root>
+                  <Field.Label>
+                    <Trans message="Headline (optional)" />
+                  </Field.Label>
+                  <Input
+                    value={title}
+                    onChange={event => setTitle(event.target.value)}
+                    bindToHookForm={false}
+                    maxLength={120}
+                    disabled={submitting}
+                  />
+                </Field.Root>
+                <Field.Root>
+                  <Field.Label>
+                    <Trans message="Your review (optional)" />
+                  </Field.Label>
+                  <Textarea
+                    rows={3}
+                    value={review}
+                    onChange={event => setReview(event.target.value)}
+                    placeholder={trans(message('Tell us what you think…'))}
+                    bindToHookForm={false}
+                    maxLength={5000}
+                    disabled={submitting}
+                  />
+                </Field.Root>
+                {error ? (
+                  <Alert variant="destructive" fillStyle="subtleFill">
+                    <Alert.Description>{error}</Alert.Description>
+                  </Alert>
+                ) : null}
+              </div>
+            </Dialog.Body>
+            <Dialog.Footer className="flex-col-reverse gap-2 sm:flex-col-reverse">
+              <Button
+                variant="ghost"
+                disabled={submitting}
+                onClick={onClose}
+                type="button"
+                className="w-full"
+              >
+                <Trans message="Cancel" />
+              </Button>
+              <Button
+                type="submit"
+                disabled={!hasRating || submitting}
+                className="w-full"
+              >
+                {submitting && <Spinner />}
+                {order.review ? (
+                  <Trans message="Save changes" />
+                ) : (
+                  <Trans message="Submit review" />
+                )}
+              </Button>
+            </Dialog.Footer>
+          </form>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

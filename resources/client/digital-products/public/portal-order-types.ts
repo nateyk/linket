@@ -6,6 +6,12 @@ export type PortalOrderDownload = {
   available: boolean;
 };
 
+export type PortalOrderReview = {
+  stars: number | null;
+  title: string | null;
+  review: string | null;
+};
+
 export type PortalOrder = {
   id: string;
   product_title: string | null;
@@ -16,11 +22,7 @@ export type PortalOrder = {
   gross_amount_cents: number;
   paid_at: string | null;
   receipt_sent_at: string | null;
-  review: {
-    stars: number | null;
-    title: string | null;
-    review: string | null;
-  } | null;
+  review: PortalOrderReview | null;
   downloads: PortalOrderDownload[];
   is_demo?: boolean;
 };
