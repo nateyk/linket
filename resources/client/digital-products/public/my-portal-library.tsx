@@ -328,14 +328,18 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
         onSectionChange={setActiveSection}
         counts={{
           courses: displayCourses.length,
-          downloads: downloadOrders.length,
-          audio: audioOrders.length,
+          downloads: purchasesProblem ? undefined : downloadOrders.length,
+          audio: purchasesProblem ? undefined : audioOrders.length,
         }}
       />
       <PortalSectionLayout title={sectionTitle}>
         <div className="flex flex-col gap-6">
           {purchasesProblem && activeSection !== 'settings' ? (
-            <PurchaseAccessAlert problem={purchasesProblem} retry={load} />
+            <PurchaseAccessAlert
+              problem={purchasesProblem}
+              retry={load}
+              hasCourses={activeSection === 'courses' && courses.length > 0}
+            />
           ) : null}
           {usingDemoLibrary && activeSection !== 'overview' ? (
             <Alert fillStyle="subtleFill">
@@ -366,6 +370,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
               }
               courses={usingDemoLibrary ? [] : displayCourses}
               orders={usingDemoLibrary ? [] : orders}
+              purchasesProblem={purchasesProblem}
               onNavigate={setActiveSection}
             />
           ) : null}
@@ -509,15 +514,20 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
 function PurchaseAccessAlert({
   problem,
   retry,
+  hasCourses = false,
 }: {
   problem: ReturnType<typeof purchaseAccessProblem>;
   retry: () => Promise<void>;
+  hasCourses?: boolean;
 }) {
   const {pathname, search, hash} = useLocation();
   const requiresVerification = problem === 'verification';
 
   return (
-    <Alert variant="warning" fillStyle="subtleFill">
+    <Alert
+      variant={hasCourses && requiresVerification ? 'default' : 'warning'}
+      fillStyle="subtleFill"
+    >
       <ShieldCheckIcon />
       <Alert.Title>
         {requiresVerification ? (
@@ -530,7 +540,11 @@ function PurchaseAccessAlert({
         {requiresVerification ? (
           <>
             <p>
-              <Trans message="Verify the email you used at checkout to see your purchases in this browser." />
+              {hasCourses ? (
+                <Trans message="Your listed courses are available. Verify the email you used at checkout to find additional purchases." />
+              ) : (
+                <Trans message="Verify the email you used at checkout to see your purchases in this browser." />
+              )}
             </p>
             <LinkButton
               className="mt-3"

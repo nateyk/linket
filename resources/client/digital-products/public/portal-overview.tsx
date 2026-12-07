@@ -3,11 +3,7 @@ import {Card} from '@shadcn/card/card';
 import {Progress} from '@shadcn/progress/progress';
 import {formatMoney as formatPrice} from '@ui/i18n/format-money';
 import {Trans} from '@ui/i18n/trans';
-import {
-  ArrowRightIcon,
-  GraduationCapIcon,
-  PlayCircleIcon,
-} from 'lucide-react';
+import {ArrowRightIcon, GraduationCapIcon, PlayCircleIcon} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {
   continueCourses,
@@ -33,12 +29,14 @@ export function PortalOverview({
   memberSince,
   courses,
   orders,
+  purchasesProblem,
   onNavigate,
 }: {
   firstName: string;
   memberSince?: string | null;
   courses: PortalCourse[];
   orders: PortalOverviewOrder[];
+  purchasesProblem?: 'verification' | 'unavailable';
   onNavigate: (section: PortalSection) => void;
 }) {
   const continueList = continueCourses(courses);
@@ -48,11 +46,17 @@ export function PortalOverview({
   );
   const audioOrders = orders.filter(order => order.product_type === 'audio');
   const recent = orders.slice(0, 3);
+  const purchaseStatus =
+    purchasesProblem === 'verification' ? (
+      <Trans message="Verification required" />
+    ) : purchasesProblem === 'unavailable' ? (
+      <Trans message="Temporarily unavailable" />
+    ) : null;
 
   const jumps: {
     id: Extract<PortalSection, 'courses' | 'downloads' | 'audio'>;
     label: string;
-    value: string;
+    value?: string;
     note: ReactNode;
   }[] = [
     {
@@ -72,16 +76,16 @@ export function PortalOverview({
     {
       id: 'downloads',
       label: 'Files',
-      value: String(fileOrders.length),
-      note: fileOrders[0]?.product_title?.trim() || (
+      value: purchasesProblem ? undefined : String(fileOrders.length),
+      note: purchaseStatus || fileOrders[0]?.product_title?.trim() || (
         <Trans message="No files yet" />
       ),
     },
     {
       id: 'audio',
       label: 'Tracks',
-      value: String(audioOrders.length),
-      note: audioOrders[0]?.product_title?.trim() || (
+      value: purchasesProblem ? undefined : String(audioOrders.length),
+      note: purchaseStatus || audioOrders[0]?.product_title?.trim() || (
         <Trans message="No tracks yet" />
       ),
     },
@@ -90,11 +94,8 @@ export function PortalOverview({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-1">
-        <p className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
-          <Trans
-            message="Welcome back, :name"
-            values={{name: firstName}}
-          />
+        <p className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+          <Trans message="Welcome back, :name" values={{name: firstName}} />
         </p>
         <p className="text-sm text-muted-foreground">
           {memberSince ? (
@@ -115,7 +116,7 @@ export function PortalOverview({
               <img
                 src={current.cover.url}
                 alt=""
-                className="size-full object-cover"
+                className="size-full object-contain"
               />
             ) : (
               <div className="flex size-full items-center justify-center text-muted-foreground">
@@ -127,7 +128,7 @@ export function PortalOverview({
             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               <Trans message="Continue learning" />
             </p>
-            <h2 className="text-pretty text-lg font-semibold leading-snug">
+            <h2 className="text-lg leading-snug font-semibold text-pretty">
               {current.title}
             </h2>
             <div className="flex flex-col gap-2">
@@ -181,9 +182,11 @@ export function PortalOverview({
                 aria-hidden="true"
               />
             </span>
-            <span className="text-2xl font-semibold tabular-nums">
-              {jump.value}
-            </span>
+            {jump.value !== undefined ? (
+              <span className="text-2xl font-semibold tabular-nums">
+                {jump.value}
+              </span>
+            ) : null}
             <span className="truncate text-xs text-muted-foreground">
               {jump.note}
             </span>
@@ -233,25 +236,20 @@ export function PortalOverview({
                     <tr key={order.id}>
                       <td className="px-4 py-3">
                         <p className="font-medium">
-                          {order.product_title || (
-                            <Trans message="Purchase" />
-                          )}
+                          {order.product_title || <Trans message="Purchase" />}
                         </p>
                         <p className="font-mono text-xs text-muted-foreground">
                           {order.id}
                         </p>
                         <PortalOrderCourseLink order={order} />
                       </td>
-                      <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground sm:table-cell">
+                      <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground sm:table-cell">
                         {order.paid_at
                           ? new Date(order.paid_at).toLocaleDateString()
                           : '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-muted-foreground">
-                        {formatPrice(
-                          order.gross_amount_cents,
-                          order.currency,
-                        )}
+                      <td className="px-4 py-3 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                        {formatPrice(order.gross_amount_cents, order.currency)}
                       </td>
                     </tr>
                   ))}
@@ -261,7 +259,9 @@ export function PortalOverview({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            <Trans message="Orders from your purchases will show up here." />
+            {purchaseStatus ?? (
+              <Trans message="Orders from your purchases will show up here." />
+            )}
           </p>
         )}
       </div>

@@ -34,10 +34,7 @@ export type PortalCourse = {
 
 export function courseLessonsDone(course: PortalCourse): number {
   if (typeof course.lessons_done === 'number') {
-    return Math.min(
-      course.total_lessons,
-      Math.max(0, course.lessons_done),
-    );
+    return Math.min(course.total_lessons, Math.max(0, course.lessons_done));
   }
   if (typeof course.completed === 'number') {
     return Math.min(course.total_lessons, Math.max(0, course.completed));
@@ -186,7 +183,7 @@ export function PortalContinueStrip({courses}: {courses: PortalCourse[]}) {
                   <img
                     src={course.cover.url}
                     alt=""
-                    className="size-full object-cover"
+                    className="size-full object-contain"
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center text-muted-foreground">
@@ -228,7 +225,7 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
   ) : inProgress ? (
     <Trans message="Continue" />
   ) : (
-    <Trans message="Open" />
+    <Trans message="Start course" />
   );
 
   return (
@@ -237,12 +234,12 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
         'flex flex-col overflow-hidden rounded-card border border-border bg-card sm:flex-row',
       )}
     >
-      <div className="relative aspect-video w-full shrink-0 bg-muted sm:w-64 sm:self-stretch sm:aspect-auto">
+      <div className="relative aspect-video w-full shrink-0 bg-muted sm:w-64 sm:self-center">
         {course.cover?.url ? (
           <img
             src={course.cover.url}
             alt=""
-            className="size-full object-cover"
+            className="size-full object-contain"
           />
         ) : (
           <div className="flex size-full min-h-36 items-center justify-center text-muted-foreground">
@@ -290,7 +287,7 @@ export function PortalCourseCard({course}: {course: PortalCourse}) {
               </>
             )}
           </div>
-          <h3 className="text-pretty font-semibold leading-snug">
+          <h3 className="leading-snug font-semibold text-pretty">
             {course.title}
           </h3>
         </div>

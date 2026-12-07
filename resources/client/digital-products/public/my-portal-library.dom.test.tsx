@@ -94,7 +94,9 @@ test('shows verified purchases beside account courses without replacing account 
       .getAttribute('href'),
   ).toBe('/myportal/courses/1/lessons/12');
   expect(
-    within(courses[1]).getByRole('link', {name: 'Open'}).getAttribute('href'),
+    within(courses[1])
+      .getByRole('link', {name: 'Start course'})
+      .getAttribute('href'),
   ).toBe('/myportal/courses/2/lessons/21');
 });
 
@@ -139,4 +141,24 @@ test('offers purchase email verification while keeping account courses available
     screen.getByRole('link', {name: 'Continue'}).getAttribute('href'),
   ).toBe('/myportal/courses/1/lessons/12');
   expect(screen.queryByText(purchasedCourse.title)).toBeNull();
+});
+
+test('does not imply an empty purchases library while email verification is pending', async () => {
+  const error = new AxiosError('Purchase email not verified');
+  error.response = {status: 403, data: {}} as NonNullable<
+    AxiosError['response']
+  >;
+  get.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/my-courses') return {data: {data: [accountCourse]}};
+    throw error;
+  });
+
+  renderPortal('overview');
+
+  expect(
+    await screen.findByRole('link', {name: 'Verify purchase email'}),
+  ).toBeTruthy();
+  expect(screen.getAllByText('Verification required')).toHaveLength(3);
+  expect(screen.queryByText('No files yet')).toBeNull();
+  expect(screen.queryByText('No tracks yet')).toBeNull();
 });

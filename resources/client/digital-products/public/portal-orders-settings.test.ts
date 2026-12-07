@@ -31,7 +31,7 @@ describe('portal orders + settings', () => {
 
   test('settings panel links out and stays isolated from account-settings modules', () => {
     expect(settings).toContain('/account-settings');
-    expect(settings).toContain('Open account settings');
+    expect(settings).toContain('Manage account');
     expect(settings).toContain('Switch email');
     expect(settings).not.toContain('@app/account-settings');
     expect(sidebar).toContain("onSectionChange('settings')");
