@@ -29,7 +29,7 @@ class CreatorShowcaseUpgradeTest extends TestCase
         $this->assertSame($other, $page['sections'][0]);
         $this->assertSame('browser', $page['sections'][1]['mediaVariant']);
         $this->assertSame('checkout', $page['sections'][2]['mediaVariant']);
-        $this->assertStringContainsString('verified settlement', $page['sections'][2]['description']);
+        $this->assertStringContainsString('withdrawal requests', $page['sections'][2]['features'][2]['description']);
 
         $migration->up();
         $again = json_decode(DB::table('settings')->where('name', 'landingPage')->value('value'), true);

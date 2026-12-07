@@ -1,17 +1,8 @@
-@if (!empty($guideLinks))
-  <nav aria-label="Creator guides">
-    <h2>Creator guides</h2>
-    @foreach ($guideLinks as $guide)
-      <a href="{{ $guide['href'] }}">{{ $guide['label'] }}</a>
-    @endforeach
-  </nav>
-@endif
 @php
   $publicSettings = settings()->getUnflattened();
   unset($publicSettings['landingPage']);
 @endphp
 <footer>
-  <a href="/features/about-linket">About Linket</a>
   @foreach (['footer', 'footer-secondary'] as $position)
     @php
       $menus = collect(settings('menus') ?? []);

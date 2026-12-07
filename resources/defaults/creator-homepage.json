@@ -143,9 +143,9 @@
     },
     {
       "name": "feature-with-screenshot",
-      "title": "A clearer path from checkout to confirmed orders.",
-      "description": "Eligible customers use Chapa checkout. Linket grants paid-product access after payment verification. Creators can request withdrawals of eligible earnings, with transfers subject to approval and verified settlement.",
-      "badge": "Chapa checkout for eligible digital products",
+      "title": "You create. We make selling simpler.",
+      "description": "Give your customers a seamless buying experience while you manage orders, deliver digital products, and track your earnings — all with Linket.",
+      "badge": "Built for your business",
       "presentation": "creator",
       "forceDarkMode": true,
       "wrapIconsInBg": false,
@@ -159,22 +159,22 @@
       "features": [
         {
           "icon": "settings",
-          "title": "Hosted checkout",
-          "description": "Buyers pay through Chapa for eligible digital products."
+          "title": "A better buying experience",
+          "description": "Make it easy for customers to purchase directly from your storefront."
         },
         {
           "icon": "insights",
-          "title": "Verified purchases",
-          "description": "Orders and digital access update only after payment confirmation."
+          "title": "Automatic product delivery",
+          "description": "Give customers access to eligible digital purchases after payment confirmation."
         },
         {
           "icon": "stores",
-          "title": "Withdrawal tracking",
-          "description": "Request eligible earnings and follow payout review and settlement status."
+          "title": "Stay on top of your earnings",
+          "description": "Track sales, manage your balance, and follow your withdrawal requests from one place."
         }
       ],
       "mediaVariant": "checkout",
-      "imageAlt": "Illustration of a digital product checkout"
+      "imageAlt": "Illustration of Linket order confirmation, digital product access and earnings management"
     },
     {
       "name": "features-grid",
