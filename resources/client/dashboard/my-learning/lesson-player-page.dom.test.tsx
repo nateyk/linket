@@ -3,6 +3,7 @@ import {cleanup, fireEvent, render, screen, waitFor, within} from '@testing-libr
 import {MemoryRouter, Route, Routes} from 'react-router';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 import {Component as LessonPlayerPage} from './lesson-player-page';
+import {CourseCurriculumList} from './course-curriculum-list';
 
 // Base UI's ScrollArea calls viewport.getAnimations(), which jsdom
 // does not implement. Stubbed here only: it must NOT go into the
@@ -321,5 +322,96 @@ describe('lesson player action bar on compact widths', () => {
       screen.getByRole('navigation', {name: 'Portal navigation'}),
     ).toBeTruthy();
     expect(container.querySelector('footer')).not.toBeNull();
+  });
+});
+
+describe('shared curriculum states', () => {
+  function renderCurriculum(
+    props: Partial<React.ComponentProps<typeof CourseCurriculumList>> = {},
+  ) {
+    return render(
+      <MemoryRouter>
+        <CourseCurriculumList
+          courseId={8}
+          chapters={courseFixture.chapters}
+          completedLessonIds={[]}
+          {...props}
+        />
+      </MemoryRouter>,
+    );
+  }
+
+  test('renders the empty state without a chapter or navigation link', () => {
+    renderCurriculum({chapters: []});
+    expect(screen.getByText('No lessons published yet.')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  test.each(['', 'Course curriculum', 'Advanced AI Applications'])(
+    'keeps a redundant single chapter flat (%s)',
+    title => {
+      renderCurriculum({
+        chapters: [{...courseFixture.chapters[0], title}],
+        courseTitle: 'Advanced AI Applications',
+      });
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(screen.getByRole('link', {name: /First lesson/})).toBeTruthy();
+      expect(screen.getByRole('link', {name: /Second lesson/})).toBeTruthy();
+    },
+  );
+
+  test('shows completed lessons and duration while keeping locked and unpublished rows non-interactive', () => {
+    const onLessonNavigate = vi.fn();
+    renderCurriculum({
+      chapters: [
+        {
+          id: 1,
+          title: 'Chapter One',
+          lessons: [
+            {id: 37, title: 'Completed lesson', status: 'published', duration_seconds: 125},
+            {id: 38, title: 'Locked lesson', status: 'published'},
+            {id: 39, title: 'Unpublished lesson', status: 'draft'},
+          ],
+        },
+      ],
+      completedLessonIds: [37],
+      unlockedLessonIds: [37, 39],
+      activeLessonId: 37,
+      requireSequential: true,
+      onLessonNavigate,
+    });
+    const completed = screen.getByRole('link', {name: /Completed lesson/});
+    expect(completed.getAttribute('aria-current')).toBe('page');
+    expect(within(completed).getByText('(completed)')).toBeTruthy();
+    expect(within(completed).getByText('2:05')).toBeTruthy();
+    expect(screen.getByRole('button', {name: /Chapter One/}).textContent).toContain('1/3');
+    expect(screen.queryByRole('link', {name: /Locked lesson/})).toBeNull();
+    expect(screen.queryByRole('link', {name: /Unpublished lesson/})).toBeNull();
+    expect(screen.getByText('Locked lesson')).toBeTruthy();
+    expect(screen.getByText('Unpublished lesson')).toBeTruthy();
+    expect(screen.getAllByText('(locked)')).toHaveLength(2);
+    fireEvent.click(completed);
+    expect(onLessonNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  test('uses lesson lock flags when no explicit unlock list is provided', () => {
+    renderCurriculum({
+      chapters: [
+        {
+          id: 1,
+          title: '',
+          lessons: [
+            {id: 37, title: 'Available lesson', status: 'published', locked: false},
+            {id: 38, title: 'Flag-locked lesson', status: 'published', locked: true},
+          ],
+        },
+        {id: 2, title: 'Next chapter', lessons: []},
+      ],
+      requireSequential: true,
+    });
+    expect(screen.getByRole('button', {name: /Chapter :number/}).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('link', {name: /Available lesson/})).toBeTruthy();
+    expect(screen.queryByRole('link', {name: /Flag-locked lesson/})).toBeNull();
+    expect(screen.getByText('Flag-locked lesson')).toBeTruthy();
   });
 });
