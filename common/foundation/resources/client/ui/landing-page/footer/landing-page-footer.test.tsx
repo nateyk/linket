@@ -2,32 +2,23 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, test, vi} from 'vitest';
 import {LandingPageFooter} from './landing-page-footer';
 
-const state = vi.hoisted(() => ({
-  guides: [] as {href: string; label: string}[],
-}));
-
 vi.mock('@ui/bootstrap-data/bootstrap-data-store', () => ({
-  getBootstrapData: () => ({loaders: {landingPage: {guideLinks: state.guides}}}),
+  getBootstrapData: () => ({loaders: {landingPage: {
+    guideLinks: [{href: '/features/downloads', label: 'Digital downloads'}],
+  }}}),
 }));
 
 vi.mock('@common/ui/footer/footer', () => ({
-  Footer: ({padding}: {padding?: string}) => <footer className={padding} />,
+  Footer: ({padding}: {padding?: string}) => (
+    <footer className={padding}><a href="/privacy-policy">Privacy Policy</a></footer>
+  ),
 }));
 
-test('groups existing guides above the compact shared footer', () => {
-  state.guides = [{href: '/features/downloads', label: 'Digital downloads'}];
-  const html = renderToStaticMarkup(<LandingPageFooter config={{name: 'footer'}} />);
-  expect(html).toContain('aria-label="Creator guides"');
-  expect(html).toContain('href="/features/about-linket"');
-  expect(html).toContain('href="/features/downloads"');
-  expect(html).toContain('min-h-11');
-  expect(html).toContain('border-t border-border');
-  expect(html).toContain('<footer');
-});
-
-test('does not render an empty guide navigation', () => {
-  state.guides = [];
+test('renders only the shared footer even when legacy guide data exists', () => {
   const html = renderToStaticMarkup(<LandingPageFooter config={{name: 'footer'}} />);
   expect(html).not.toContain('Creator guides');
+  expect(html).not.toContain('/features/downloads');
+  expect(html).not.toContain('/features/about-linket');
   expect(html).toContain('<footer');
+  expect(html).toContain('Privacy Policy');
 });
