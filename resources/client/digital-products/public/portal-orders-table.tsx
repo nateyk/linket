@@ -6,12 +6,14 @@ import {FormattedDate} from '@ui/i18n/formatted-date';
 import {Trans} from '@ui/i18n/trans';
 import {FlagIcon, MailIcon, StarIcon} from 'lucide-react';
 import {useState} from 'react';
+import {PortalOrderCourseLink} from './my-portal-library-ui';
 import {PortalPaymentDisputeDialog} from './portal-payment-dispute-dialog';
 
 export type PortalOrdersTableOrder = {
   id: string;
   product_title: string | null;
   product_type?: string | null;
+  course_id?: number | null;
   currency: string;
   gross_amount_cents: number;
   paid_at: string | null;
@@ -122,6 +124,7 @@ export function PortalOrdersTable({
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap items-center justify-end gap-1">
+                    <PortalOrderCourseLink order={order} />
                     {onReview && !order.is_demo ? (
                       <Button
                         size="sm"
