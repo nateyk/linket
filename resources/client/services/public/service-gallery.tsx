@@ -77,10 +77,10 @@ export function ServiceGallery({
                 onClick={() => setActiveIndex(index)}
                 aria-label={`${title} ${index + 1}`}
                 className={cn(
-                  'flex h-11 w-14 shrink-0 snap-start cursor-pointer items-center justify-center overflow-hidden rounded-card-xs border-2 bg-[var(--biolink-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-focus)] sm:h-14 sm:w-20',
+                  'flex h-11 w-14 shrink-0 snap-start cursor-pointer items-center justify-center overflow-hidden rounded-card-xs border-2 transition-colors motion-reduce:transition-none bg-[var(--biolink-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-focus)] sm:h-14 sm:w-20',
                   isSelected
-                    ? 'border-[var(--biolink-text)]'
-                    : 'border-transparent hover:border-[var(--biolink-border)]',
+                    ? 'border-[var(--biolink-interaction-accent)]'
+                    : 'border-transparent hover:border-[color:color-mix(in_srgb,var(--biolink-interaction-accent)_55%,transparent)] active:border-[var(--biolink-interaction-accent)]',
                 )}
               >
                 {isBroken ? (

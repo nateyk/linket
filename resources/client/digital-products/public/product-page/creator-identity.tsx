@@ -1,3 +1,4 @@
+import {biolinkAvatarClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {normalizeMediaUrl} from '@common/uploads/normalize-media-url';
 import {Trans} from '@ui/i18n/trans';
@@ -35,11 +36,9 @@ export function CreatorIdentity({
 
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm text-[var(--biolink-muted-text)]">
-      <Avatar.Root size="sm" className="rounded-card-sm after:rounded-card-sm">
-        <Avatar.Image src={avatar} alt="" className="rounded-card-sm" />
-        <Avatar.ColorFallback className="rounded-card-sm">
-          {name}
-        </Avatar.ColorFallback>
+      <Avatar.Root size="sm" className={biolinkAvatarClassName}>
+        <Avatar.Image src={avatar} alt="" />
+        <Avatar.ColorFallback>{name}</Avatar.ColorFallback>
       </Avatar.Root>
       <span className="min-w-0 truncate">
         <Trans message="By :creator" values={{creator: name}} />

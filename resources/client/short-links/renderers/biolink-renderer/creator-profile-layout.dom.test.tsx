@@ -540,13 +540,13 @@ describe('creator profile cover and verification polish', () => {
   });
 
   test.each([
-    ['rounded-none', 'rounded-none'],
-    ['rounded-sm', 'rounded-card-sm'],
-    ['rounded-lg', 'rounded-card'],
-    ['rounded-full', 'rounded-full'],
+    ['rounded-none'],
+    ['rounded-sm'],
+    ['rounded-lg'],
+    ['rounded-full'],
   ] as const)(
     'keeps the verified badge beside the display name across Appearance radius %s',
-    (radius, avatarRadius) => {
+    (radius) => {
       render(
         <CreatorProfileLayout
           biolink={makeBiolink({is_verified: true})}
@@ -558,7 +558,8 @@ describe('creator profile cover and verification polish', () => {
       const mobile = mobileBranch();
       const avatar = mobile.querySelector<HTMLElement>('[data-slot="avatar"]');
       expect(avatar).toBeTruthy();
-      expect(avatar!.className).toContain(avatarRadius);
+      expect(avatar!.className).toContain('rounded-[var(--biolink-avatar-radius)]');
+      expect(avatar!.className).not.toContain('ring-2');
 
       const heading = within(mobile).getByRole('heading', {name: 'Nathanael'});
       const badge = within(mobile).getByRole('img', {name: 'Verified creator'});

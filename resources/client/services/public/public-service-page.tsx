@@ -1,17 +1,23 @@
 import {
+  biolinkAccordionContent,
+  biolinkAccordionItem,
+  biolinkAccordionRoot,
+  biolinkAccordionTrigger,
   biolinkLineTabClassName,
-  biolinkLineTabsIndicatorClassName,
   biolinkLineTabsListClassName,
+  biolinkLineTabsScrollClassName,
   biolinkSectionTitle,
   biolinkSurfaceCard,
   biolinkSurfaceContent,
+  biolinkTabPanelClassName,
 } from '@app/digital-products/public/product-page/surface';
 import {PasswordPage} from '@app/short-links/password-page';
 import {
   biolinkActionBarSurfaceClassName,
+  biolinkAvatarClassName,
   biolinkBackLinkClassName,
+  biolinkControlHoverClassName,
   resolveBiolinkButtonAppearance,
-  resolveBiolinkContainerRadius,
   resolveBiolinkPublicAppearanceStyle,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Background} from '@app/short-links/renderers/biolink-renderer/biolink-background';
@@ -43,8 +49,10 @@ import {ServiceInquiryDialog} from './service-inquiry-dialog';
 import {ServicePackagePanel} from './service-package-panel';
 import type {PublicServicePageData} from './service-types';
 
-const secondaryLinkClassName =
-  'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-button text-sm leading-snug font-medium text-[var(--biolink-text)] no-underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-focus)]';
+const secondaryLinkClassName = cn(
+  biolinkControlHoverClassName,
+  'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-card-xs px-2 text-sm leading-snug font-medium text-[var(--biolink-text)] no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--biolink-focus)]',
+);
 
 export function PublicServicePage({data}: {data: PublicServicePageData}) {
   const {store, appearance, service, inquiry_endpoint, back_url} = data;
@@ -99,7 +107,6 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
   }, [railAction]);
 
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
-  const containerRadius = resolveBiolinkContainerRadius(appearance);
 
   useEffect(() => {
     if (!appearance?.fontConfig) return;
@@ -196,20 +203,10 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
 
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[color:var(--biolink-border)] pt-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar.Root
-                        size="sm"
-                        className={cn(
-                          'overflow-hidden bg-[var(--biolink-surface-muted)] after:rounded-[inherit] after:border-[var(--biolink-border)]',
-                          containerRadius.avatarClassName,
-                        )}
+                      <Avatar.Root size="sm" className={biolinkAvatarClassName}
                       >
-                        <Avatar.Image
-                          src={avatarUrl}
-                          alt=""
-                          className={containerRadius.avatarClassName}
-                        />
+                        <Avatar.Image src={avatarUrl} alt="" />
                         <Avatar.ColorFallback
-                          className={containerRadius.avatarClassName}
                         >
                           {displayName}
                         </Avatar.ColorFallback>
@@ -264,48 +261,45 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                       defaultValue="description"
                       className="min-w-0 gap-3"
                     >
-                      <Tabs.List
-                        variant="line"
-                        aria-label={trans({message: 'Service information'})}
-                        indicatorClass={biolinkLineTabsIndicatorClassName}
-                        className={cn(
-                          biolinkLineTabsListClassName,
-                          'w-full flex-wrap',
-                        )}
-                      >
-                        <Tabs.Tab
-                          value="description"
-                          className={biolinkLineTabClassName}
+                      <div className={biolinkLineTabsScrollClassName}>
+                        <Tabs.List
+                          variant="line"
+                          aria-label={trans({message: 'Service information'})}
+                          indicatorClass="hidden"
+                          className={biolinkLineTabsListClassName}
                         >
-                          <Trans message="Description" />
-                        </Tabs.Tab>
-                        <Tabs.Tab
-                          value="faq"
-                          className={biolinkLineTabClassName}
-                        >
-                          <Trans message="FAQ" />
-                        </Tabs.Tab>
-                      </Tabs.List>
-                      <Tabs.Panel value="description">
+                          <Tabs.Tab
+                            value="description"
+                            className={biolinkLineTabClassName}
+                          >
+                            <Trans message="Description" />
+                          </Tabs.Tab>
+                          <Tabs.Tab
+                            value="faq"
+                            className={biolinkLineTabClassName}
+                          >
+                            <Trans message="FAQ" />
+                          </Tabs.Tab>
+                        </Tabs.List>
+                      </div>
+                      <Tabs.Panel value="description" className={biolinkTabPanelClassName}>
                         <ServiceDescription html={service.description} />
                       </Tabs.Panel>
-                      <Tabs.Panel value="faq">
-                        <Accordion.Root>
+                      <Tabs.Panel value="faq" className={biolinkTabPanelClassName}>
+                        <Accordion.Root className={biolinkAccordionRoot}>
                           {service.faqs.map(faq => (
                             <Accordion.Item
                               key={faq.id}
-                              className="border-[color:var(--biolink-border)]"
+                              className={biolinkAccordionItem}
                             >
                               <Accordion.Trigger
                                 headingRender={<h2 />}
-                                className="min-h-11 min-w-0 px-0 text-start [overflow-wrap:anywhere] text-[var(--biolink-text)] focus-visible:outline-[var(--biolink-focus)]"
+                                className={biolinkAccordionTrigger}
                               >
                                 {faq.question}
                               </Accordion.Trigger>
-                              <Accordion.Content className="px-0 pb-3">
-                                <p className="text-sm leading-relaxed [overflow-wrap:anywhere] text-[var(--biolink-muted-text)]">
-                                  {faq.answer}
-                                </p>
+                              <Accordion.Content className={biolinkAccordionContent}>
+                                <p>{faq.answer}</p>
                               </Accordion.Content>
                             </Accordion.Item>
                           ))}
@@ -338,19 +332,10 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                   </h2>
 
                   <div className="flex items-center gap-3">
-                    <Avatar.Root
-                      className={cn(
-                        'overflow-hidden bg-[var(--biolink-surface-muted)] after:border-[var(--biolink-border)]',
-                        containerRadius.avatarClassName,
-                      )}
+                    <Avatar.Root className={biolinkAvatarClassName}
                     >
-                      <Avatar.Image
-                        src={avatarUrl}
-                        alt=""
-                        className={containerRadius.avatarClassName}
-                      />
+                      <Avatar.Image src={avatarUrl} alt="" />
                       <Avatar.ColorFallback
-                        className={containerRadius.avatarClassName}
                       >
                         {displayName}
                       </Avatar.ColorFallback>
