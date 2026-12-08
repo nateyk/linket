@@ -27,6 +27,10 @@ import {
   type ProductTabSection,
 } from '@app/digital-products/public/product-page/product-tabs';
 import {
+  biolinkAccordionContent,
+  biolinkAccordionItem,
+  biolinkAccordionRoot,
+  biolinkAccordionTrigger,
   biolinkSectionTitle,
   biolinkSurfaceCard,
 } from '@app/digital-products/public/product-page/surface';
@@ -1442,7 +1446,11 @@ function CourseCurriculum({
   const lessons = chapters.flatMap(chapter => chapter.lessons);
   return (
     <CurriculumCard duration={completeDuration(lessons)}>
-      <Accordion.Root defaultValue={[String(chapters[0].id)]}>
+      <Accordion.Root
+        key={courseId}
+        defaultValue={[String(chapters[0].id)]}
+        className={biolinkAccordionRoot}
+      >
         {chapters.map(chapter => {
           const duration = completeDuration(chapter.lessons);
 
@@ -1450,9 +1458,9 @@ function CourseCurriculum({
             <Accordion.Item
               key={chapter.id}
               value={String(chapter.id)}
-              className="border-[var(--biolink-border)]"
+              className={biolinkAccordionItem}
             >
-              <Accordion.Trigger className="min-h-11 rounded-button px-2 focus-visible:outline-[var(--biolink-focus)]">
+              <Accordion.Trigger className={biolinkAccordionTrigger}>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                   <span className="min-w-0 text-[var(--biolink-text)] [overflow-wrap:anywhere]">
                     {chapter.title}
@@ -1471,13 +1479,13 @@ function CourseCurriculum({
                   </span>
                 </span>
               </Accordion.Trigger>
-              <Accordion.Content className="px-2 pb-4">
+              <Accordion.Content className={biolinkAccordionContent}>
                 {chapter.lessons.length > 0 ? (
-                  <ul className="flex flex-col gap-2 border-s border-[var(--biolink-border)] ps-3">
+                  <ul className="flex min-w-0 flex-col divide-y divide-[var(--biolink-border)]">
                     {chapter.lessons.map(lesson => (
                       <li
                         key={lesson.id}
-                        className="flex items-start justify-between gap-3 text-sm text-[var(--biolink-muted-text)]"
+                        className="flex min-w-0 items-start justify-between gap-3 py-2 text-sm text-[var(--biolink-muted-text)] first:pt-0 last:pb-0"
                       >
                         <span className="min-w-0 [overflow-wrap:anywhere]">
                           {lesson.title}

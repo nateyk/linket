@@ -1,7 +1,14 @@
+import {Accordion} from '@shadcn/accordion/accordion';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {Trans} from '@ui/i18n/trans';
 import type {ReactNode} from 'react';
 import type {PublicDigitalProduct} from '../digital-product-public-pages';
+import {
+  biolinkAccordionContent,
+  biolinkAccordionItem,
+  biolinkAccordionRoot,
+  biolinkAccordionTrigger,
+} from './surface';
 
 type FaqEntry = {
   question: ReactNode;
@@ -95,18 +102,30 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
       <h3 className="text-sm font-semibold">
         <Trans message="Frequently asked questions" />
       </h3>
-      <dl className="flex flex-col gap-4">
+      <Accordion.Root
+        defaultValue={['0']}
+        className={biolinkAccordionRoot}
+      >
         {entries.map((entry, index) => (
-          <div key={index} className="flex min-w-0 flex-col gap-1">
-            <dt className="text-sm font-medium text-[var(--biolink-text)] break-words [overflow-wrap:anywhere]">
-              {entry.question}
-            </dt>
-            <dd className="text-base leading-7 text-[var(--biolink-muted-text)] break-words [overflow-wrap:anywhere]">
+          <Accordion.Item
+            key={index}
+            value={String(index)}
+            className={biolinkAccordionItem}
+          >
+            <Accordion.Trigger
+              headingRender={<h4 />}
+              className={biolinkAccordionTrigger}
+            >
+              <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+                {entry.question}
+              </span>
+            </Accordion.Trigger>
+            <Accordion.Content className={biolinkAccordionContent}>
               {entry.answer}
-            </dd>
-          </div>
+            </Accordion.Content>
+          </Accordion.Item>
         ))}
-      </dl>
+      </Accordion.Root>
     </section>
   );
 }
