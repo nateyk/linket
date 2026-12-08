@@ -49,14 +49,15 @@ describe('SF-09 — product pricing and truthful free-access state', () => {
     expect(onBuy).toHaveBeenCalledTimes(1);
   });
 
-  it('groups course contents once and keeps supplemental files visible', () => {
+  it('shows each course fact once with a supporting icon', () => {
     renderPricingCard({...baseProduct, files_count: 3});
 
     const facts = screen.getByRole('list');
-    const contents = within(facts).getByText('5 lessons').closest('li')!;
-    expect(within(contents).getByText('2 chapters')).toBeTruthy();
-    expect(within(contents).getByText('3 files included')).toBeTruthy();
-    expect(within(facts).getAllByText('5 lessons')).toHaveLength(1);
+    for (const label of ['5 lessons', '2 chapters', '3 files included']) {
+      const [fact] = within(facts).getAllByText(label);
+      expect(within(facts).getAllByText(label)).toHaveLength(1);
+      expect(fact.closest('li')?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
   });
 
   it('preserves paid checkout labels and concise fulfillment facts without nested note boxes', () => {

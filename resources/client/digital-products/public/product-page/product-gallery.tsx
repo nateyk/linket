@@ -25,7 +25,6 @@ export function ProductGallery({product}: {product: PublicDigitalProduct}) {
       className={cn(
         'relative overflow-hidden bg-[var(--biolink-surface)]',
         product.cover?.url ? 'aspect-video' : 'min-h-64 sm:min-h-80',
-        product.is_course && 'mx-5 mb-5 rounded-card-sm sm:mx-6 sm:mb-6',
       )}
     >
       {product.cover?.url ? (

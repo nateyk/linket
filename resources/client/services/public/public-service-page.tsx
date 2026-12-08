@@ -5,7 +5,8 @@ import {
 } from '@app/digital-products/public/product-page/surface';
 import {PasswordPage} from '@app/short-links/password-page';
 import {
-  biolinkSurfaceEdgeClassName,
+  biolinkActionBarSurfaceClassName,
+  biolinkBackLinkClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkContainerRadius,
   resolveBiolinkSegmentedTabsAppearance,
@@ -138,10 +139,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
         <main className="relative z-1 mx-auto flex w-full max-w-5xl flex-col gap-4 pb-24 lg:pb-0">
           <a
             href={back_url}
-            className={cn(
-              'inline-flex h-9 w-fit items-center gap-2 self-start rounded-button bg-[var(--biolink-surface-strong)] px-3 text-sm font-medium text-[var(--biolink-text)] [box-shadow:var(--biolink-surface-shadow,none)] transition-colors hover:bg-[var(--biolink-surface)] focus-visible:outline-2 focus-visible:outline-offset-4',
-              biolinkSurfaceEdgeClassName,
-            )}
+            className={biolinkBackLinkClassName}
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />
             <Trans message="Back to services" />
@@ -360,7 +358,8 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
         <div
           data-testid="service-mobile-action"
           className={cn(
-            'fixed inset-x-0 bottom-0 z-30 border-t border-[var(--biolink-border)] bg-[var(--biolink-surface-strong)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [box-shadow:var(--biolink-surface-shadow,none)] transition-[transform,visibility] duration-150 ease-in-out motion-reduce:transition-none lg:hidden',
+            biolinkActionBarSurfaceClassName,
+            'fixed inset-x-0 bottom-0 z-30 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[transform,visibility] duration-150 ease-in-out motion-reduce:transition-none lg:hidden',
             railInView
               ? 'invisible translate-y-full'
               : 'visible translate-y-0',
