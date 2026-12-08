@@ -99,7 +99,14 @@ describe('public course reading layout', () => {
     const curriculum = within(screen.getByRole('tabpanel'));
     expect(await curriculum.findByText('Find a buyer')).toBeTruthy();
     expect(curriculum.getByText('15 min')).toBeTruthy();
-    await user.click(curriculum.getByRole('button', {name: /Test delivery/}));
+    const first = curriculum.getByRole('button', {name: /Define the offer/});
+    const second = curriculum.getByRole('button', {name: /Test delivery/});
+    expect(first.getAttribute('aria-expanded')).toBe('true');
+    expect(second.getAttribute('aria-expanded')).toBe('false');
+    expect(second.className).toContain('--biolink-surface-muted');
+    expect(second.closest('[data-slot="accordion-item"]')?.className).toContain('rounded-card-sm');
+    await user.click(second);
+    expect(second.getAttribute('aria-expanded')).toBe('true');
     expect(await curriculum.findByText('Send a test order')).toBeTruthy();
     expect(curriculum.queryByText('3 lessons')).toBeNull();
     expect(get).toHaveBeenCalledWith('/api/v1/public/courses/4/curriculum');
