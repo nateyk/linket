@@ -874,3 +874,34 @@ test('rejects empty product drafts and Course setup without creating an item', a
     expect(unexpectedCreates, `Empty ${type} must not POST a product`).toBe(0);
   }
 });
+
+
+test('compact product picker modal exposes all choices and actions on mobile and desktop', async ({page}) => {
+  test.skip(
+    process.env.LINKET_ISOLATED_E2E !== '1',
+    'Requires isolated test database and synthetic creator',
+  );
+  await loginAsSeededCreator(page);
+  for (const viewport of [{width: 360, height: 640}, {width: 390, height: 844}, {width: 1440, height: 900}]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/dashboard/items');
+    await page.getByRole('button', {name: 'New product', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'What are you selling?'});
+    const radios = dialog.getByRole('radio');
+    const next = dialog.getByRole('button', {name: 'Continue'});
+    await expect(radios).toHaveCount(4);
+    await expect(next).toBeDisabled();
+    const body = dialog.locator('[data-slot="dialog-body"]');
+    await expect.poll(() => body.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+    for (const radio of await radios.all()) {
+      await expect(radio).toBeInViewport({ratio: 1});
+    }
+    await expect(next).toBeInViewport({ratio: 1});
+    await expect(dialog.getByRole('button', {name: 'Cancel'})).toBeInViewport({ratio: 1});
+    await radios.nth(3).click();
+    await expect(radios.nth(3)).toBeChecked();
+    await expect(next).toBeEnabled();
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toBeHidden();
+  }
+});
