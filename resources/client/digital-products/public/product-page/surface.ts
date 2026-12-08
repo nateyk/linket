@@ -20,7 +20,7 @@ export const biolinkAccordionItem =
   'min-w-0 rounded-card-sm border! border-[color:var(--biolink-border)]';
 
 export const biolinkAccordionTrigger =
-  'min-h-11 min-w-0 cursor-pointer gap-3 bg-[var(--biolink-surface-muted)] px-4 py-3 text-start text-[var(--biolink-text)] hover:no-underline focus-visible:outline-[var(--biolink-focus)]';
+  'min-h-11 min-w-0 cursor-pointer gap-3 bg-[var(--biolink-surface-muted)] px-4 py-3 text-start text-[var(--biolink-text)] no-underline hover:no-underline group-data-[variant=default]/accordion:hover:no-underline focus-visible:no-underline hover:text-[color:var(--biolink-accent)] focus-visible:text-[color:var(--biolink-accent)] focus-visible:outline-[var(--biolink-focus)] **:data-[slot=accordion-trigger-icon]:text-current';
 
 export const biolinkAccordionContent =
   'min-w-0 border-t border-[color:var(--biolink-border)] px-4 pt-3 pb-4 text-sm leading-6 text-[var(--biolink-muted-text)] [overflow-wrap:anywhere]';

@@ -104,6 +104,11 @@ describe('public course reading layout', () => {
     expect(first.getAttribute('aria-expanded')).toBe('true');
     expect(second.getAttribute('aria-expanded')).toBe('false');
     expect(second.className).toContain('--biolink-surface-muted');
+    expect(second.className.split(' ')).toContain('group-data-[variant=default]/accordion:hover:no-underline');
+    expect(second.className.split(' ')).not.toContain('group-data-[variant=default]/accordion:hover:underline');
+    const back = screen.getByRole('link', {name: /Back to bio/i});
+    expect(back.className.split(' ')).not.toContain('hover:underline');
+    expect(back.className).toContain('focus-visible:outline-[var(--biolink-focus)]');
     expect(second.closest('[data-slot="accordion-item"]')?.className).toContain('rounded-card-sm');
     await user.click(second);
     expect(second.getAttribute('aria-expanded')).toBe('true');
