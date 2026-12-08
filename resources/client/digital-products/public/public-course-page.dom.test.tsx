@@ -86,8 +86,13 @@ describe('public course reading layout', () => {
     expect(
       within(screen.getByRole('complementary')).getByText('3 lessons'),
     ).toBeTruthy();
-    expect(screen.getByRole('tablist').getAttribute('data-variant')).toBe(
-      'line',
+    const tabs = screen.getByRole('tablist') as HTMLElement;
+    expect(tabs.className).toContain('--biolink-surface-filter');
+    expect(
+      tabs.style.getPropertyValue('--biolink-tab-active-filter'),
+    ).toContain('blur');
+    expect(tabs.style.getPropertyValue('--biolink-tab-active-shadow')).not.toBe(
+      'none',
     );
 
     await user.click(screen.getByRole('tab', {name: 'Curriculum'}));
@@ -98,6 +103,44 @@ describe('public course reading layout', () => {
     expect(await curriculum.findByText('Send a test order')).toBeTruthy();
     expect(curriculum.queryByText('3 lessons')).toBeNull();
     expect(get).toHaveBeenCalledWith('/api/v1/public/courses/4/curriculum');
+  });
+
+  it('puts the course cover before the title and expands the complete outcomes list', async () => {
+    get.mockResolvedValue({data: {chapters: []}});
+    const user = userEvent.setup();
+    renderCourse({
+      product: {
+        ...course,
+        cover: {url: '/course.png'},
+        description: '<p>Plan a product.</p><p>Test delivery with a buyer.</p>',
+        learning_outcomes: [
+          'Define an offer',
+          'Create a file',
+          'Set a price',
+          'Test delivery',
+          'Improve the offer',
+        ],
+      },
+    });
+
+    const cover = screen.getByRole('img', {name: course.title});
+    const title = screen.getByRole('heading', {level: 1});
+    expect(
+      cover.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText(/Plan a product/).textContent).toBe(
+      'Plan a product.\nTest delivery with a buyer.',
+    );
+    const expand = screen.getByRole('button', {name: 'Show all'});
+    const list = document.getElementById(
+      expand.getAttribute('aria-controls')!,
+    )!;
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4);
+    await user.click(expand);
+    expect(expand.getAttribute('aria-expanded')).toBe('true');
+    expect(within(list).getByText('Improve the offer')).toBeTruthy();
+    await user.click(screen.getByRole('button', {name: 'Show less'}));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('can retry a curriculum request and show the empty course state', async () => {

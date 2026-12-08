@@ -2,6 +2,8 @@ import {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-confi
 import {brandingLogoUrl} from '@common/ui/navigation/navbar/branding-logo-url';
 import {
   biolinkSurfaceEdgeClassName,
+  biolinkActionBarSurfaceClassName,
+  biolinkBackLinkClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkContainerRadius,
   resolveBiolinkPublicAppearanceStyle,
@@ -362,7 +364,6 @@ export function PublicDigitalProductPage({
       backUrl={data.back_url}
       backLabel={<Trans message="Back to bio" />}
       wide
-      quietBack={isCourse}
     >
       <div
         className="flex w-full flex-col gap-4 pb-24 sm:gap-5 lg:pb-0"
@@ -423,7 +424,6 @@ export function PublicDigitalProductPage({
                 resolveBiolinkContainerRadius(data.appearance).className,
               )}
             >
-              {isCourse && summary}
               {audioSamples.length > 0 ? (
                 <ProductSampleStage
                   product={data.product}
@@ -432,7 +432,7 @@ export function PublicDigitalProductPage({
               ) : !isCourse || data.product.cover?.url ? (
                 <ProductGallery product={data.product} />
               ) : null}
-              {!isCourse && summary}
+              {summary}
             </Card.Root>
           </div>
 
@@ -453,7 +453,6 @@ export function PublicDigitalProductPage({
             <ProductTabs
               sections={tabSections}
               appearance={data.appearance}
-              variant={isCourse ? 'line' : 'segmented'}
             />
           </div>
         </div>
@@ -461,7 +460,8 @@ export function PublicDigitalProductPage({
 
         <div
           className={cn(
-            'fixed inset-x-0 bottom-0 z-30 border-t border-[var(--biolink-border)] bg-[var(--biolink-surface-strong)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [box-shadow:var(--biolink-surface-shadow,none)] transition-[transform,visibility] duration-150 ease-in-out motion-reduce:transition-none lg:hidden',
+            biolinkActionBarSurfaceClassName,
+            'fixed inset-x-0 bottom-0 z-30 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[transform,visibility] duration-150 ease-in-out motion-reduce:transition-none lg:hidden',
             freeCheckoutComplete
               ? 'invisible translate-y-full'
               : !railInView || checkoutCancelled || checkoutFailed
@@ -1085,14 +1085,12 @@ function PublicProductShell({
   backUrl,
   backLabel,
   wide = false,
-  quietBack = false,
   children,
 }: {
   appearance?: BiolinkAppearanceConfig | null;
   backUrl?: string | null;
   backLabel: ReactNode;
   wide?: boolean;
-  quietBack?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -1119,7 +1117,7 @@ function PublicProductShell({
             wide ? 'max-w-5xl' : 'max-w-xl',
           )}
         >
-          <BackToBio backUrl={backUrl} quiet={quietBack}>
+          <BackToBio backUrl={backUrl}>
             {backLabel}
           </BackToBio>
           {children}
@@ -1168,26 +1166,14 @@ function ProductBranding({
 
 function BackToBio({
   backUrl,
-  quiet,
   children,
 }: {
   backUrl?: string | null;
-  quiet: boolean;
   children: ReactNode;
 }) {
-  const className = cn(
-    'inline-flex h-9 w-fit items-center gap-2 self-start rounded-button px-3 text-sm font-medium text-[var(--biolink-text)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--biolink-focus)] pointer-coarse:min-h-11',
-    quiet
-      ? 'bg-[var(--biolink-surface-solid)] hover:underline'
-      : cn(
-          'bg-[var(--biolink-surface-strong)] [box-shadow:var(--biolink-surface-shadow,none)] transition-colors hover:bg-[var(--biolink-surface)]',
-          biolinkSurfaceEdgeClassName,
-        ),
-  );
-
   if (backUrl) {
     return (
-      <a className={className} href={backUrl}>
+      <a className={biolinkBackLinkClassName} href={backUrl}>
         <ArrowLeftIcon className="size-4" />
         {children}
       </a>
@@ -1196,7 +1182,7 @@ function BackToBio({
 
   return (
     <button
-      className={className}
+      className={biolinkBackLinkClassName}
       type="button"
       onClick={() => window.history.back()}
     >

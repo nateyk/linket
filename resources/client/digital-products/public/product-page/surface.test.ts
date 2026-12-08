@@ -61,14 +61,13 @@ describe('product page surface chrome', () => {
 });
 
 describe('product page tabs', () => {
-  test('keeps standard segmented tabs and gives course tabs a quiet theme-aware strip', () => {
+  test('shares the Appearance tab track for every product type', () => {
     expect(tabs).toContain('resolveBiolinkSegmentedTabsAppearance');
-    expect(tabs).toContain('style={segmented?.style}');
+    expect(tabs).toContain('style={segmented.style}');
     expect(tabs).toContain('appearance');
-    expect(tabs).toContain('-mx-1');
-    expect(tabs).toContain("variant={segmented ? 'default' : 'line'}");
-    expect(tabs).toContain('bg-[var(--biolink-surface-solid)]');
-    expect(tabs).toContain('var(--biolink-accent)');
+    expect(tabs).toContain('-mx-2');
+    expect(tabs).toContain('indicatorClass={segmented.indicatorClassName}');
+    expect(tabs).toContain('segmented.listClassName');
     expect(tabs).not.toContain('rounded-full');
   });
 });
