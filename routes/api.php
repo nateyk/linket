@@ -24,6 +24,7 @@ use Common\Auth\Middleware\VerifyApiAccessMiddleware;
 use Common\Core\Middleware\EnsureFrontendRequestsAreStateful;
 use Common\Core\Middleware\VerifyCsrfToken;
 use App\Http\Controllers\LandingPageController;
+use App\Http\Controllers\CreatorSetupPreferenceController;
 use App\Kyc\Controllers\AdminKycVerificationsController;
 use App\Kyc\Controllers\KycVerificationsController;
 use App\Links\Controllers\LinksController;
@@ -126,6 +127,13 @@ Route::group(['prefix' => 'v1'], function() {
         Route::post('admin/kyc-verifications/{kycVerification}/reject', [AdminKycVerificationsController::class, 'reject']);
         Route::get('admin/kyc-verifications/{kycVerification}/documents/{key}', [AdminKycVerificationsController::class, 'document']);
         Route::delete('admin/kyc-verifications/{kycVerification}', [AdminKycVerificationsController::class, 'destroy']);
+
+        // CREATOR SETUP (personal dashboard preference)
+        Route::middleware('auth')->group(function () {
+            Route::get('creator-setup/preference', [CreatorSetupPreferenceController::class, 'show']);
+            Route::post('creator-setup/dismiss', [CreatorSetupPreferenceController::class, 'dismiss'])
+                ->middleware('throttle:30,1');
+        });
 
         // TELEGRAM CREATOR NOTIFICATIONS
         Route::middleware('auth')->prefix('integrations/telegram')->group(function () {
