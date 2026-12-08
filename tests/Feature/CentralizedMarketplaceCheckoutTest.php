@@ -221,6 +221,8 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $order = StorefrontOrder::query()->where('uuid', $uuid)->firstOrFail();
         $status = $this->getJson($base.'/orders/'.$uuid.'?tx_ref='.$reference)->assertOk()
             ->assertJsonPath('data.status', StorefrontOrder::STATUS_PENDING)
+            ->assertJsonPath('data.payment_provider', null)
+            ->assertJsonPath('data.receipt_sent_at', null)
             ->assertJsonPath('data.checkout_url', 'https://checkout.chapa.co/checkout/payment/'.$reference)
             ->assertJsonPath('data.downloads', []);
         $cancelUrl = $status->json('data.cancel_endpoint');
@@ -273,6 +275,8 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $status = $this->getJson($base.'/orders/'.$uuid.'?tx_ref='.$reference)->assertOk()
             ->assertJsonPath('data.status', StorefrontOrder::STATUS_COMPLETED)
             ->assertJsonPath('data.buyer_email', 'delivery@example.test')
+            ->assertJsonPath('data.payment_provider', 'chapa')
+            ->assertJsonPath('data.receipt_sent_at', null)
             ->assertJsonPath('data.delivery_status', StorefrontOrder::DELIVERY_DELIVERED)
             ->assertJsonCount(1, 'data.downloads');
         $order = StorefrontOrder::query()->where('uuid', $uuid)->firstOrFail();
@@ -281,6 +285,9 @@ class CentralizedMarketplaceCheckoutTest extends TestCase
         $this->assertCount(1, $order->entitlements);
         $this->assertStringContainsString('/storefront/downloads/', $status->json('data.downloads.0.url'));
         Queue::assertPushed(SendStorefrontReceipt::class, 1);
+        $order->update(['receipt_sent_at' => now()]);
+        $this->getJson($base.'/orders/'.$uuid.'?tx_ref='.$reference)->assertOk()
+            ->assertJsonPath('data.receipt_sent_at', $order->receipt_sent_at->toIso8601String());
         Http::assertSentCount(2);
     }
 

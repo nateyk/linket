@@ -28,7 +28,7 @@ describe('SF-09 free checkout recovery and paid-flow isolation', () => {
     expect(freeIndex).toBeGreaterThan(responseIndex);
     expect(hostedCheckoutIndex).toBeGreaterThan(freeIndex);
     expect(page).toContain('isSuccessfulFreeCheckoutResponse');
-    expect(page).toContain('setFreeCheckoutComplete(true)');
+    expect(page).toContain('setConfirmationOpen(true)');
     expect(page).toContain('setBuyerDialogOpen(false)');
     expect(page).not.toContain('DirectPaymentModal');
     expect(page).not.toContain('reference_endpoint');
@@ -37,10 +37,8 @@ describe('SF-09 free checkout recovery and paid-flow isolation', () => {
   });
 
   test('provides a safe portal route after free checkout without leaking the order token', () => {
-    expect(page).toContain('role="status"');
-    expect(page).toContain('aria-live="polite"');
-    expect(page).toContain('to="/myportal"');
-    expect(page).toContain('Use your checkout email in My Portal');
+    expect(page).toContain("'/myportal?section=courses'");
+    expect(page).toContain("'/myportal?section=orders'");
     expect(page).not.toContain('access_token=${payload.access_token}');
     expect(page).not.toContain('token=${payload.access_token}');
     expect(page).not.toContain('checkout_url=${payload.checkout_url}');

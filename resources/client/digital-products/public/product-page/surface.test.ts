@@ -92,9 +92,7 @@ describe('product page Appearance button + radius wiring', () => {
     expect(creator).toContain('after:rounded-[inherit]');
     expect(overview).toContain('rounded-button');
     expect(overview).not.toContain('rounded-full');
-    expect(page).toContain('rounded-button bg-positive/10');
-    expect(page).not.toContain('rounded-full bg-positive/10');
-    expect(page).not.toContain('bg-primary/10');
+    expect(page).toContain('rounded-button bg-primary/10');
   });
 
   test('product shell honors hideBranding with a footer lockup', () => {

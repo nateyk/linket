@@ -57,7 +57,10 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-async function openCheckout(mode: 'free' | 'chapa' | 'unavailable' = 'chapa') {
+async function openCheckout(
+  mode: 'free' | 'chapa' | 'unavailable' = 'chapa',
+  isCourse = false,
+) {
   const data: DigitalProductPageData = {
     biolink: {id: 1, name: 'Test store'},
     product: {
@@ -67,6 +70,7 @@ async function openCheckout(mode: 'free' | 'chapa' | 'unavailable' = 'chapa') {
       currency: 'ETB',
       can_buy: true,
       payment_mode: mode,
+      is_course: isCourse,
     },
     reviews_enabled: false,
   };
@@ -132,13 +136,33 @@ describe('public product checkout interactions', () => {
     expect(post).toHaveBeenCalledTimes(2);
   });
 
-  it('fulfills free orders without a provider redirect and shows portal recovery', async () => {
-    const {form} = await openCheckout('free');
-    post.mockResolvedValueOnce({data: {order_id: 'free-order-7'}});
+  it.each([
+    [false, 'orders'],
+    [true, 'courses'],
+  ])('confirms a completed free claim and opens the %s product in My Portal', async (isCourse, section) => {
+    const {form} = await openCheckout('free', isCourse);
+    post.mockResolvedValueOnce({data: {order_id: 'free-order-7', status: 'paid'}});
     fireEvent.submit(form);
-    expect(await screen.findByText('Your free order is ready')).toBeTruthy();
-    expect(screen.getByRole('link', {name: 'Open My Portal'}).getAttribute('href')).toBe('/myportal');
+
+    const confirmation = await screen.findByRole('dialog', {name: 'Free product claimed'});
+    expect(within(confirmation).getByText('free-order-7')).toBeTruthy();
+    expect(within(confirmation).queryByText(/payment method|receipt sent/i)).toBeNull();
+    expect(within(confirmation).getByRole('link', {name: 'Open My Portal'}).getAttribute('href'))
+      .toBe(`/myportal?section=${section}`);
+
+    fireEvent.click(within(confirmation).getByRole('button', {name: 'Close dialog'}));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', {name: 'View confirmation'}));
+    await screen.findByRole('dialog', {name: 'Free product claimed'});
     expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the buyer form open when a free claim is still pending', async () => {
+    const {dialog, form} = await openCheckout('free');
+    post.mockResolvedValueOnce({data: {order_id: 'free-order-7', status: 'pending_payment'}});
+    fireEvent.submit(form);
+    expect(await within(dialog).findByText('Could not start checkout. Please try again.')).toBeTruthy();
+    expect(screen.queryByRole('dialog', {name: 'Free product claimed'})).toBeNull();
   });
 
   it('disables payment when checkout is unavailable', async () => {
@@ -153,7 +177,7 @@ describe('public product checkout interactions', () => {
 const statusEndpoint = '/api/v1/public/biolinks/1/digital-products/7/orders/order-7?tx_ref=payment-ref';
 const cancelEndpoint = '/api/v1/storefront/orders/order-7/cancel';
 
-function orderSuccessPage(order: Partial<DigitalProductOrder> = {}) {
+function orderSuccessPage(order: Partial<DigitalProductOrder> = {}, isCourse = false) {
   render(<MemoryRouter><PublicDigitalProductOrderSuccessPage data={{
     biolink: {id: 1, name: 'Test store'},
     product: {
@@ -162,6 +186,7 @@ function orderSuccessPage(order: Partial<DigitalProductOrder> = {}) {
       price_cents: 10000,
       currency: 'ETB',
       payment_mode: 'chapa',
+      is_course: isCourse,
     },
     back_url: '/test-store',
     status_endpoint: statusEndpoint,
@@ -184,7 +209,7 @@ describe('product payment return', () => {
     expect(screen.getByRole('heading', {name: 'Awaiting payment confirmation'})).toBeTruthy();
     expect(screen.getByRole('link', {name: 'Continue payment'}).getAttribute('href'))
       .toBe('https://checkout.chapa.co/checkout/payment/payment-ref');
-    expect(screen.queryByText(/receipt will be sent/i)).toBeNull();
+    expect(screen.queryByRole('dialog', {name: 'Payment successful!'})).toBeNull();
     post.mockResolvedValueOnce({data: {data: {status: 'expired', checkout_url: null, cancel_endpoint: null}}});
 
     fireEvent.click(screen.getByRole('button', {name: 'Cancel checkout'}));
@@ -203,6 +228,9 @@ describe('product payment return', () => {
     get.mockRejectedValueOnce(new Error('Verification unavailable')).mockResolvedValueOnce({
       data: {data: {
         status: 'paid',
+        payment_provider: 'chapa',
+        gross_amount_cents: 13500,
+        currency: 'ETB',
         downloads: [{id: 'download-7', name: 'guide.pdf', url: '/downloads/guide', remaining_downloads: 3}],
         checkout_url: null,
         cancel_endpoint: null,
@@ -218,9 +246,21 @@ describe('product payment return', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Refresh status'}));
 
     expect(get).toHaveBeenCalledWith(statusEndpoint);
-    expect(await screen.findByRole('heading', {name: 'Payment successful!'})).toBeTruthy();
-    expect(screen.getByText(/a receipt will be sent to buyer@example.com/i)).toBeTruthy();
-    expect(screen.getByRole('link', {name: 'Download guide.pdf'}).getAttribute('href')).toBe('/downloads/guide');
+    const confirmation = await screen.findByRole('dialog', {name: 'Payment successful!'});
+    expect(within(confirmation).getByText('Chapa')).toBeTruthy();
+    expect(within(confirmation).getByText(/135/)).toBeTruthy();
+    expect(within(confirmation).queryByText(/receipt sent/i)).toBeNull();
+    expect(within(confirmation).getByRole('link', {name: 'Download guide.pdf'}).getAttribute('href'))
+      .toBe('/downloads/guide');
+  });
+
+  it('opens the paid course confirmation with the sent receipt and course library link', async () => {
+    orderSuccessPage({status: 'paid', receipt_sent_at: '2026-12-08T12:00:00Z'}, true);
+    const confirmation = await screen.findByRole('dialog', {name: 'Payment successful!'});
+    expect(within(confirmation).getByText(/receipt sent to buyer@example.com/i)).toBeTruthy();
+    expect(within(confirmation).queryByText('Your files are being prepared')).toBeNull();
+    expect(within(confirmation).getByRole('link', {name: 'Open My Portal'}).getAttribute('href'))
+      .toBe('/myportal?section=courses');
   });
 
   it.each([
