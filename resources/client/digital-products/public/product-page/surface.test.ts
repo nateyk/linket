@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, test} from 'vitest';
-import {biolinkSurfaceClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
-import {biolinkSurfaceCard} from './surface';
+import {biolinkBackLinkClassName, biolinkSurfaceClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
+import {biolinkAccordionTrigger, biolinkSurfaceCard} from './surface';
 
 const read = (relative: string) =>
   fs.readFileSync(path.resolve(relative), 'utf8');
@@ -103,4 +103,25 @@ describe('product page Appearance button + radius wiring', () => {
     expect(page).toContain('shouldUseLightBiolinkLogo');
     expect(page).toContain('<ProductBranding appearance={appearance} />');
   });
+});
+
+describe('storefront disclosure and return-control interaction', () => {
+  test('overrides the shared accordion group hover underline at the same specificity', () => {
+    expect(biolinkAccordionTrigger).toContain(
+      'group-data-[variant=default]/accordion:hover:no-underline',
+    );
+    expect(page).toContain('text-inherit [overflow-wrap:anywhere]');
+  });
+
+  test.each([biolinkAccordionTrigger, biolinkBackLinkClassName])(
+    'uses the resolved accent and visible keyboard focus without underlining',
+    classes => {
+      const utilities = classes.split(' ');
+      expect(utilities).toContain('hover:no-underline');
+      expect(utilities).toContain('focus-visible:no-underline');
+      expect(utilities).not.toContain('hover:underline');
+      expect(utilities).toContain('hover:text-[color:var(--biolink-accent)]');
+      expect(utilities).toContain('focus-visible:outline-[var(--biolink-focus)]');
+    },
+  );
 });

@@ -1462,7 +1462,7 @@ function CourseCurriculum({
             >
               <Accordion.Trigger className={biolinkAccordionTrigger}>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                  <span className="min-w-0 text-[var(--biolink-text)] [overflow-wrap:anywhere]">
+                  <span className="min-w-0 text-inherit [overflow-wrap:anywhere]">
                     {chapter.title}
                   </span>
                   <span className="shrink-0 text-xs font-normal text-[var(--biolink-muted-text)]">
