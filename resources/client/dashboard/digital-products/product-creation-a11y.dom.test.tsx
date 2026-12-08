@@ -504,13 +504,18 @@ describe('R18 limits visible in picker', () => {
 
   test('format details follow server extensions rather than a hardcoded format list', () => {
     useBootstrapDataStore.getState().mergeData({
+      i18n: {active: 'en', locales: []},
       product_file_formats: {
         digital: {extensions: ['zip'], accept: '.zip', hint: 'ZIP'},
+        ebook: {extensions: ['epub'], accept: '.epub', hint: 'EPUB'},
       },
     } as never);
     render(<ProductTypePicker value={null} onValueChange={() => {}} />);
     const card = screen.getByRole('radio', {name: /digital product/i}).closest('label');
     expect(card?.querySelector('[data-slot="product-type-detail"]')?.textContent).toBe('ZIP');
+    const ebook = screen.getByRole('radio', {name: /e-book/i}).closest('label');
+    expect(ebook?.querySelector('[data-slot="product-type-detail"]')?.textContent).toBe('EPUB');
+    expect(ebook?.textContent).not.toMatch(/mobi/i);
   });
 
   test('storage usage line is not part of the wizard picker', () => {
