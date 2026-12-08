@@ -9,6 +9,8 @@ import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
 import type {Ref} from 'react';
 import {
+  BookOpenIcon,
+  GraduationCapIcon,
   LockKeyholeIcon,
   ReceiptIcon,
   RefreshCwIcon,
@@ -147,49 +149,34 @@ export function ProductPricingCard({
         <Separator className="bg-[var(--biolink-border)]" />
 
         <ul className="flex flex-col gap-2.5 text-sm text-[var(--biolink-muted-text)]">
-          {isCourse ? (
-            (lessons > 0 || chapters > 0 || files > 0) && (
-              <li className="flex flex-wrap gap-x-3 gap-y-1 font-medium text-[var(--biolink-text)]">
-                {lessons > 0 && (
-                  <span>
-                    <Trans
-                      message="[one :count lesson|other :count lessons]"
-                      values={{count: lessons}}
-                    />
-                  </span>
-                )}
-                {chapters > 0 && (
-                  <span>
-                    <Trans
-                      message="[one :count chapter|other :count chapters]"
-                      values={{count: chapters}}
-                    />
-                  </span>
-                )}
-                {files > 0 && (
-                  <span>
-                    <Trans
-                      message="[one :count file included|other :count files included]"
-                      values={{count: files}}
-                    />
-                  </span>
-                )}
-              </li>
-            )
-          ) : (
-            typeof product.files_count === 'number' && (
-              <IncludesItem icon={productTypeIcon(product.type)}>
-                <Trans
-                  message="[one :count file included|other :count files included]"
-                  values={{count: product.files_count}}
-                />
-              </IncludesItem>
-            )
+          {isCourse && lessons > 0 && (
+            <IncludesItem icon={GraduationCapIcon}>
+              <Trans
+                message="[one :count lesson|other :count lessons]"
+                values={{count: lessons}}
+              />
+            </IncludesItem>
           )}
-          <IncludesItem icon={isCourse ? undefined : ShoppingBagIcon}>
+          {isCourse && chapters > 0 && (
+            <IncludesItem icon={BookOpenIcon}>
+              <Trans
+                message="[one :count chapter|other :count chapters]"
+                values={{count: chapters}}
+              />
+            </IncludesItem>
+          )}
+          {(isCourse ? files > 0 : typeof product.files_count === 'number') && (
+            <IncludesItem icon={productTypeIcon(product.type)}>
+              <Trans
+                message="[one :count file included|other :count files included]"
+                values={{count: files}}
+              />
+            </IncludesItem>
+          )}
+          <IncludesItem icon={ShoppingBagIcon}>
             <Trans message="Access anytime from My Portal" />
           </IncludesItem>
-          <IncludesItem icon={isCourse ? undefined : TimerIcon}>
+          <IncludesItem icon={TimerIcon}>
             {isFree ? (
               <Trans message="Free access, no payment required" />
             ) : (
@@ -197,7 +184,7 @@ export function ProductPricingCard({
             )}
           </IncludesItem>
           {!isFree && (
-            <IncludesItem icon={isCourse ? undefined : ReceiptIcon}>
+            <IncludesItem icon={ReceiptIcon}>
               <Trans message="Receipt and download links by email" />
             </IncludesItem>
           )}
@@ -211,17 +198,15 @@ function IncludesItem({
   icon: Icon,
   children,
 }: {
-  icon?: LucideIcon;
+  icon: LucideIcon;
   children: React.ReactNode;
 }) {
   return (
     <li className="flex items-start gap-2.5">
-      {Icon && (
-        <Icon
-          className="mt-0.5 size-4 shrink-0 text-[var(--biolink-muted-text)]"
-          aria-hidden="true"
-        />
-      )}
+      <Icon
+        className="mt-0.5 size-4 shrink-0 text-[var(--biolink-muted-text)]"
+        aria-hidden="true"
+      />
       <span className="min-w-0 flex-1 leading-5">{children}</span>
     </li>
   );

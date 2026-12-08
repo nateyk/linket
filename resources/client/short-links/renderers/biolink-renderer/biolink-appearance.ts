@@ -133,6 +133,15 @@ export const biolinkSurfaceClassName = cn(
   biolinkSurfaceEdgeClassName,
 );
 
+export const biolinkBackLinkClassName = cn(
+  biolinkSurfaceClassName,
+  'inline-flex h-9 w-fit items-center gap-2 self-start rounded-button px-3 text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--biolink-focus)] pointer-coarse:min-h-11',
+);
+
+// Fixed actions sit above scrolling content, so their surface needs more opacity.
+export const biolinkActionBarSurfaceClassName =
+  'border-t border-[var(--biolink-surface-edge,var(--biolink-border))] bg-[var(--biolink-surface-strong)] backdrop-filter-[var(--biolink-surface-filter,none)] shadow-(--biolink-surface-shadow)';
+
 /**
  * Segmented Tabs chrome for the public store (Products/Services/About +
  * product/service pages). The outer track uses `rounded-card` so it stays
@@ -179,7 +188,7 @@ export function resolveBiolinkSegmentedTabsAppearance(
     indicatorClassName:
       'rounded-button border border-[var(--biolink-button-border)] [background:var(--biolink-button-background)]! [box-shadow:var(--biolink-tab-active-shadow,none)] [backdrop-filter:var(--biolink-tab-active-filter,none)]',
     tabClassName:
-      'flex-none rounded-button px-4 py-2 text-sm font-medium text-[var(--biolink-text)]/75 not-data-active:hover:text-[var(--biolink-text)] data-active:text-[var(--biolink-button-text)]! pointer-coarse:min-h-11',
+      'flex-none rounded-button px-4 py-2 text-sm font-medium text-[var(--biolink-text)]/75 not-data-active:hover:text-[var(--biolink-text)] data-active:text-[var(--biolink-button-text)]! focus-visible:outline-[var(--biolink-button-focus)] pointer-coarse:min-h-11',
     style: {
       ...buttonVars,
       '--biolink-tab-active-shadow': boxShadow || 'none',
