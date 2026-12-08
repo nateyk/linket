@@ -43,30 +43,28 @@ export function ProductTypePicker({
       icon: DownloadIcon,
       iconColor: 'text-primary',
       title: <Trans message="Digital product" />,
-      description: <Trans message="Downloads and streaming." />,
+      description: <Trans message="Files and templates" />,
     },
     {
       id: 'ebook',
       icon: BookIcon,
       iconColor: 'text-amber-700 dark:text-amber-300',
       title: <Trans message="E-book" />,
-      description: <Trans message="Books and comics (PDF or EPUB)." />,
+      description: <Trans message="Books and comics" />,
     },
     {
       id: 'audio',
       icon: HeadphonesIcon,
       iconColor: 'text-purple-700 dark:text-purple-300',
       title: <Trans message="Audio" />,
-      description: <Trans message="Music, podcasts and recordings." />,
+      description: <Trans message="Music and podcasts" />,
     },
     {
       id: 'course',
       icon: GraduationCapIcon,
       iconColor: 'text-teal-700 dark:text-teal-300',
       title: <Trans message="Course" />,
-      description: (
-        <Trans message="Chapters, lessons and video." />
-      ),
+      description: <Trans message="Online learning" />,
     },
   ];
 
@@ -76,21 +74,21 @@ export function ProductTypePicker({
       value={value ?? ''}
       onValueChange={next => onValueChange(next as ProductType)}
       aria-label={trans({message: 'Product type'})}
-      className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3"
+      className="grid w-full min-w-0 auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3"
     >
       {PRODUCT_TYPES.map(option => {
         const selected = value === option.id;
         const Icon = option.icon;
-        const hint =
-          option.id === 'course' || option.id === 'ebook'
-            ? undefined
-            : formats?.[option.id]?.hint;
+        const extensions = formats?.[option.id]?.extensions;
+        const detail = option.id === 'course'
+          ? (formats ? <Trans message="Lessons and videos" /> : null)
+          : extensions?.map(extension => extension.toUpperCase()).join(' · ');
 
         return (
           <label
             key={option.id}
             className={cn(
-              'flex min-h-16 min-w-0 cursor-pointer items-start gap-2.5 rounded-card-sm border px-3 py-3 text-start whitespace-normal outline-none transition-[border-color,background-color] motion-reduce:transition-none has-[:focus-visible]:border-transparent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-ring',
+              'flex min-h-16 min-w-0 cursor-pointer items-center gap-2.5 rounded-card-sm border px-3 py-3 text-start whitespace-normal outline-none transition-[border-color,background-color] motion-reduce:transition-none has-[:focus-visible]:border-transparent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-ring',
               selected
                 ? 'border-primary/60 bg-primary/5'
                 : 'border-border/75 bg-card hover:border-foreground/20 hover:bg-muted/30',
@@ -106,23 +104,23 @@ export function ProductTypePicker({
             >
               <Icon className="size-5" />
             </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-sm leading-5 font-semibold text-foreground">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span data-slot="product-type-title" className="text-sm leading-5 font-semibold text-foreground">
                 {option.title}
               </span>
-              <span className="text-xs leading-4 text-muted-foreground">
+              <span data-slot="product-type-description" className="text-xs leading-4 text-muted-foreground">
                 {option.description}
               </span>
-              {hint && (
-                <span className="text-xs leading-4 text-muted-foreground">
-                  {hint}
+              {detail && (
+                <span data-slot="product-type-detail" className="text-xs leading-4 text-muted-foreground">
+                  {detail}
                 </span>
               )}
             </span>
             {/* One real radio, with keyboard focus on the enclosing option. */}
             <RadioGroupItem
               value={option.id}
-              className="mt-1 shrink-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+              className="shrink-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             />
           </label>
         );

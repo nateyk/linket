@@ -891,6 +891,14 @@ test('compact product picker modal exposes all choices and actions on mobile and
     const next = dialog.getByRole('button', {name: 'Continue'});
     await expect(radios).toHaveCount(4);
     await expect(next).toBeDisabled();
+    const cards = dialog.getByRole('radiogroup', {name: 'Product type'}).locator('label');
+    await expect(cards).toHaveCount(4);
+    await expect.poll(async () => cards.evaluateAll(nodes => {
+      const heights = nodes.map(node => node.getBoundingClientRect().height);
+      return Math.max(...heights) - Math.min(...heights);
+    })).toBeLessThanOrEqual(1);
+    await expect(cards.locator('[data-slot="product-type-description"]')).toHaveCount(4);
+    await expect(cards.locator('[data-slot="product-type-detail"]')).toHaveCount(4);
     const body = dialog.locator('[data-slot="dialog-body"]');
     await expect.poll(() => body.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
     for (const radio of await radios.all()) {

@@ -259,9 +259,10 @@ describe('digital product file capability', () => {
     expect(formSource).toContain('fileHint');
   });
 
-  test('ebook picker copy no longer advertises Mobi', () => {
-    expect(pickerSource).not.toContain('Mobi');
-    expect(pickerSource).toContain('PDF or EPUB');
+  test('picker format guidance comes from server capabilities without advertising Mobi', () => {
+    expect(pickerSource).not.toMatch(/mobi/i);
+    expect(pickerSource).toContain('product_file_formats');
+    expect(pickerSource).toContain('formats?.[option.id]?.extensions');
   });
 });
 

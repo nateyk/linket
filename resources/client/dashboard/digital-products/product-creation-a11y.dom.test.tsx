@@ -160,6 +160,7 @@ describe('R06 product type picker semantics', () => {
     );
     const group = screen.getByRole('radiogroup', {name: 'Product type'});
     expect(group.className).toContain('grid-cols-1');
+    expect(group.className).toContain('auto-rows-fr');
     expect(group.className).toContain('sm:grid-cols-2');
     const cards = Array.from(container.querySelectorAll('label'));
     expect(cards).toHaveLength(4);
@@ -182,7 +183,7 @@ describe('R06 product type picker semantics', () => {
       expect(icon?.className).not.toContain('bg-muted');
       expect(icon?.className).not.toContain('bg-primary');
       expect(icon?.getAttribute('aria-hidden')).toBe('true');
-      expect(card.className).toContain('items-start');
+      expect(card.className).toContain('items-center');
       expect(card.className).toContain('min-h-16');
       expect(card.className).not.toContain('flex-col');
     });
@@ -360,13 +361,14 @@ describe('R09 picker strings are translatable', () => {
     const source = readSource('product-type-picker.tsx');
     for (const literal of [
       'Digital product',
-      'Downloads and streaming.',
+      'Files and templates',
       'E-book',
-      'Books and comics (PDF or EPUB).',
+      'Books and comics',
       'Audio',
-      'Music, podcasts and recordings.',
+      'Music and podcasts',
       'Course',
-      'Chapters, lessons and video.',
+      'Online learning',
+      'Lessons and videos',
       'Product type',
     ]) {
       expectExtractable(source, literal);
@@ -437,7 +439,7 @@ describe('R09 picker strings are translatable', () => {
   test('picker renders option copy through Trans', () => {
     render(<ProductTypePicker value={null} onValueChange={() => {}} />);
     expect(
-      screen.getByText('Books and comics (PDF or EPUB).'),
+      screen.getByText('Books and comics'),
     ).not.toBeNull();
   });
 });
@@ -487,18 +489,33 @@ describe('R18 limits visible in picker', () => {
     useBootstrapDataStore.setState({data: null} as never);
   });
 
-  test('digital and audio options show their server-provided format hint', () => {
+  test('all four options use one title, short description and consistent detail row', () => {
     renderTypePicker();
-    expect(screen.getByText('PDF, EPUB, ZIP, or TXT')).not.toBeNull();
-    expect(screen.getByText('MP3, M4A, or WAV')).not.toBeNull();
+    const cards = screen.getByRole('radiogroup', {name: 'Product type'}).querySelectorAll('label');
+    const expected = ['PDF · EPUB · ZIP · TXT', 'PDF · EPUB', 'MP3 · M4A · WAV', 'Lessons and videos'];
+    expect(cards).toHaveLength(4);
+    cards.forEach((card, index) => {
+      expect(card.querySelectorAll('[data-slot="product-type-title"]')).toHaveLength(1);
+      expect(card.querySelectorAll('[data-slot="product-type-description"]')).toHaveLength(1);
+      expect(card.querySelectorAll('[data-slot="product-type-detail"]')).toHaveLength(1);
+      expect(card.querySelector('[data-slot="product-type-detail"]')?.textContent).toBe(expected[index]);
+    });
   });
 
-  test('e-book does not repeat its format hint — the description already states it', () => {
-    renderTypePicker();
-    expect(screen.queryByText('PDF or EPUB')).toBeNull();
-    expect(
-      screen.getByText('Books and comics (PDF or EPUB).'),
-    ).not.toBeNull();
+  test('format details follow server extensions rather than a hardcoded format list', () => {
+    useBootstrapDataStore.getState().mergeData({
+      i18n: {active: 'en', locales: []},
+      product_file_formats: {
+        digital: {extensions: ['zip'], accept: '.zip', hint: 'ZIP'},
+        ebook: {extensions: ['epub'], accept: '.epub', hint: 'EPUB'},
+      },
+    } as never);
+    render(<ProductTypePicker value={null} onValueChange={() => {}} />);
+    const card = screen.getByRole('radio', {name: /digital product/i}).closest('label');
+    expect(card?.querySelector('[data-slot="product-type-detail"]')?.textContent).toBe('ZIP');
+    const ebook = screen.getByRole('radio', {name: /e-book/i}).closest('label');
+    expect(ebook?.querySelector('[data-slot="product-type-detail"]')?.textContent).toBe('EPUB');
+    expect(ebook?.textContent).not.toMatch(/mobi/i);
   });
 
   test('storage usage line is not part of the wizard picker', () => {
