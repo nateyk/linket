@@ -18,6 +18,8 @@ type BiolinkThemeVariables = CSSProperties & {
   '--biolink-surface': string;
   '--biolink-surface-strong': string;
   '--biolink-surface-solid': string;
+  '--biolink-overlay-surface': string;
+  '--biolink-dialog-inset': string;
   '--biolink-surface-muted': string;
   '--biolink-surface-edge': string;
   '--biolink-surface-filter': string;
@@ -138,9 +140,21 @@ export const biolinkBackLinkClassName = cn(
   'inline-flex h-9 w-fit items-center gap-2 self-start rounded-button px-3 text-sm font-medium no-underline hover:no-underline focus-visible:no-underline transition-colors hover:text-[color:var(--biolink-accent)] focus-visible:text-[color:var(--biolink-accent)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-[var(--biolink-focus)] pointer-coarse:min-h-11',
 );
 
-// Fixed actions sit above scrolling content, so their surface needs more opacity.
+// Portals carry the same finish as storefront cards with a readable backing.
+export const biolinkDialogSurfaceClassName = cn(
+  biolinkSurfaceClassName,
+  'compact-scrollbar overflow-y-auto overscroll-contain bg-[var(--biolink-overlay-surface)] dark:ring-[color:var(--biolink-surface-edge)] motion-reduce:animate-none',
+);
+
+export const biolinkFormFieldClassName =
+  'h-11 border-[var(--biolink-border)] bg-transparent text-[var(--biolink-text)] placeholder:text-[var(--biolink-muted-text)] hover:border-[var(--biolink-muted-text)] focus-visible:outline-[var(--biolink-focus)] dark:bg-transparent';
+
+export const biolinkDialogCloseClassName =
+  'size-9 rounded-button text-[var(--biolink-text)] focus-visible:outline-[var(--biolink-focus)] pointer-coarse:size-11';
+
+// Fixed actions sit above scrolling content, and use the same readable backing as dialogs.
 export const biolinkActionBarSurfaceClassName =
-  'border-t border-[var(--biolink-surface-edge,var(--biolink-border))] bg-[var(--biolink-surface-strong)] backdrop-filter-[var(--biolink-surface-filter,none)] shadow-(--biolink-surface-shadow)';
+  'border-t border-[var(--biolink-surface-edge,var(--biolink-border))] bg-[var(--biolink-overlay-surface)] backdrop-filter-[var(--biolink-surface-filter,none)] shadow-(--biolink-surface-shadow)';
 
 /**
  * Segmented Tabs chrome for the public store (Products/Services/About +
@@ -482,6 +496,12 @@ export function resolveBiolinkThemeVariables(
       '--biolink-surface-strong':
         'color-mix(in srgb, var(--color-background) 94%, transparent)',
       '--biolink-surface-solid': 'var(--color-background)',
+      '--biolink-overlay-surface':
+        appearance?.btnConfig?.variant === 'glass'
+          ? 'color-mix(in srgb, var(--color-background) 96%, transparent)'
+          : 'var(--color-background)',
+      '--biolink-dialog-inset':
+        'color-mix(in srgb, var(--biolink-text) 5%, transparent)',
       '--biolink-surface-muted':
         'color-mix(in srgb, var(--color-muted) 82%, transparent)',
       '--biolink-border':
@@ -502,6 +522,13 @@ export function resolveBiolinkThemeVariables(
     surfaceColor,
   );
   const accent = resolveAccentPair(surfaceColor);
+  const overlay = resolveOverlaySurfaces(
+    surfaceColor,
+    background.sample,
+    background.foregroundColor,
+    new Color(mutedText),
+    appearance?.btnConfig?.variant === 'glass',
+  );
 
   return {
     ...radius,
@@ -515,6 +542,7 @@ export function resolveBiolinkThemeVariables(
     ),
     '--biolink-surface-strong': `color-mix(in srgb, ${surfaceBase} 88%, transparent)`,
     '--biolink-surface-solid': surfaceBase,
+    ...overlay,
     '--biolink-surface-muted': `color-mix(in srgb, ${surfaceBase} 58%, transparent)`,
     '--biolink-border': `color-mix(in srgb, ${background.foreground} 18%, transparent)`,
     '--biolink-accent': accent.accent,
@@ -547,6 +575,33 @@ export function resolveBiolinkThemeVariables(
     '--be-input': 'var(--biolink-border)',
     '--be-primary': 'var(--biolink-accent)',
     '--be-primary-foreground': 'var(--biolink-accent-foreground)',
+  };
+}
+
+function resolveOverlaySurfaces(
+  surface: Color,
+  sample: Color | null,
+  foreground: Color,
+  mutedText: Color,
+  glass: boolean,
+) {
+  const tint = sample ? surface.mix(sample, 0.12, {space: 'srgb'}) : surface;
+  const base = contrastRatio(mutedText, tint) >= MIN_TEXT_CONTRAST ? tint : surface;
+  // Check the weakest backing before keeping the glass treatment on a modal.
+  const backing = new Color(isLightSurface(base) ? 'black' : 'white');
+  const blended = base.mix(backing, 0.04, {space: 'srgb'});
+  const canUseGlass = glass && contrastRatio(mutedText, blended) >= MIN_TEXT_CONTRAST;
+  const inset = (canUseGlass ? blended : base).mix(foreground, 0.05, {space: 'srgb'});
+  const color = base.toString({format: 'hex'});
+
+  return {
+    '--biolink-overlay-surface': canUseGlass
+      ? `color-mix(in srgb, ${color} 96%, transparent)`
+      : color,
+    '--biolink-dialog-inset':
+      contrastRatio(mutedText, inset) >= MIN_TEXT_CONTRAST
+        ? 'color-mix(in srgb, var(--biolink-text) 5%, transparent)'
+        : 'transparent',
   };
 }
 

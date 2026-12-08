@@ -6,7 +6,7 @@ import {
   resolveBiolinkButtonAppearance,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {apiClient} from '@common/http/query-client';
-import {Button} from '@shadcn/button/button';
+import {Button, buttonVariants} from '@shadcn/button/button';
 import {Empty} from '@shadcn/empty/empty';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Trans} from '@ui/i18n/trans';
@@ -259,14 +259,12 @@ export function ShopWidgetRenderer({
               // do not stack a second link to the same URL.
               price={formatMoney(product.price_cents, product.currency)}
               action={
-                <Button
-                  size="sm"
-                  // ghost drops dashboard primary fill so Appearance tokens
-                  // paint cleanly (same pattern as Message / socials).
-                  variant="ghost"
+                <a
+                  href={href}
                   className={cn(
+                    buttonVariants({variant: 'ghost', size: 'sm'}),
                     buttonAppearance.className,
-                    'min-h-9 pointer-coarse:min-h-11',
+                    'ms-auto shrink-0 min-h-9 pointer-coarse:min-h-11',
                   )}
                   style={buttonAppearance.style}
                   aria-label={trans(
@@ -274,10 +272,9 @@ export function ShopWidgetRenderer({
                       values: {title: product.title},
                     }),
                   )}
-                  render={<a href={href} />}
                 >
                   <Trans message="View" />
-                </Button>
+                </a>
               }
               imageFallback={
                 <div className="flex h-full w-full items-center justify-center bg-[var(--biolink-surface-muted)] text-[var(--biolink-muted-text)]">
@@ -289,12 +286,12 @@ export function ShopWidgetRenderer({
                 // Keep ProductCard's default aspect-video — portrait 4/5
                 // stretched landscape covers into a tall distorted frame.
                 media: 'bg-[var(--biolink-surface-muted)]',
-                body: 'gap-3 p-4',
+                body: 'min-w-0 gap-3 p-4',
                 title:
-                  'line-clamp-2 text-base leading-snug font-semibold text-[var(--biolink-text)] sm:text-lg',
+                  'line-clamp-none text-base leading-snug font-semibold text-[var(--biolink-text)] sm:text-lg',
                 price:
-                  'text-base tracking-tight text-[var(--biolink-text)] tabular-nums sm:text-lg',
-                footer: 'gap-3 pt-1',
+                  'min-w-0 text-base leading-snug font-semibold tracking-tight text-[var(--biolink-text)] tabular-nums [overflow-wrap:anywhere] sm:text-lg',
+                footer: 'flex-wrap gap-x-3 gap-y-2 pt-0.5',
               }}
             />
           );

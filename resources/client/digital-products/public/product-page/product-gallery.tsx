@@ -10,39 +10,28 @@ export function ProductGallery({product}: {product: PublicDigitalProduct}) {
   const TypeIcon = productTypeIcon(product.type);
 
   const fallback = (
-    <div className="flex size-full min-h-64 flex-col items-center justify-center gap-3 bg-[var(--biolink-surface-muted)] px-6 text-center text-[var(--biolink-muted-text)] sm:min-h-80">
-      <span className="grid size-14 place-items-center rounded-card bg-[var(--biolink-surface-strong)] ring-1 ring-(color:--biolink-border)">
-        <PackageOpenIcon className="size-5" />
-      </span>
-      <span className="text-xs">
-        <Trans message="Image not available" />
-      </span>
+    <div className="flex size-full flex-col items-center justify-center gap-2 bg-[var(--biolink-surface-muted)] px-4 text-center text-sm text-[var(--biolink-muted-text)]">
+      <PackageOpenIcon className="size-6" aria-hidden="true" />
+      <Trans message="Image not available" />
     </div>
   );
 
   return (
-    <div
-      className={cn(
-        'relative overflow-hidden bg-[var(--biolink-surface)]',
-        product.cover?.url ? 'aspect-video' : 'min-h-64 sm:min-h-80',
-      )}
-    >
-      {product.cover?.url ? (
-        <ProductCover
-          cover={product.cover}
-          alt={product.title}
-          className="size-full"
-          loading="eager"
-          fallback={fallback}
-        />
-      ) : (
-        fallback
-      )}
+    <div className="relative aspect-video overflow-hidden rounded-t-[inherit] bg-[var(--biolink-surface)]">
+      <ProductCover
+        key={product.cover?.url}
+        cover={product.cover}
+        alt={product.title}
+        aspect=""
+        className="size-full bg-[var(--biolink-surface-muted)] object-contain"
+        loading="eager"
+        fallback={fallback}
+      />
 
       {!product.is_course && (
         <span
           className={cn(
-            'absolute start-4 top-4 inline-flex h-5 items-center gap-1.5 rounded-card-sm bg-[var(--biolink-surface-strong)] px-2 text-xs font-medium text-[var(--biolink-text)]',
+            'absolute start-3 top-3 inline-flex min-h-6 items-center gap-1.5 rounded-badge bg-[var(--biolink-surface-solid)] px-2 text-xs font-medium text-[var(--biolink-text)] sm:start-4 sm:top-4',
             biolinkSurfaceEdgeClassName,
           )}
         >

@@ -45,9 +45,8 @@ describe('ShopWidgetRenderer product action appearance', () => {
   });
 
   test('keeps the action button size, link render, label and href', () => {
-    expect(source).toContain('size="sm"');
-    expect(source).toContain('variant="ghost"');
-    expect(source).toContain('render={<a href={href} />}');
+    expect(source).toContain("buttonVariants({variant: 'ghost', size: 'sm'})");
+    expect(source).toMatch(/<a\s+href=\{href\}/);
     expect(source).toContain('<Trans message="View" />');
   });
 

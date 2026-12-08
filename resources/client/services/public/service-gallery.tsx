@@ -2,7 +2,7 @@ import {normalizeMediaUrl} from '@common/uploads/normalize-media-url';
 import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
 import {BriefcaseBusinessIcon} from 'lucide-react';
-import {useState} from 'react';
+import {useId, useState} from 'react';
 
 export function ServiceGallery({
   cover,
@@ -13,6 +13,8 @@ export function ServiceGallery({
   images: {id: number; url: string}[];
   title: string;
 }) {
+  const galleryLabelId = useId();
+  const stageId = useId();
   const [activeIndex, setActiveIndex] = useState(0);
   const [brokenUrls, setBrokenUrls] = useState<Record<string, true>>({});
 
@@ -29,34 +31,14 @@ export function ServiceGallery({
 
   const safeIndex = activeIndex < media.length ? activeIndex : 0;
   const active = media[safeIndex];
-  const activeBroken = active ? Boolean(brokenUrls[active.resolvedUrl]) : true;
-
-  if (!media.length) {
-    return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-[var(--biolink-surface-muted)] px-6 text-center text-[var(--biolink-muted-text)]">
-        <span className="grid size-14 place-items-center rounded-card bg-[var(--biolink-surface-strong)] ring-1 ring-(color:--biolink-border)">
-          <BriefcaseBusinessIcon className="size-5" aria-hidden="true" />
-        </span>
-        <span className="text-xs">
-          <Trans message="Image not available" />
-        </span>
-      </div>
-    );
-  }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex aspect-video w-full items-center justify-center overflow-hidden bg-[var(--biolink-surface-muted)]">
-        {activeBroken ? (
-          <div className="flex flex-col items-center gap-2 px-6 text-center text-[var(--biolink-muted-text)]">
-            <span className="grid size-12 place-items-center rounded-card bg-[var(--biolink-surface-strong)] ring-1 ring-(color:--biolink-border)">
-              <BriefcaseBusinessIcon className="size-5" aria-hidden="true" />
-            </span>
-            <span className="text-xs">
-              <Trans message="Image not available" />
-            </span>
-          </div>
-        ) : (
+    <div className="min-w-0 rounded-t-[inherit]">
+      <div
+        id={stageId}
+        className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-t-[inherit] bg-[var(--biolink-surface-muted)]"
+      >
+        {active && !brokenUrls[active.resolvedUrl] ? (
           <img
             src={active.resolvedUrl}
             alt={title}
@@ -67,10 +49,22 @@ export function ServiceGallery({
             }
             className="size-full object-contain"
           />
+        ) : (
+          <div className="flex flex-col items-center gap-2 px-4 text-center text-sm text-[var(--biolink-muted-text)]">
+            <BriefcaseBusinessIcon className="size-6" aria-hidden="true" />
+            <Trans message="Image not available" />
+          </div>
         )}
       </div>
       {media.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto px-5 py-1 sm:px-6">
+        <div
+          role="group"
+          aria-labelledby={galleryLabelId}
+          className="flex min-w-0 snap-x snap-proximity scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 py-2 sm:scroll-px-6 sm:px-6 sm:py-3"
+        >
+          <span id={galleryLabelId} className="sr-only">
+            <Trans message="Service gallery" />
+          </span>
           {media.map((image, index) => {
             const isSelected = index === safeIndex;
             const isBroken = Boolean(brokenUrls[image.resolvedUrl]);
@@ -79,14 +73,14 @@ export function ServiceGallery({
                 key={image.id}
                 type="button"
                 aria-current={isSelected ? 'true' : undefined}
+                aria-controls={stageId}
                 onClick={() => setActiveIndex(index)}
                 aria-label={`${title} ${index + 1}`}
                 className={cn(
-                  'flex h-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 bg-[var(--biolink-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-text)] sm:h-16',
+                  'flex h-11 w-14 shrink-0 snap-start cursor-pointer items-center justify-center overflow-hidden rounded-card-xs border-2 bg-[var(--biolink-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-focus)] sm:h-14 sm:w-20',
                   isSelected
-                    ? 'border-[var(--biolink-text)] opacity-100'
-                    : 'border-(color:--biolink-border) opacity-75 hover:opacity-100',
-                  isBroken && 'w-20',
+                    ? 'border-[var(--biolink-text)]'
+                    : 'border-transparent hover:border-[var(--biolink-border)]',
                 )}
               >
                 {isBroken ? (
@@ -106,7 +100,7 @@ export function ServiceGallery({
                         [image.resolvedUrl]: true,
                       }))
                     }
-                    className="h-full w-auto max-w-36 object-contain"
+                    className="h-full w-auto max-w-full object-contain"
                   />
                 )}
               </button>
@@ -114,9 +108,6 @@ export function ServiceGallery({
           })}
         </div>
       )}
-      <span className="sr-only">
-        <Trans message="Service gallery" />
-      </span>
     </div>
   );
 }

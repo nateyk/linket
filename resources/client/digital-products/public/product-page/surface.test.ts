@@ -48,27 +48,24 @@ describe('product page surface chrome', () => {
     expect(gallery).toContain('bg-[var(--biolink-surface)]');
   });
 
-  test('checkout uses a solid dialog surface and retains the recap edge', () => {
+  test('uses the storefront dialog finish and separates the recap total', () => {
     const dialog = page.slice(
       page.indexOf('function BuyerDetailsDialog('),
       page.indexOf('function OrderSummary('),
     );
-    expect(dialog).toContain('bg-[var(--biolink-surface-solid)]');
-    expect(dialog).toMatch(
-      /rounded-card-xs px-3 py-3',\s*biolinkSurfaceEdgeClassName/,
-    );
+    expect(dialog).toContain('biolinkDialogSurfaceClassName');
+    expect(dialog).toContain('bg-[var(--biolink-dialog-inset)]');
+    expect(dialog).toMatch(/<dl className="[^"]+border-t[^"]+">/);
   });
 });
 
 describe('product page tabs', () => {
-  test('shares the Appearance tab track for every product type', () => {
-    expect(tabs).toContain('resolveBiolinkSegmentedTabsAppearance');
-    expect(tabs).toContain('style={segmented.style}');
-    expect(tabs).toContain('appearance');
-    expect(tabs).toContain('-mx-2');
-    expect(tabs).toContain('indicatorClass={segmented.indicatorClassName}');
-    expect(tabs).toContain('segmented.listClassName');
-    expect(tabs).not.toContain('rounded-full');
+  test('uses the shared storefront line tabs with a sticky, scrollable strip', () => {
+    expect(tabs).toContain('variant="line"');
+    expect(tabs).toContain('indicatorClass={biolinkLineTabsIndicatorClassName}');
+    expect(tabs).toContain('biolinkLineTabsListClassName');
+    expect(tabs).toContain('sticky top-0');
+    expect(tabs).toContain('overflow-x-auto');
   });
 });
 
@@ -92,7 +89,7 @@ describe('product page Appearance button + radius wiring', () => {
     expect(creator).toContain('after:rounded-[inherit]');
     expect(overview).toContain('rounded-button');
     expect(overview).not.toContain('rounded-full');
-    expect(page).toContain('rounded-button bg-primary/10');
+    expect(page).toContain('text-[var(--biolink-positive)]');
   });
 
   test('product shell honors hideBranding with a footer lockup', () => {

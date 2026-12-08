@@ -535,7 +535,7 @@ describe('storefront surface edge chrome', () => {
   test('creator, About, nav and product cards use the same finish', () => {
     expect(layoutSource.match(/biolinkSurfaceClassName/g)).toHaveLength(4);
     expect(shopSource).toContain('root: biolinkSurfaceClassName');
-    expect(shopSource).toContain('variant="ghost"');
+    expect(shopSource).toContain("buttonVariants({variant: 'ghost', size: 'sm'})");
     expect(shopSource).not.toContain('titleHref=');
   });
 

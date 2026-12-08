@@ -82,11 +82,11 @@ describe('buyer payment dialog', () => {
     expect(page).not.toMatch(/money-back|guarantee|refund window/i);
   });
 
-  test('uses a solid appearance surface, one action and optional telephone validation', () => {
+  test('uses the shared storefront dialog and fields, one action and optional telephone validation', () => {
     const page = readPage();
     const dialog = page.slice(page.indexOf('function BuyerDetailsDialog('), page.indexOf('function OrderConfirmationDialog('));
-    expect(dialog).toContain('bg-[var(--biolink-surface-solid)]');
-    expect(dialog).toContain('dark:bg-transparent');
+    expect(dialog).toContain('biolinkDialogSurfaceClassName');
+    expect(dialog).toContain('biolinkFormFieldClassName');
     expect(dialog).toContain('inputMode="tel"');
     expect(dialog).toContain('autoComplete="tel"');
     expect(dialog).toContain('digital-product-buyer-phone-error');

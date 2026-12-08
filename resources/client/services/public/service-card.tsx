@@ -41,13 +41,11 @@ export function ServiceCard({
       title={service.title}
       price={
         price ? (
-          <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
-            <span className="text-xs font-medium text-[var(--biolink-muted-text)]">
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs leading-tight font-medium text-[var(--biolink-muted-text)]">
               <Trans message="Starting at" />
             </span>
-            <span className="text-base leading-tight font-semibold tracking-tight tabular-nums sm:text-lg">
-              {price}
-            </span>
+            <span>{price}</span>
           </span>
         ) : (
           <Trans message="Request a quote" />
@@ -59,7 +57,7 @@ export function ServiceCard({
           className={cn(
             buttonVariants({variant: 'ghost', size: 'sm'}),
             buttonAppearance.className,
-            'min-h-9 shrink-0 pointer-coarse:min-h-11',
+            'h-auto min-h-9 max-w-[45%] [overflow-wrap:anywhere] whitespace-normal pointer-coarse:min-h-11',
           )}
           style={buttonAppearance.style}
           aria-label={trans(
@@ -73,12 +71,12 @@ export function ServiceCard({
       classNames={{
         root: biolinkSurfaceClassName,
         media: 'bg-[var(--biolink-surface-muted)]',
-        body: 'gap-3 p-4',
+        body: 'gap-4 p-4',
         title:
-          'line-clamp-2 text-base leading-snug font-semibold text-[var(--biolink-text)] sm:text-lg',
+          'line-clamp-none text-base leading-snug font-semibold text-[var(--biolink-text)] [overflow-wrap:anywhere] sm:text-lg',
         price:
-          'min-w-0 text-base leading-snug font-semibold tracking-tight text-[var(--biolink-text)] tabular-nums sm:text-lg',
-        footer: 'gap-3 pt-1',
+          'min-w-0 text-base leading-tight font-semibold tracking-tight text-[var(--biolink-text)] tabular-nums [overflow-wrap:anywhere] sm:text-lg',
+        footer: 'items-end gap-3 pt-0',
       }}
     />
   );

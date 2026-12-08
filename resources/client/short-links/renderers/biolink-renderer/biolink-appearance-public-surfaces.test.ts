@@ -72,6 +72,31 @@ describe('SF-05 public appearance parity across store surfaces', () => {
     },
   );
 
+  test('tints a dialog with the store color and applies glass only where text stays readable', () => {
+    const tinted = resolveBiolinkPublicAppearanceStyle({
+      bgConfig: {backgroundColor: '#b69c60', color: '#171510'},
+      btnConfig: {variant: 'solid'},
+    });
+    const glass = resolveBiolinkPublicAppearanceStyle({
+      bgConfig: {backgroundColor: '#152135', color: '#f2f4f9'},
+      btnConfig: {variant: 'glass'},
+    });
+    const lowMargin = resolveBiolinkPublicAppearanceStyle({
+      bgConfig: {backgroundColor: '#414141', color: '#757575'},
+      btnConfig: {variant: 'glass'},
+    });
+
+    expect(tinted['--biolink-overlay-surface']).toMatch(/^#[0-9a-f]{6}$/);
+    expect(tinted['--biolink-overlay-surface']).not.toBe(
+      tinted['--biolink-surface-solid'],
+    );
+    expect(glass['--biolink-overlay-surface']).toContain('96%, transparent');
+    expect(lowMargin['--biolink-overlay-surface']).toBe(
+      lowMargin['--biolink-surface-solid'],
+    );
+    expect(lowMargin['--biolink-dialog-inset']).toBe('transparent');
+  });
+
   test('all three published page roots reuse the shared public Appearance context', () => {
     expect(profilePage).toContain(
       'resolveBiolinkPublicAppearanceStyle(appearance)',

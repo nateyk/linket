@@ -50,7 +50,7 @@ export function ProductPricingCard({
 
   return (
     <Card.Root className={biolinkSurfaceCard}>
-      <Card.Content className={biolinkSurfaceContent}>
+      <Card.Content className={cn(biolinkSurfaceContent, 'gap-4')}>
         <p
           className={cn(
             'min-w-0 text-3xl leading-none font-semibold tracking-tight tabular-nums break-words [overflow-wrap:anywhere]',
@@ -148,7 +148,7 @@ export function ProductPricingCard({
 
         <Separator className="bg-[var(--biolink-border)]" />
 
-        <ul className="flex flex-col gap-2.5 text-sm text-[var(--biolink-muted-text)]">
+        <ul className="flex flex-col gap-2 text-sm text-[var(--biolink-muted-text)]">
           {isCourse && lessons > 0 && (
             <IncludesItem icon={GraduationCapIcon}>
               <Trans
@@ -207,7 +207,7 @@ function IncludesItem({
         className="mt-0.5 size-4 shrink-0 text-[var(--biolink-muted-text)]"
         aria-hidden="true"
       />
-      <span className="min-w-0 flex-1 leading-5">{children}</span>
+      <span className="min-w-0 flex-1 leading-5 [overflow-wrap:anywhere]">{children}</span>
     </li>
   );
 }
