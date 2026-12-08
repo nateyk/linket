@@ -14,7 +14,7 @@ describe('ShopWidgetRenderer product loading', () => {
 
     expect(source).not.toContain('fetch(');
     expect(source).toContain(
-      "import {apiClient} from '@common/http/query-client';",
+      "import {apiClient, queryClient} from '@common/http/query-client';",
     );
     expect(source).toMatch(
       /apiClient\s*\.get\(\s*`\/api\/v1\/public\/stores\/\$\{storeId\}\/digital-products`\s*,?\s*\)/,
