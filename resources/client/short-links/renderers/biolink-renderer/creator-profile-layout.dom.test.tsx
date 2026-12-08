@@ -3,6 +3,7 @@
  */
 import {render, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {queryClient} from '@common/http/query-client';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 import {
   computeVisibleSkillCount,
@@ -55,11 +56,13 @@ vi.mock('@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-wid
   ),
 }));
 
-vi.mock('@common/http/query-client', () => ({
-  apiClient: {
-    get: vi.fn().mockResolvedValue({data: {data: []}}),
-  },
-}));
+vi.mock('@common/http/query-client', async () => {
+  const {QueryClient} = await import('@tanstack/react-query');
+  return {
+    apiClient: {get: vi.fn().mockResolvedValue({data: {data: []}})},
+    queryClient: new QueryClient(),
+  };
+});
 
 // The shop card and the tab strip live in StoreFront; a marker is enough to
 // tell whether the mobile branch rendered either.
@@ -163,6 +166,7 @@ function section(name: string): HTMLElement | null {
 }
 
 beforeEach(() => {
+  queryClient.clear();
   // The layout resets scroll on a section switch.
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
