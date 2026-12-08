@@ -1,5 +1,5 @@
 import type {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
-import {resolveBiolinkButtonAppearance} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
+import {biolinkControlHoverClassName, resolveBiolinkButtonAppearance} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
@@ -198,7 +198,10 @@ export function ProductReviewsBlock({
             <button
               type="button"
               onClick={() => setShowAllReviews(true)}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-card p-3 text-sm font-medium text-[var(--biolink-text)] transition-colors hover:bg-[var(--biolink-surface)]"
+              className={cn(
+                biolinkControlHoverClassName,
+                'mt-6 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-card-xs p-3 text-sm font-medium text-[var(--biolink-text)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--biolink-focus)]',
+              )}
             >
               <Trans
                 message="Show all :count reviews"

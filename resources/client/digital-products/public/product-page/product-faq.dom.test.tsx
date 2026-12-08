@@ -53,7 +53,7 @@ describe('appearance-aware product FAQ disclosures', () => {
     const course = screen.getByRole('button', {name: 'How do I start my course?'});
     expect(first.getAttribute('aria-expanded')).toBe('true');
     expect(course.getAttribute('aria-expanded')).toBe('false');
-    expect(course.className).toContain('--biolink-surface-muted');
+    expect(course.className).toContain('aria-expanded:bg-[color-mix');
     expect(course.className).toContain('--biolink-focus');
     expect(course.closest('[data-slot="accordion-item"]')?.className).toContain('rounded-card-sm');
     course.focus();

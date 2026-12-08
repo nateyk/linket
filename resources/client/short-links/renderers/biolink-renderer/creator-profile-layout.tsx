@@ -12,6 +12,8 @@ import {
 import {ShopWidgetRenderer} from '@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer';
 import {ServicesSection} from '@app/services/public/services-section';
 import {
+  biolinkAvatarClassName,
+  biolinkControlHoverClassName,
   biolinkSurfaceClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkContainerRadius,
@@ -346,7 +348,10 @@ function MobileCreatorProfile({
               biolinkSurfaceClassName,
               'rounded-card supports-[backdrop-filter]:bg-[var(--biolink-surface)]',
             )}
-            inactiveButtonClassName="text-[var(--biolink-muted-text)] hover:bg-[var(--biolink-surface-muted)] hover:text-[var(--biolink-text)]"
+            inactiveButtonClassName={cn(
+              biolinkControlHoverClassName,
+              'text-[var(--biolink-text)] focus-visible:outline-[var(--biolink-focus)]',
+            )}
             activeButtonClassName={buttonAppearance.className}
             activeButtonStyle={buttonAppearance.style}
             stickyBottom
@@ -363,8 +368,11 @@ const skillChipClassName =
   // Corner roundness (`rounded-badge`).
   'h-auto max-w-full min-w-0 truncate whitespace-nowrap rounded-badge border-transparent bg-[color-mix(in_srgb,var(--biolink-text)_8%,var(--biolink-surface))]! px-2.5 py-1 text-xs font-medium leading-snug text-[var(--biolink-text)]! ring-1 ring-(color:--biolink-border)';
 
-const overflowSkillTriggerClassName =
-  'inline-flex h-auto shrink-0 items-center justify-center rounded-badge bg-[var(--biolink-surface)] px-2.5 py-1 text-xs font-medium leading-snug tabular-nums text-[var(--biolink-muted-text)] ring-1 ring-(color:--biolink-border) transition-colors hover:bg-[color-mix(in_srgb,var(--biolink-text)_8%,var(--biolink-surface))] hover:text-[var(--biolink-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-focus)]';
+const overflowSkillTriggerClassName = cn(
+  biolinkControlHoverClassName,
+  'inline-flex h-auto min-h-6 shrink-0 cursor-pointer items-center justify-center rounded-badge bg-[var(--biolink-surface)] px-2.5 py-1 text-xs leading-snug font-medium tabular-nums text-[var(--biolink-text)] ring-1 ring-(color:--biolink-border) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-focus)]',
+  'data-popup-open:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_13%,var(--biolink-overlay-surface))] data-popup-open:ring-[var(--biolink-interaction-accent)]',
+);
 
 /**
  * Pure row-wrap calculator that caps rendered skill chips at `maxRows` (default 2)
@@ -573,8 +581,10 @@ function CreatorSkillsList({
               <Popover.Content
                 side="top"
                 align="end"
+                aria-label={trans(message('Skills'))}
                 className={cn(
-                  'w-auto max-w-72 gap-2 bg-[var(--biolink-surface-strong)] p-3 text-[var(--biolink-text)] ring-1 ring-(color:--biolink-border)',
+                  biolinkSurfaceClassName,
+                  'w-auto max-w-[min(18rem,calc(100vw-2rem))] gap-2 bg-[var(--biolink-overlay-surface)] p-3 dark:ring-[color:var(--biolink-surface-edge)] motion-reduce:animate-none',
                   containerRadius.className,
                 )}
                 style={resolveBiolinkPublicAppearanceStyle(appearance)}
@@ -665,29 +675,10 @@ const CreatorCard = memo(function CreatorCard({
 
       <Card.Content className="px-4 pb-4 sm:px-5 sm:pb-5">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3 sm:gap-4">
-          {/* The avatar clips its photo; the compact verification mark is anchored on the visible lower-right
-              arc, not the bottom-right corner of the square avatar box. */}
           <div className="relative z-10 -mt-10 size-22 shrink-0">
-            <Avatar.Root
-              className={cn(
-                'aspect-square size-full overflow-hidden bg-[var(--biolink-surface-muted)] ring-2 ring-[var(--biolink-surface-edge)] after:rounded-[inherit] after:border-[var(--biolink-border)] after:mix-blend-normal',
-                containerRadius.avatarClassName,
-              )}
-            >
-              <Avatar.Image
-                className={cn(
-                  'size-full object-cover',
-                  containerRadius.avatarClassName,
-                )}
-                src={profile.avatar_url}
-                alt={profile.display_name}
-              />
-              <Avatar.ColorFallback
-                className={cn(
-                  'bg-[var(--biolink-accent)]! text-[var(--biolink-accent-foreground)]!',
-                  containerRadius.avatarClassName,
-                )}
-              >
+            <Avatar.Root className={cn(biolinkAvatarClassName, 'size-full')}>
+              <Avatar.Image src={profile.avatar_url} alt={profile.display_name} />
+              <Avatar.ColorFallback className="bg-[var(--biolink-accent)]! text-[var(--biolink-accent-foreground)]!">
                 {profile.display_name}
               </Avatar.ColorFallback>
             </Avatar.Root>

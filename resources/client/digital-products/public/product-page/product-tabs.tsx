@@ -1,10 +1,10 @@
 import {Tabs} from '@shadcn/tabs/tabs';
 import {useTrans} from '@ui/i18n/use-trans';
-import {cn} from '@ui/utils/cn';
 import type {ReactNode} from 'react';
 import {
   biolinkLineTabClassName,
-  biolinkLineTabsIndicatorClassName,
+  biolinkLineTabsScrollClassName,
+  biolinkTabPanelClassName,
   biolinkLineTabsListClassName,
 } from './surface';
 
@@ -23,12 +23,12 @@ export function ProductTabs({sections}: {sections: ProductTabSection[]}) {
   return (
     <Tabs.Root defaultValue={sections[0].value} className="min-w-0 gap-4">
       <div className="sticky top-0 z-20 min-w-0 rounded-card-xs bg-[var(--biolink-overlay-surface)] backdrop-filter-[var(--biolink-surface-filter,none)]">
-        <div className="overflow-x-auto overscroll-x-contain">
+        <div className={biolinkLineTabsScrollClassName}>
           <Tabs.List
             aria-label={trans({message: 'Product information'})}
             variant="line"
-            indicatorClass={biolinkLineTabsIndicatorClassName}
-            className={cn(biolinkLineTabsListClassName, 'w-max min-w-full max-w-none')}
+            indicatorClass="hidden"
+            className={biolinkLineTabsListClassName}
           >
             {sections.map(section => (
               <Tabs.Tab
@@ -47,7 +47,7 @@ export function ProductTabs({sections}: {sections: ProductTabSection[]}) {
           key={section.value}
           value={section.value}
           keepMounted
-          className="text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
+          className={biolinkTabPanelClassName}
         >
           {section.content}
         </Tabs.Panel>

@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, test} from 'vitest';
 import {biolinkBackLinkClassName, biolinkSurfaceClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
-import {biolinkAccordionTrigger, biolinkSurfaceCard} from './surface';
+import {
+  biolinkAccordionTrigger,
+  biolinkLineTabClassName,
+  biolinkLineTabsScrollClassName,
+  biolinkSurfaceCard,
+} from './surface';
 
 const read = (relative: string) =>
   fs.readFileSync(path.resolve(relative), 'utf8');
@@ -62,10 +67,12 @@ describe('product page surface chrome', () => {
 describe('product page tabs', () => {
   test('uses the shared storefront line tabs with a sticky, scrollable strip', () => {
     expect(tabs).toContain('variant="line"');
-    expect(tabs).toContain('indicatorClass={biolinkLineTabsIndicatorClassName}');
+    expect(tabs).toContain('indicatorClass="hidden"');
+    expect(biolinkLineTabClassName).toContain('data-active:after:opacity-100');
+    expect(biolinkLineTabClassName).toContain('--biolink-interaction-accent');
     expect(tabs).toContain('biolinkLineTabsListClassName');
     expect(tabs).toContain('sticky top-0');
-    expect(tabs).toContain('overflow-x-auto');
+    expect(biolinkLineTabsScrollClassName).toContain('overflow-x-auto');
   });
 });
 
@@ -83,10 +90,8 @@ describe('product page Appearance button + radius wiring', () => {
     expect(reviews).not.toContain('color="danger"');
   });
 
-  test('creator avatar and check wells follow Appearance roundness tokens', () => {
-    expect(creator).toContain('resolveBiolinkContainerRadius');
-    expect(creator).toContain('containerRadius.avatarClassName');
-    expect(creator).toContain('after:rounded-[inherit]');
+  test('creator avatar and product controls follow Appearance roundness tokens', () => {
+    expect(creator).toContain('className={biolinkAvatarClassName}');
     expect(overview).toContain('rounded-button');
     expect(overview).not.toContain('rounded-full');
     expect(page).toContain('text-[var(--biolink-positive)]');
@@ -108,15 +113,13 @@ describe('storefront disclosure and return-control interaction', () => {
     expect(page).toContain('text-inherit [overflow-wrap:anywhere]');
   });
 
-  test.each([biolinkAccordionTrigger, biolinkBackLinkClassName])(
-    'uses the resolved accent and visible keyboard focus without underlining',
-    classes => {
+  test('uses theme feedback for disclosures and the back link', () => {
+    expect(biolinkAccordionTrigger).toContain('aria-expanded:bg-[color-mix');
+    for (const classes of [biolinkAccordionTrigger, biolinkBackLinkClassName]) {
       const utilities = classes.split(' ');
-      expect(utilities).toContain('hover:no-underline');
-      expect(utilities).toContain('focus-visible:no-underline');
       expect(utilities).not.toContain('hover:underline');
-      expect(utilities).toContain('hover:text-[color:var(--biolink-accent)]');
+      expect(classes).toContain('--biolink-interaction-accent');
       expect(utilities).toContain('focus-visible:outline-[var(--biolink-focus)]');
-    },
-  );
+    }
+  });
 });

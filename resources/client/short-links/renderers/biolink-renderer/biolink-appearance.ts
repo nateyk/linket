@@ -27,6 +27,8 @@ type BiolinkThemeVariables = CSSProperties & {
   '--biolink-accent': string;
   '--biolink-accent-foreground': string;
   '--biolink-focus': string;
+  '--biolink-interaction-accent': string;
+  '--biolink-avatar-radius': string;
   '--biolink-positive'?: string;
   // Site token remap for painted stores. Primitives that still paint with
   // dashboard tokens read these so they resolve inside the buyer world.
@@ -125,6 +127,12 @@ const radiusScales: Record<
   },
 };
 
+export const biolinkControlHoverClassName =
+  'transition-colors hover:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_9%,transparent)] active:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_19%,transparent)] motion-reduce:transition-none';
+
+export const biolinkAvatarClassName =
+  'overflow-hidden rounded-[var(--biolink-avatar-radius)] bg-[var(--biolink-surface-muted)] [&>[data-slot=avatar-image]]:rounded-[inherit] [&>[data-slot=avatar-fallback]]:rounded-[inherit] after:pointer-events-none after:rounded-[inherit] after:border-[var(--biolink-border)] after:mix-blend-normal dark:after:mix-blend-normal';
+
 export const biolinkSurfaceEdgeClassName =
   'border-0 ring-1 ring-[color:var(--biolink-surface-edge,var(--biolink-border))]';
 
@@ -137,7 +145,7 @@ export const biolinkSurfaceClassName = cn(
 
 export const biolinkBackLinkClassName = cn(
   biolinkSurfaceClassName,
-  'inline-flex h-9 w-fit items-center gap-2 self-start rounded-button px-3 text-sm font-medium no-underline hover:no-underline focus-visible:no-underline transition-colors hover:text-[color:var(--biolink-accent)] focus-visible:text-[color:var(--biolink-accent)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-[var(--biolink-focus)] pointer-coarse:min-h-11',
+  'inline-flex h-9 w-fit items-center gap-2 self-start rounded-button px-3 text-sm font-medium no-underline hover:no-underline focus-visible:no-underline transition-colors hover:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_9%,var(--biolink-overlay-surface))] hover:text-[color:var(--biolink-accent)] focus-visible:text-[color:var(--biolink-accent)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-[var(--biolink-focus)] pointer-coarse:min-h-11',
 );
 
 // Portals carry the same finish as storefront cards with a readable backing.
@@ -149,16 +157,18 @@ export const biolinkDialogSurfaceClassName = cn(
 export const biolinkFormFieldClassName =
   'h-11 border-[var(--biolink-border)] bg-transparent text-[var(--biolink-text)] placeholder:text-[var(--biolink-muted-text)] hover:border-[var(--biolink-muted-text)] focus-visible:outline-[var(--biolink-focus)] dark:bg-transparent';
 
-export const biolinkDialogCloseClassName =
-  'size-9 rounded-button text-[var(--biolink-text)] focus-visible:outline-[var(--biolink-focus)] pointer-coarse:size-11';
+export const biolinkDialogCloseClassName = cn(
+  biolinkControlHoverClassName,
+  'size-9 rounded-button text-[var(--biolink-text)] focus-visible:outline-[var(--biolink-focus)] pointer-coarse:size-11',
+);
 
 // Fixed actions sit above scrolling content, and use the same readable backing as dialogs.
 export const biolinkActionBarSurfaceClassName =
   'border-t border-[var(--biolink-surface-edge,var(--biolink-border))] bg-[var(--biolink-overlay-surface)] backdrop-filter-[var(--biolink-surface-filter,none)] shadow-(--biolink-surface-shadow)';
 
 /**
- * Segmented Tabs chrome for the public store (Products/Services/About +
- * product/service pages). The outer track uses `rounded-card` so it stays
+ * Segmented tabs for the creator profile (Products, Services, About).
+ * The outer track uses `rounded-card` so it stays
  * concentric with the `rounded-button` active pill and tabs across all four
  * Corner roundness steps (`Square` 0/0, `Round` 8/6, `Rounder` 18/12,
  * `Full` 32/pill); active fill/label/shadow follow the selected Style.
@@ -202,7 +212,7 @@ export function resolveBiolinkSegmentedTabsAppearance(
     indicatorClassName:
       'rounded-button border border-[var(--biolink-button-border)] [background:var(--biolink-button-background)]! [box-shadow:var(--biolink-tab-active-shadow,none)] [backdrop-filter:var(--biolink-tab-active-filter,none)]',
     tabClassName:
-      'flex-none rounded-button px-4 py-2 text-sm font-medium text-[var(--biolink-text)]/75 not-data-active:hover:text-[var(--biolink-text)] data-active:text-[var(--biolink-button-text)]! focus-visible:outline-[var(--biolink-button-focus)] pointer-coarse:min-h-11',
+      'flex-none rounded-button px-4 py-2 text-sm font-medium text-[var(--biolink-text)] not-data-active:hover:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_9%,transparent)] not-data-active:active:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_19%,transparent)] data-active:text-[var(--biolink-button-text)]! data-active:hover:[background:var(--biolink-button-hover)] data-active:active:[background:var(--biolink-button-pressed)] focus-visible:outline-[var(--biolink-button-focus)] pointer-coarse:min-h-11 motion-reduce:transition-none',
     style: {
       ...buttonVars,
       '--biolink-tab-active-shadow': boxShadow || 'none',
@@ -481,6 +491,11 @@ export function resolveBiolinkThemeVariables(
 ): BiolinkThemeVariables {
   const radius = resolveBiolinkRadiusVariables(appearance);
   const background = resolveBackgroundContext(appearance?.bgConfig);
+  const avatarRadius = resolveBiolinkContainerRadius(appearance).avatarValue;
+  const interactionAccent = resolveInteractionAccent(
+    appearance?.btnConfig?.color,
+    background,
+  );
 
   if (!background.foreground || !background.foregroundColor) {
     return {
@@ -511,6 +526,8 @@ export function resolveBiolinkThemeVariables(
       '--biolink-accent': 'var(--color-primary)',
       '--biolink-accent-foreground': 'var(--color-primary-foreground)',
       '--biolink-focus': 'var(--be-primary)',
+      '--biolink-interaction-accent': interactionAccent,
+      '--biolink-avatar-radius': avatarRadius,
       '--biolink-positive': 'var(--color-positive)',
     };
   }
@@ -548,6 +565,8 @@ export function resolveBiolinkThemeVariables(
     '--biolink-accent': accent.accent,
     '--biolink-accent-foreground': accent.accentForeground,
     '--biolink-focus': accent.focus,
+    '--biolink-interaction-accent': interactionAccent,
+    '--biolink-avatar-radius': avatarRadius,
     '--biolink-positive': isLightSurface(surfaceColor)
       ? 'oklch(0.49 0.192 149.58)'
       : 'oklch(0.7227 0.192 149.58)',
@@ -886,6 +905,29 @@ function resolveButtonFocusColor(
   }
 
   return strongestAgainstSeats(seats);
+}
+
+function resolveInteractionAccent(
+  color: string | undefined,
+  background: BiolinkBackgroundContext,
+): string {
+  const fallback = 'var(--biolink-accent)';
+  if (!color) return fallback;
+  if (background.surface) return resolveButtonFocusColor(color, background);
+
+  // A button color may be set on a storefront that uses the site background.
+  // Resolve each color scheme independently before painting secondary controls.
+  const preferred = parseColor(color);
+  if (!preferred || preferred.alpha !== 1) return fallback;
+  const onLight =
+    contrastRatio(preferred, new Color('#f5f5f5')) >= minFocusContrast
+      ? color
+      : fallback;
+  const onDark =
+    contrastRatio(preferred, new Color('#171717')) >= minFocusContrast
+      ? color
+      : fallback;
+  return `light-dark(${onLight}, ${onDark})`;
 }
 
 function passesAgainstSeats(color: string, seats: Color[]): boolean {

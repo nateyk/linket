@@ -97,12 +97,12 @@ function StoreTabs({
       <Background appearance={appearance} viewportFixed omitNoiseDef />
       {/* Extra bottom pad keeps Appearance hard/strong soft-pop casts
           inside the sticky strip when the track itself grows for shadow. */}
-      <div className="flex justify-start overflow-visible px-4 pt-2 pb-3 sm:px-4">
+      <div className="flex min-w-0 justify-start overflow-x-auto overscroll-x-contain px-4 pt-2 pb-3 sm:px-4">
         <Tabs.List
           aria-label={trans(message('Creator profile sections'))}
           style={segmented.style}
           indicatorClass={segmented.indicatorClassName}
-          className={cn('w-fit', segmented.listClassName)}
+          className={cn(segmented.listClassName, 'w-max max-w-none shrink-0')}
         >
           {tabs.map(tab => (
             <Tabs.Tab

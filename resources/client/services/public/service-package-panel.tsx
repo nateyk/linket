@@ -1,6 +1,7 @@
 import {
   biolinkLineTabClassName,
-  biolinkLineTabsIndicatorClassName,
+  biolinkLineTabsScrollClassName,
+  biolinkTabPanelClassName,
   biolinkLineTabsListClassName,
   biolinkSurfaceCard,
   biolinkSurfaceContent,
@@ -82,16 +83,17 @@ export function ServicePackagePanel({
         className="min-w-0 gap-0"
         onValueChange={value => onSelect(Number(value))}
       >
-        <div className="sticky top-0 z-10 min-w-0 rounded-t-card bg-[var(--biolink-overlay-surface)] backdrop-filter-[var(--biolink-surface-filter,none)] lg:static">
-          <div className="max-w-full overflow-x-auto overscroll-x-contain px-2 sm:px-3">
+        <div className="sticky top-0 z-10 min-w-0 rounded-t-card bg-[var(--biolink-overlay-surface)] backdrop-filter-[var(--biolink-surface-filter,none)] lg:static lg:bg-transparent lg:backdrop-filter-none">
+          <div className={biolinkLineTabsScrollClassName}>
             <Tabs.List
               variant="line"
               aria-label={trans({message: 'Packages'})}
-              indicatorClass={biolinkLineTabsIndicatorClassName}
+              indicatorClass="hidden"
               className={cn(
                 biolinkLineTabsListClassName,
-                'w-max max-w-none min-w-full',
+                'grid w-full grid-flow-col auto-cols-fr',
               )}
+              style={{minWidth: `max(100%, ${packages.length * 5.5}rem)`}}
             >
               {packages.map(packageItem => (
                 <Tabs.Tab
@@ -100,7 +102,7 @@ export function ServicePackagePanel({
                   title={packageItem.name}
                   className={cn(
                     biolinkLineTabClassName,
-                    'w-max max-w-36 min-w-20 flex-[1_0_auto] [overflow-wrap:anywhere] whitespace-normal',
+                    'min-w-0 [overflow-wrap:anywhere] whitespace-normal',
                   )}
                 >
                   <span className="line-clamp-2 min-w-0">
@@ -115,7 +117,7 @@ export function ServicePackagePanel({
           <Tabs.Panel
             key={packageItem.id}
             value={String(packageItem.id)}
-            className="min-w-0 focus-visible:outline-[var(--biolink-focus)]"
+            className={biolinkTabPanelClassName}
           >
             <PackageContent
               packageItem={packageItem}

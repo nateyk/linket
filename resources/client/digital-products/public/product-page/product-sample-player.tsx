@@ -1,5 +1,6 @@
 import {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
 import {
+  biolinkControlHoverClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkContainerRadius,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
@@ -262,10 +263,9 @@ export function ProductSampleTracklist({
               <button
                 type="button"
                 className={cn(
-                  'flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-start transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--biolink-text)] focus-visible:outline-none sm:px-5',
-                  active
-                    ? 'bg-[var(--biolink-surface-muted)]'
-                    : 'hover:bg-[var(--biolink-surface)]',
+                  biolinkControlHoverClassName,
+                  'flex min-h-13 w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--biolink-focus)] sm:px-5',
+                  active && 'bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_9%,transparent)] hover:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_13%,transparent)]',
                 )}
                 aria-current={active ? 'true' : undefined}
                 onClick={() => player.go(index, true)}
