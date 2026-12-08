@@ -6,14 +6,19 @@
 const DECK_MAX_LENGTH = 240;
 
 export function plainTextDescription(value: string): string {
-  if (typeof DOMParser !== 'undefined') {
-    const document = new DOMParser().parseFromString(value, 'text/html');
-    return document.body.textContent?.trim() ?? '';
-  }
+  const withBreaks = value.replace(
+    /<br\b[^>]*>|<\/(?:p|div|li|h[1-6]|blockquote|pre|tr)\s*>/gi,
+    '\n$&',
+  );
+  const text =
+    typeof DOMParser !== 'undefined'
+      ? (new DOMParser().parseFromString(withBreaks, 'text/html').body
+          .textContent ?? '')
+      : withBreaks.replace(/<[^>]*>/g, '');
 
-  return value
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
+  return text
+    .replace(/[\t ]*\r?\n[\t ]*/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
