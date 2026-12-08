@@ -13,6 +13,8 @@ class CreatorSetupPreferenceTest extends TestCase
 
     public function test_guests_cannot_read_or_write_the_preference(): void
     {
+        $this->withDashboardSession();
+
         $this->getJson('/api/v1/creator-setup/preference')->assertUnauthorized();
         $this->postJson('/api/v1/creator-setup/dismiss')->assertUnauthorized();
     }
@@ -21,6 +23,8 @@ class CreatorSetupPreferenceTest extends TestCase
     {
         $creator = User::factory()->create();
         $other = User::factory()->create();
+
+        $this->withDashboardSession();
 
         $this->actingAs($creator)->getJson('/api/v1/creator-setup/preference')
             ->assertOk()->assertJsonPath('dismissed', false);
@@ -41,5 +45,13 @@ class CreatorSetupPreferenceTest extends TestCase
             ->assertOk()->assertJsonPath('dismissed', true);
         $this->actingAs($other)->getJson('/api/v1/creator-setup/preference')
             ->assertOk()->assertJsonPath('dismissed', false);
+    }
+
+    private function withDashboardSession(): void
+    {
+        $this
+            ->withSession(['_token' => 'test-csrf-token'])
+            ->withHeader('Referer', config('app.url'))
+            ->withHeader('X-CSRF-TOKEN', 'test-csrf-token');
     }
 }
