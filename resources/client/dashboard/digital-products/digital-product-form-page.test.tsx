@@ -261,7 +261,7 @@ describe('digital product file capability', () => {
 
   test('ebook picker copy no longer advertises Mobi', () => {
     expect(pickerSource).not.toContain('Mobi');
-    expect(pickerSource).toContain('PDF and EPUB');
+    expect(pickerSource).toContain('PDF or EPUB');
   });
 });
 

@@ -175,11 +175,17 @@ describe('R06 product type picker semantics', () => {
     expect(cards[1].className).toContain('border-primary/60');
     expect(cards[0].className).not.toContain('border-primary/60');
 
-    const selectedIcon = cards[1].querySelector('[data-slot="product-type-icon"]');
-    expect(selectedIcon?.className).toContain('bg-primary');
-    expect(selectedIcon?.className).toContain('text-primary-foreground');
-    expect(selectedIcon?.className).not.toContain('bg-muted');
-    expect(selectedIcon?.className).not.toContain('group-hover:bg-');
+    const iconColors = ['text-primary', 'text-amber-700', 'text-purple-700', 'text-teal-700'];
+    cards.forEach((card, index) => {
+      const icon = card.querySelector('[data-slot="product-type-icon"]');
+      expect(icon?.className).toContain(iconColors[index]);
+      expect(icon?.className).not.toContain('bg-muted');
+      expect(icon?.className).not.toContain('bg-primary');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(card.className).toContain('items-start');
+      expect(card.className).toContain('min-h-16');
+      expect(card.className).not.toContain('flex-col');
+    });
   });
 
   test('the complete card is clickable and updates the selection', async () => {
@@ -354,13 +360,13 @@ describe('R09 picker strings are translatable', () => {
     const source = readSource('product-type-picker.tsx');
     for (const literal of [
       'Digital product',
-      'Files to download or stream.',
+      'Downloads and streaming.',
       'E-book',
-      'A book or comic in PDF and EPUB.',
+      'Books and comics (PDF or EPUB).',
       'Audio',
-      'Music, podcasts, or other audio.',
+      'Music, podcasts and recordings.',
       'Course',
-      'A curriculum with chapters, lessons, and video.',
+      'Chapters, lessons and video.',
       'Product type',
     ]) {
       expectExtractable(source, literal);
@@ -431,7 +437,7 @@ describe('R09 picker strings are translatable', () => {
   test('picker renders option copy through Trans', () => {
     render(<ProductTypePicker value={null} onValueChange={() => {}} />);
     expect(
-      screen.getByText('A book or comic in PDF and EPUB.'),
+      screen.getByText('Books and comics (PDF or EPUB).'),
     ).not.toBeNull();
   });
 });
@@ -491,7 +497,7 @@ describe('R18 limits visible in picker', () => {
     renderTypePicker();
     expect(screen.queryByText('PDF or EPUB')).toBeNull();
     expect(
-      screen.getByText('A book or comic in PDF and EPUB.'),
+      screen.getByText('Books and comics (PDF or EPUB).'),
     ).not.toBeNull();
   });
 
