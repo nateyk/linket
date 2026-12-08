@@ -103,17 +103,17 @@ describe('service card', () => {
     expect(card.className).toContain('isolate');
     expect(card.className).toContain('bg-[var(--biolink-surface,var(--color-background))]');
     expect(card.querySelector('.aspect-video')).toBeTruthy();
-    expect(card.querySelector('h3')?.className).toContain('line-clamp-2');
+    expect(card.querySelector('h3')?.className).toContain('line-clamp-none');
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
-  it('clamps long untranslated names without introducing a second action', () => {
+  it('keeps long multilingual names readable with one View action', () => {
     const longTitle = 'የንግድ መለያ ንድፍ '.repeat(20).trim();
     render(
       <ServiceCard service={{...service, title: longTitle}} appearance={null} />,
     );
     const heading = screen.getByRole('heading', {level: 3, name: longTitle});
-    expect(heading.className).toContain('line-clamp-2');
+    expect(heading.className).toContain('line-clamp-none');
     expect(heading.className).toContain('[overflow-wrap:anywhere]');
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });

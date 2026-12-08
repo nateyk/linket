@@ -84,6 +84,19 @@ describe('public service page', () => {
     expect(screen.getByText('Branding')).toBeTruthy();
   });
 
+  it('omits the short description when it duplicates the service title', () => {
+    render(
+      <PublicServicePage
+        data={{
+          ...data,
+          service: {...data.service, short_description: data.service.title},
+        }}
+      />,
+    );
+
+    expect(screen.getByText(data.service.title).tagName).toBe('H1');
+  });
+
   it('offers a priced package and a quote-only package behind package tabs', async () => {
     const {default: userEvent} = await import('@testing-library/user-event');
     render(<PublicServicePage data={data} />);
@@ -310,12 +323,13 @@ describe('public service page', () => {
     expect(within(dialog).getByText(/Premium package/)).toBeTruthy();
   });
 
-  it('keeps the selected tier when the mobile sticky action opens the quote dialog', async () => {
+  it('keeps the selected tier and its pricing in the mobile sticky action', async () => {
     const {default: userEvent} = await import('@testing-library/user-event');
     render(<PublicServicePage data={data} />);
 
     await userEvent.click(screen.getByRole('tab', {name: 'Premium'}));
     const mobileAction = screen.getByTestId('service-mobile-action');
+    expect(within(mobileAction).getByText('Custom pricing')).toBeTruthy();
     await userEvent.click(
       within(mobileAction).getByRole('button', {name: 'Request a quote'}),
     );

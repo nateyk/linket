@@ -1,7 +1,10 @@
 import {
+  biolinkLineTabClassName,
+  biolinkLineTabsIndicatorClassName,
+  biolinkLineTabsListClassName,
+  biolinkSectionTitle,
   biolinkSurfaceCard,
   biolinkSurfaceContent,
-  biolinkSectionTitle,
 } from '@app/digital-products/public/product-page/surface';
 import {PasswordPage} from '@app/short-links/password-page';
 import {
@@ -9,13 +12,12 @@ import {
   biolinkBackLinkClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkContainerRadius,
-  resolveBiolinkSegmentedTabsAppearance,
   resolveBiolinkPublicAppearanceStyle,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Background} from '@app/short-links/renderers/biolink-renderer/biolink-background';
 import {Accordion} from '@shadcn/accordion/accordion';
 import {Avatar} from '@shadcn/avatar/avatar';
-import {Button, buttonVariants} from '@shadcn/button/button';
+import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Tabs} from '@shadcn/tabs/tabs';
 import {loadFonts} from '@ui/fonts/font-picker/load-fonts';
@@ -34,12 +36,15 @@ import {
   SendIcon,
   VideoIcon,
 } from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {contactChannelHref} from './service-contact-links';
 import {ServiceGallery} from './service-gallery';
 import {ServiceInquiryDialog} from './service-inquiry-dialog';
 import {ServicePackagePanel} from './service-package-panel';
 import type {PublicServicePageData} from './service-types';
+
+const secondaryLinkClassName =
+  'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-button text-sm leading-snug font-medium text-[var(--biolink-text)] no-underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-focus)]';
 
 export function PublicServicePage({data}: {data: PublicServicePageData}) {
   const {store, appearance, service, inquiry_endpoint, back_url} = data;
@@ -47,12 +52,15 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
   const profile = store.profile_config ?? {};
   const displayName = profile.display_name || store.name;
   const avatarUrl = profile.avatar_url || store.user?.image;
+  const shortDescription = service.short_description?.trim();
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [packageId, setPackageId] = useState<number>();
-  // The mobile sticky action follows the tier the visitor last selected.
-  const [selectedOfferPackageId, setSelectedOfferPackageId] = useState<
-    number | undefined
-  >(service.packages[0]?.id);
+  const [selectedOfferPackageId, setSelectedOfferPackageId] =
+    useState<number>();
+  const activeOffer =
+    service.packages.find(
+      packageItem => packageItem.id === selectedOfferPackageId,
+    ) ?? service.packages[0];
   const selectedPackage = service.packages.find(
     packageItem => packageItem.id === packageId,
   );
@@ -76,26 +84,22 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
     });
 
   const [passwordValid, setPasswordValid] = useState(!store.password);
-  const packagePanelRef = useRef<HTMLDivElement | null>(null);
+  const [railAction, setRailAction] = useState<HTMLButtonElement | null>(null);
   const [railInView, setRailInView] = useState(false);
 
-  // On a phone the rail is below the fold, so the bar is the only always-
-  // reachable action; it steps aside once the rail itself is on screen and
-  // never repeats the same request twice.
+  // The compact bar steps aside once the rail's action clears the bar itself.
   useEffect(() => {
-    const panel = packagePanelRef.current;
-    if (!panel || typeof IntersectionObserver === 'undefined') return;
+    if (!railAction || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
-      ([entry]) => setRailInView(entry.isIntersecting),
-      {threshold: 0},
+      ([entry]) => setRailInView(entry.intersectionRatio >= 1),
+      {rootMargin: '-48px 0px -96px', threshold: 1},
     );
-    observer.observe(panel);
+    observer.observe(railAction);
     return () => observer.disconnect();
-  }, []);
+  }, [railAction]);
 
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
   const containerRadius = resolveBiolinkContainerRadius(appearance);
-  const segmented = resolveBiolinkSegmentedTabsAppearance(appearance);
 
   useEffect(() => {
     if (!appearance?.fontConfig) return;
@@ -119,27 +123,31 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
     setInquiryOpen(true);
   };
 
-  const pricedPackages = service.packages
-    .map(packageItem => packageItem.price_cents)
-    .filter((price): price is number => price !== null);
-  const startingPrice = pricedPackages.length
-    ? Math.min(...pricedPackages)
-    : null;
+  const activePrice =
+    activeOffer?.price_cents == null
+      ? null
+      : formatMoney(activeOffer.price_cents, activeOffer.currency);
+  const showStartingPrice =
+    selectedOfferPackageId === undefined &&
+    activeOffer?.price_cents === service.starting_price_cents;
 
   return (
     <MotionConfig reducedMotion="user">
       <div
-        className="relative isolate min-h-screen px-4 py-5 text-[var(--biolink-text)] sm:px-6 sm:py-10"
+        className="relative isolate min-h-screen px-4 py-3 text-[var(--biolink-text)] sm:px-6 sm:py-8"
         style={resolveBiolinkPublicAppearanceStyle(appearance)}
       >
         <div className="fixed inset-0 z-0">
           <Background appearance={appearance} />
         </div>
 
-        <main className="relative z-1 mx-auto flex w-full max-w-5xl flex-col gap-4 pb-24 lg:pb-0">
+        <main className="relative z-1 mx-auto flex w-full max-w-5xl flex-col gap-3 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:gap-4 lg:pb-0">
           <a
             href={back_url}
-            className={biolinkBackLinkClassName}
+            className={cn(
+              biolinkBackLinkClassName,
+              'bg-[var(--biolink-surface-strong)] shadow-none',
+            )}
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />
             <Trans message="Back to services" />
@@ -154,36 +162,39 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                   title={service.title}
                 />
 
-                <Card.Content className={biolinkSurfaceContent}>
-                  <h1 className="max-w-3xl text-3xl leading-tight font-semibold tracking-tight text-balance break-words [overflow-wrap:anywhere] sm:text-4xl">
+                <Card.Content
+                  className={cn(biolinkSurfaceContent, 'gap-4 p-4 sm:p-6')}
+                >
+                  <h1 className="max-w-3xl text-2xl leading-tight font-semibold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-3xl lg:text-4xl">
                     {service.title}
                   </h1>
 
-                  {service.short_description && (
-                    <p className="max-w-[70ch] text-base leading-6 text-[var(--biolink-muted-text)] break-words [overflow-wrap:anywhere]">
-                      {service.short_description}
-                    </p>
-                  )}
+                  {shortDescription &&
+                    shortDescription !== service.title.trim() && (
+                      <p className="max-w-prose text-sm leading-6 [overflow-wrap:anywhere] text-[var(--biolink-muted-text)] sm:text-base">
+                        {shortDescription}
+                      </p>
+                    )}
 
                   {(!!service.category || !!service.skills.length) && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <ul className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-xs leading-5 text-[var(--biolink-muted-text)]">
                       {service.category && (
-                        <span className="rounded-badge bg-[var(--biolink-surface)] px-2.5 py-1 text-xs font-medium text-[var(--biolink-text)] ring-1 ring-(color:--biolink-border)">
+                        <li className="font-semibold [overflow-wrap:anywhere] text-[var(--biolink-text)]">
                           {service.category}
-                        </span>
+                        </li>
                       )}
                       {service.skills.map(skill => (
-                        <span
+                        <li
                           key={skill}
-                          className="rounded-badge px-2.5 py-1 text-xs font-medium text-[var(--biolink-muted-text)] ring-1 ring-(color:--biolink-border)"
+                          className="min-w-0 [overflow-wrap:anywhere]"
                         >
                           {skill}
-                        </span>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[color:var(--biolink-border)] pt-3">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <Avatar.Root
                         size="sm"
@@ -197,25 +208,30 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                           alt=""
                           className={containerRadius.avatarClassName}
                         />
-                        <Avatar.ColorFallback className={containerRadius.avatarClassName}>
+                        <Avatar.ColorFallback
+                          className={containerRadius.avatarClassName}
+                        >
                           {displayName}
                         </Avatar.ColorFallback>
                       </Avatar.Root>
-                      <span className="truncate text-sm font-medium">
+                      <span className="text-sm font-medium [overflow-wrap:anywhere]">
                         {displayName}
                       </span>
                     </div>
 
                     {(service.video_url || service.live_demo_url) && (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex min-w-0 flex-wrap gap-x-4">
                         {service.video_url && (
                           <a
                             href={service.video_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={buttonVariants({variant: 'outline', size: 'sm'})}
+                            className={secondaryLinkClassName}
                           >
-                            <VideoIcon data-icon="inline-start" aria-hidden="true" />
+                            <VideoIcon
+                              className="size-4 shrink-0"
+                              aria-hidden="true"
+                            />
                             <Trans message="Video preview" />
                           </a>
                         )}
@@ -224,9 +240,12 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                             href={service.live_demo_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={buttonVariants({variant: 'outline', size: 'sm'})}
+                            className={secondaryLinkClassName}
                           >
-                            <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />
+                            <ExternalLinkIcon
+                              className="size-4 shrink-0"
+                              aria-hidden="true"
+                            />
                             <Trans message="Live demo" />
                           </a>
                         )}
@@ -237,22 +256,33 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
               </Card.Root>
 
               <Card.Root className={biolinkSurfaceCard}>
-                <Card.Content className={cn(biolinkSurfaceContent, 'gap-4')}>
+                <Card.Content
+                  className={cn(biolinkSurfaceContent, 'gap-3 p-4 sm:p-6')}
+                >
                   {service.faqs.length ? (
-                    <Tabs.Root defaultValue="description" className="gap-4">
+                    <Tabs.Root
+                      defaultValue="description"
+                      className="min-w-0 gap-3"
+                    >
                       <Tabs.List
+                        variant="line"
                         aria-label={trans({message: 'Service information'})}
-                        style={segmented.style}
-                        indicatorClass={segmented.indicatorClassName}
-                        className={cn('w-max shrink-0', segmented.listClassName)}
+                        indicatorClass={biolinkLineTabsIndicatorClassName}
+                        className={cn(
+                          biolinkLineTabsListClassName,
+                          'w-full flex-wrap',
+                        )}
                       >
                         <Tabs.Tab
                           value="description"
-                          className={segmented.tabClassName}
+                          className={biolinkLineTabClassName}
                         >
                           <Trans message="Description" />
                         </Tabs.Tab>
-                        <Tabs.Tab value="faq" className={segmented.tabClassName}>
+                        <Tabs.Tab
+                          value="faq"
+                          className={biolinkLineTabClassName}
+                        >
                           <Trans message="FAQ" />
                         </Tabs.Tab>
                       </Tabs.List>
@@ -260,14 +290,20 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                         <ServiceDescription html={service.description} />
                       </Tabs.Panel>
                       <Tabs.Panel value="faq">
-                        <Accordion.Root variant="separated">
+                        <Accordion.Root>
                           {service.faqs.map(faq => (
-                            <Accordion.Item key={faq.id}>
-                              <Accordion.Trigger className="min-w-0 text-start break-words [overflow-wrap:anywhere]">
+                            <Accordion.Item
+                              key={faq.id}
+                              className="border-[color:var(--biolink-border)]"
+                            >
+                              <Accordion.Trigger
+                                headingRender={<h2 />}
+                                className="min-h-11 min-w-0 px-0 text-start [overflow-wrap:anywhere] text-[var(--biolink-text)] focus-visible:outline-[var(--biolink-focus)]"
+                              >
                                 {faq.question}
                               </Accordion.Trigger>
-                              <Accordion.Content>
-                                <p className="text-sm leading-relaxed text-[var(--biolink-muted-text)] break-words [overflow-wrap:anywhere]">
+                              <Accordion.Content className="px-0 pb-3">
+                                <p className="text-sm leading-relaxed [overflow-wrap:anywhere] text-[var(--biolink-muted-text)]">
                                   {faq.answer}
                                 </p>
                               </Accordion.Content>
@@ -284,40 +320,47 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
             </div>
 
             <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
-              <div ref={packagePanelRef}>
-                <ServicePackagePanel
-                  packages={service.packages}
-                  appearance={appearance}
-                  onRequest={requestQuote}
-                  onSelect={setSelectedOfferPackageId}
-                />
-              </div>
+              <ServicePackagePanel
+                packages={service.packages}
+                appearance={appearance}
+                selectedPackageId={activeOffer?.id}
+                onRequest={requestQuote}
+                onSelect={setSelectedOfferPackageId}
+                requestButtonRef={setRailAction}
+              />
 
               <Card.Root className={biolinkSurfaceCard}>
-                <Card.Content className={cn(biolinkSurfaceContent, 'gap-4')}>
+                <Card.Content
+                  className={cn(biolinkSurfaceContent, 'gap-3 p-4 sm:p-5')}
+                >
                   <h2 className={biolinkSectionTitle}>
                     <Trans message="About the seller" />
                   </h2>
 
                   <div className="flex items-center gap-3">
                     <Avatar.Root
-                      size="lg"
                       className={cn(
                         'overflow-hidden bg-[var(--biolink-surface-muted)] after:border-[var(--biolink-border)]',
                         containerRadius.avatarClassName,
                       )}
                     >
-                      <Avatar.Image src={avatarUrl} alt="" />
-                      <Avatar.ColorFallback>
+                      <Avatar.Image
+                        src={avatarUrl}
+                        alt=""
+                        className={containerRadius.avatarClassName}
+                      />
+                      <Avatar.ColorFallback
+                        className={containerRadius.avatarClassName}
+                      >
                         {displayName}
                       </Avatar.ColorFallback>
                     </Avatar.Root>
                     <div className="flex min-w-0 flex-col">
-                      <p className="text-base font-medium break-words [overflow-wrap:anywhere]">
+                      <p className="text-base font-medium [overflow-wrap:anywhere] break-words">
                         {displayName}
                       </p>
                       {profile.profile_title && (
-                        <p className="text-sm text-[var(--biolink-muted-text)] break-words [overflow-wrap:anywhere]">
+                        <p className="text-sm [overflow-wrap:anywhere] break-words text-[var(--biolink-muted-text)]">
                           {profile.profile_title}
                         </p>
                       )}
@@ -325,27 +368,37 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                   </div>
 
                   {!!contactChannels.length && (
-                    <div className="flex flex-col gap-2">
+                    <ul className="flex min-w-0 flex-col divide-y divide-[color:var(--biolink-border)] border-t border-[color:var(--biolink-border)]">
                       {contactChannels.map(({channel, href}) => (
-                        <a
-                          key={href}
-                          href={href}
-                          // mailto: and tel: should launch their handlers without
-                          // opening an unnecessary blank browser tab.
-                          target={/^https?:/.test(href) ? '_blank' : undefined}
-                          rel={/^https?:/.test(href) ? 'noopener noreferrer' : undefined}
-                          className={cn(
-                            buttonVariants({variant: 'outline'}),
-                            'h-auto min-h-11 w-full justify-start gap-2 whitespace-normal text-start',
-                          )}
-                        >
-                          <ContactIcon type={channel.type} />
-                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-                            {channel.label || channel.value}
-                          </span>
-                        </a>
+                        <li key={href} className="min-w-0">
+                          <a
+                            href={href}
+                            target={
+                              /^https?:/.test(href) ? '_blank' : undefined
+                            }
+                            rel={
+                              /^https?:/.test(href)
+                                ? 'noopener noreferrer'
+                                : undefined
+                            }
+                            className={cn(
+                              secondaryLinkClassName,
+                              'w-full text-start',
+                            )}
+                          >
+                            <span
+                              className="shrink-0 text-[var(--biolink-muted-text)] [&>svg]:size-4"
+                              aria-hidden="true"
+                            >
+                              <ContactIcon type={channel.type} />
+                            </span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              {channel.label || channel.value}
+                            </span>
+                          </a>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
                 </Card.Content>
               </Card.Root>
@@ -359,29 +412,28 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
           data-testid="service-mobile-action"
           className={cn(
             biolinkActionBarSurfaceClassName,
-            'fixed inset-x-0 bottom-0 z-30 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[transform,visibility] duration-150 ease-in-out motion-reduce:transition-none lg:hidden',
-            railInView
-              ? 'invisible translate-y-full'
-              : 'visible translate-y-0',
+            'fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-none transition-[transform,visibility] duration-150 ease-in-out motion-reduce:transition-none lg:hidden',
+            railInView ? 'invisible translate-y-full' : 'visible translate-y-0',
           )}
         >
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-            <span className="min-w-0 truncate text-base font-semibold tabular-nums">
-              {startingPrice === null ? (
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+            <span className="min-w-0 text-sm leading-snug font-semibold [overflow-wrap:anywhere] tabular-nums sm:text-base">
+              {activePrice === null ? (
                 <Trans message="Custom pricing" />
+              ) : showStartingPrice ? (
+                <Trans message="From :price" values={{price: activePrice}} />
               ) : (
-                <Trans
-                  message="From :price"
-                  values={{price: formatMoney(startingPrice, service.currency)}}
-                />
+                activePrice
               )}
             </span>
             <Button
               variant="ghost"
-              className={cn('shrink-0', buttonAppearance.className)}
+              className={cn(
+                'h-auto min-h-11 max-w-[60%] whitespace-normal',
+                buttonAppearance.className,
+              )}
               style={buttonAppearance.style}
-              size="lg"
-              onClick={() => requestQuote(selectedOfferPackageId)}
+              onClick={() => requestQuote(activeOffer?.id)}
             >
               <Trans message="Request a quote" />
             </Button>
@@ -413,7 +465,7 @@ function ServiceDescription({html}: {html?: string | null}) {
 
   return (
     <div
-      className="prose prose-sm max-w-none text-[var(--biolink-text)] break-words [overflow-wrap:anywhere] prose-headings:text-[var(--biolink-text)] prose-p:text-[var(--biolink-muted-text)] prose-li:text-[var(--biolink-muted-text)] prose-strong:text-[var(--biolink-text)]"
+      className="prose prose-sm max-w-none [overflow-wrap:anywhere] break-words text-[var(--biolink-text)] prose-headings:text-[var(--biolink-text)] prose-p:text-[var(--biolink-muted-text)] prose-strong:text-[var(--biolink-text)] prose-li:text-[var(--biolink-muted-text)]"
       dangerouslySetInnerHTML={{__html: html}}
     />
   );

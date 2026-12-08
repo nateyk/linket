@@ -87,12 +87,9 @@ describe('public course reading layout', () => {
       within(screen.getByRole('complementary')).getByText('3 lessons'),
     ).toBeTruthy();
     const tabs = screen.getByRole('tablist') as HTMLElement;
-    expect(tabs.className).toContain('--biolink-surface-filter');
-    expect(
-      tabs.style.getPropertyValue('--biolink-tab-active-filter'),
-    ).toContain('blur');
-    expect(tabs.style.getPropertyValue('--biolink-tab-active-shadow')).not.toBe(
-      'none',
+    expect(tabs.getAttribute('data-variant')).toBe('line');
+    expect(tabs.parentElement?.parentElement?.className).toContain(
+      '--biolink-surface-filter',
     );
 
     await user.click(screen.getByRole('tab', {name: 'Curriculum'}));

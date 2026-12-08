@@ -4,6 +4,9 @@ import {
   biolinkSurfaceEdgeClassName,
   biolinkActionBarSurfaceClassName,
   biolinkBackLinkClassName,
+  biolinkDialogCloseClassName,
+  biolinkDialogSurfaceClassName,
+  biolinkFormFieldClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkContainerRadius,
   resolveBiolinkPublicAppearanceStyle,
@@ -36,7 +39,7 @@ import {
 } from '@app/digital-products/public/product-page/surface';
 import {Accordion} from '@shadcn/accordion/accordion';
 import {Alert} from '@shadcn/alert/alert';
-import {Button} from '@shadcn/button/button';
+import {Button, buttonVariants} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Dialog} from '@shadcn/dialog/dialog';
 import {Field} from '@shadcn/forms/field';
@@ -441,10 +444,7 @@ export function PublicDigitalProductPage({
           </aside>
 
           <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2">
-            <ProductTabs
-              sections={tabSections}
-              appearance={data.appearance}
-            />
+            <ProductTabs sections={tabSections} />
           </div>
         </div>
         </ProductSamplePlayer>
@@ -728,10 +728,10 @@ function BuyerDetailsDialog({
   // card before handing over PII — never an anonymous checkout.
   const storeName =
     biolink.profile_config?.display_name || creator?.name || biolink.name;
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
-  const inputClassName = 'h-11 border-[var(--biolink-border)] bg-transparent text-[var(--biolink-text)] dark:bg-transparent focus-visible:outline-[var(--biolink-focus)]';
 
   // Validation errors are announced (Field.Error) but focus used to stay on
   // the submit button — move it to the offending field so keyboard and SR
@@ -746,16 +746,6 @@ function BuyerDetailsDialog({
       phoneInputRef.current?.focus();
     }
   }, [error, open]);
-
-  // Initial focus belongs in the dialog, on the first field, the moment it
-  // opens — a visible stop that also proves the modal trap engaged.
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => {
-      (nameInputRef.current ?? emailInputRef.current)?.focus();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [open]);
 
   return (
     <Dialog.Root
@@ -774,170 +764,181 @@ function BuyerDetailsDialog({
         <Dialog.Backdrop />
         <Dialog.Content
           showCloseButton={false}
-          className="gap-4 bg-[var(--biolink-surface-solid)] text-[var(--biolink-text)] sm:max-w-md"
+          className={cn(biolinkDialogSurfaceClassName, 'gap-4 p-4 sm:p-6')}
           style={resolveBiolinkPublicAppearanceStyle(appearance)}
+          initialFocus={interaction =>
+            interaction === 'touch' ||
+            window.matchMedia?.('(pointer: coarse)').matches
+              ? titleRef.current
+              : nameInputRef.current
+          }
         >
           <Dialog.CloseButton
             render={
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="absolute inset-e-4 top-4 text-[var(--biolink-text)]"
+                className={cn(
+                  biolinkDialogCloseClassName,
+                  'absolute inset-e-2 top-2 sm:inset-e-3 sm:top-3',
+                )}
               />
             }
             disabled={submitting}
             aria-label={trans({message: 'Close dialog'})}
           >
-            <XIcon />
+            <XIcon aria-hidden="true" />
           </Dialog.CloseButton>
-          <Dialog.Header className="gap-4">
-            <Dialog.Title className="pe-11 text-lg font-semibold leading-6">
+          <Dialog.Header className="gap-3.5">
+            <Dialog.Title
+              ref={titleRef}
+              tabIndex={-1}
+              className="pe-10 text-xl leading-tight font-semibold tracking-tight outline-none"
+            >
               {product.payment_mode === 'free' ? (
                 <Trans message="Get your free product" />
               ) : (
                 <Trans message="Complete your purchase" />
               )}
             </Dialog.Title>
-            <div
-              className={cn(
-                'flex min-w-0 flex-wrap items-center gap-3 rounded-card-xs px-3 py-3',
-                biolinkSurfaceEdgeClassName,
-              )}
-            >
-              {product.cover?.url ? (
-                <img
-                  src={product.cover.url}
-                  alt=""
-                  className="size-10 shrink-0 rounded-card-xs object-cover"
-                />
-              ) : (
-                <span className="grid size-10 shrink-0 place-items-center rounded-card-xs bg-[var(--biolink-surface-strong)] text-[var(--biolink-muted-text)] ring-1 ring-(color:--biolink-border)">
-                  <TypeIcon className="size-5" aria-hidden="true" />
-                </span>
-              )}
-              <div className="min-w-[8rem] flex-1">
-                <p className="line-clamp-2 break-words text-sm font-medium">{product.title}</p>
-                <p className="truncate text-xs font-medium text-[var(--biolink-muted-text)]">
-                  <Trans message="Sold by :store" values={{store: storeName}} />
-                </p>
+            <div className="min-w-0 rounded-card-sm bg-[var(--biolink-dialog-inset)] px-3">
+              <div className="flex min-w-0 items-start gap-3 py-3">
+                {product.cover?.url ? (
+                  <img
+                    src={product.cover.url}
+                    alt=""
+                    className="size-12 shrink-0 rounded-card-xs object-cover"
+                  />
+                ) : (
+                  <TypeIcon
+                    className="mt-0.5 size-5 shrink-0 text-[var(--biolink-muted-text)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
+                    {product.title}
+                  </p>
+                  <p className="text-xs leading-snug text-[var(--biolink-muted-text)] [overflow-wrap:anywhere]">
+                    <Trans message="Sold by :store" values={{store: storeName}} />
+                  </p>
+                </div>
               </div>
-              <div className="ms-auto shrink-0 text-end">
-                <p className="text-xs font-medium text-[var(--biolink-muted-text)]">
+              <dl className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-[var(--biolink-border)] py-2.5">
+                <dt className="text-sm text-[var(--biolink-muted-text)]">
                   <Trans message="Total" />
-                </p>
-                <p className="text-sm font-semibold tabular-nums">
+                </dt>
+                <dd className="ms-auto min-w-0 text-end text-lg leading-snug font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]">
                   {product.payment_mode === 'free' ? (
                     <Trans message="Free" />
                   ) : (
                     formatPrice(product.price_cents, product.currency)
                   )}
-                </p>
-              </div>
+                </dd>
+              </dl>
             </div>
             <Dialog.Description className="sr-only">
               <Trans message="Enter your contact details to complete checkout." />
             </Dialog.Description>
           </Dialog.Header>
-          <Dialog.Body>
-            <form
-              id="digital-product-buyer-details"
-              className="flex flex-col gap-4 px-0.5 py-1"
-              onSubmit={event => {
-                event.preventDefault();
-                onSubmit();
-              }}
-            >
-              <Field.Root invalid={error === 'name' ? true : undefined}>
-                <Field.Label>
-                  <Trans message="Name" />
-                </Field.Label>
-                <Input
-                  ref={nameInputRef}
-                  aria-invalid={error === 'name' ? true : undefined}
-                  aria-describedby={
-                    error === 'name'
-                      ? 'digital-product-buyer-name-error'
-                      : undefined
-                  }
-                  className={inputClassName}
-                  bindToHookForm={false}
-                  autoComplete="name"
-                  disabled={submitting}
-                  value={name}
-                  onChange={event => onNameChange(event.target.value)}
-                />
-                {error === 'name' && (
-                  <Field.Error id="digital-product-buyer-name-error">
-                    <Trans message="Enter your name to continue." />
-                  </Field.Error>
-                )}
-              </Field.Root>
-              <Field.Root invalid={error === 'email' ? true : undefined}>
-                <Field.Label>
-                  <Trans message="Email" />
-                </Field.Label>
-                <Input
-                  ref={emailInputRef}
-                  aria-invalid={error === 'email' ? true : undefined}
-                  aria-describedby={
-                    error === 'email'
-                      ? 'digital-product-buyer-email-error'
-                      : undefined
-                  }
-                  className={inputClassName}
-                  bindToHookForm={false}
-                  type="email"
-                  autoComplete="email"
-                  disabled={submitting}
-                  value={email}
-                  onChange={event => onEmailChange(event.target.value)}
-                />
-                {error === 'email' && (
-                  <Field.Error id="digital-product-buyer-email-error">
-                    {product.payment_mode === 'free' ? (
-                      <Trans message="Enter a valid email to access your product." />
-                    ) : (
-                      <Trans message="Enter a valid email address to receive your receipt." />
-                    )}
-                  </Field.Error>
-                )}
-              </Field.Root>
-              <Field.Root invalid={error === 'phone' ? true : undefined}>
-                <Field.Label><Trans message="Phone (optional)" /></Field.Label>
-                <Input
-                  ref={phoneInputRef}
-                  className={inputClassName}
-                  bindToHookForm={false}
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  dir="ltr"
-                  placeholder="+251 9XX XXX XXX"
-                  maxLength={32}
-                  disabled={submitting}
-                  aria-invalid={error === 'phone' ? true : undefined}
-                  aria-describedby={error === 'phone' ? 'digital-product-buyer-phone-error' : undefined}
-                  value={phone}
-                  onChange={event => onPhoneChange(event.target.value)}
-                />
-                {error === 'phone' && (
-                  <Field.Error id="digital-product-buyer-phone-error">
-                    <Trans message="Enter a valid phone number, including its country code." />
-                  </Field.Error>
-                )}
-              </Field.Root>
-              {checkoutFailed && (
-                <p role="alert" className="text-sm text-destructive">
-                  <Trans message="Could not start checkout. Please try again." />
-                </p>
+          <form
+            id="digital-product-buyer-details"
+            className="flex flex-col gap-3"
+            onSubmit={event => {
+              event.preventDefault();
+              onSubmit();
+            }}
+          >
+            <Field.Root invalid={error === 'name' ? true : undefined}>
+              <Field.Label>
+                <Trans message="Name" />
+              </Field.Label>
+              <Input
+                ref={nameInputRef}
+                aria-invalid={error === 'name' ? true : undefined}
+                aria-describedby={
+                  error === 'name'
+                    ? 'digital-product-buyer-name-error'
+                    : undefined
+                }
+                className={biolinkFormFieldClassName}
+                bindToHookForm={false}
+                autoComplete="name"
+                disabled={submitting}
+                value={name}
+                onChange={event => onNameChange(event.target.value)}
+              />
+              {error === 'name' && (
+                <Field.Error id="digital-product-buyer-name-error">
+                  <Trans message="Enter your name to continue." />
+                </Field.Error>
               )}
-              {product.payment_mode === 'unavailable' && (
-                <p role="alert" className="text-sm text-destructive">
-                  <Trans message="Checkout is temporarily unavailable." />
-                </p>
+            </Field.Root>
+            <Field.Root invalid={error === 'email' ? true : undefined}>
+              <Field.Label>
+                <Trans message="Email" />
+              </Field.Label>
+              <Input
+                ref={emailInputRef}
+                aria-invalid={error === 'email' ? true : undefined}
+                aria-describedby={
+                  error === 'email'
+                    ? 'digital-product-buyer-email-error'
+                    : undefined
+                }
+                className={biolinkFormFieldClassName}
+                bindToHookForm={false}
+                type="email"
+                autoComplete="email"
+                disabled={submitting}
+                value={email}
+                onChange={event => onEmailChange(event.target.value)}
+              />
+              {error === 'email' && (
+                <Field.Error id="digital-product-buyer-email-error">
+                  {product.payment_mode === 'free' ? (
+                    <Trans message="Enter a valid email to access your product." />
+                  ) : (
+                    <Trans message="Enter a valid email address to receive your receipt." />
+                  )}
+                </Field.Error>
               )}
-            </form>
-          </Dialog.Body>
+            </Field.Root>
+            <Field.Root invalid={error === 'phone' ? true : undefined}>
+              <Field.Label><Trans message="Phone (optional)" /></Field.Label>
+              <Input
+                ref={phoneInputRef}
+                className={biolinkFormFieldClassName}
+                bindToHookForm={false}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                dir="ltr"
+                placeholder="+251 9XX XXX XXX"
+                maxLength={32}
+                disabled={submitting}
+                aria-invalid={error === 'phone' ? true : undefined}
+                aria-describedby={error === 'phone' ? 'digital-product-buyer-phone-error' : undefined}
+                value={phone}
+                onChange={event => onPhoneChange(event.target.value)}
+              />
+              {error === 'phone' && (
+                <Field.Error id="digital-product-buyer-phone-error">
+                  <Trans message="Enter a valid phone number, including its country code." />
+                </Field.Error>
+              )}
+            </Field.Root>
+            {checkoutFailed && (
+              <p role="alert" className="text-sm text-destructive">
+                <Trans message="Could not start checkout. Please try again." />
+              </p>
+            )}
+            {product.payment_mode === 'unavailable' && (
+              <p role="alert" className="text-sm text-destructive">
+                <Trans message="Checkout is temporarily unavailable." />
+              </p>
+            )}
+          </form>
           <div className="flex shrink-0 flex-col gap-3">
             <Button
               form="digital-product-buyer-details"
@@ -960,13 +961,15 @@ function BuyerDetailsDialog({
                 }
               />
             </Button>
-            <p className="text-center text-xs leading-5 text-[var(--biolink-muted-text)]">
-              {product.payment_mode === 'free' ? (
-                <Trans message="Use your checkout email to access this product in My Portal." />
-              ) : product.payment_mode === 'chapa' ? (
-                <Trans message="Complete payment on the secure payment page. Receipt by email; refunds are decided by the creator." />
-              ) : null}
-            </p>
+            {product.payment_mode !== 'unavailable' && (
+              <p className="text-xs leading-relaxed text-[var(--biolink-muted-text)]">
+                {product.payment_mode === 'free' ? (
+                  <Trans message="Use your checkout email to access this product in My Portal." />
+                ) : (
+                  <Trans message="Complete payment on the secure payment page. Receipt by email; refunds are decided by the creator." />
+                )}
+              </p>
+            )}
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -990,6 +993,7 @@ function OrderConfirmationDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const {trans} = useTrans();
+  const buttonAppearance = resolveBiolinkButtonAppearance(data.appearance);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const isCourse = !!data.product.is_course;
   const store = data.biolink.profile_config?.display_name ||
@@ -1003,19 +1007,26 @@ function OrderConfirmationDialog({
           showCloseButton={false}
           initialFocus={titleRef}
           finalFocus={finalFocus}
-          className="max-h-[min(42rem,calc(100dvh-3rem))] gap-5 overflow-y-auto overscroll-contain bg-[var(--biolink-surface-solid)] p-5 text-[var(--biolink-text)] motion-reduce:animate-none sm:max-w-md sm:p-6"
+          className={cn(biolinkDialogSurfaceClassName, 'gap-4 p-4 sm:gap-5 sm:p-6')}
           style={resolveBiolinkPublicAppearanceStyle(data.appearance)}
         >
           <Dialog.CloseButton
-            render={<Button variant="ghost" size="icon-sm" className="absolute inset-e-4 top-4" />}
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className={cn(
+                  biolinkDialogCloseClassName,
+                  'absolute inset-e-2 top-2 sm:inset-e-3 sm:top-3',
+                )}
+              />
+            }
             aria-label={trans({message: 'Close dialog'})}
           >
             <XIcon aria-hidden="true" />
           </Dialog.CloseButton>
           <Dialog.Header className="items-center gap-2 text-center">
-            <span className="mb-1 grid size-12 place-items-center rounded-button bg-primary/10 text-primary">
-              <CheckCircle2Icon className="size-6" aria-hidden="true" />
-            </span>
+            <CheckCircle2Icon className="mb-1 size-7 text-[var(--biolink-positive)]" aria-hidden="true" />
             <Dialog.Title
               ref={titleRef}
               tabIndex={-1}
@@ -1045,14 +1056,18 @@ function OrderConfirmationDialog({
             <DownloadList appearance={data.appearance} downloads={order.downloads ?? []} />
           )}
 
-          <Button
-            size="lg"
-            className="min-h-11 w-full"
-            render={<Link to={isCourse ? '/myportal?section=courses' : '/myportal?section=orders'} />}
+          <Link
+            to={isCourse ? '/myportal?section=courses' : '/myportal?section=orders'}
+            className={cn(
+              buttonVariants({variant: 'ghost', size: 'lg'}),
+              buttonAppearance.className,
+              'min-h-11 w-full',
+            )}
+            style={buttonAppearance.style}
           >
             {isCourse ? <BookOpenIcon aria-hidden="true" /> : <ShoppingBagIcon aria-hidden="true" />}
             <Trans message="Open My Portal" />
-          </Button>
+          </Link>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -1083,9 +1098,14 @@ function OrderSummary({
       )}
       aria-label={trans({message: 'Order summary'})}
     >
-      <OrderSummaryRow label={<Trans message="Product" />}>
-        {order.product_title ?? product.title}
-      </OrderSummaryRow>
+      <div className="space-y-1 px-3 py-3 sm:px-4">
+        <dt className="text-xs text-[var(--biolink-muted-text)]">
+          <Trans message="Product" />
+        </dt>
+        <dd className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">
+          {order.product_title ?? product.title}
+        </dd>
+      </div>
       {free ? (
         <OrderSummaryRow label={<Trans message="Total" />}>
           <Trans message="Free" />

@@ -1,6 +1,9 @@
 import {apiClient} from '@common/http/query-client';
 import type {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
 import {
+  biolinkDialogCloseClassName,
+  biolinkDialogSurfaceClassName,
+  biolinkFormFieldClassName,
   resolveBiolinkButtonAppearance,
   resolveBiolinkPublicAppearanceStyle,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
@@ -14,7 +17,7 @@ import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
-import {CheckCircle2Icon, CircleAlertIcon} from 'lucide-react';
+import {CheckCircle2Icon, CircleAlertIcon, XIcon} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {
   buildInquiryPayload,
@@ -45,15 +48,8 @@ export function ServiceInquiryDialog({
 }) {
   const {trans} = useTrans();
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
-
-  // The dialog is portaled outside the page, so it has to carry the store's
-  // theme itself; and the conversion moment starts with a focused first field.
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => nameInputRef.current?.focus(), 0);
-    return () => window.clearTimeout(timer);
-  }, [open]);
   const [form, setForm] = useState<InquiryFormState>(() =>
     emptyInquiryForm(packageId, buyerQuestions),
   );
@@ -85,7 +81,7 @@ export function ServiceInquiryDialog({
     setForm(current => ({
       ...current,
       answers: (current.answers ?? []).map((answer, position) =>
-        position === index ? value : answer
+        position === index ? value : answer,
       ),
     }));
     setErrors(current => {
@@ -97,6 +93,7 @@ export function ServiceInquiryDialog({
   };
 
   const submit = async () => {
+    if (submitting) return;
     const nextErrors = validateInquiryForm(form);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
@@ -119,18 +116,50 @@ export function ServiceInquiryDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={nextOpen => {
+        if (!submitting || nextOpen) onOpenChange(nextOpen);
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop />
         <Dialog.Content
-          className="max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain bg-[var(--biolink-surface-strong)] text-[var(--biolink-text)] sm:max-w-md"
+          showCloseButton={false}
+          className={cn(biolinkDialogSurfaceClassName, 'gap-4 p-4 sm:p-6')}
           style={resolveBiolinkPublicAppearanceStyle(appearance)}
+          initialFocus={interaction =>
+            interaction === 'touch' ||
+            window.matchMedia?.('(pointer: coarse)').matches
+              ? titleRef.current
+              : nameInputRef.current
+          }
         >
-          <Dialog.Header>
-            <Dialog.Title>
+          <Dialog.CloseButton
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className={cn(
+                  biolinkDialogCloseClassName,
+                  'absolute inset-e-2 top-2 sm:inset-e-3 sm:top-3',
+                )}
+              />
+            }
+            disabled={submitting}
+            aria-label={trans({message: 'Close dialog'})}
+          >
+            <XIcon aria-hidden="true" />
+          </Dialog.CloseButton>
+          <Dialog.Header className="pe-8">
+            <Dialog.Title
+              ref={titleRef}
+              tabIndex={-1}
+              className="text-xl leading-tight font-semibold tracking-tight outline-none"
+            >
               <Trans message="Request a quote" />
             </Dialog.Title>
-            <Dialog.Description>
+            <Dialog.Description className="leading-6 [overflow-wrap:anywhere] text-[var(--biolink-muted-text)]">
               {packageName ? (
                 <Trans
                   message="Tell the creator about your project. They will reply with a quote for the :package package."
@@ -143,17 +172,24 @@ export function ServiceInquiryDialog({
           </Dialog.Header>
 
           {sent ? (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <CheckCircle2Icon className="size-10 text-positive" />
-              <p className="text-base font-medium">
-                <Trans message="Inquiry sent" />
-              </p>
-              <p className="max-w-sm text-sm text-muted-foreground">
-                <Trans message="The creator will contact you soon." />
-              </p>
+            <div className="flex flex-col gap-4">
+              <div role="status" className="flex items-start gap-3">
+                <CheckCircle2Icon
+                  className="size-5 shrink-0 text-[var(--biolink-positive)]"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="text-base leading-tight font-semibold">
+                    <Trans message="Inquiry sent" />
+                  </p>
+                  <p className="mt-1 text-sm text-[var(--biolink-muted-text)]">
+                    <Trans message="The creator will contact you soon." />
+                  </p>
+                </div>
+              </div>
               <Button
                 variant="ghost"
-                className={cn('w-full', buttonAppearance.className)}
+                className={cn('min-h-11 w-full', buttonAppearance.className)}
                 style={buttonAppearance.style}
                 onClick={() => onOpenChange(false)}
               >
@@ -161,7 +197,14 @@ export function ServiceInquiryDialog({
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col gap-4">
+            <form
+              noValidate
+              className="flex flex-col gap-3"
+              onSubmit={event => {
+                event.preventDefault();
+                void submit();
+              }}
+            >
               {serverError && (
                 <Alert variant="destructive">
                   <CircleAlertIcon />
@@ -177,10 +220,14 @@ export function ServiceInquiryDialog({
                 <Input
                   ref={nameInputRef}
                   id="inquiry-name"
+                  className={biolinkFormFieldClassName}
+                  autoComplete="name"
                   value={form.name}
                   onChange={event => update('name', event.target.value)}
                   aria-invalid={!!errors.name}
-                  aria-describedby={errors.name ? 'inquiry-name-error' : undefined}
+                  aria-describedby={
+                    errors.name ? 'inquiry-name-error' : undefined
+                  }
                 />
               </InquiryField>
 
@@ -191,11 +238,15 @@ export function ServiceInquiryDialog({
               >
                 <Input
                   id="inquiry-email"
+                  className={biolinkFormFieldClassName}
                   type="email"
+                  autoComplete="email"
                   value={form.email}
                   onChange={event => update('email', event.target.value)}
                   aria-invalid={!!errors.email}
-                  aria-describedby={errors.email ? 'inquiry-email-error' : undefined}
+                  aria-describedby={
+                    errors.email ? 'inquiry-email-error' : undefined
+                  }
                 />
               </InquiryField>
 
@@ -206,7 +257,10 @@ export function ServiceInquiryDialog({
               >
                 <Input
                   id="inquiry-phone"
+                  className={biolinkFormFieldClassName}
                   type="tel"
+                  autoComplete="tel"
+                  dir="ltr"
                   value={form.phone}
                   onChange={event => update('phone', event.target.value)}
                 />
@@ -219,11 +273,14 @@ export function ServiceInquiryDialog({
               >
                 <Textarea
                   id="inquiry-message"
-                  rows={5}
+                  className={cn(biolinkFormFieldClassName, 'h-auto')}
+                  rows={3}
                   value={form.message}
                   onChange={event => update('message', event.target.value)}
                   aria-invalid={!!errors.message}
-                  aria-describedby={errors.message ? 'inquiry-message-error' : undefined}
+                  aria-describedby={
+                    errors.message ? 'inquiry-message-error' : undefined
+                  }
                   placeholder={trans(
                     message(
                       'I need a logo for my business. Here is what I have in mind...',
@@ -233,8 +290,13 @@ export function ServiceInquiryDialog({
               </InquiryField>
 
               {buyerQuestions.length > 0 && (
-                <section className="flex min-w-0 flex-col gap-3 border-t pt-4" aria-label={trans({message: 'Questions from the creator'})}>
-                  <p className="text-sm font-semibold"><Trans message="Questions from the creator" /></p>
+                <section
+                  className="flex min-w-0 flex-col gap-3 border-t border-[color:var(--biolink-border)] pt-3"
+                  aria-label={trans({message: 'Questions from the creator'})}
+                >
+                  <p className="text-sm font-semibold">
+                    <Trans message="Questions from the creator" />
+                  </p>
                   {buyerQuestions.map((question, index) => {
                     const id = `inquiry-answer-${index}`;
                     return (
@@ -247,12 +309,17 @@ export function ServiceInquiryDialog({
                       >
                         <Textarea
                           id={id}
+                          className={cn(biolinkFormFieldClassName, 'h-auto')}
                           rows={2}
                           maxLength={500}
                           value={form.answers?.[index] ?? ''}
-                          onChange={event => updateAnswer(index, event.target.value)}
+                          onChange={event =>
+                            updateAnswer(index, event.target.value)
+                          }
                           aria-invalid={!!errors.answers?.[index]}
-                          aria-describedby={errors.answers?.[index] ? `${id}-error` : undefined}
+                          aria-describedby={
+                            errors.answers?.[index] ? `${id}-error` : undefined
+                          }
                         />
                       </InquiryField>
                     );
@@ -261,17 +328,16 @@ export function ServiceInquiryDialog({
               )}
 
               <Button
+                type="submit"
                 variant="ghost"
-                className={cn('w-full', buttonAppearance.className)}
+                className={cn('min-h-11 w-full', buttonAppearance.className)}
                 style={buttonAppearance.style}
-                size="lg"
                 disabled={submitting}
-                onClick={() => void submit()}
               >
                 {submitting && <Spinner />}
                 <Trans message="Send inquiry" />
               </Button>
-            </div>
+            </form>
           )}
         </Dialog.Content>
       </Dialog.Portal>
@@ -293,11 +359,14 @@ function InquiryField({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label
+        htmlFor={id}
+        className="text-sm font-medium [overflow-wrap:anywhere]"
+      >
         {label}
         {optional && (
-          <span className="ms-1 text-xs font-normal text-muted-foreground">
+          <span className="ms-1 text-xs font-normal text-[var(--biolink-muted-text)]">
             <Trans message="(optional)" />
           </span>
         )}
