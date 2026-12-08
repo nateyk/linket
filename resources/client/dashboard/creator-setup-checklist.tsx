@@ -2,29 +2,22 @@ import {useAuth} from '@common/auth/use-auth';
 import {apiClient} from '@common/http/query-client';
 import {Button, LinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@shadcn/collapsible/collapsible';
 import {Progress} from '@shadcn/progress/progress';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
-import {useLocalStorage} from '@ui/utils/hooks/local-storage';
-import {useQuery} from '@tanstack/react-query';
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   CheckIcon,
-  ChevronDownIcon,
+  ArrowRightIcon,
+  CheckCircle2Icon,
   ClipboardCheckIcon,
   PackageIcon,
   StoreIcon,
   WalletCardsIcon,
-  XIcon,
 } from 'lucide-react';
-import {useState} from 'react';
 
 type Store = {id: number};
 type Product = {
@@ -44,6 +37,10 @@ type ChecklistData = {
   products: Product[];
   accounts: ReceivingAccount[];
 };
+type SetupResult = ChecklistData & {dismissed: boolean};
+
+const dismissedResult: SetupResult = {dismissed: true, stores: [], products: [], accounts: []};
+
 type SetupStep = {
   label: ReturnType<typeof message>;
   hint: ReturnType<typeof message>;
@@ -142,34 +139,62 @@ function productEditorRoute(product: Product) {
     : `/dashboard/items/${product.id}/edit`;
 }
 
+async function saveDismissal(): Promise<SetupResult> {
+  await apiClient.post('/api/v1/creator-setup/dismiss');
+  return dismissedResult;
+}
+
+function wasDismissedLocally(userId: number): boolean {
+  try {
+    return localStorage.getItem(`creator-setup-checklist-dismissed-v1:${userId}`) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+async function loadSetup(userId: number): Promise<SetupResult> {
+  const preference = await apiClient.get<{dismissed: boolean}>('/api/v1/creator-setup/preference');
+  if (preference.data.dismissed) return dismissedResult;
+
+  // Migrate the old per-account browser preference into durable storage.
+  if (wasDismissedLocally(userId)) return saveDismissal();
+
+  const [stores, products, accounts] = await Promise.all([
+    apiClient.get('/api/v1/stores', {params: {per_page: 100}}),
+    apiClient.get('/api/v1/storefront/products', {params: {per_page: 100}}),
+    apiClient.get('/api/v1/items/payout-methods'),
+  ]);
+
+  return {
+    dismissed: false,
+    stores: unwrap<Store>(stores),
+    products: unwrap<Product>(products),
+    accounts: unwrap<ReceivingAccount>(accounts),
+  };
+}
+
 export function CreatorSetupChecklist() {
   const {user} = useAuth();
   const {trans} = useTrans();
-  const [expanded, setExpanded] = useState<boolean | null>(null);
-  const dismissalKey = `creator-setup-checklist-dismissed-v1:${user?.id ?? 'unknown'}`;
-  const [dismissed, setDismissed] = useLocalStorage<boolean>(
-    dismissalKey,
-    false,
-  );
+  const client = useQueryClient();
+  const userId = user?.id;
+  const queryKey = ['creator-setup-checklist', userId] as const;
   const query = useQuery({
-    queryKey: ['creator-setup-checklist', user?.id],
+    queryKey,
+    enabled: userId != null,
     refetchOnMount: 'always',
-    refetchInterval: 30000,
-    queryFn: async (): Promise<ChecklistData> => {
-      const [stores, products, accounts] = await Promise.all([
-        apiClient.get('/api/v1/stores', {params: {per_page: 100}}),
-        apiClient.get('/api/v1/storefront/products', {
-          params: {per_page: 100},
-        }),
-        apiClient.get('/api/v1/items/payout-methods'),
-      ]);
-      return {
-        stores: unwrap<Store>(stores),
-        products: unwrap<Product>(products),
-        accounts: unwrap<ReceivingAccount>(accounts),
-      };
+    refetchInterval: query => query.state.data?.dismissed ? false : 30000,
+    queryFn: () => loadSetup(userId!),
+  });
+  const dismissal = useMutation({
+    mutationFn: saveDismissal,
+    onSuccess: async result => {
+      await client.cancelQueries({queryKey, exact: true});
+      client.setQueryData(queryKey, result);
     },
   });
+
+  if (userId == null || query.data?.dismissed) return null;
 
   if (query.isPending && !query.data) {
     return (
@@ -185,8 +210,9 @@ export function CreatorSetupChecklist() {
           </Card.Header>
           <Card.Content className="flex flex-col gap-3">
             <Skeleton className="h-2 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {[0, 1, 2, 3].map(index => <Skeleton key={index} className="h-24 w-full" />)}
+            </div>
           </Card.Content>
         </Card>
       </section>
@@ -204,6 +230,11 @@ export function CreatorSetupChecklist() {
             <Card.Description className="text-destructive">
               <Trans message="Creator setup progress could not be loaded." />
             </Card.Description>
+            <Card.Action>
+              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+                <Trans message="Retry" />
+              </Button>
+            </Card.Action>
           </Card.Header>
         </Card>
       </section>
@@ -214,129 +245,116 @@ export function CreatorSetupChecklist() {
   const completed = steps.filter(step => step.done).length;
   const percent = Math.round((completed / steps.length) * 100);
   const nextIndex = steps.findIndex(step => !step.done);
-  const isComplete = nextIndex === -1;
-
-  if (isComplete && dismissed) {
-    return null;
-  }
-
-  const open = expanded ?? !isComplete;
-  const toggleLabel = open
-    ? message('Hide setup steps')
-    : message('View setup steps');
   const progressLabel = message(':completed of :total setup steps complete', {
     values: {completed, total: steps.length},
   });
 
+  if (nextIndex === -1) {
+    return (
+      <section aria-labelledby="setup-title">
+        <Card size="sm">
+          <Card.Content className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <CheckCircle2Icon aria-hidden="true" className="size-7 shrink-0 text-positive" />
+            <div className="min-w-0 flex-1">
+              <h2 id="setup-title" className="font-semibold"><Trans message="Storefront setup complete" /></h2>
+              <p className="mt-1 text-sm text-muted-foreground"><Trans {...progressLabel} /> · <Trans message="Your setup guide is finished." /></p>
+              {dismissal.isError && (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                  <Trans message="Could not save your preference. Please try again." />
+                </p>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 shrink-0 sm:min-h-8"
+              aria-label={trans(message('Remove setup checklist from dashboard'))}
+              disabled={dismissal.isPending}
+              onClick={() => dismissal.mutate()}
+            >
+              <Trans message={dismissal.isPending ? 'Saving…' : 'Done'} />
+            </Button>
+          </Card.Content>
+        </Card>
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="setup-title">
-      <Card size="sm" className="data-[size=sm]:gap-3">
-        <Collapsible open={open} onOpenChange={setExpanded}>
-          <Card.Header>
-            <Card.Title id="setup-title" role="heading" aria-level={2}>
-              {isComplete ? (
-                <span className="flex items-center gap-2"><CheckIcon aria-hidden="true" className="size-4 shrink-0 text-positive" /><Trans message="Storefront setup complete" /></span>
-              ) : (
-                <Trans message="Get your storefront ready to sell" />
-              )}
-            </Card.Title>
-            {!isComplete && <Card.Description><Trans message="Complete the steps to start selling." /></Card.Description>}
-            <Card.Action className="flex items-center gap-1">
-              <CollapsibleTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={trans(toggleLabel)}
-                    className="size-10"
-                  >
-                    <ChevronDownIcon
-                      aria-hidden="true"
-                      className={cn('transition-transform motion-reduce:transition-none', open && 'rotate-180')}
-                    />
-                  </Button>
-                }
-              />
-              {isComplete && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={trans(message('Remove setup checklist from dashboard'))}
-                  className="size-10"
-                  onClick={() => setDismissed(true)}
-                >
-                  <XIcon aria-hidden="true" />
-                </Button>
-              )}
-            </Card.Action>
-          </Card.Header>
+      <Card size="sm" className="min-w-0">
+        <Card.Header>
+          <Card.Title id="setup-title" role="heading" aria-level={2} className="text-lg">
+            <Trans message="Get your storefront ready to sell" />
+          </Card.Title>
+          <Card.Description>
+            <Trans message="Complete the steps to start selling." />
+          </Card.Description>
+        </Card.Header>
+        <Card.Content className="flex min-w-0 flex-col gap-5">
+          <Progress.Root value={percent} aria-valuetext={trans(progressLabel)}>
+            <Progress.Label className="text-sm text-muted-foreground" aria-live="polite">
+              <Trans {...progressLabel} />
+            </Progress.Label>
+            <Progress.Value className="font-medium tabular-nums" />
+            <Progress.Track className="h-1.5">
+              <Progress.Indicator className="motion-reduce:transition-none" />
+            </Progress.Track>
+          </Progress.Root>
 
-          <Card.Content className={cn(!isComplete || open ? 'pt-3' : 'sr-only')}>
-            <Progress.Root value={percent} aria-valuetext={trans(progressLabel)}>
-              <Progress.Label
-                className="text-sm text-muted-foreground"
-                aria-live="polite"
-              >
-                <Trans {...progressLabel} />
-              </Progress.Label>
-              <Progress.Value className={cn('font-medium tabular-nums', isComplete && 'text-positive')} />
-              <Progress.Track className="h-1.5">
-                <Progress.Indicator className={cn('motion-reduce:transition-none', isComplete && 'bg-positive')} />
-              </Progress.Track>
-            </Progress.Root>
-
-            <CollapsibleContent inert={!open} aria-hidden={!open} className="motion-reduce:transition-none">
-              <ol className="mt-4 divide-y divide-border border-t border-border" aria-label={trans(message('Setup steps'))}>
-                {steps.map((step, index) => (
-                  <SetupRow key={step.label.message} step={step} active={index === nextIndex} />
-                ))}
-              </ol>
-            </CollapsibleContent>
-          </Card.Content>
-        </Collapsible>
+          <ol className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={trans(message('Setup steps'))}>
+            {steps.map((step, index) => (
+              <SetupTile key={step.label.message} step={step} active={index === nextIndex} />
+            ))}
+          </ol>
+        </Card.Content>
       </Card>
     </section>
   );
 }
 
-function SetupRow({step, active}: {step: SetupStep; active: boolean}) {
+function SetupTile({step, active}: {step: SetupStep; active: boolean}) {
   const Icon = step.icon;
 
   return (
     <li
       aria-current={active ? 'step' : undefined}
-      className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 py-2 sm:gap-3"
+      className={cn(
+        'flex min-w-0 flex-col gap-3 rounded-card-sm border p-4',
+        active ? 'border-primary bg-primary/5' : 'border-border',
+      )}
     >
-      <Icon aria-hidden="true" className={cn('size-4', active ? 'text-primary' : 'text-muted-foreground')} />
-      <div className="min-w-0">
-        <p className="text-sm font-medium"><Trans {...step.label} /></p>
-        {!step.done && (
-          <p className={cn('text-sm text-muted-foreground', !active && step.to && 'hidden sm:block')}>
-            <Trans {...step.hint} />
-          </p>
-        )}
+      <div className="flex items-center justify-between gap-2">
+        <Icon aria-hidden="true" className={cn('size-5 shrink-0', active ? 'text-primary' : 'text-muted-foreground')} />
+        {step.done ? (
+          <span className="flex items-center gap-1 text-xs font-medium text-positive">
+            <CheckIcon aria-hidden="true" className="size-4" />
+            <Trans message="Complete" />
+          </span>
+        ) : active ? (
+          <span className="text-xs font-medium text-primary"><Trans message="Next step" /></span>
+        ) : null}
       </div>
-      {step.done ? (
-        <span className="flex items-center gap-1 text-xs font-medium text-positive">
-          <CheckIcon className="size-4" aria-hidden="true" />
-          <Trans message="Complete" />
-        </span>
-      ) : step.to ? (
+      <div className="min-w-0 flex-1">
+        <h3 className="text-sm font-semibold leading-5"><Trans {...step.label} /></h3>
+        <p className="mt-1 text-sm leading-5 text-muted-foreground"><Trans {...step.hint} /></p>
+      </div>
+      {!step.done && (step.to ? (
         <LinkButton
           to={step.to}
           state={step.state}
-          variant={active ? 'default' : 'link'}
-          color="primary"
+          variant={active ? 'default' : 'outline'}
+          color={active ? 'primary' : 'default'}
           size="sm"
-          className="h-auto min-h-11 max-w-32 py-1.5 text-center whitespace-normal sm:min-h-8 sm:max-w-none"
+          className="min-h-11 w-full whitespace-normal text-center sm:min-h-9"
         >
           <Trans {...step.action} />
+          <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
         </LinkButton>
       ) : (
         <span className="text-xs text-muted-foreground"><Trans message="Waiting" /></span>
-      )}
+      ))}
     </li>
   );
 }
