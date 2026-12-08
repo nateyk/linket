@@ -77,7 +77,7 @@ test.describe('isolated buyer journey', () => {
     }
     await expect(page).toHaveURL(/\/orders\/[^/]+\/success\?tx_ref=/, {timeout: 30000});
     await expect(page.getByRole('heading', {name: /Awaiting payment confirmation/i})).toBeVisible();
-    await expect(page.getByRole('heading', {name: /Payment successful/i})).toHaveCount(0);
+    await expect(page.getByRole('dialog', {name: 'Payment successful!'})).toHaveCount(0);
     await expect(page.getByLabel(/Transaction reference/i)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     // The browser navigates immediately after checkout. Use the request URL
@@ -119,9 +119,23 @@ test.describe('isolated buyer journey', () => {
       .evaluate((form: HTMLFormElement) => form.requestSubmit());
 
     await expect(page).toHaveURL(/\/orders\/[^/]+\/success\?tx_ref=/, {timeout: 30000});
-    await expect(page.getByRole('heading', {name: /Payment successful/i})).toBeVisible({timeout: 30000});
-    await expect(page.getByText(/Your payment is confirmed\. Your downloads are ready below\./i)).toBeVisible();
-    const fileLink = page.getByRole('link', {name: /Download e2e-guide\.pdf/i});
+    const confirmation = page.getByRole('dialog', {name: 'Payment successful!'});
+    await expect(confirmation).toBeVisible({timeout: 30000});
+    await expect(confirmation.getByText(fixture.product_title, {exact: true})).toBeVisible();
+    await expect(confirmation.getByText('Total paid', {exact: true})).toBeVisible();
+    await expect(confirmation.getByRole('link', {name: 'Open My Portal'})).toHaveAttribute(
+      'href',
+      '/myportal?section=orders',
+    );
+
+    await page.keyboard.press('Escape');
+    await expect(confirmation).toBeHidden();
+    const reopen = page.getByRole('button', {name: 'View confirmation'});
+    await expect(reopen).toBeFocused();
+    await reopen.click();
+    await expect(confirmation).toBeVisible();
+
+    const fileLink = confirmation.getByRole('link', {name: /Download e2e-guide\.pdf/i});
     await expect(fileLink).toBeVisible({timeout: 15000});
     const downloadPromise = page.waitForEvent('download', {timeout: 30000});
     await fileLink.click();
