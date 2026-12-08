@@ -187,10 +187,11 @@ export function CreatorSetupChecklist() {
     queryFn: () => loadSetup(userId!),
   });
   const dismissal = useMutation({
-    mutationFn: saveDismissal,
-    onSuccess: async result => {
-      await client.cancelQueries({queryKey, exact: true});
-      client.setQueryData(queryKey, result);
+    mutationFn: (_accountId: number) => saveDismissal(),
+    onSuccess: async (result, accountId) => {
+      const accountKey = ['creator-setup-checklist', accountId] as const;
+      await client.cancelQueries({queryKey: accountKey, exact: true});
+      client.setQueryData(accountKey, result);
     },
   });
 
@@ -271,7 +272,7 @@ export function CreatorSetupChecklist() {
               className="min-h-11 shrink-0 sm:min-h-8"
               aria-label={trans(message('Remove setup checklist from dashboard'))}
               disabled={dismissal.isPending}
-              onClick={() => dismissal.mutate()}
+              onClick={() => dismissal.mutate(userId)}
             >
               <Trans message={dismissal.isPending ? 'Saving…' : 'Done'} />
             </Button>
@@ -347,7 +348,7 @@ function SetupTile({step, active}: {step: SetupStep; active: boolean}) {
           variant={active ? 'default' : 'outline'}
           color={active ? 'primary' : 'default'}
           size="sm"
-          className="min-h-11 w-full whitespace-normal text-center sm:min-h-9"
+          className="h-auto min-h-11 w-full py-2 whitespace-normal text-center sm:min-h-9"
         >
           <Trans {...step.action} />
           <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
