@@ -1,5 +1,5 @@
 import {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
-import {resolveBiolinkContainerRadius} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
+import {biolinkControlHoverClassName, resolveBiolinkContainerRadius} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {buttonVariants} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {
@@ -54,7 +54,8 @@ export function ProductSamplePdf({
           rel="noreferrer"
           className={cn(
             buttonVariants({variant: 'outline', size: 'sm'}),
-            'rounded-button border-[var(--biolink-border)] bg-[var(--biolink-surface)] text-[var(--biolink-text)] hover:border-[var(--biolink-border)] hover:bg-[var(--biolink-surface-muted)]',
+            biolinkControlHoverClassName,
+            'rounded-button border-[var(--biolink-border)] bg-[var(--biolink-surface)] text-[var(--biolink-text)] focus-visible:outline-[var(--biolink-focus)]',
           )}
         >
           <ExternalLinkIcon aria-hidden="true" />
@@ -69,8 +70,8 @@ export function ProductSamplePdf({
         <PdfViewerToolbar
           className={cn(
             'border-t border-b border-[var(--biolink-border)] bg-[var(--biolink-surface)] px-3 py-1.5 text-[var(--biolink-text)] sm:px-4',
-            '[&_a]:rounded-button [&_a]:text-[var(--biolink-text)] [&_a:hover]:bg-[var(--biolink-surface-muted)]',
-            '[&_button]:rounded-button [&_button]:text-[var(--biolink-text)] [&_button:hover]:bg-[var(--biolink-surface-muted)]',
+            '[&_a]:rounded-button [&_a]:text-[var(--biolink-text)] [&_a:hover]:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_9%,transparent)]',
+            '[&_button]:rounded-button [&_button]:text-[var(--biolink-text)] [&_button:hover]:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_9%,transparent)]',
             '[&_input]:rounded-input [&_input]:border-[var(--biolink-border)] [&_input]:bg-[var(--biolink-surface-strong)] [&_input]:text-[var(--biolink-text)]',
             '[&_span]:text-[var(--biolink-muted-text)]',
           )}
@@ -89,7 +90,8 @@ export function ProductSamplePdf({
                 rel="noreferrer"
                 className={cn(
                   buttonVariants({variant: 'outline', size: 'sm'}),
-                  'rounded-button border-[var(--biolink-border)] bg-[var(--biolink-surface-strong)] text-[var(--biolink-text)] hover:border-[var(--biolink-border)] hover:bg-[var(--biolink-surface)]',
+                  biolinkControlHoverClassName,
+                  'rounded-button border-[var(--biolink-border)] bg-[var(--biolink-surface-strong)] text-[var(--biolink-text)] focus-visible:outline-[var(--biolink-focus)]',
                 )}
               >
                 <ExternalLinkIcon aria-hidden="true" />

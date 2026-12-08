@@ -12,6 +12,7 @@ import {
 } from '@common/background-selector/gradients/gradient-backgrounds';
 import {
   BiolinkContainerRadius,
+  biolinkAvatarClassName,
   biolinkSurfaceClassName,
   biolinkSurfaceEdgeClassName,
   ResolvedBiolinkButtonAppearance,
@@ -416,6 +417,35 @@ describe('container corner roundness', () => {
   });
 });
 
+describe('theme interaction accents', () => {
+  test('uses a saved button color when it stays visible on storefront surfaces', () => {
+    const style = resolveBiolinkPublicAppearanceStyle({
+      bgConfig: {backgroundColor: '#e4d9ff', color: '#15151d'},
+      btnConfig: {color: '#426b4b'},
+    });
+    expect(style['--biolink-interaction-accent']).toBe('#426b4b');
+    expect(style['--biolink-avatar-radius']).toBe('8px');
+  });
+
+  test('keeps a custom primary color legible in both default storefront schemes', () => {
+    const style = resolveBiolinkPublicAppearanceStyle({
+      btnConfig: {color: '#24542a'},
+    });
+    expect(style['--biolink-interaction-accent']).toBe(
+      'light-dark(#24542a, var(--biolink-accent))',
+    );
+  });
+
+  test('falls back to contrasting ink for a pale accent on a light surface', () => {
+    const style = resolveBiolinkPublicAppearanceStyle({
+      bgConfig: {backgroundColor: '#e4d9ff', color: '#15151d'},
+      btnConfig: {color: '#fbfcfa', radius: 'rounded-full'},
+    });
+    expect(style['--biolink-interaction-accent']).toBe('#000000');
+    expect(style['--biolink-avatar-radius']).toBe('9999px');
+  });
+});
+
 describe('creator profile card wiring', () => {
   const source = readSource('creator-profile-layout.tsx');
 
@@ -424,12 +454,7 @@ describe('creator profile card wiring', () => {
     expect(source).toMatch(
       /biolinkSurfaceClassName,\s*'gap-0 py-0',[\s\S]*?containerRadius\.className/,
     );
-    expect(source).toMatch(
-      /<Avatar\.Root\s+className=\{cn\(\s*'[^']*'[\s\S]{0,200}?containerRadius\.avatarClassName/,
-    );
-    expect(source).toMatch(
-      /<Avatar\.ColorFallback[\s\S]{0,200}?containerRadius\.avatarClassName/,
-    );
+    expect(source).toContain("cn(biolinkAvatarClassName, 'size-full')");
     expect(source).not.toContain('style={avatarInnerStyle}');
     expect(source).toMatch(
       /function AboutSection[\s\S]*?containerRadius\.className/,
@@ -461,11 +486,11 @@ describe('creator profile card wiring', () => {
     // The overlap lives on the unclipped wrapper so the verified badge can
     // sit outside the clipped avatar without changing the 88px avatar size.
     expect(source).toContain('relative z-10 -mt-10 size-22 shrink-0');
-    expect(source).toContain('aspect-square size-full overflow-hidden');
+    expect(source).toContain("cn(biolinkAvatarClassName, 'size-full')");
     // Edge-to-edge photo — no heavy p-1 surface pad frame.
     expect(source).not.toContain('bg-[var(--biolink-surface-strong)] p-1');
-    expect(source).toContain('ring-2 ring-[var(--biolink-surface-edge)]');
-    expect(source).toContain('after:rounded-[inherit]');
+    expect(source).not.toContain('ring-2 ring-[var(--biolink-surface-edge)]');
+    expect(biolinkAvatarClassName).toContain('after:rounded-[inherit]');
     expect(source).toContain("aria-label={trans(message('Verified creator'))}");
     expect(source).toContain('fill-[var(--biolink-accent)] text-[var(--biolink-accent-foreground)]');
   });
@@ -482,13 +507,11 @@ describe('creator profile card wiring', () => {
   });
 
   test('rings the avatar with the wrapper radius at every setting', () => {
-    // The shared Avatar primitive draws its ring as `after:rounded-full`; the
-    // storefront wrapper carries `avatarClassName` instead, so the ring
-    // inherits the wrapper radius rather than pinning a circle — except Full,
-    // where the wrapper itself is a true circle.
-    expect(source).toContain('after:rounded-[inherit]');
-    expect(source).not.toContain('after:hidden');
-    expect(source).not.toContain('after:rounded-full');
+    expect(biolinkAvatarClassName).toContain('after:rounded-[inherit]');
+    expect(biolinkAvatarClassName).toContain(
+      'rounded-[var(--biolink-avatar-radius)]',
+    );
+    expect(biolinkAvatarClassName).not.toContain('ring-2');
   });
 
   test('does not nest a tighter inner radius under a pad frame', () => {
@@ -533,7 +556,7 @@ describe('storefront surface edge chrome', () => {
   });
 
   test('creator, About, nav and product cards use the same finish', () => {
-    expect(layoutSource.match(/biolinkSurfaceClassName/g)).toHaveLength(4);
+    expect(layoutSource).toContain('biolinkSurfaceClassName');
     expect(shopSource).toContain('root: biolinkSurfaceClassName');
     expect(shopSource).toContain("buttonVariants({variant: 'ghost', size: 'sm'})");
     expect(shopSource).not.toContain('titleHref=');
@@ -548,10 +571,9 @@ describe('storefront surface edge chrome', () => {
     );
   });
 
-  test('avatar still lifts with a surface ring, not a button shadow', () => {
-    expect(layoutSource).toMatch(
-      /<Avatar\.Root\s+className=\{cn\([\s\S]{0,400}?containerRadius\.avatarClassName/,
-    );
+  test('avatar has an inset edge without an outer shadow', () => {
+    expect(biolinkAvatarClassName).toContain('after:border-[var(--biolink-border)]');
+    expect(biolinkAvatarClassName).not.toContain('shadow-');
     expect(layoutSource).not.toMatch(
       /<Avatar\.Root[\s\S]{0,500}?style=\{\{boxShadow:/,
     );

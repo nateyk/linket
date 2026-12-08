@@ -1,7 +1,7 @@
 import type {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
 import {
   resolveBiolinkButtonAppearance,
-  resolveBiolinkContainerRadius,
+  biolinkAvatarClassName,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {Badge} from '@shadcn/badge/badge';
@@ -30,7 +30,6 @@ export function ProductCreatorCard({
 }) {
   const {name, avatar, verified} = resolveCreator({creator, biolink});
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
-  const containerRadius = resolveBiolinkContainerRadius(appearance);
 
   return (
     <Card.Root className={biolinkSurfaceCard}>
@@ -40,21 +39,9 @@ export function ProductCreatorCard({
         </h2>
 
         <div className="flex items-start gap-4">
-          <Avatar.Root
-            size="lg"
-            className={cn(
-              'overflow-hidden bg-[var(--biolink-surface-muted)] after:rounded-[inherit] after:border-[var(--biolink-border)]',
-              containerRadius.avatarClassName,
-            )}
-          >
-            <Avatar.Image
-              className={containerRadius.avatarClassName}
-              src={avatar}
-              alt=""
-            />
-            <Avatar.ColorFallback className={containerRadius.avatarClassName}>
-              {name}
-            </Avatar.ColorFallback>
+          <Avatar.Root size="lg" className={biolinkAvatarClassName}>
+            <Avatar.Image src={avatar} alt="" />
+            <Avatar.ColorFallback>{name}</Avatar.ColorFallback>
           </Avatar.Root>
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="text-base font-medium">{name}</span>

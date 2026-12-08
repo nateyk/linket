@@ -1,5 +1,7 @@
+import {Buffer} from 'node:buffer';
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import {expect, test, type Page, type TestInfo} from '@playwright/test';
 
 /**
@@ -220,6 +222,10 @@ test.describe('SF-12 optional public service page evidence', () => {
     const list = page.getByRole('tablist', {name: 'Packages'});
     const tabs = list.getByRole('tab');
     await expect(tabs).toHaveCount(3);
+    const secondTab = tabs.nth(1);
+    const restingBackground = await secondTab.evaluate(tab => getComputedStyle(tab).backgroundColor);
+    await secondTab.hover();
+    await expect.poll(() => secondTab.evaluate(tab => getComputedStyle(tab).backgroundColor)).not.toBe(restingBackground);
     await tabs.nth(0).focus();
     await expect(tabs.nth(0)).toBeFocused();
     await page.keyboard.press('ArrowRight');
@@ -227,7 +233,8 @@ test.describe('SF-12 optional public service page evidence', () => {
     // Base UI tabs support manual activation: arrow keys move focus, then
     // Enter or Space selects the focused package and announces aria-selected.
     await page.keyboard.press('Enter');
-    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(secondTab).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => secondTab.evaluate(tab => getComputedStyle(tab, '::after').opacity)).toBe('1');
 
     // Opening and dismissing a quote is safe; submitting an inquiry is not.
     const request = page.getByRole('button', {name: 'Request this package'});
