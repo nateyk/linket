@@ -111,12 +111,23 @@ jobs:
             StrictHostKeyChecking yes
             UserKnownHostsFile ~/.ssh/known_hosts
             BatchMode yes
+            ConnectTimeout 30
             ControlMaster auto
             ControlPath ~/.ssh/cm/%r@%h:%p
             ControlPersist 15m
           CONFIG
           chmod 600 ~/.ssh/config
-          ssh -MNf cpanel
+          for attempt in 1 2 3; do
+            if ssh -MNf cpanel; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo "Unable to establish pinned SSH connection after $attempt attempts." >&2
+              exit 1
+            fi
+            echo "SSH connection attempt $attempt failed; retrying in 10 seconds." >&2
+            sleep 10
+          done
       - name: Transfer checked artifact and server verifier
         run: |
           set -euo pipefail
