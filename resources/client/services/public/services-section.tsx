@@ -1,9 +1,12 @@
 import type {Biolink} from '@app/gen/schemas/biolink';
 import type {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
-import {apiClient} from '@common/http/query-client';
+import {apiClient, queryClient} from '@common/http/query-client';
 import {biolinkSurfaceClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Empty} from '@shadcn/empty/empty';
-import {Skeleton} from '@shadcn/skeleton/skeleton';
+import {
+  StorefrontCardSkeleton,
+  storefrontSkeletonCount,
+} from '@app/short-links/renderers/biolink-renderer/storefront-loading';
 import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
 import {BriefcaseBusinessIcon} from 'lucide-react';
@@ -32,12 +35,17 @@ export function ServicesSection({
     let cancelled = false;
     setLoadState('loading');
 
-    apiClient
-      .get(`/api/v1/public/stores/${biolink.id}/services`)
+    queryClient.fetchQuery({
+      queryKey: ['public-storefront', biolink.id, 'services'],
+      queryFn: () =>
+        apiClient.get(`/api/v1/public/stores/${biolink.id}/services`).then(response => response.data),
+      retry: false,
+      staleTime: 0,
+    })
       .then(response => {
         if (cancelled) return;
         setServices(
-          ((response.data as {data?: PublicService[]}).data ?? []).slice(0, 6),
+          ((response as {data?: PublicService[]}).data ?? []).slice(0, 6),
         );
         setLoadState('ready');
       })
@@ -61,7 +69,7 @@ export function ServicesSection({
   );
 
   return (
-    <section className="flex min-w-0 flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-4" aria-busy={loadState === 'loading'}>
       {showHeading && (
         <h2 className="text-xl leading-tight font-semibold tracking-tight text-[var(--biolink-text)] sm:text-2xl">
           <Trans message="Services" />
@@ -70,13 +78,8 @@ export function ServicesSection({
 
       {loadState === 'loading' ? (
         <div className={gridClassName}>
-          {[1, 2].map(item => (
-            <div key={item} className="flex flex-col gap-3">
-              <Skeleton className="aspect-video w-full rounded-card" />
-              <Skeleton className="h-5 w-3/4 rounded-card-xs" />
-              <Skeleton className="h-4 w-full rounded-card-xs" />
-              <Skeleton className="h-9 w-full rounded-card-xs" />
-            </div>
+          {Array.from({length: storefrontSkeletonCount((biolink as Biolink & {public_service_count?: number}).public_service_count)}, (_, key) => (
+            <StorefrontCardSkeleton key={key} service />
           ))}
         </div>
       ) : loadState === 'error' ? (
