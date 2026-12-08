@@ -54,6 +54,12 @@ class PublicStorefrontOrderResource extends JsonResource
             'currency' => $this->currency,
             'gross_amount_cents' => $this->gross_amount_cents,
             'paid_at' => $this->paid_at?->toIso8601String(),
+            'payment_provider' => $isPaid ? match (true) {
+                $this->resource->isPlatformCollected() || (bool) $this->chapa_tx_ref => 'chapa',
+                (bool) $this->stripe_checkout_session_id => 'stripe',
+                default => null,
+            } : null,
+            'receipt_sent_at' => $isPaid ? $this->receipt_sent_at?->toIso8601String() : null,
             'delivery_status' => $deliveryStatus,
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'delivery' => [

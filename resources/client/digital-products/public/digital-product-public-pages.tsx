@@ -36,7 +36,7 @@ import {
 } from '@app/digital-products/public/product-page/surface';
 import {Accordion} from '@shadcn/accordion/accordion';
 import {Alert} from '@shadcn/alert/alert';
-import {Button, buttonVariants} from '@shadcn/button/button';
+import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Dialog} from '@shadcn/dialog/dialog';
 import {Field} from '@shadcn/forms/field';
@@ -62,6 +62,7 @@ import {
   FileDownIcon,
   FileIcon,
   LockKeyholeIcon,
+  MailIcon,
   RefreshCwIcon,
   ShoppingBagIcon,
   XIcon,
@@ -72,6 +73,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import {Link} from 'react-router';
 import {productTypeIcon} from './product-page/product-type';
@@ -146,12 +148,13 @@ export type DigitalProductOrder = {
   id: string;
   uuid: string;
   status: string;
-  payment_status?: string;
+  payment_provider?: 'chapa' | 'stripe' | null;
   buyer_name?: string | null;
   buyer_email?: string | null;
   currency?: string;
   gross_amount_cents?: number;
   paid_at?: string | null;
+  receipt_sent_at?: string | null;
   product_title?: string | null;
   downloads?: DigitalProductDownload[];
   checkout_url?: string | null;
@@ -171,7 +174,10 @@ export function PublicDigitalProductPage({
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [buyerDialogOpen, setBuyerDialogOpen] = useState(false);
-  const [freeCheckoutComplete, setFreeCheckoutComplete] = useState(false);
+  const [freeOrder, setFreeOrder] = useState<DigitalProductOrder>();
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const confirmationButtonRef = useRef<HTMLButtonElement>(null);
+  const freeCheckoutComplete = !!freeOrder;
   const [buyerName, setBuyerName] = useState('');
   const [buyerEmail, setBuyerEmail] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
@@ -245,10 +251,15 @@ export function PublicDigitalProductPage({
       // Free orders are fulfilled on the server. Never redirect free buyers to a hosted checkout.
       if (data.product.payment_mode === 'free') {
         if (!isSuccessfulFreeCheckoutResponse(data.product.payment_mode, payload)) {
-          throw new Error('Free checkout response missing order id.');
+          throw new Error('Free checkout was not confirmed.');
         }
         setBuyerDialogOpen(false);
-        setFreeCheckoutComplete(true);
+        setFreeOrder({
+          id: payload.order_id,
+          uuid: payload.order_id,
+          status: payload.status,
+        });
+        setConfirmationOpen(true);
         checkoutInFlight.current = false;
         setSubmitting(false);
         return;
@@ -376,41 +387,17 @@ export function PublicDigitalProductPage({
         // never be focusable or operable — belt-and-suspenders alongside
         // Base UI's own focus trap, so a keyboard/SR buyer cannot reach the
         // very Buy button the dialog sits on.
-        inert={buyerDialogOpen || undefined}
+        inert={buyerDialogOpen || confirmationOpen || undefined}
       >
         {freeCheckoutComplete && (
-          <section
-            role="status"
-            aria-live="polite"
-            className={cn(
-              'flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-card bg-[var(--biolink-surface-strong)] p-4 text-[var(--biolink-text)] [box-shadow:var(--biolink-surface-shadow,none)]',
-              biolinkSurfaceEdgeClassName,
-            )}
+          <Button
+            ref={confirmationButtonRef}
+            variant="outline"
+            className="w-fit"
+            onClick={() => setConfirmationOpen(true)}
           >
-            <div className="flex min-w-0 items-start gap-3">
-              <CheckCircle2Icon
-                className="mt-0.5 size-5 shrink-0 text-positive"
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <p className="text-base font-semibold">
-                  <Trans message="Your free order is ready" />
-                </p>
-                <p className="text-sm text-[var(--biolink-muted-text)] break-words [overflow-wrap:anywhere]">
-                  <Trans message="Use your checkout email in My Portal to access your product." />
-                </p>
-              </div>
-            </div>
-            <Link
-              to="/myportal"
-              className={cn(
-                buttonVariants({variant: 'outline', size: 'lg'}),
-                'min-h-11 shrink-0',
-              )}
-            >
-              <Trans message="Open My Portal" />
-            </Link>
-          </section>
+            <Trans message="View confirmation" />
+          </Button>
         )}
         <ProductSamplePlayer samples={audioSamples}>
         <div
@@ -525,6 +512,16 @@ export function PublicDigitalProductPage({
         onPhoneChange={setBuyerPhone}
         onSubmit={() => void beginCheckout()}
       />
+      {freeOrder && (
+        <OrderConfirmationDialog
+          data={data}
+          order={freeOrder}
+          free
+          open={confirmationOpen}
+          finalFocus={confirmationButtonRef}
+          onOpenChange={setConfirmationOpen}
+        />
+      )}
     </PublicProductShell>
   );
 }
@@ -540,9 +537,10 @@ export function PublicDigitalProductOrderSuccessPage({
   const [cancelling, setCancelling] = useState(false);
   const cancelInFlight = useRef(false);
   const requestVersion = useRef(0);
-  const paid = isPaid(order);
+  const [confirmationOpen, setConfirmationOpen] = useState(true);
+  const confirmationButtonRef = useRef<HTMLButtonElement>(null);
+  const paid = ['paid', 'fulfilled', 'completed'].includes(order.status);
   const closed = ['cancelled', 'expired', 'failed_verification', 'failed', 'refunded'].includes(order.status);
-  const isCourse = !!data.product.is_course;
   const buttonAppearance = resolveBiolinkButtonAppearance(data.appearance);
 
   const refreshOrder = useCallback(async () => {
@@ -599,131 +597,91 @@ export function PublicDigitalProductOrderSuccessPage({
       backUrl={data.back_url}
       backLabel={<Trans message="Back to bio" />}
     >
-      <Card.Root className={cn('w-full', biolinkSurfaceCard)}>
-        <div
-          className={cn(
-            'border-b border-[var(--biolink-border)] px-5 py-5 sm:px-6',
-            paid
-              ? 'bg-[var(--biolink-surface-strong)] px-6 py-8 sm:py-9'
-              : 'bg-[color-mix(in_srgb,var(--biolink-accent,var(--color-primary))_12%,transparent)]',
-          )}
-        >
-          {paid ? (
-            <div role="status" aria-live="polite" className="flex flex-col items-center gap-3 text-center">
-              <span className="grid size-14 place-items-center rounded-button bg-positive/10 text-positive">
-                <CheckCircle2Icon className="size-7" aria-hidden="true" />
-              </span>
-              <div className="flex flex-col gap-1.5">
-                <h1 className="text-2xl font-semibold tracking-tight">
-                  <Trans message="Payment successful!" />
-                </h1>
-                <p className="text-sm leading-6 text-[var(--biolink-muted-text)]">
-                  {isCourse ? (
-                    <Trans message="Your course is ready. Access it in My Portal." />
-                  ) : (
-                    <Trans message="Your payment is confirmed. Your downloads are ready below." />
-                  )}
-                </p>
-              </div>
-            </div>
-          ) : closed ? (
-            <div role="status">
+      {paid ? (
+        <>
+          <Card.Root className={cn('w-full', biolinkSurfaceCard)}>
+            <Card.Content className="flex flex-col items-start gap-4 p-5 sm:p-6">
               <h1 className="text-xl font-semibold tracking-tight">
-                {order.status === 'refunded' ? (
-                  <Trans message="Payment refunded" />
-                ) : order.status === 'expired' || order.status === 'cancelled' ? (
-                  <Trans message="Checkout cancelled" />
-                ) : (
-                  <Trans message="Payment could not be completed" />
-                )}
+                <Trans message="Payment successful!" />
               </h1>
-            </div>
-          ) : (
-            <div className="flex items-start gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-button bg-[color-mix(in_srgb,var(--biolink-accent,var(--color-primary))_12%,transparent)] text-[var(--biolink-accent,var(--color-primary))]">
-                <Spinner className="size-5" />
-              </span>
-              <div className="flex min-w-0 flex-col gap-1">
-                <h1 className="text-xl font-semibold tracking-tight">
-                  <Trans message="Awaiting payment confirmation" />
-                </h1>
-                <p className="text-sm text-[var(--biolink-muted-text)]">
-                  <Trans message="You can check this page again for the latest payment status." />
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-5 p-5 sm:p-6">
-          {paid && order.buyer_email && (
-            <p className="text-sm text-[var(--biolink-muted-text)]">
-              <Trans
-                message="A receipt will be sent to :email."
-                values={{email: order.buyer_email}}
-              />
-            </p>
-          )}
-
-          <OrderSummary order={order} product={data.product} paid={paid} />
-
-          {paid ? (
-            <>
-              {isCourse && (
-                <p className="text-sm leading-6 text-[var(--biolink-muted-text)]">
-                  <Trans message="Sign in with the email you used at checkout. The course is listed under My courses." />
-                </p>
-              )}
-              {(!isCourse || (order.downloads?.length ?? 0) > 0) && (
-                <DownloadList
-                  appearance={data.appearance}
-                  downloads={order.downloads ?? []}
-                />
-              )}
-              <div className="flex flex-col gap-2 border-t border-[var(--biolink-border)] pt-5">
-                <Button
-                  className={cn('min-h-11 w-full', buttonAppearance.className)}
-                  style={buttonAppearance.style}
-                  render={<a href="/myportal" />}
-                >
-                  {isCourse ? <BookOpenIcon aria-hidden="true" /> : <ShoppingBagIcon aria-hidden="true" />}
-                  <Trans message={isCourse ? 'Open My Portal' : 'View my purchases'} />
-                </Button>
-                {data.back_url && (
-                  <Button
-                    variant="outline"
-                    className="min-h-11 w-full border-[var(--biolink-border)] bg-transparent text-[var(--biolink-text)]"
-                    render={<a href={data.back_url} />}
-                  >
-                    <ArrowLeftIcon aria-hidden="true" />
-                    <Trans message="Return to store" />
-                  </Button>
-                )}
-              </div>
-            </>
-          ) : closed ? (
-            data.retry_url && order.status !== 'refunded' && (
+              <p className="text-sm text-[var(--biolink-muted-text)]">
+                {order.product_title ?? data.product.title}
+              </p>
               <Button
-                className={buttonAppearance.className}
-                style={buttonAppearance.style}
-                render={<a href={data.retry_url} />}
+                ref={confirmationButtonRef}
+                variant="outline"
+                onClick={() => setConfirmationOpen(true)}
               >
-                <Trans message="Try checkout again" />
+                <Trans message="View confirmation" />
               </Button>
-            )
-          ) : (
-            <PendingOrderState
-              appearance={data.appearance}
-              failed={refreshError}
-              cancelFailed={cancelError}
-              cancelling={cancelling}
-              checkoutUrl={order.checkout_url}
-              onCancel={order.cancel_endpoint ? () => void cancelCheckout() : undefined}
-              onRetry={() => void refreshOrder()}
-            />
-          )}
-        </div>
-      </Card.Root>
+            </Card.Content>
+          </Card.Root>
+          <OrderConfirmationDialog
+            data={data}
+            order={order}
+            open={confirmationOpen}
+            finalFocus={confirmationButtonRef}
+            onOpenChange={setConfirmationOpen}
+          />
+        </>
+      ) : (
+        <Card.Root className={cn('w-full', biolinkSurfaceCard)}>
+          <div className="border-b border-[var(--biolink-border)] bg-[color-mix(in_srgb,var(--biolink-accent,var(--color-primary))_12%,transparent)] px-5 py-5 sm:px-6">
+            {closed ? (
+              <div role="status">
+                <h1 className="text-xl font-semibold tracking-tight">
+                  {order.status === 'refunded' ? (
+                    <Trans message="Payment refunded" />
+                  ) : order.status === 'expired' || order.status === 'cancelled' ? (
+                    <Trans message="Checkout cancelled" />
+                  ) : (
+                    <Trans message="Payment could not be completed" />
+                  )}
+                </h1>
+              </div>
+            ) : (
+              <div className="flex items-start gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-button bg-[color-mix(in_srgb,var(--biolink-accent,var(--color-primary))_12%,transparent)] text-[var(--biolink-accent,var(--color-primary))]">
+                  <Spinner className="size-5" />
+                </span>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <h1 className="text-xl font-semibold tracking-tight">
+                    <Trans message="Awaiting payment confirmation" />
+                  </h1>
+                  <p className="text-sm text-[var(--biolink-muted-text)]">
+                    <Trans message="You can check this page again for the latest payment status." />
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-5 p-5 sm:p-6">
+            <OrderSummary order={order} product={data.product} />
+            {closed ? (
+              data.retry_url && order.status !== 'refunded' && (
+                <Button
+                  className={buttonAppearance.className}
+                  style={buttonAppearance.style}
+                  render={<a href={data.retry_url} />}
+                >
+                  <Trans message="Try checkout again" />
+                </Button>
+              )
+            ) : (
+              <PendingOrderState
+                appearance={data.appearance}
+                failed={refreshError}
+                cancelFailed={cancelError}
+                cancelling={cancelling}
+                checkoutUrl={order.checkout_url}
+                onCancel={order.cancel_endpoint ? () => void cancelCheckout() : undefined}
+                onRetry={() => void refreshOrder()}
+              />
+            )}
+          </div>
+        </Card.Root>
+      )}
     </PublicProductShell>
   );
 }
@@ -1016,71 +974,158 @@ function BuyerDetailsDialog({
   );
 }
 
+function OrderConfirmationDialog({
+  data,
+  order,
+  free = false,
+  open,
+  finalFocus,
+  onOpenChange,
+}: {
+  data: DigitalProductPageData;
+  order: DigitalProductOrder;
+  free?: boolean;
+  open: boolean;
+  finalFocus: RefObject<HTMLButtonElement | null>;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const {trans} = useTrans();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const isCourse = !!data.product.is_course;
+  const store = data.biolink.profile_config?.display_name ||
+    data.creator?.name || data.biolink.name;
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange} modal>
+      <Dialog.Portal>
+        <Dialog.Backdrop />
+        <Dialog.Content
+          showCloseButton={false}
+          initialFocus={titleRef}
+          finalFocus={finalFocus}
+          className="max-h-[min(42rem,calc(100dvh-3rem))] gap-5 overflow-y-auto overscroll-contain bg-[var(--biolink-surface-solid)] p-5 text-[var(--biolink-text)] motion-reduce:animate-none sm:max-w-md sm:p-6"
+          style={resolveBiolinkPublicAppearanceStyle(data.appearance)}
+        >
+          <Dialog.CloseButton
+            render={<Button variant="ghost" size="icon-sm" className="absolute inset-e-4 top-4" />}
+            aria-label={trans({message: 'Close dialog'})}
+          >
+            <XIcon aria-hidden="true" />
+          </Dialog.CloseButton>
+          <Dialog.Header className="items-center gap-2 text-center">
+            <span className="mb-1 grid size-12 place-items-center rounded-button bg-primary/10 text-primary">
+              <CheckCircle2Icon className="size-6" aria-hidden="true" />
+            </span>
+            <Dialog.Title
+              ref={titleRef}
+              tabIndex={-1}
+              className="text-xl font-semibold tracking-tight outline-none sm:text-2xl"
+            >
+              {free ? (
+                <Trans message="Free product claimed" />
+              ) : (
+                <Trans message="Payment successful!" />
+              )}
+            </Dialog.Title>
+            <Dialog.Description className="text-[var(--biolink-muted-text)]">
+              <Trans message="Sign in to My Portal with the email you used at checkout." />
+            </Dialog.Description>
+          </Dialog.Header>
+
+          <OrderSummary order={order} product={data.product} paid={!free} free={free} store={store} />
+
+          {!free && order.receipt_sent_at && order.buyer_email && (
+            <p className="flex items-start gap-2 text-sm text-[var(--biolink-muted-text)] [overflow-wrap:anywhere]">
+              <MailIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <Trans message="Receipt sent to :email." values={{email: order.buyer_email}} />
+            </p>
+          )}
+
+          {!free && (!isCourse || !!order.downloads?.length) && (
+            <DownloadList appearance={data.appearance} downloads={order.downloads ?? []} />
+          )}
+
+          <Button
+            size="lg"
+            className="min-h-11 w-full"
+            render={<Link to={isCourse ? '/myportal?section=courses' : '/myportal?section=orders'} />}
+          >
+            {isCourse ? <BookOpenIcon aria-hidden="true" /> : <ShoppingBagIcon aria-hidden="true" />}
+            <Trans message="Open My Portal" />
+          </Button>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 function OrderSummary({
   order,
   product,
-  paid,
+  paid = false,
+  free = false,
+  store,
 }: {
   order: DigitalProductOrder;
   product: PublicDigitalProduct;
-  paid: boolean;
+  paid?: boolean;
+  free?: boolean;
+  store?: string;
 }) {
   const {trans} = useTrans();
-  const total =
-    typeof order.gross_amount_cents === 'number'
-      ? formatPrice(
-          order.gross_amount_cents,
-          order.currency ?? product.currency,
-        )
-      : formatPrice(product.price_cents, product.currency);
+  const amount = order.gross_amount_cents ?? (paid ? null : product.price_cents);
 
   return (
-    <section
+    <dl
       className={cn(
         'divide-y divide-[var(--biolink-border)] rounded-card',
         biolinkSurfaceEdgeClassName,
       )}
       aria-label={trans({message: 'Order summary'})}
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-        <span className="text-[var(--biolink-muted-text)]">
-          <Trans message="Product" />
-        </span>
-        <span className="text-end font-medium">
-          {order.product_title ?? product.title}
-        </span>
-      </div>
-      <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-        <span className="text-[var(--biolink-muted-text)]">
-          {paid ? <Trans message="Total paid" /> : <Trans message="Total" />}
-        </span>
-        <span className="font-medium">{total}</span>
-      </div>
-      <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-        <span className="text-[var(--biolink-muted-text)]">
-          <Trans message="Order reference" />
-        </span>
-        <span
-          className="max-w-48 truncate font-mono text-xs"
-          title={order.id ?? order.uuid}
-        >
-          {shortReference(order.id ?? order.uuid)}
-        </span>
-      </div>
-      {order.paid_at && (
-        <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-          <span className="text-[var(--biolink-muted-text)]">
-            <Trans message="Paid" />
-          </span>
-          <span>
-            <FormattedDate
-              date={order.paid_at}
-              options={{dateStyle: 'medium', timeStyle: 'short'}}
-            />
-          </span>
-        </div>
+      <OrderSummaryRow label={<Trans message="Product" />}>
+        {order.product_title ?? product.title}
+      </OrderSummaryRow>
+      {free ? (
+        <OrderSummaryRow label={<Trans message="Total" />}>
+          <Trans message="Free" />
+        </OrderSummaryRow>
+      ) : amount !== null && (
+        <OrderSummaryRow label={paid ? <Trans message="Total paid" /> : <Trans message="Total" />}>
+          {formatPrice(amount, order.currency ?? product.currency)}
+        </OrderSummaryRow>
       )}
-    </section>
+      <OrderSummaryRow label={<Trans message="Order reference" />}>
+        <span className="font-mono text-xs">{order.id ?? order.uuid}</span>
+      </OrderSummaryRow>
+      {paid && order.payment_provider && (
+        <OrderSummaryRow label={<Trans message="Payment method" />}>
+          {order.payment_provider === 'chapa' ? 'Chapa' : 'Stripe'}
+        </OrderSummaryRow>
+      )}
+      {paid && order.paid_at && (
+        <OrderSummaryRow label={<Trans message="Paid" />}>
+          <FormattedDate
+            date={order.paid_at}
+            options={{dateStyle: 'medium', timeStyle: 'short'}}
+          />
+        </OrderSummaryRow>
+      )}
+      {store && (
+        <OrderSummaryRow label={<Trans message="Seller" />}>
+          {store}
+        </OrderSummaryRow>
+      )}
+    </dl>
+  );
+}
+
+function OrderSummaryRow({label, children}: {label: ReactNode; children: ReactNode}) {
+  return (
+    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 px-3 py-2.5 text-sm sm:px-4">
+      <dt className="text-[var(--biolink-muted-text)]">{label}</dt>
+      <dd className="min-w-0 text-end font-medium [overflow-wrap:anywhere]">{children}</dd>
+    </div>
   );
 }
 
@@ -1543,12 +1588,4 @@ function CurriculumCard({
       </Card.Content>
     </Card.Root>
   );
-}
-
-function isPaid(order: DigitalProductOrder) {
-  return ['paid', 'fulfilled', 'completed'].includes(order.status) || order.payment_status === 'paid';
-}
-
-function shortReference(reference: string) {
-  return reference.length > 16 ? `#${reference.slice(0, 8)}` : `#${reference}`;
 }

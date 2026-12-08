@@ -84,7 +84,7 @@ describe('buyer payment dialog', () => {
 
   test('uses a solid appearance surface, one action and optional telephone validation', () => {
     const page = readPage();
-    const dialog = page.slice(page.indexOf('function BuyerDetailsDialog('), page.indexOf('function OrderSummary('));
+    const dialog = page.slice(page.indexOf('function BuyerDetailsDialog('), page.indexOf('function OrderConfirmationDialog('));
     expect(dialog).toContain('bg-[var(--biolink-surface-solid)]');
     expect(dialog).toContain('dark:bg-transparent');
     expect(dialog).toContain('inputMode="tel"');
@@ -122,17 +122,9 @@ describe('painted-panel colors and locale safety', () => {
       'text-[var(--biolink-muted-text,var(--color-muted-foreground))]!',
     );
     expect(page).toContain('text-[var(--biolink-accent,var(--color-primary))]');
-    expect(page).toContain('message="Your course is ready. Access it in My Portal."');
-    expect(page).toContain('message="Your payment is confirmed. Your downloads are ready below."');
-    expect(page).toContain("message={isCourse ? 'Open My Portal' : 'View my purchases'}");
     expect(page).not.toContain('shadow-xs');
-    expect(page).not.toContain('bg-primary/10');
-    // Soft-pop for every surface card is one CSS var from Appearance Shadow.
     expect(page).toContain('resolveBiolinkPublicAppearanceStyle(appearance)');
     expect(page).toContain('biolinkSurfaceEdgeClassName');
-    expect(page).toContain(
-      '[box-shadow:var(--biolink-surface-shadow,none)]',
-    );
     // The phone bar tracks the buy button, not the whole rail, so the
     // action returns as soon as the button scrolls away.
     expect(page).toContain('observer.observe(action)');

@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {isSuccessfulFreeCheckoutResponse} from './free-checkout-response';
 
 describe('SF-09 secure free-order response classification', () => {
-  it('recognizes an accepted free order despite stale legacy payment status and token fields', () => {
+  it('rejects a pending free order even when an order ID is present', () => {
     expect(
       isSuccessfulFreeCheckoutResponse('free', {
         order_id: 'd3de35d0-8a8a-4db4-9463-7c58a42c8189',
@@ -10,7 +10,7 @@ describe('SF-09 secure free-order response classification', () => {
         reference_endpoint: '/api/v1/public/direct-orders/id/reference',
         access_token: 'test-token-not-to-be-displayed',
       }),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('recognizes a completed free checkout without any Verify.et fields', () => {
@@ -41,6 +41,7 @@ describe('SF-09 secure free-order response classification', () => {
       {},
       {order_id: ''},
       {order_id: '  '},
+      {order_id: 'free-order-7'},
       {order_id: 17},
       {order_id: null},
       [],
