@@ -68,7 +68,8 @@ jobs:
     needs: resolve
     runs-on: ubuntu-latest
     environment:
-      name: ${{ inputs.target }}
+      # The original production environment holds the existing QA credentials.
+      name: ${{ inputs.target == 'production' && 'link-et-production' || 'production' }}
       url: ${{ vars.APP_URL }}
     steps:
       - uses: actions/checkout@v4
