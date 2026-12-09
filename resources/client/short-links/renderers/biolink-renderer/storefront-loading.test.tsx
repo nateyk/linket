@@ -1,6 +1,7 @@
+/** @vitest-environment jsdom */
 import {renderToStaticMarkup} from 'react-dom/server';
-import {describe, expect, test} from 'vitest';
-import {StorefrontCardSkeleton, storefrontSkeletonCount} from './storefront-loading';
+import {afterEach, describe, expect, test, vi} from 'vitest';
+import {StorefrontCardSkeleton, StorefrontHydrationFallback, storefrontSkeletonCount} from './storefront-loading';
 
 describe('storefront loading', () => {
   test('uses known counts and caps the initial placeholder batch', () => {
@@ -25,5 +26,89 @@ describe('storefront loading', () => {
   test('service cards reserve the additional starting-price label', () => {
     const markup = renderToStaticMarkup(<StorefrontCardSkeleton service />);
     expect(markup.match(/data-slot="skeleton"/g)).toHaveLength(5);
+  });
+});
+
+const {bootstrap} = vi.hoisted(() => ({bootstrap: vi.fn()}));
+vi.mock('@ui/bootstrap-data/bootstrap-data-store', () => ({getBootstrapData: bootstrap}));
+vi.mock('@ui/progress/full-page-loader', () => ({
+  FullPageLoader: () => <div data-slot="generic-loader" />,
+}));
+
+const store = {
+  model_type: 'biolink',
+  builder_mode: 'creator_profile',
+  name: 'Test creator',
+  public_item_count: 4,
+  public_service_count: 2,
+  profile_config: {
+    profile_title: 'Designer',
+    contact_url: 'https://example.test/contact',
+    bio: 'Design and education',
+    skills: ['Design', 'Writing'],
+  },
+};
+
+function renderFallback(data: unknown = store, extra: Record<string, unknown> = {}) {
+  bootstrap.mockReturnValue({loaders: {linkeablePage: {data}, ...extra}});
+  return renderToStaticMarkup(<StorefrontHydrationFallback />);
+}
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  bootstrap.mockReset();
+});
+
+describe('bootstrapped storefront hydration', () => {
+  test('reserves profile and capped product cards using actual bootstrap counts', () => {
+    const html = renderFallback();
+    expect(html).toContain('aria-label="Test creator"');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('aspect-[3/1]');
+    expect(html).toContain('hidden @4xl:block');
+    expect(html.match(/data-slot="storefront-card-skeleton"/g)).toHaveLength(3);
+    expect(html).toContain('w-2/3');
+    expect(html).toContain('rounded-badge');
+    expect(html).not.toContain('generic-loader');
+  });
+
+  test('uses service cards for the requested services section', () => {
+    window.history.replaceState(null, '', '/?section=services');
+    const html = renderFallback();
+    expect(html.match(/data-slot="storefront-card-skeleton"/g)).toHaveLength(2);
+    expect(html).toContain('h-3 w-14');
+  });
+
+  test('falls back to service catalog when there are no products', () => {
+    const html = renderFallback({...store, public_item_count: 0});
+    expect(html.match(/data-slot="storefront-card-skeleton"/g)).toHaveLength(2);
+    expect(html).toContain('h-3 w-14');
+  });
+
+  test.each(['profile', 'about'])('does not invent a catalog for the %s section', section => {
+    window.history.replaceState(null, '', '/?section=' + section);
+    const html = renderFallback();
+    expect(html).not.toContain('storefront-card-skeleton');
+    expect(html).not.toContain('hidden @4xl:block');
+    expect(html).toContain('aspect-[3/1]');
+  });
+
+  test('does not invent cards or optional profile content for an empty catalog', () => {
+    const html = renderFallback({...store, public_item_count: 0, public_service_count: 0, profile_config: {}});
+    expect(html).not.toContain('storefront-card-skeleton');
+    expect(html).not.toContain('rounded-badge');
+    expect(html).not.toContain('h-11 w-full rounded-button');
+  });
+
+  test.each([
+    [null, {}],
+    [{...store, model_type: 'link'}, {}],
+    [{...store, password: 'protected'}, {}],
+    [{...store, builder_mode: 'legacy'}, {}],
+    [store, {digitalProductPage: {}}],
+    [store, {digitalProductOrderSuccessPage: {}}],
+    [store, {servicePage: {}}],
+  ])('retains the generic loader for non-profile or protected routes (%#)', (data, extra) => {
+    expect(renderFallback(data, extra)).toContain('generic-loader');
   });
 });
