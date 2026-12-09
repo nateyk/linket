@@ -27,6 +27,7 @@ Set secrets through Heroku config vars for the trial app. Use the trial app's ow
 | `QUEUE_CONNECTION` | `redis` |
 | `REDIS_CLIENT` | `predis` |
 | `REDIS_URL` | Trial Redis TLS connection URL |
+| `REDIS_TLS_CA_FILE` | Optional path to the Redis provider's trusted PEM bundle for Predis |
 | `REDIS_QUEUE_RETRY_AFTER` | `120`, longer than Horizon's 90-second worker timeout |
 | `CACHE_STORE` | `redis` |
 | `REDIS_CACHE_DB` | `1`, separate from queue database `0` |
@@ -36,6 +37,8 @@ Set secrets through Heroku config vars for the trial app. Use the trial app's ow
 | `OUTGOING_EMAIL_ENABLED` | `false` |
 
 Use a Redis plan with persistence and confirm it supports separate queue and cache databases. Keep the queue database isolated from cache flushes. Run the migrations against the trial database before starting the worker and clock.
+
+If Predis reports a certificate verification failure, obtain the CA bundle through an authenticated provider channel and give every dyno access to it outside the public directory. Set `REDIS_TLS_CA_FILE` to that path and use the hostname in the provider's TLS URL. Verify the default and cache connections from the dyno before testing Horizon. If the provider cannot supply a trusted certificate chain, use a persistent Redis provider with a verifiable chain.
 
 ## Trial acceptance
 

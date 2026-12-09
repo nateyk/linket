@@ -2,6 +2,12 @@
 
 use Illuminate\Support\Str;
 
+$redisClient = env('REDIS_CLIENT', 'phpredis');
+$redisCaFile = env('REDIS_TLS_CA_FILE');
+$redisTls = $redisClient === 'predis' && filled($redisCaFile)
+    ? ['ssl' => ['cafile' => $redisCaFile, 'verify_peer' => true, 'verify_peer_name' => true]]
+    : [];
+
 return [
     'connections' => [
         'sqlite' => [
@@ -89,7 +95,7 @@ return [
     */
 
     'redis' => [
-        'client' => env('REDIS_CLIENT', 'phpredis'),
+        'client' => $redisClient,
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
@@ -101,6 +107,7 @@ return [
         ],
 
         'default' => [
+            ...$redisTls,
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),
             'username' => env('REDIS_USERNAME'),
@@ -117,6 +124,7 @@ return [
         ],
 
         'cache' => [
+            ...$redisTls,
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),
             'username' => env('REDIS_USERNAME'),
@@ -133,6 +141,7 @@ return [
         ],
 
         'horizon' => [
+            ...$redisTls,
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),
             'username' => env('REDIS_USERNAME'),
