@@ -35,7 +35,7 @@ import {
   retrieveWorkspaceOptions,
 } from '@common/workspace/workspace-queries';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
-import {FullPageLoader} from '@ui/progress/full-page-loader';
+import {StorefrontHydrationFallback} from '@app/short-links/renderers/biolink-renderer/storefront-loading';
 import {createBrowserRouter, redirect} from 'react-router';
 import {Fragment} from 'react/jsx-runtime';
 
@@ -86,7 +86,7 @@ export const appRouter = createBrowserRouter(
       element: <RootRoute />,
       errorElement: <RootErrorElement />,
       middleware: rootRouteMiddleware,
-      hydrateFallbackElement: <FullPageLoader screen />,
+      hydrateFallbackElement: <StorefrontHydrationFallback />,
       children: [
         {
           path: '/',
@@ -118,6 +118,10 @@ export const appRouter = createBrowserRouter(
               ) {
                 return redirect(getBootstrapData().auth_redirect_uri);
               }
+            }
+
+            if (linkeableData || publicDigitalProductPage || publicServicePage) {
+              return null;
             }
 
             return await queryClient.ensureQueryData(

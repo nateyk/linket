@@ -5,10 +5,13 @@ import {
   biolinkSurfaceClassName,
   resolveBiolinkButtonAppearance,
 } from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
-import {apiClient} from '@common/http/query-client';
+import {apiClient, queryClient} from '@common/http/query-client';
 import {Button, buttonVariants} from '@shadcn/button/button';
 import {Empty} from '@shadcn/empty/empty';
-import {Skeleton} from '@shadcn/skeleton/skeleton';
+import {
+  StorefrontCardSkeleton,
+  storefrontSkeletonCount,
+} from '@app/short-links/renderers/biolink-renderer/storefront-loading';
 import {Trans} from '@ui/i18n/trans';
 import {message} from '@ui/i18n/message';
 import {useTrans} from '@ui/i18n/use-trans';
@@ -67,9 +70,13 @@ export function ShopWidgetRenderer({
 
     let cancelled = false;
     setLoadState('loading');
-    apiClient
-      .get(`/api/v1/public/stores/${storeId}/digital-products`)
-      .then(response => response.data)
+    queryClient.fetchQuery({
+      queryKey: ['public-storefront', storeId, 'digital-products'],
+      queryFn: () =>
+        apiClient.get(`/api/v1/public/stores/${storeId}/digital-products`).then(response => response.data),
+      retry: false,
+      staleTime: 0,
+    })
       .then(payload => {
         if (!cancelled) {
           const payloadProducts = payload.data ?? [];
@@ -170,11 +177,8 @@ export function ShopWidgetRenderer({
       >
         {heading}
         <div className={shopGridClassName}>
-          {[0, 1, 2].map(key => (
-            <Skeleton
-              key={key}
-              className="aspect-video w-full rounded-card bg-[var(--biolink-surface-muted)]"
-            />
+          {Array.from({length: storefrontSkeletonCount(biolink.public_item_count ?? (productIds.length || undefined))}, (_, key) => (
+            <StorefrontCardSkeleton key={key} />
           ))}
         </div>
       </section>

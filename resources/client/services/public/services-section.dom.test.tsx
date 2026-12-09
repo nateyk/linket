@@ -1,12 +1,18 @@
 /** @vitest-environment jsdom */
 import {render, screen} from '@testing-library/react';
-import {describe, expect, it, vi, type Mock} from 'vitest';
-import {apiClient} from '@common/http/query-client';
+import {beforeEach, describe, expect, it, vi, type Mock} from 'vitest';
+import {apiClient, queryClient} from '@common/http/query-client';
 import {ServicesSection} from './services-section';
 
-vi.mock('@common/http/query-client', () => ({
-  apiClient: {get: vi.fn()},
-}));
+vi.mock('@common/http/query-client', async () => {
+  const {QueryClient} = await import('@tanstack/react-query');
+  return {apiClient: {get: vi.fn()}, queryClient: new QueryClient()};
+});
+
+beforeEach(() => {
+  queryClient.clear();
+  vi.mocked(apiClient.get).mockReset();
+});
 
 const biolink = {
   id: 2,
@@ -32,6 +38,24 @@ const services = [
 ];
 
 describe('services section', () => {
+  it('shares an in-flight catalog request and removes both skeletons on success', async () => {
+    let resolveResponse!: (value: {data: {data: typeof services}}) => void;
+    (apiClient.get as Mock).mockReturnValue(
+      new Promise(resolve => { resolveResponse = resolve; }),
+    );
+    const {container} = render(
+      <>
+        <ServicesSection biolink={biolink} appearance={null} />
+        <ServicesSection biolink={biolink} appearance={null} />
+      </>,
+    );
+    expect(container.querySelectorAll('[data-slot="storefront-card-skeleton"]')).toHaveLength(2);
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    resolveResponse({data: {data: services}});
+    expect(await screen.findAllByText('Brand identity sprint')).toHaveLength(2);
+    expect(container.querySelector('[data-slot="storefront-card-skeleton"]')).toBeNull();
+  });
+
   it('renders the cards once the list arrives', async () => {
     (apiClient.get as Mock).mockResolvedValue({data: {data: services}});
 
