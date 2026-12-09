@@ -370,7 +370,7 @@ describe('course approval submission', () => {
     );
     expect(source).toContain("toast.positive('Course submitted for review')");
     expect(source).toContain('const hasPublishedLesson =');
-    expect(source).toContain("message={publishing ? 'Submitting...' : 'Submit for review'}");
+    expect(source).toContain("'Submitting...' : savingSettings ? 'Saving settings…' : 'Submit for review'");
     expect(source).not.toContain("message={publishing ? 'Submitting...' : 'Submit'}");
     expect(source).toContain('aria-label="Submit for review"');
     expect(source).not.toContain("'Add a published lesson'");
@@ -464,22 +464,15 @@ describe('submit gating guidance', () => {
     'utf8',
   );
 
-  test('explains blocked and approved states next to the button', () => {
-    expect(source).not.toContain(
-      'Publish at least one lesson to submit for review.',
-    );
+  test('validates missing published lessons on submit rather than rendering a description', () => {
     expect(source).toContain('Edits will return this course to draft.');
-    expect(source).toContain("from '@shadcn/tooltip/tooltip'");
-    expect(source).toContain('<Tooltip.Root');
-    expect(source).toContain('Tooltip.Content');
-    // P1-B: the gate reason is visible text, not tooltip-only — a disabled
-    // button gets no focus on touch, so the reason must be on the page.
-    expect(source).toContain('<p role="status" className="text-xs text-muted-foreground">');
-    expect(source).toContain('Publish at least one lesson before submitting.');
+    expect(source).toContain("toast.danger('Publish at least one lesson before submitting.')");
+    expect(source).not.toContain('<Trans message="Publish at least one lesson before submitting."');
+    expect(source).toContain('disabled={publishing || savingSettings || !canSubmit}');
   });
 
-  test('shows the saving-settings reason while settings save', () => {
-    expect(source).toContain("message=\"Saving settings…\"");
+  test('shows the saving-settings state in the submit button', () => {
+    expect(source).toContain("savingSettings ? 'Saving settings…'");
   });
 });
 
