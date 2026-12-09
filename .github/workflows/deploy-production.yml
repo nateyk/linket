@@ -1,17 +1,26 @@
-name: Deploy Production
+name: Deploy Linket
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Deployment environment
+        type: choice
+        default: qa
+        options:
+          - qa
+          - production
       deploy_sha:
-        description: Exact main commit SHA
+        description: Commit SHA built successfully on main
         required: true
+        type: string
+      qa_run_id:
+        description: Successful QA deployment run ID (production only)
         type: string
       confirm_production:
-        description: Type DEPLOY
-        required: true
+        description: Type DEPLOY for production
         type: string
 concurrency:
-  group: production-deploy
+  group: linket-deploy-${{ inputs.target }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -23,20 +32,30 @@ jobs:
     outputs:
       sha: ${{ steps.ci.outputs.sha }}
       ci_run_id: ${{ steps.ci.outputs.ci_run_id }}
-      artifact_name: ${{ steps.ci.outputs.artifact_name }}
+      artifact_id: ${{ steps.ci.outputs.artifact_id }}
       release_id: ${{ steps.id.outputs.release_id }}
     steps:
       - uses: actions/checkout@v4
-      - name: Resolve successful exact-main CI
+        with:
+          persist-credentials: false
+      - name: Resolve successful main CI
         id: ci
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.deploy_sha }}
+          TARGET: ${{ inputs.target }}
           CONFIRM: ${{ inputs.confirm_production }}
+          QA_RUN_ID: ${{ inputs.qa_run_id }}
         run: |
           set -euo pipefail
-          [[ "$CONFIRM" == DEPLOY ]] || exit 1
           bash scripts/release/resolve-verified-ci.sh "$SHA"
+          if [[ "$TARGET" == production ]]; then
+            [[ "$CONFIRM" == DEPLOY ]] || { echo "::error::Type DEPLOY to request production approval."; exit 1; }
+            artifact_id="$(sed -n 's/^artifact_id=//p' "$GITHUB_OUTPUT")"
+            bash scripts/release/verify-qa-deployment.sh "$SHA" "$artifact_id" "$QA_RUN_ID"
+          else
+            [[ "$TARGET" == qa ]] || exit 1
+          fi
       - name: Build release ID
         id: id
         env:
@@ -49,26 +68,53 @@ jobs:
     needs: resolve
     runs-on: ubuntu-latest
     environment:
-      name: production
+      name: ${{ inputs.target }}
       url: ${{ vars.APP_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
-      - name: Revalidate approved CI after human approval
+          persist-credentials: false
+      - name: Revalidate CI and QA evidence before deployment
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.resolve.outputs.sha }}
           RUN_ID: ${{ needs.resolve.outputs.ci_run_id }}
+          ARTIFACT_ID: ${{ needs.resolve.outputs.artifact_id }}
+          TARGET: ${{ inputs.target }}
+          QA_RUN_ID: ${{ inputs.qa_run_id }}
         run: |
           set -euo pipefail
           f="$(mktemp)"
           trap 'rm -f "$f"' EXIT
           GITHUB_OUTPUT="$f" bash scripts/release/resolve-verified-ci.sh "$SHA"
           grep -Fxq "ci_run_id=$RUN_ID" "$f"
+          grep -Fxq "artifact_id=$ARTIFACT_ID" "$f"
+          if [[ "$TARGET" == production ]]; then
+            bash scripts/release/verify-qa-deployment.sh "$SHA" "$ARTIFACT_ID" "$QA_RUN_ID"
+          fi
+      - name: Check the deployment target
+        env:
+          TARGET: ${{ inputs.target }}
+          APP_URL: ${{ vars.APP_URL }}
+          HOST: ${{ vars.CPANEL_SSH_HOST }}
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            qa)
+              [[ "${APP_URL%/}" == https://linket.agrigebeya.com ]]
+              [[ "${HOST,,}" != coral.premium.hostns.io ]]
+              ;;
+            production)
+              [[ "${APP_URL%/}" == https://link.et ]]
+              [[ "${HOST,,}" == coral.premium.hostns.io ]]
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ needs.resolve.outputs.artifact_name }}
+          artifact-ids: ${{ needs.resolve.outputs.artifact_id }}
           run-id: ${{ needs.resolve.outputs.ci_run_id }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
@@ -155,3 +201,18 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/release/check-public-health.sh "${APP_URL%/}/up"
+      - name: Record successful QA deployment
+        if: inputs.target == 'qa'
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          ARTIFACT_ID: ${{ needs.resolve.outputs.artifact_id }}
+        run: |
+          printf 'sha=%s\nartifact_id=%s\n' "$SHA" "$ARTIFACT_ID" > qa-deployment.txt
+          printf 'QA deployment succeeded for `%s`. Production promotion uses QA run ID `%s`.\n' "$SHA" "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: inputs.target == 'qa'
+        with:
+          name: linket-qa-${{ needs.resolve.outputs.sha }}-${{ needs.resolve.outputs.artifact_id }}-${{ github.run_attempt }}
+          path: qa-deployment.txt
+          if-no-files-found: error
+          retention-days: 14
