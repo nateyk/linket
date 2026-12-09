@@ -120,6 +120,8 @@ jobs:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           path: artifact
+          # ID-based downloads otherwise nest files under the artifact name.
+          merge-multiple: true
       - name: Validate exact CI release bytes
         env:
           SHA: ${{ needs.resolve.outputs.sha }}
@@ -127,7 +129,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           a=(artifact/*.tar.gz)
-          [[ ${#a[@]} -eq 1 ]] || exit 1
+          [[ ${#a[@]} -eq 1 ]] || { echo "::error::Expected one release archive in artifact/."; exit 1; }
           bash deploy/verify-release-artifact.sh "${a[0]}" "$SHA"
           echo "ARTIFACT_FILE=${a[0]}" >> "$GITHUB_ENV"
           echo "ARTIFACT_BASE=$(basename "${a[0]}")" >> "$GITHUB_ENV"
