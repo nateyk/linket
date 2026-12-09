@@ -33,7 +33,7 @@ return array_replace_recursive(
         'environments' => [
             'production' => [
                 'supervisor-1' => [
-                    'maxProcesses' => 5,
+                    'maxProcesses' => max(2, (int) env('HORIZON_MAX_PROCESSES', 5)),
                     'balanceMaxShift' => 1,
                     'balanceCooldown' => 3,
                 ],
