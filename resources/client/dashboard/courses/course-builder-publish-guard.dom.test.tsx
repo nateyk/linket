@@ -14,7 +14,7 @@ import {createMemoryRouter, RouterProvider} from 'react-router';
 import {afterEach, beforeAll, beforeEach, expect, test, vi} from 'vitest';
 import {Component} from './course-builder-page';
 
-const {get, put} = vi.hoisted(() => ({get: vi.fn(), put: vi.fn()}));
+const {get, put, post} = vi.hoisted(() => ({get: vi.fn(), put: vi.fn(), post: vi.fn()}));
 const {toastDanger, toastPositive} = vi.hoisted(() => ({
   toastDanger: vi.fn(),
   toastPositive: vi.fn(),
@@ -30,7 +30,7 @@ beforeAll(() => {
 vi.mock('@common/http/query-client', async importOriginal => {
   const original =
     await importOriginal<typeof import('@common/http/query-client')>();
-  return {...original, apiClient: {...original.apiClient, get, put}};
+  return {...original, apiClient: {...original.apiClient, get, put, post}};
 });
 
 // The toast container is mounted at the app root, not inside this page, so
@@ -102,6 +102,7 @@ function mount() {
 beforeEach(() => {
   get.mockReset();
   put.mockReset();
+  post.mockReset();
   toastDanger.mockReset();
   toastPositive.mockReset();
   get.mockImplementation(async (url: string) => {
@@ -125,23 +126,23 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-// P1-B: the submit gate reason is visible in-page (role=status), not
-// tooltip-only. The only published lesson here has no content, so it does
-// not count toward the gate.
-test('shows the submit gate reason when no lesson is publishable', async () => {
+// The only published lesson in this fixture has no content, so it must
+// not count toward the gate. The reason appears only after an attempt.
+test('reports the missing publishable lesson on submit without calling the API', async () => {
   mount();
   await screen.findByRole('tab', {name: 'Curriculum'});
+  const message = 'Publish at least one lesson before submitting.';
+  const button = screen.getByRole('button', {name: 'Submit for review'}) as HTMLButtonElement;
 
-  expect(
-    (
-      screen.getByRole('button', {
-        name: 'Submit for review',
-      }) as HTMLButtonElement
-    ).disabled,
-  ).toBe(true);
-  expect(
-    screen.getByText('Publish at least one lesson before submitting.'),
-  ).toBeTruthy();
+  expect(button.disabled).toBe(false);
+  expect(screen.queryByText(message)).toBeNull();
+  expect(toastDanger).not.toHaveBeenCalled();
+
+  await userEvent.setup().click(button);
+
+  expect(toastDanger).toHaveBeenCalledWith(message);
+  expect(post).not.toHaveBeenCalled();
+  expect(screen.queryByText(message)).toBeNull();
 });
 
 // P1-C: the editor save guard blocks publishing an empty lesson with a

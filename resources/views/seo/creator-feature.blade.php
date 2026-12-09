@@ -17,21 +17,17 @@
         .feature-language { display: inline-block; margin: 0 0 1rem; font-size: .9rem; }
         .feature-hero .start, .feature-footer .start { font-weight: 600; text-decoration: none; }
         .feature-media {
-            display: grid;
-            align-items: center;
             min-width: 0;
-            padding: clamp(1rem, 3vw, 2rem);
+            overflow: hidden;
             border: 1px solid var(--feature-border);
             border-radius: 1rem;
             background: var(--feature-surface);
         }
-        .feature-media img { display: block; width: 100%; height: auto; border-radius: .5rem; }
-        .feature-media ul { padding: 0; margin: 1rem 0 0; list-style: none; }
-        .feature-media li { margin: 0; padding: .75rem 0; border-top: 1px solid var(--feature-border); }
+        .feature-media img { display: block; width: 100%; height: auto; }
         .feature-body { max-width: 43rem; margin-inline: auto; padding: 0 0 2rem; overflow-wrap: anywhere; }
         .feature-body h2 { margin-top: 2rem; font-size: clamp(1.45rem, 3vw, 2rem); }
         .feature-body h3 { margin-bottom: .3rem; font-size: 1.07rem; }
-        .feature-body img { max-width: 100%; height: auto; }
+        .feature-body img { display: block; max-width: 100%; height: auto; border: 1px solid var(--feature-border); border-radius: .75rem; }
         .feature-related ul { display: grid; gap: 1rem; padding: 0; list-style: none; }
         .feature-related li { margin: 0; }
         .feature-related a { display: block; height: 100%; box-sizing: border-box; padding: 1rem; border: 1px solid var(--feature-border); border-radius: .75rem; text-decoration: none; }
@@ -57,23 +53,12 @@
             <h1 id="feature-title">{{ $title }}</h1>
             <p>{{ $description }}</p>
             @unless (settings('registration.disable'))
-                <a class="start" href="{{ $urls->platform('register') }}">Create your storefront</a>
+                <a class="start" href="{{ $urls->platform('register') }}">{{ $page['cta'] }}</a>
             @endunless
         </div>
-        @if (!empty($page['image']))
-            <div class="feature-media">
-                <img src="{{ $urls->platform($page['image']) }}" alt="{{ $page['image_alt'] }}" />
-            </div>
-        @elseif (!empty($page['overview']))
-            <div class="feature-media">
-                <strong>{{ $page['overview']['title'] }}</strong>
-                <ul>
-                    @foreach ($page['overview']['items'] as $item)
-                        <li>{{ $item }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <div class="feature-media">
+            <img src="{{ $urls->platform($page['image']) }}" alt="{{ $page['image_alt'] }}" width="{{ $page['image_width'] }}" height="{{ $page['image_height'] }}" />
+        </div>
     </section>
 
     <div class="feature-body">
@@ -100,8 +85,8 @@
 
     @unless (settings('registration.disable'))
         <section class="feature-footer" aria-labelledby="feature-footer-title">
-            <h2 id="feature-footer-title">Start with your first offer</h2>
-            <a class="start" href="{{ $urls->platform('register') }}">Create your storefront</a>
+            <h2 id="feature-footer-title">{{ $page['closing'] }}</h2>
+            <a class="start" href="{{ $urls->platform('register') }}">{{ $page['cta'] }}</a>
         </section>
     @endunless
 @endsection

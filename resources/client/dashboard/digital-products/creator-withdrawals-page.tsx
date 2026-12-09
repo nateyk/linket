@@ -217,11 +217,6 @@ export function Component() {
       <DashboardLayout.SectionContent className="overflow-y-auto">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 py-4">
           {error && <WithdrawalsAlert message={error} onRetry={() => void loadData()} />}
-          {summary?.balance_reconciliation_required && (
-            <p role="status" className="rounded-card-sm border border-border px-4 py-3 text-sm text-muted-foreground">
-              <Trans message="Some historical earnings or pending withdrawals still need ledger reconciliation. Only cleared Chapa funds are eligible for withdrawal." />
-            </p>
-          )}
           <WithdrawalStatCards summary={summary} available={available} currency={currency} loading={loading} />
           {!loading && summary && (
             <WithdrawalReadinessNotice
@@ -245,6 +240,7 @@ export function Component() {
       <RequestWithdrawalModal
         open={withdrawOpen}
         onOpenChange={setWithdrawOpen}
+        reconciliationRequired={summary?.balance_reconciliation_required ?? false}
         available={available}
         currency={currency}
         minimumWithdrawalCents={minimumWithdrawalCents}
@@ -844,6 +840,7 @@ function TableEmptyState({icon: Icon, message, description}: {icon: LucideIcon; 
 function RequestWithdrawalModal({
   open,
   onOpenChange,
+  reconciliationRequired,
   available,
   currency,
   destinations,
@@ -852,6 +849,7 @@ function RequestWithdrawalModal({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  reconciliationRequired: boolean;
   available: number;
   currency: string;
   destinations: PayoutDestination[];
@@ -916,6 +914,11 @@ function RequestWithdrawalModal({
             </Dialog.Title>
           </Dialog.Header>
           <Dialog.Body>
+            {reconciliationRequired && (
+              <p className="mb-3 text-sm text-muted-foreground">
+                <Trans message="Some earnings are still being verified. You can withdraw only your available balance." />
+              </p>
+            )}
             {activeDestinations.length === 0 ? (
               <div className="flex flex-col gap-3 rounded-card border border-border bg-muted p-4 text-sm">
                 <p className="font-semibold text-foreground">
