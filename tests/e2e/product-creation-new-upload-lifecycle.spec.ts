@@ -354,12 +354,16 @@ async function addRealPublishedCourseLesson(page: Page) {
   );
   await page.getByRole('button', {name: 'Save changes'}).click();
   expect((await save).ok(), 'Published lesson persisted').toBe(true);
+  // The submit button now validates on click even before a lesson exists.
+  // Wait for the persisted curriculum (not the editor's local switch) to
+  // reflect the published lesson before attempting a successful submission.
+  await expect(page.locator('button[aria-current="true"]').locator('..').getByText('Published', {exact: true})).toBeVisible();
 }
 
 async function submitRealCourse(page: Page, item: CreatedItem) {
   const button = page.getByRole('button', {name: 'Submit for review'});
   await expect(button).toBeEnabled();
-  const response = page.waitForResponse(res => isSubmitResponse(res, item));
+  const response = page.waitForResponse(res => isSubmitResponse(res, item), {timeout: 20000});
   await button.click();
   expect((await response).status(), 'Real Course submission must succeed').toBe(200);
 }

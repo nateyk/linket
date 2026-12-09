@@ -34,7 +34,6 @@ import {
 import {Checkbox} from '@shadcn/forms/checkbox/checkbox';
 import {Select} from '@shadcn/forms/select/select';
 import {Tabs} from '@shadcn/tabs/tabs';
-import {Tooltip} from '@shadcn/tooltip/tooltip';
 
 import {
   ScrollArea,
@@ -722,8 +721,21 @@ function CourseBuilder() {
     }
   };
 
+  const canSubmit =
+    course?.product.status === 'draft' || course?.product.status === 'rejected';
+  // P1-C: only a published lesson *with content* counts toward the gate.
+  const hasPublishedLesson = !!course && course.chapters.some(chapter =>
+    chapter.lessons.some(
+      lesson => lesson.status === 'published' && isLessonPublishable(lesson),
+    ),
+  );
+
   const submit = async () => {
-    if (!course || settingsSaveInFlight.current) return;
+    if (!course || publishing || settingsSaveInFlight.current || !canSubmit) return;
+    if (!hasPublishedLesson) {
+      toast.danger('Publish at least one lesson before submitting.');
+      return;
+    }
     setPublishing(true);
     try {
       await apiClient.post(
@@ -838,15 +850,6 @@ function CourseBuilder() {
     );
   }
 
-  const canSubmit =
-    course.product.status === 'draft' || course.product.status === 'rejected';
-  // P1-C: only a published lesson *with content* counts toward the gate.
-  const hasPublishedLesson = course.chapters.some(chapter =>
-    chapter.lessons.some(
-      lesson => lesson.status === 'published' && isLessonPublishable(lesson),
-    ),
-  );
-
   return (
     <DashboardLayout.MainSection>
       <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2">
@@ -940,54 +943,16 @@ function CourseBuilder() {
                 <Trans message="Edits will return this course to draft." />
               </p>
             )}
-            {/* P1-B: the disabled reason was tooltip-only — invisible on
-                touch, where a disabled button gets no focus. Say it here,
-                in the same words as the tooltip, so the two can't drift. */}
-            {!hasPublishedLesson ? (
-              <p role="status" className="text-xs text-muted-foreground">
-                <Trans message="Publish at least one lesson before submitting." />
-              </p>
-            ) : savingSettings ? (
-              <p role="status" className="text-xs text-muted-foreground">
-                <Trans message="Saving settings…" />
-              </p>
-            ) : null}
-            <Tooltip.Root>
-              <Tooltip.Trigger
-                aria-label="Submit for review"
-                render={
-                  <span className="inline-flex">
-                    <Button
-                      size="sm"
-                      aria-label="Submit for review"
-                      onClick={() => void submit()}
-                      disabled={publishing || savingSettings || !canSubmit || !hasPublishedLesson}
-                    >
-                      <Trans
-                        message={publishing ? 'Submitting...' : 'Submit for review'}
-                      />
-                    </Button>
-                  </span>
-                }
-              >
-                <span className="sr-only">
-                  <Trans message="Submit requirements" />
-                </span>
-              </Tooltip.Trigger>
-              <Tooltip.Content>
-                {publishing ? (
-                  <Trans message="Submitting…" />
-                ) : savingSettings ? (
-                  <Trans message="Saving settings…" />
-                ) : !hasPublishedLesson ? (
-                  <Trans message="Publish at least one lesson before submitting." />
-                ) : !canSubmit ? (
-                  <Trans message="This course is live or in review." />
-                ) : (
-                  <Trans message="Submit this course for review." />
-                )}
-              </Tooltip.Content>
-            </Tooltip.Root>
+            <Button
+              size="sm"
+              aria-label="Submit for review"
+              onClick={() => void submit()}
+              disabled={publishing || savingSettings || !canSubmit}
+            >
+              <Trans
+                message={publishing ? 'Submitting...' : savingSettings ? 'Saving settings…' : 'Submit for review'}
+              />
+            </Button>
           </div>
         </div>
       </DashboardLayout.SectionHeader>

@@ -169,7 +169,7 @@ describe('CreatorWithdrawalsPage', () => {
     expect(screen.getByText('150.00 ETB')).toBeTruthy();
   });
 
-  it('explains a reconciliation mismatch without enabling a zero-balance withdrawal', async () => {
+  it('explains a reconciliation mismatch only when requesting a withdrawal and blocks zero funds', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
       if (url === '/api/v1/items/sales') {
         return Promise.resolve({data: {summary: {
@@ -187,9 +187,16 @@ describe('CreatorWithdrawalsPage', () => {
       return Promise.reject(new Error('Unexpected endpoint'));
     });
     renderPage();
-    expect(await screen.findByText(/Some historical earnings or pending withdrawals still need ledger reconciliation/)).toBeTruthy();
-    expect(screen.getByText('0.00 ETB')).toBeTruthy();
-    expect(screen.getByRole('button', {name: /Request withdrawal/i})).toHaveProperty('disabled', false);
+    expect(await screen.findByText('0.00 ETB')).toBeTruthy();
+    const message = 'Some earnings are still being verified. You can withdraw only your available balance.';
+    expect(screen.queryByText(message)).toBeNull();
+    const button = screen.getByRole('button', {name: /Request withdrawal/i});
+    expect(button).toHaveProperty('disabled', false);
+    fireEvent.click(button);
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.getByText('No withdrawable balance')).toBeTruthy();
+    expect(screen.getByRole('button', {name: /Confirm withdrawal/i})).toHaveProperty('disabled', true);
+    expect(mockApiClient.post).not.toHaveBeenCalled();
   });
 
   it('explains held earnings and permits inspecting withdrawal readiness without submitting zero funds', async () => {
