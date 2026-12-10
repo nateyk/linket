@@ -1,5 +1,6 @@
 import {Avatar as AvatarPrimitive} from '@base-ui/react/avatar';
 import {cn} from '@ui/utils/cn';
+import {getPublicImageUrl} from '@ui/utils/urls/get-asset-url';
 import * as React from 'react';
 
 function AvatarRoot({
@@ -31,7 +32,7 @@ function AvatarImage({
 }) {
   return (
     <AvatarPrimitive.Image
-      src={src ? getAssetUrl(src) : undefined}
+      src={src ? (getPublicImageUrl(src) ?? src) : undefined}
       data-slot="avatar-image"
       className={cn(
         'aspect-square size-full rounded-full object-cover',

@@ -66,7 +66,6 @@ interface PlatformIconProps {
   platformName: string;
 }
 export function PlatformIcon({platformName}: PlatformIconProps) {
-  const {base_url} = useSettings();
   const normalizedName = platforms.find(p => {
     return platformName
       .toLowerCase()

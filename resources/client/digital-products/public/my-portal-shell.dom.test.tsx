@@ -3,7 +3,8 @@ import {cleanup, render, screen, within} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, expect, test, vi} from 'vitest';
 
-vi.mock('@ui/bootstrap-data/bootstrap-data-store', () => ({
+vi.mock('@ui/bootstrap-data/bootstrap-data-store', async importOriginal => ({
+  ...(await importOriginal<typeof import('@ui/bootstrap-data/bootstrap-data-store')>()),
   getBootstrapData: () => ({
     settings: {
       base_url: 'https://linket.test',

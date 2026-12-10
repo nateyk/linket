@@ -61,7 +61,7 @@ test('uses a branded cover and a short placeholder for a long listing descriptio
   />);
   expect(screen.getByRole('textbox', {name: 'Search title'})).toBeTruthy();
   expect(screen.getByRole('textbox', {name: 'Search description'}).getAttribute('placeholder')?.length).toBe(160);
-  expect(container.querySelector('img')?.getAttribute('src')).toBe('/images/linket-share.png');
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('https://media.link.et/images/linket-share.png');
   expect(screen.getByText('Search title is too long')).toBeTruthy();
 });
 
