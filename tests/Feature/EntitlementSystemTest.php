@@ -813,22 +813,10 @@ class EntitlementSystemTest extends TestCase
         ])]);
         $creator->refresh();
 
-        $make = function (string $type, int $price, string $status = 'draft') use ($creator, $workspace): DigitalProduct {
-            return DigitalProduct::query()->create([
-                'uuid' => Str::uuid(),
-                'workspace_id' => $workspace->id,
-                'user_id' => $creator->id,
-                'title' => Str::random(16),
-                'type' => $type,
-                'price_cents' => $price,
-                'currency' => 'ETB',
-                'status' => $status,
-            ]);
-        };
-        $paid = $make('digital', 1000);
-        $make('ebook', 0);
-        $make('course', 1000);
-        $archived = $make('digital', 1000, 'archived');
+        $paid = $this->createQuotaProduct($creator, $workspace, 'digital', 1000);
+        $this->createQuotaProduct($creator, $workspace, 'ebook', 0);
+        $this->createQuotaProduct($creator, $workspace, 'course', 1000);
+        $archived = $this->createQuotaProduct($creator, $workspace, 'digital', 1000, 'archived');
 
         $file = FileEntry::query()->create([
             'name' => 'quota.pdf',
@@ -873,6 +861,20 @@ class EntitlementSystemTest extends TestCase
             ->assertJsonPath('data.status', 'draft');
         $this->getJson('/api/v1/usage')->assertOk()
             ->assertJsonPath('data.digital_products.used', 2);
+    }
+
+    private function createQuotaProduct(User $creator, Workspace $workspace, string $type, int $price, string $status = 'draft'): DigitalProduct
+    {
+        return DigitalProduct::query()->create([
+            'uuid' => Str::uuid(),
+            'workspace_id' => $workspace->id,
+            'user_id' => $creator->id,
+            'title' => Str::random(16),
+            'type' => $type,
+            'price_cents' => $price,
+            'currency' => 'ETB',
+            'status' => $status,
+        ]);
     }
 
     public function testExplicitUnlimitedSubLimitsDoNotInheritTheDigitalProductCap(): void
