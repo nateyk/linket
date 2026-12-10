@@ -6,32 +6,33 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    // First value is the desired charcoal token; remaining values are stock navy or
+    // pre-migration defaults that should normalize to it.
     private const DARK_PALETTE = [
         '--be-background' => ['#0A0A0A', '#0B1220'],
-        '--be-foreground' => ['#FAFAFA', '#FAFAFA'],
+        '--be-foreground' => ['#FAFAFA'],
         '--be-card' => ['#171717', '#1B2A40'],
-        '--be-card-foreground' => ['#FAFAFA', '#FAFAFA'],
+        '--be-card-foreground' => ['#FAFAFA'],
         '--be-popover' => ['#202020', '#22334A'],
-        '--be-popover-foreground' => ['#FAFAFA', '#FAFAFA'],
-        '--be-primary' => ['#60A5FA', '#60A5FA'],
+        '--be-popover-foreground' => ['#FAFAFA'],
+        '--be-primary' => ['#60A5FA'],
         '--be-primary-foreground' => ['#0A0A0A', '#0B1220'],
         '--be-secondary' => ['#262626', '#293B54'],
-        '--be-secondary-foreground' => ['#FAFAFA', '#FAFAFA'],
+        '--be-secondary-foreground' => ['#FAFAFA'],
         '--be-muted' => ['#202020', '#22334A'],
         '--be-muted-foreground' => ['#A3A3A3', '#C1CDDD'],
         '--be-accent' => ['#303030', '#334965'],
-        '--be-accent-foreground' => ['#FAFAFA', '#FAFAFA'],
+        '--be-accent-foreground' => ['#FAFAFA'],
         '--be-border' => ['#333333', '#42546B'],
-        '--be-input' => ['oklch(1 0 0 / 15%)', '#34465E'],
+        '--be-input' => ['#2D2D2D', '#34465E', 'oklch(1 0 0 / 15%)'],
         '--be-sidebar' => ['#121212', '#101B2B'],
-        '--be-sidebar-foreground' => ['#FAFAFA', '#FAFAFA'],
-        '--be-sidebar-primary' => ['#60A5FA', '#60A5FA'],
+        '--be-sidebar-foreground' => ['#FAFAFA'],
+        '--be-sidebar-primary' => ['#60A5FA'],
         '--be-sidebar-primary-foreground' => ['#0A0A0A', '#0B1220'],
         '--be-sidebar-accent' => ['#262626', '#293B54'],
-        '--be-sidebar-accent-foreground' => ['#FAFAFA', '#FAFAFA'],
+        '--be-sidebar-accent-foreground' => ['#FAFAFA'],
         '--be-sidebar-border' => ['#333333', '#42546B'],
     ];
-
     public function up(): void
     {
         if (!Schema::hasTable('css_themes')) {
@@ -110,12 +111,12 @@ return new class extends Migration
     private function replaceStockColors(array $values): array
     {
         $updated = $values;
-        foreach (self::DARK_PALETTE as $token => [$old, $new]) {
-            if (!array_key_exists($token, $values) || !in_array($values[$token], [$old, $new], true)) {
+        foreach (self::DARK_PALETTE as $token => $acceptedValues) {
+            if (!array_key_exists($token, $values) || !in_array($values[$token], $acceptedValues, true)) {
                 return $values;
             }
 
-            $updated[$token] = $new;
+            $updated[$token] = $acceptedValues[0];
         }
 
         return $updated;
