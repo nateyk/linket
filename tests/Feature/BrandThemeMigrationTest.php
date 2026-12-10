@@ -11,9 +11,9 @@ test('default site themes use the brand palette', function () {
         ->and(config('themes.light.--be-foreground'))->toBe('#171717')
         ->and(config('themes.light.--be-muted-foreground'))->toBe('#525252')
         ->and(config('themes.light.--be-border'))->toBe('#E5E5E5')
-        ->and(config('themes.dark.--be-background'))->toBe('#0A0A0A')
+        ->and(config('themes.dark.--be-background'))->toBe('#0B1220')
         ->and(config('themes.dark.--be-primary'))->toBe('#60A5FA')
-        ->and(config('themes.dark.--be-primary-foreground'))->toBe('#0A0A0A');
+        ->and(config('themes.dark.--be-primary-foreground'))->toBe('#0B1220');
 });
 
 test('brand migration updates untouched default values and preserves custom themes', function () {
