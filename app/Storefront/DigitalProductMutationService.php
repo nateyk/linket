@@ -24,12 +24,16 @@ final class DigitalProductMutationService
     public function create(array $data, User $creator, ?int $maxUploadBytes): DigitalProduct
     {
         $product = DB::transaction(function () use ($data, $creator, $maxUploadBytes): DigitalProduct {
+            $quota = app(ProductQuota::class);
+            $lockedCreator = $quota->lockCreator($creator->id);
+            $workspaceId = ActiveWorkspace::get()->id;
             $type = $data['type'] ?? 'digital';
+            $quota->assertMutationAllowed($lockedCreator, $workspaceId, $data);
             $product = DigitalProduct::create([
                 ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'sample_file_ids', 'sample_titles', 'sample_durations']),
                 'type' => $type,
                 'user_id' => $creator->id,
-                'workspace_id' => ActiveWorkspace::get()->id,
+                'workspace_id' => $workspaceId,
                 'currency' => $data['currency'] ?? config('storefront.currency'),
             ]);
 
@@ -68,6 +72,8 @@ final class DigitalProductMutationService
         $coverBefore = $product->cover_file_entry_id;
 
         $updated = DB::transaction(function () use ($product, $data, $maxUploadBytes, $actor, $aiCopySourceFingerprint, &$coverBefore): DigitalProduct {
+            $quota = app(ProductQuota::class);
+            $lockedCreator = $quota->lockCreator($product->user_id);
             // Every form writer shares this row lock. A separate pre-save AI
             // verification cannot protect against changes made after it.
             $product = DigitalProduct::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
@@ -79,15 +85,10 @@ final class DigitalProductMutationService
                     return $product->load(['files', 'cover', 'biolinks', 'course', 'samples.file']);
                 }
             }
-            if ($aiCopySourceFingerprint !== null) {
-                abort_unless($actor !== null && array_key_exists('description', $data), 403);
-                app(\App\CreatorAi\Writing\CreatorProductCopyDraftService::class)
-                    ->verifyLockedRevision($actor, $product, $aiCopySourceFingerprint);
-                abort_unless(($data['type'] ?? $product->type) === $product->type, 409,
-                    'The product type changed. Generate a new AI suggestion.');
-            }
+            $this->verifyAiCopyRevision($product, $data, $actor, $aiCopySourceFingerprint);
             $this->abortUnlessTypeChangeIsSafe($product, $data);
             $type = $data['type'] ?? $product->type ?? 'digital';
+            $quota->assertMutationAllowed($lockedCreator, $product->workspace_id, $data, $product);
             $snapshot = $product->status === 'approved'
                 ? app(\App\Storefront\ApprovedContentSnapshot::class)->capture($product)
                 : null;
@@ -145,6 +146,19 @@ final class DigitalProductMutationService
         }
 
         return $updated;
+    }
+
+    private function verifyAiCopyRevision(DigitalProduct $product, array $data, ?User $actor, ?string $fingerprint): void
+    {
+        if ($fingerprint === null) {
+            return;
+        }
+
+        abort_unless($actor !== null && array_key_exists('description', $data), 403);
+        app(\App\CreatorAi\Writing\CreatorProductCopyDraftService::class)
+            ->verifyLockedRevision($actor, $product, $fingerprint);
+        abort_unless(($data['type'] ?? $product->type) === $product->type, 409,
+            'The product type changed. Generate a new AI suggestion.');
     }
 
     public function duplicate(DigitalProduct $source, User $creator, ?int $maxUploadBytes): DigitalProduct
