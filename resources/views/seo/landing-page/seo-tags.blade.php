@@ -1,12 +1,12 @@
 @php
-    $urls = app(\App\Core\Seo\CanonicalUrl::class);
+    $urls = app(\\App\\Core\\Seo\\CanonicalUrl::class);
     $platform = $urls->platform();
     $root = rtrim($platform, '/').'/';
     $brand = settings('branding.site_name') ?: 'Linket';
     $description = 'Build your storefront with '.$brand.'. Sell digital products and online courses, list services, and manage your digital business in Ethiopia.';
     $customImage = settings('branding.social_image');
     $organization = $root.'#organization';
-    $schema = \Common\Core\Prerender\SafeJsonLd::encode([
+    $schema = \\Common\\Core\\Prerender\\SafeJsonLd::encode([
         '@context' => 'https://schema.org',
         '@graph' => [
             [
@@ -35,6 +35,7 @@
         ? ($urls->imageUrl(asset($customImage)) ?? asset($customImage))
         : $urls->publicImage('images/linket-share.png'),
 ])
+<meta property="og:locale" content="en_ET" />
 @if (!$customImage)
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
