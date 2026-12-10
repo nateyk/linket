@@ -421,7 +421,7 @@ class SeedDemoData extends Command
 
     protected function generateProPlan()
     {
-        [$featureList, $permissions] = $this->getPlanFeaturesAndPermission([]);
+        [$featureList, $permissions] = $this->getPlanFeaturesAndPermission(['biolinks' => 1]);
         (new CrupdateProduct())->execute(
             [
                 'name' => 'Pro',
@@ -430,26 +430,7 @@ class SeedDemoData extends Command
                 'feature_list' => $featureList,
                 'permissions' => $permissions,
                 'storefront_benefits' => config('storefront.demo_benefits.pro'),
-                'prices' => [
-                    [
-                        'amount' => 9.99,
-                        'currency' => 'ETB',
-                        'interval' => 'month',
-                        'interval_count' => 1,
-                    ],
-                    [
-                        'amount' => 54,
-                        'currency' => 'ETB',
-                        'interval' => 'month',
-                        'interval_count' => 6,
-                    ],
-                    [
-                        'amount' => 96,
-                        'currency' => 'ETB',
-                        'interval' => 'month',
-                        'interval_count' => 12,
-                    ],
-                ],
+                'prices' => config('storefront.demo_pro_prices'),
             ],
             syncProduct: true,
         );
@@ -466,7 +447,7 @@ class SeedDemoData extends Command
                 ? "Up to {$params['links']} links"
                 : 'Unlimited links',
             isset($params['biolinks'])
-                ? 'Create a link in bio'
+                ? 'One storefront'
                 : 'Create multiple links in bio',
             isset($params['qr_codes'])
                 ? "Up to {$params['qr_codes']} QR codes"
