@@ -1,15 +1,16 @@
 import {useSettingsPreviewMode} from '@common/admin/settings/preview/use-settings-preview-mode';
 import {CaptchaAction} from '@common/core/settings/base-backend-settings';
-import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {useSettings} from '@ui/settings/use-settings';
 import lazyLoader from '@ui/utils/loaders/lazy-loader';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
+type Provider = 'turnstile' | 'recaptcha';
+const onReady = new Set<() => void>();
+
 export function useCaptcha(action: CaptchaAction, disabled = false) {
   const {isInsideSettingsPreview} = useSettingsPreviewMode();
-  const alreadyRendered = useRef(false);
   const settings = useSettings();
-  const provider =
+  const provider: Provider =
     settings.captcha?.provider === 'turnstile' ? 'turnstile' : 'recaptcha';
   const siteKey =
     provider === 'recaptcha'
@@ -22,80 +23,95 @@ export function useCaptcha(action: CaptchaAction, disabled = false) {
     !disabled
   );
 
+  const captchaRef = useRef<HTMLDivElement>(null);
+  const resetRef = useRef<(() => void) | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    if (captchaEnabled && !cancelled && !alreadyRendered.current) {
-      if (cancelled || alreadyRendered.current) return;
+    setCaptchaToken(null);
+    const container = captchaRef.current;
+    if (!captchaEnabled || !siteKey || !container) return;
 
-      const renderCaptcha = () => {
-        if (provider === 'recaptcha') {
-          window.grecaptcha.render('captcha-container', {
-            sitekey: siteKey,
-            action,
-            callback: function (token: string) {
-              setCaptchaToken(token);
-            },
-          });
-        } else {
-          turnstile.render('#captcha-container', {
-            sitekey: siteKey,
-            action,
-            callback: function (token: string) {
-              setCaptchaToken(token);
-            },
-          });
-        }
+    let cancelled = false;
+    let rendered = false;
+    let removeWidget: (() => void) | undefined;
+    const mount = document.createElement('div');
+    container.appendChild(mount);
+
+    const isCurrent = () =>
+      !cancelled && captchaRef.current === container && mount.isConnected;
+    const clearToken = () => {
+      if (isCurrent()) setCaptchaToken(null);
+    };
+    const renderCaptcha = () => {
+      if (!isCurrent() || rendered) return;
+
+      const options = {
+        sitekey: siteKey,
+        action,
+        callback: (token: string) => {
+          if (isCurrent()) setCaptchaToken(token);
+        },
+        'expired-callback': clearToken,
+        'error-callback': clearToken,
       };
 
-      if (window.turnstile || window.grecaptcha) {
-        setTimeout(() => renderCaptcha());
+      if (provider === 'turnstile') {
+        const api = window.turnstile;
+        if (!api?.render) return;
+        rendered = true;
+        const id = api.render(mount, options);
+        if (id != null) {
+          resetRef.current = () => api.reset(id);
+          removeWidget = () => api.remove(id);
+        }
       } else {
-        window.captchaOnloadCallback = function () {
-          renderCaptcha();
-        };
+        const api = window.grecaptcha;
+        if (!api?.render) return;
+        rendered = true;
+        const id = api.render(mount, options);
+        resetRef.current = () => api.reset(id);
+        removeWidget = () => api.reset(id);
       }
+    };
 
-      loadCaptchaScript();
-
-      alreadyRendered.current = true;
+    // Both provider scripts use this callback. Each live instance checks its
+    // own provider and element, including after React StrictMode remounts.
+    onReady.add(renderCaptcha);
+    window.captchaOnloadCallback = () => {
+      onReady.forEach(callback => callback());
+    };
+    renderCaptcha();
+    if (!rendered) {
+      void loadCaptchaScript(provider).then(renderCaptcha);
     }
 
     return () => {
       cancelled = true;
-      if (window.turnstile) {
-        window.turnstile?.remove('#captcha-container');
-      }
+      onReady.delete(renderCaptcha);
+      resetRef.current = null;
+      removeWidget?.();
+      mount.remove();
     };
-  }, [
-	captchaEnabled,
-	siteKey,
-	provider,
-	action
-]);
+  }, [captchaEnabled, siteKey, provider, action]);
 
   const resetCaptcha = useCallback(() => {
-    if (!siteKey || !captchaEnabled) return;
-    if (provider === 'turnstile') {
-      window.turnstile?.reset('#captcha-container');
-    } else {
-      window.grecaptcha?.reset();
-    }
-  }, [siteKey, captchaEnabled, provider]);
+    setCaptchaToken(null);
+    resetRef.current?.();
+  }, []);
 
-  return {captchaToken, captchaEnabled, resetCaptcha};
+  return {captchaToken, captchaEnabled, resetCaptcha, captchaRef};
 }
 
-function loadCaptchaScript() {
-  if (getBootstrapData().settings.captcha?.provider === 'turnstile') {
+function loadCaptchaScript(provider: Provider) {
+  if (provider === 'turnstile') {
     return lazyLoader.loadAsset(
-      `https://challenges.cloudflare.com/turnstile/v0/api.js?onload=captchaOnloadCallback&render=explicit`,
+      'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=captchaOnloadCallback&render=explicit',
       {id: 'turnstile-js'},
     );
   }
   return lazyLoader.loadAsset(
-    `https://www.google.com/recaptcha/api.js?onload=captchaOnloadCallback&render=explicit`,
+    'https://www.google.com/recaptcha/api.js?onload=captchaOnloadCallback&render=explicit',
     {id: 'recaptcha-js'},
   );
 }
