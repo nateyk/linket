@@ -813,10 +813,10 @@ class EntitlementSystemTest extends TestCase
         ])]);
         $creator->refresh();
 
-        $paid = $this->createQuotaProduct($creator, $workspace, 'digital', 1000);
-        $this->createQuotaProduct($creator, $workspace, 'ebook', 0);
-        $this->createQuotaProduct($creator, $workspace, 'course', 1000);
-        $archived = $this->createQuotaProduct($creator, $workspace, 'digital', 1000, 'archived');
+        $paid = $this->createQuotaProduct($creator, $workspace, ['type' => 'digital', 'price_cents' => 1000]);
+        $this->createQuotaProduct($creator, $workspace, ['type' => 'ebook', 'price_cents' => 0]);
+        $this->createQuotaProduct($creator, $workspace, ['type' => 'course', 'price_cents' => 1000]);
+        $archived = $this->createQuotaProduct($creator, $workspace, ['type' => 'digital', 'price_cents' => 1000, 'status' => 'archived']);
 
         $file = FileEntry::query()->create([
             'name' => 'quota.pdf',
@@ -863,18 +863,16 @@ class EntitlementSystemTest extends TestCase
             ->assertJsonPath('data.digital_products.used', 2);
     }
 
-    private function createQuotaProduct(User $creator, Workspace $workspace, string $type, int $price, string $status = 'draft'): DigitalProduct
+    private function createQuotaProduct(User $creator, Workspace $workspace, array $attributes): DigitalProduct
     {
-        return DigitalProduct::query()->create([
+        return DigitalProduct::query()->create(array_merge([
             'uuid' => Str::uuid(),
             'workspace_id' => $workspace->id,
             'user_id' => $creator->id,
             'title' => Str::random(16),
-            'type' => $type,
-            'price_cents' => $price,
             'currency' => 'ETB',
-            'status' => $status,
-        ]);
+            'status' => 'draft',
+        ], $attributes));
     }
 
     public function testExplicitUnlimitedSubLimitsDoNotInheritTheDigitalProductCap(): void
