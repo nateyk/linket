@@ -25,16 +25,15 @@ final class ProductQuota
     public function assertMutationAllowed(
         User $creator,
         int $workspaceId,
-        int $priceCents,
-        string $type,
-        ?DigitalProduct $existing,
+        array $attributes,
+        ?DigitalProduct $existing = null,
     ): void {
         $entitlements = app(Entitlements::class);
         $query = DigitalProduct::query()
             ->where('workspace_id', $workspaceId)
             ->where('user_id', $creator->id)
             ->where('status', '!=', 'archived');
-        $isCourse = $type === 'course';
+        $isCourse = ($attributes['type'] ?? $existing?->type ?? 'digital') === 'course';
         $sameBucket = $existing !== null
             && $existing->status !== 'archived'
             && $existing->isCourse() === $isCourse;
@@ -58,7 +57,7 @@ final class ProductQuota
             $this->assertQuota(clone $query, $entitlements->limit($creator, 'max_products'), $planName, "You've reached your :plan limit of :count digital products.");
         }
 
-        $isFree = $priceCents <= 0;
+        $isFree = (int) ($attributes['price_cents'] ?? $existing?->price_cents ?? 0) <= 0;
         if ($sameBucket && (($existing->price_cents <= 0) === $isFree)) {
             return;
         }
@@ -80,5 +79,4 @@ final class ProductQuota
         // already established a repeatable-read snapshot.
         abort_if($limit === 0 || $query->limit($limit)->lockForUpdate()->pluck('id')->count() >= $limit, 422, __($message, ['plan' => $planName, 'count' => $limit]));
     }
-
 }
