@@ -112,11 +112,18 @@ export function ThemeEditor({size = 'lg', type = 'site'}: ThemeEditorProps) {
     const initialTheme = allThemes.find(t =>
       colorScheme === 'dark' ? t.default_dark : t.default_light,
     );
-    return initialTheme ? initialTheme.id : allThemes[0]!.id;
+    return initialTheme?.id ?? allThemes[0]?.id ?? -1;
   });
   const selectedTheme = form
     .watch('themes')
     .find(t => t.id === selectedThemeId);
+  if (!selectedTheme) {
+    return (
+      <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+        <Trans message="No saved themes are available. Refresh this page after the default themes are restored." />
+      </div>
+    );
+  }
 
   const setSelectedTheme = (themeId: number) => {
     if (themeId === selectedThemeId) return;
