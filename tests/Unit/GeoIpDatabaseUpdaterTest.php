@@ -14,7 +14,7 @@ it('keeps the existing GeoIP database when the staged file is invalid', function
     };
 
     try {
-        expect(fn () => $updater->update(['database_path' => $path]))->toThrow(Throwable::class);
+        expect(fn () => $updater->update(['database_path' => $path]))->toThrow(\MaxMind\Db\Reader\InvalidDatabaseException::class);
         expect(file_get_contents($path))->toBe('previous database');
     } finally {
         unlink($path);
