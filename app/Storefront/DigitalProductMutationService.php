@@ -28,7 +28,7 @@ final class DigitalProductMutationService
             $lockedCreator = $quota->lockCreator($creator->id);
             $workspaceId = ActiveWorkspace::get()->id;
             $type = $data['type'] ?? 'digital';
-            $quota->assertMutationAllowed($lockedCreator, $workspaceId, (int) ($data['price_cents'] ?? 0), $type, null);
+            $quota->assertMutationAllowed($lockedCreator, $workspaceId, $data);
             $product = DigitalProduct::create([
                 ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'sample_file_ids', 'sample_titles', 'sample_durations']),
                 'type' => $type,
@@ -85,16 +85,10 @@ final class DigitalProductMutationService
                     return $product->load(['files', 'cover', 'biolinks', 'course', 'samples.file']);
                 }
             }
-            if ($aiCopySourceFingerprint !== null) {
-                abort_unless($actor !== null && array_key_exists('description', $data), 403);
-                app(\App\CreatorAi\Writing\CreatorProductCopyDraftService::class)
-                    ->verifyLockedRevision($actor, $product, $aiCopySourceFingerprint);
-                abort_unless(($data['type'] ?? $product->type) === $product->type, 409,
-                    'The product type changed. Generate a new AI suggestion.');
-            }
+            $this->verifyAiCopyRevision($product, $data, $actor, $aiCopySourceFingerprint);
             $this->abortUnlessTypeChangeIsSafe($product, $data);
             $type = $data['type'] ?? $product->type ?? 'digital';
-            $quota->assertMutationAllowed($lockedCreator, $product->workspace_id, (int) ($data['price_cents'] ?? $product->price_cents), $type, $product);
+            $quota->assertMutationAllowed($lockedCreator, $product->workspace_id, $data, $product);
             $snapshot = $product->status === 'approved'
                 ? app(\App\Storefront\ApprovedContentSnapshot::class)->capture($product)
                 : null;
@@ -152,6 +146,19 @@ final class DigitalProductMutationService
         }
 
         return $updated;
+    }
+
+    private function verifyAiCopyRevision(DigitalProduct $product, array $data, ?User $actor, ?string $fingerprint): void
+    {
+        if ($fingerprint === null) {
+            return;
+        }
+
+        abort_unless($actor !== null && array_key_exists('description', $data), 403);
+        app(\App\CreatorAi\Writing\CreatorProductCopyDraftService::class)
+            ->verifyLockedRevision($actor, $product, $fingerprint);
+        abort_unless(($data['type'] ?? $product->type) === $product->type, 409,
+            'The product type changed. Generate a new AI suggestion.');
     }
 
     public function duplicate(DigitalProduct $source, User $creator, ?int $maxUploadBytes): DigitalProduct
