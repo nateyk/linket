@@ -100,11 +100,10 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Inspect routes with `php artisan route:list`. Filter with: `--method=GET`, `--name=users`, `--path=api`, `--except-vendor`, `--only-vendor`.
 - Read configuration values using dot notation: `php artisan config:show app.name`, `php artisan config:show database.default`. Or read config files directly from the `config/` directory.
 
-## Tinker
+## Application diagnostics
 
-- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
-- Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
-  - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
+- Tinker is not installed in Linket. Do not install an interactive PHP shell on production for diagnostics.
+- Use dedicated commands such as `php artisan linket:production-preflight --strict --json`, `php artisan schedule:list`, and `php artisan migrate:status`. Use tests with factories for application behavior, or Laravel Boost read-only database queries in development.
 
 === php rules ===
 
