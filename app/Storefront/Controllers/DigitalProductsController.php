@@ -97,7 +97,7 @@ class DigitalProductsController extends Controller
         $entitlements = app(Entitlements::class);
         $effectiveType = $data['type'] ?? $digitalProduct->type ?? 'digital';
         abort_unless($entitlements->enabled($creator, 'course_creation_enabled') || $effectiveType !== 'course', 403, __('Course creation is not enabled for your plan.'));
-        $this->enforceProductLimitForType($entitlements, $data['price_cents'], $effectiveType, $creator, $digitalProduct->id);
+        $this->enforceProductLimitForType($entitlements, $data['price_cents'], $effectiveType, $creator, $digitalProduct);
 
         $product = $this->mutations->update(
             $digitalProduct,
@@ -118,7 +118,7 @@ class DigitalProductsController extends Controller
         $entitlements = app(Entitlements::class);
         $effectiveType = $data['type'] ?? $digitalProduct->type ?? 'digital';
         abort_unless($entitlements->enabled($creator, 'course_creation_enabled') || $effectiveType !== 'course', 403, __('Course creation is not enabled for your plan.'));
-        $this->enforceProductLimitForType($entitlements, $data['price_cents'] ?? (int) $digitalProduct->price_cents, $effectiveType, $creator, $digitalProduct->id);
+        $this->enforceProductLimitForType($entitlements, $data['price_cents'] ?? (int) $digitalProduct->price_cents, $effectiveType, $creator, $digitalProduct);
 
         $product = $this->mutations->update(
             $digitalProduct,
@@ -247,6 +247,13 @@ class DigitalProductsController extends Controller
         abort_unless($digitalProduct->status === 'archived', 422, __('Only archived products can be restored to draft.'));
 
         DB::transaction(function () use ($digitalProduct, $request): void {
+            $this->enforceProductLimitForType(
+                app(Entitlements::class),
+                (int) $digitalProduct->price_cents,
+                $digitalProduct->type ?? 'digital',
+                $request->user(),
+                null,
+            );
             $digitalProduct->update([
                 'status' => 'draft',
                 'rejection_reason' => null,
@@ -347,42 +354,58 @@ class DigitalProductsController extends Controller
             + \Illuminate\Support\Arr::only($data, ['seo_title', 'seo_description']);
     }
 
-    private function enforceProductLimitForType(Entitlements $entitlements, int $priceCents, string $type, \App\Models\User $creator, ?int $existingId): void
-    {
-        if ($type === 'course') {
-            $limit = $entitlements->limit($creator, 'max_courses') ?? $entitlements->limit($creator, 'max_products');
-            if ($limit === null) return;
-            $query = DigitalProduct::query()->where('workspace_id', ActiveWorkspace::get()->id)->whereNull('deleted_at')->where('type', 'course');
-            if ($existingId) $query->where('id', '!=', $existingId);
-            abort_if($query->count() >= $limit, 422, __("You've reached your :plan limit of :count courses.", ['plan' => $entitlements->planFor($creator)?->name ?? 'plan', 'count' => $limit]));
-            return;
-        }
-        $this->enforceProductLimit($entitlements->limit($creator, 'max_free_products'), $entitlements->limit($creator, 'max_paid_products'), $priceCents, $entitlements->planFor($creator)?->name, $existingId);
-    }
-    private function enforceProductLimit(
-        ?int $freeLimit,
-        ?int $paidLimit,
+    private function enforceProductLimitForType(
+        Entitlements $entitlements,
         int $priceCents,
-        ?string $planName,
-        ?int $existingId,
+        string $type,
+        \App\Models\User $creator,
+        ?DigitalProduct $existing,
     ): void {
-        $isFree = $priceCents <= 0;
-        $limit = $isFree ? $freeLimit : $paidLimit;
-        if ($limit === null) {
-            return;
-        }
         $query = DigitalProduct::query()
             ->where('workspace_id', ActiveWorkspace::get()->id)
-            ->whereNull('deleted_at');
-        if ($existingId !== null) {
-            $query->where('id', '!=', $existingId);
+            ->where('user_id', $creator->id)
+            ->where('status', '!=', 'archived');
+        $isCourse = $type === 'course';
+        $sameBucket = $existing !== null
+            && $existing->status !== 'archived'
+            && $existing->isCourse() === $isCourse;
+        $planName = $entitlements->planFor($creator)?->name ?? 'plan';
+
+        if ($isCourse) {
+            if (!$sameBucket) {
+                abort_unless($entitlements->enabled($creator, 'course_creation_enabled'), 403, __('Course creation is not enabled for your plan.'));
+                $this->assertQuota(
+                    $query->where('type', 'course'),
+                    $entitlements->limit($creator, 'max_courses'),
+                    $planName,
+                    "You've reached your :plan limit of :count courses.",
+                );
+            }
+            return;
         }
-        $query->where('price_cents', $isFree ? '<=' : '>', 0);
-        $count = $query->count();
-        abort_if($count >= $limit, 422, $isFree
-            ? __("You've reached your :plan limit of :count free products.", ['plan' => $planName ?? 'plan', 'count' => $limit])
-            : __("You've reached your :plan limit of :count paid products.", ['plan' => $planName ?? 'plan', 'count' => $limit]));
+
+        $query->where(fn (Builder $q) => $q->where('type', '!=', 'course')->orWhereNull('type'));
+        if (!$sameBucket) {
+            $this->assertQuota(clone $query, $entitlements->limit($creator, 'max_products'), $planName, "You've reached your :plan limit of :count digital products.");
+        }
+
+        $isFree = $priceCents <= 0;
+        if ($sameBucket && (($existing->price_cents <= 0) === $isFree)) {
+            return;
+        }
+        $this->assertQuota(
+            $query->where('price_cents', $isFree ? '<=' : '>', 0),
+            $entitlements->limit($creator, $isFree ? 'max_free_products' : 'max_paid_products'),
+            $planName,
+            $isFree ? "You've reached your :plan limit of :count free products." : "You've reached your :plan limit of :count paid products.",
+        );
     }
+
+    private function assertQuota(Builder $query, ?int $limit, string $planName, string $message): void
+    {
+        abort_if($limit !== null && $query->count() >= $limit, 422, __($message, ['plan' => $planName, 'count' => $limit]));
+    }
+
     private function assertOwner(DigitalProduct $product, Request $request): void
     {
         abort_unless(
