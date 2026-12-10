@@ -14,7 +14,7 @@
     @endif
 
     @if (!empty($productCover))
-        <img src="{{ $productCover }}" alt="{{ $data['product']['title'] }}" />
+        <img src="{{ app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($productCover) ?? $productCover }}" alt="{{ $data['product']['title'] }}" />
     @endif
 
     <p>{{ $data['creator']['name'] ?? '' }}</p>

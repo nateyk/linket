@@ -58,8 +58,13 @@ final class StorefrontMetadata
             return null;
         }
 
-        if (str_starts_with($url, '/storage/') || str_starts_with($url, '/images/')) {
+        if (str_starts_with($url, '/storage/')) {
             return $this->urls->platform($url);
+        }
+
+        $resolved = $this->urls->imageUrl($url);
+        if ($resolved !== null && $resolved !== $url) {
+            return $resolved;
         }
 
         if (str_starts_with($url, '//')) {

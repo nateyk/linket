@@ -24,7 +24,7 @@ $buttonClass =
 >
     <div class="mb-8.5 flex items-center gap-2.5">
         <img
-            src="{{ file_exists(public_path('images/logo-dark.png')) ? asset('images/logo-dark.png') : asset('images/logo-dark.svg') }}"
+            src="{{ rtrim(config('app.public_images_url', 'https://media.link.et'), '/') . '/images/logo-dark.png' }}"
             alt=""
             class="block h-10 w-auto"
         />

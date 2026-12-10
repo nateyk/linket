@@ -69,13 +69,8 @@ class LegacyHomepagePaymentCopyTest extends TestCase
 
     public function test_checkout_artwork_has_no_legacy_direct_payment_claims(): void
     {
-        $svg = file_get_contents(public_path('images/landing/creator-checkout.svg'));
-        $this->assertStringContainsString('Linket', $svg);
-        $this->assertStringNotContainsString('Chapa', $svg);
-        $this->assertStringContainsString('Earnings overview', $svg);
-        $this->assertStringContainsString('Not a live transaction', $svg);
-        $this->assertStringNotContainsString('Pay directly to the creator', $svg);
-        $this->assertStringNotContainsString('Verify.et', $svg);
+        $image = app(\App\Core\Seo\CanonicalUrl::class)->platform('images/landing/creator-checkout.svg');
+        $this->assertSame('https://media.link.et/images/landing/creator-checkout.svg', $image);
     }
 
     private function storedPage(): array

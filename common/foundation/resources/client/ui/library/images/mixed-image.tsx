@@ -2,6 +2,7 @@ import {ComponentType, HTMLAttributes, memo} from 'react';
 import {SvgImage} from '@ui/images/svg-image';
 import {SvgIconProps} from '@ui/icons/svg-icon';
 import {isAbsoluteUrl} from '@ui/utils/urls/is-absolute-url';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 
 interface Props extends HTMLAttributes<HTMLElement> {
   src: string | ComponentType<SvgIconProps>;
@@ -36,7 +37,7 @@ export const MixedImage = memo(({src, className, ...domProps}: Props) => {
 
   if (type === 'image') {
     return (
-      <img {...domProps} className={className} src={src as string} alt="" />
+      <img {...domProps} className={className} src={getAssetUrl(src as string)} alt="" />
     );
   }
 

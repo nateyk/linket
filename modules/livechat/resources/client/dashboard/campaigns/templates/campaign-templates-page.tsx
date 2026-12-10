@@ -21,6 +21,7 @@ import clsx from 'clsx';
 import {ReactNode} from 'react';
 import {useForm} from 'react-hook-form';
 import {Link} from 'react-router';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 
 export function Component() {
   const query = useSuspenseQuery(helpdeskQueries.campaigns.templates);
@@ -71,7 +72,7 @@ function TemplateCard({name, label}: TemplateCardProps) {
   const imageName = `${name.replace(/([A-Z])/g, '-$1').toLowerCase()}`;
   return (
     <TemplateCardLayout
-      image={<img src={`images/campaigns/templates/${imageName}.png`} alt="" />}
+      image={<img src={getAssetUrl(`images/campaigns/templates/${imageName}.png`)} alt="" />}
       label={<Trans message={label} />}
     />
   );

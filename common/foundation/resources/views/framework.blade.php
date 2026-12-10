@@ -66,21 +66,21 @@
     <link
         rel="icon"
         type="image/svg+xml"
-        href="{{ url('favicon.svg') }}"
+        href="{{ rtrim(config('app.public_images_url', 'https://media.link.et'), '/') . '/favicon.svg' }}"
         media="(prefers-color-scheme: light)"
         data-keep="true"
     />
     <link
         rel="icon"
         type="image/svg+xml"
-        href="{{ url('favicon-dark.svg') }}"
+        href="{{ rtrim(config('app.public_images_url', 'https://media.link.et'), '/') . '/favicon-dark.svg' }}"
         media="(prefers-color-scheme: dark)"
         data-keep="true"
     />
     <link
         rel="icon"
         type="image/x-icon"
-        href="{{ url('favicon.ico') }}"
+        href="{{ rtrim(config('app.public_images_url', 'https://media.link.et'), '/') . '/favicon.ico' }}"
         sizes="any"
         data-keep="true"
     />
@@ -88,7 +88,7 @@
         rel="apple-touch-icon"
         type="image/png"
         sizes="180x180"
-        href="{{ url('favicon/apple-touch-icon.png') }}"
+        href="{{ rtrim(config('app.public_images_url', 'https://media.link.et'), '/') . '/favicon/apple-touch-icon.png' }}"
         data-keep="true"
     />
     <link rel="manifest" href="{{ url('manifest.json') }}" data-keep="true" />

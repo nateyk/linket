@@ -23,7 +23,7 @@
         </header>
         
         @isset ($data['article']['cover_image'])
-            <img src="{{ $data['article']['cover_image'] }}" alt="{{ $data['article']['title'] }}" />
+            <img src="{{ app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($data['article']['cover_image']) ?? $data['article']['cover_image'] }}" alt="{{ $data['article']['title'] }}" />
         @endisset
         
         <div class="content">

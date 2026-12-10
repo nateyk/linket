@@ -35,7 +35,7 @@ test('email branding resolves svg logos to a local png sibling for clients', fun
 
     $props = app(EmailBranding::class)->props();
 
-    expect($props['logoUrl'])->toBe('https://linket.test/images/logo-dark.png');
+    expect($props['logoUrl'])->toBe('https://media.link.et/images/logo-dark.png');
 });
 
 test('email branding skips svg logos when no png sibling exists', function () {

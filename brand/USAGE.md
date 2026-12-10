@@ -55,7 +55,7 @@ edge. Type, buttons or other marks stay outside it.
 ## Where each asset lives (as shipped)
 
 - **App logo slots carry the FULL WORDMARK.**
-  `branding.logo_dark` → `public/images/logo-dark.svg` = `color-light`
+  `branding.logo_dark` → `https://media.link.et/images/logo-dark.svg` = `color-light`
   (dark artwork, light grounds); `logo_light` → `color-dark` (white +
   lifted tittle, dark grounds); the `_mobile` slots take the `-small`
   cuts (they render at 16–26 px — the ≤24 px rule).
@@ -67,9 +67,9 @@ edge. Type, buttons or other marks stay outside it.
   admin-configurable. Where a link lost its visible text it now carries
   `aria-label={site_name}` (or an `sr-only` title) so it keeps an
   accessible name.
-- **Favicon/PWA/apple-touch carry the Li tile** (`public/favicon.svg`,
-  `favicon-dark.svg`, `favicon.ico`, `favicon/*`, `images/favicon-original.png`
-  as the app's reseed source). Head tags: svg pair (light/dark via
+- **Favicon/PWA/apple-touch carry the Li tile** (`https://media.link.et/favicon.svg`,
+  `https://media.link.et/favicon-dark.svg`, `https://media.link.et/favicon.ico`,
+  `https://media.link.et/favicon/*`). Head tags: svg pair (light/dark via
   `prefers-color-scheme`) + ico fallback + apple-touch 180.
 - **Never replace `branding.site_name` text with an image.** Copyright,
   auth copy and SEO titles render the configured name as text so the

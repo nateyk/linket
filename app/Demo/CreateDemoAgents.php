@@ -82,7 +82,7 @@ class CreateDemoAgents
                 'type' => 'agent',
                 'name' => 'Demo Admin',
                 'email' => 'admin@admin.com',
-                'image' => url('images/avatars/male-1.jpg'),
+                'image' => rtrim(config('app.public_images_url', 'https://media.link.et'), '/').'/images/avatars/male-1.jpg',
                 'password' => bcrypt('admin'),
                 'email_verified_at' => now(),
             ]);
@@ -121,7 +121,7 @@ class CreateDemoAgents
             'type' => 'agent',
             'name' => 'Demo Agent',
             'email' => 'agent@demo.com',
-            'image' => url('images/avatars/male-2.jpg'),
+            'image' => rtrim(config('app.public_images_url', 'https://media.link.et'), '/').'/images/avatars/male-2.jpg',
             'password' => bcrypt('agent'),
             'email_verified_at' => now(),
         ]);
@@ -209,7 +209,7 @@ class CreateDemoAgents
     {
         $avatarFileName =
             $gender . '-' . $this->faker->numberBetween(2, 4) . '.jpg';
-        return url("images/avatars/$avatarFileName");
+        return rtrim(config('app.public_images_url', 'https://media.link.et'), '/')."/images/avatars/$avatarFileName";
     }
 
     protected function createUserSessions(Collection $agents)

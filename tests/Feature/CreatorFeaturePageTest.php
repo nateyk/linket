@@ -28,7 +28,6 @@ class CreatorFeaturePageTest extends TestCase
 
         foreach (config('feature-pages') as $slug => $feature) {
             $canonical = $urls->platform('features/'.$slug);
-            $this->assertFileExists(public_path($feature['image']));
             $this->get($canonical, ['User-Agent' => 'Googlebot'])
                 ->assertOk()
                 ->assertSee('<h1 id="feature-title">'.e($feature['title']).'</h1>', false)
@@ -50,10 +49,9 @@ class CreatorFeaturePageTest extends TestCase
         }
 
         $confirmationImage = '/images/landing/feature-order-confirmation.webp';
-        $this->assertFileExists(public_path($confirmationImage));
         $this->get($urls->platform('features/creator-payments'))
             ->assertOk()
-            ->assertSee('src="'.$confirmationImage.'"', false);
+            ->assertSee('src="'.$urls->publicImage($confirmationImage).'"', false);
 
         $this->get('https://store.example.test/features/services')->assertNotFound();
     }

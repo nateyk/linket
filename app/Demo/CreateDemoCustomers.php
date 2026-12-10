@@ -100,7 +100,7 @@ class CreateDemoCustomers
     {
         $avatarFileName =
             $gender . '-' . $this->faker->numberBetween(2, 4) . '.jpg';
-        return url("images/avatars/$avatarFileName");
+        return rtrim(config('app.public_images_url', 'https://media.link.et'), '/')."/images/avatars/$avatarFileName";
     }
 
     protected function createUserSessions(Collection $customers)

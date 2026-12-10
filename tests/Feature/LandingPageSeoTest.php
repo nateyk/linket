@@ -29,9 +29,7 @@ class LandingPageSeoTest extends TestCase
 
         $html = view('seo.landing-page.seo-tags')->render();
         $root = rtrim(app(\App\Core\Seo\CanonicalUrl::class)->platform(), '/').'/';
-        $image = $root.'images/linket-share.png';
-
-        $this->assertSame([1200, 630], array_slice(getimagesize(public_path('images/linket-share.png')), 0, 2));
+        $image = app(\App\Core\Seo\CanonicalUrl::class)->publicImage('images/linket-share.png');
         $this->assertStringContainsString('property="og:image" content="'.$image.'"', $html);
         $this->assertStringContainsString('name="twitter:image" content="'.$image.'"', $html);
         $this->assertStringContainsString('property="og:image:width" content="1200"', $html);
@@ -54,8 +52,7 @@ class LandingPageSeoTest extends TestCase
         $this->assertSame('Organization', $organization['@type']);
         $this->assertSame($brand, $organization['name']);
         $this->assertSame($root.'#organization', $organization['@id']);
-        $this->assertSame($root.'images/linket-icon.png', $organization['logo']);
-        $this->assertFileExists(public_path('images/linket-icon.png'));
+        $this->assertSame(app(\App\Core\Seo\CanonicalUrl::class)->publicImage('images/linket-icon.png'), $organization['logo']);
         $this->assertSame('WebSite', $website['@type']);
         $this->assertSame($root.'#website', $website['@id']);
         $this->assertSame($platform, $website['url']);

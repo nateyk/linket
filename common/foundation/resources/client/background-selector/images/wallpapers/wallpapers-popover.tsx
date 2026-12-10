@@ -1,4 +1,5 @@
 import {Button} from '@shadcn/button/button';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import {Popover} from '@shadcn/popover/popover';
 import {Tabs} from '@shadcn/tabs/tabs';
 import {Trans} from '@ui/i18n/trans';
@@ -64,7 +65,7 @@ export function WallpapersPopover({onSelected, children}: Props) {
   const [open, setOpen] = useState(false);
 
   const selectWallpaper = (wallpaper: WallpaperItem) => {
-    onSelected?.(wallpaper.src);
+    onSelected?.(getAssetUrl(wallpaper.src));
   };
 
   return (
@@ -105,10 +106,10 @@ export function WallpapersPopover({onSelected, children}: Props) {
                         onClick={() => selectWallpaper(wallpaper)}
                       >
                         <img
-                          src={wallpaper.src.replace(
+                          src={getAssetUrl(wallpaper.src.replace(
                             '.webp',
                             '-thumbnail.webp',
-                          )}
+                          ))}
                           alt=""
                           loading="lazy"
                           draggable={false}

@@ -1,5 +1,6 @@
 import {memo} from 'react';
 import clsx from 'clsx';
+import {getPublicImageUrl} from '@ui/utils/urls/get-asset-url';
 
 interface Props {
   src: string;
@@ -13,7 +14,7 @@ interface Props {
  */
 export const SvgImage = memo(({src, className, height = 'h-full'}: Props) => (
   <img
-    src={src}
+    src={getPublicImageUrl(src) ?? src}
     alt=""
     className={clsx(
       'svg-image-container inline-block bg-no-repeat',

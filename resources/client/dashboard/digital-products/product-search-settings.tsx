@@ -5,6 +5,7 @@ import {Textarea} from '@shadcn/forms/textarea/textarea';
 import {Trans} from '@ui/i18n/trans';
 import {useId} from 'react';
 import {stripTags} from '@ui/utils/string/strip-tags';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 
 import type {ProductSearchText} from './product-search-text';
 
@@ -133,7 +134,7 @@ export function ProductSearchSettings({
             <Trans message="Sharing preview" />
           </p>
           <img
-            src={coverUrl || '/images/linket-share.png'}
+            src={getAssetUrl(coverUrl || '/images/linket-share.png')}
             alt=""
             loading="lazy"
             className="aspect-[1200/630] w-full rounded-card-xs object-cover"

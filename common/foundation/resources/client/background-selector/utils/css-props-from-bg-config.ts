@@ -1,5 +1,6 @@
 import {CSSProperties} from 'react';
 import {BackgroundSelectorConfig} from '../background-selector-config';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 
 type BackgroundCssProperties = CSSProperties & {
   '--bg-pattern-front'?: string;
@@ -12,7 +13,10 @@ export function cssPropsFromBgConfig(
 ): CSSProperties | undefined {
   if (bgConfig) {
     const style: BackgroundCssProperties = {
-      backgroundImage: bgConfig.backgroundImage,
+      backgroundImage: bgConfig.backgroundImage?.replace(
+        /url\((['\"]?)(\/?images\/[^'\")]+)\1\)/g,
+        (_match, quote: string, path: string) => `url(${quote}${getAssetUrl(path)}${quote})`,
+      ),
       backgroundColor: bgConfig.backgroundColor,
       backgroundAttachment: bgConfig.backgroundAttachment,
       backgroundSize: bgConfig.backgroundSize,

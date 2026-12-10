@@ -1,10 +1,12 @@
-@php($canonical = app(\App\Core\Seo\CanonicalUrl::class)->platform('blog/' . rawurlencode($article['slug'])))
+@php($urls = app(\App\Core\Seo\CanonicalUrl::class))
+@php($canonical = $urls->platform('blog/' . rawurlencode($article['slug'])))
+@php($coverImage = ($article['cover_image'] ?? null) ?: (settings('branding.social_image') ? asset(settings('branding.social_image')) : null))
 @include('seo.partials.public-meta', [
     'title' => $article['title'] . ' - ' . settings('branding.site_name'),
     'description' => $article['meta_description'] ?? $article['excerpt'] ?? null,
     'canonical' => $canonical,
     'type' => 'article',
-    'image' => ($article['cover_image'] ?? null) ?: (settings('branding.social_image') ? asset(settings('branding.social_image')) : null),
+    'image' => $coverImage ? ($urls->imageUrl($coverImage) ?? $coverImage) : null,
 ])
 
 <meta property="article:published_time" content="{{ $article['published_at'] ?? $article['created_at'] }}" />
@@ -22,7 +24,7 @@
     '@type' => 'BlogPosting',
     'headline' => $article['title'],
     'description' => $article['meta_description'] ?? $article['excerpt'],
-    'image' => $article['cover_image'] ?? (settings('branding.social_image') ? asset(settings('branding.social_image')) : null),
+    'image' => $coverImage ? (app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($coverImage) ?? $coverImage) : null,
     'datePublished' => $article['published_at'] ?? $article['created_at'],
     'dateModified' => $article['updated_at'],
     'author' => [
@@ -34,7 +36,7 @@
         'name' => settings('branding.site_name'),
         'logo' => [
             '@type' => 'ImageObject',
-            'url' => asset(settings('branding.logo_dark') ?? ''),
+            'url' => $urls->imageUrl(asset(settings('branding.logo_dark') ?? '')) ?? asset(settings('branding.logo_dark') ?? ''),
         ],
     ],
     'mainEntityOfPage' => [
