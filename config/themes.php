@@ -37,38 +37,38 @@ return [
         '--be-sidebar-border' => '#E5E5E5',
     ],
     'dark' => [
-        '--be-background' => '#0A0A0A',
+        '--be-background' => '#0B1220',
         '--be-foreground' => '#FAFAFA',
 
-        '--be-card' => '#171717',
+        '--be-card' => '#1B2A40',
         '--be-card-foreground' => '#FAFAFA',
 
-        '--be-popover' => '#202020',
+        '--be-popover' => '#22334A',
         '--be-popover-foreground' => '#FAFAFA',
 
         '--be-primary' => '#60A5FA',
-        '--be-primary-foreground' => '#0A0A0A',
+        '--be-primary-foreground' => '#0B1220',
 
-        '--be-secondary' => '#262626',
+        '--be-secondary' => '#293B54',
         '--be-secondary-foreground' => '#FAFAFA',
 
-        '--be-muted' => '#202020',
+        '--be-muted' => '#22334A',
         '--be-muted-foreground' => '#A3A3A3',
 
-        '--be-accent' => '#303030',
+        '--be-accent' => '#334965',
         '--be-accent-foreground' => '#FAFAFA',
 
         '--be-destructive' => 'oklch(0.77 0.136 24.63)',
 
-        '--be-border' => '#333333',
-        '--be-input' => 'oklch(1 0 0 / 15%)',
+        '--be-border' => '#42546B',
+        '--be-input' => '#34465E',
 
-        '--be-sidebar' => '#121212',
+        '--be-sidebar' => '#101B2B',
         '--be-sidebar-foreground' => '#FAFAFA',
         '--be-sidebar-primary' => '#60A5FA',
-        '--be-sidebar-primary-foreground' => '#0A0A0A',
-        '--be-sidebar-accent' => '#262626',
+        '--be-sidebar-primary-foreground' => '#0B1220',
+        '--be-sidebar-accent' => '#293B54',
         '--be-sidebar-accent-foreground' => '#FAFAFA',
-        '--be-sidebar-border' => '#333333',
+        '--be-sidebar-border' => '#42546B',
     ],
 ];
