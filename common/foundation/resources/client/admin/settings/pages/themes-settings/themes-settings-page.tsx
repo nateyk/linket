@@ -169,6 +169,18 @@ export function ThemeEditor({size = 'lg', type = 'site'}: ThemeEditorProps) {
               size={size}
               label={color.label}
               initialThemeValue={selectedTheme?.values[color.key] ?? ''}
+              onApply={value => {
+                const themes = form.getValues('themes');
+                form.setValue(
+                  'themes',
+                  themes.map((theme, index) =>
+                    index === selectedThemeIndex
+                      ? {...theme, values: {...theme.values, [color.key]: value}}
+                      : theme,
+                  ),
+                  {shouldDirty: true},
+                );
+              }}
             />
           ))}
         </div>
