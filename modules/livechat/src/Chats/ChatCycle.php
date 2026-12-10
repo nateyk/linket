@@ -8,7 +8,7 @@ use App\Conversations\Models\Conversation;
 use App\Conversations\Models\ConversationStatus;
 use App\Core\HelpDeskChannel;
 use App\Models\User;
-use Common\Auth\UserSession;
+use Common\Auth\Models\UserSession;
 use Common\Websockets\API\WebsocketAPI;
 use Exception;
 use Illuminate\Http\Client\ConnectionException;
