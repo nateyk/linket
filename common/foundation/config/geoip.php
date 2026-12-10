@@ -5,7 +5,7 @@ return [
     'service' => 'maxmind_database',
     'cache_tags' => [],
     // The MaxMind database must be downloaded on each persistent deployment
-    // with php artisan geoip:update and a configured MAXMIND_LICENSE_KEY.
+    // with php artisan linket:geoip-update and a configured MAXMIND_LICENSE_KEY.
     'services' => [
         'maxmind_database' => [
             'class' => \Torann\GeoIP\Services\MaxMindDatabase::class,
