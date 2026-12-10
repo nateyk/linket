@@ -799,4 +799,93 @@ class EntitlementSystemTest extends TestCase
         $response->assertStatus(201);
     }
 
+    public function testDigitalAndCourseQuotasAreIndependentAndArchivedItemsDoNotConsumeSlots(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $plan = $creator->getSubscriptionProduct();
+        $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
+            'max_products' => 2,
+            'max_free_products' => 5,
+            'max_paid_products' => 5,
+            'max_courses' => 2,
+            'course_creation_enabled' => true,
+        ])]);
+        $creator->refresh();
+
+        $make = function (string $type, int $price, string $status = 'draft') use ($creator, $workspace): DigitalProduct {
+            return DigitalProduct::query()->create([
+                'uuid' => Str::uuid(),
+                'workspace_id' => $workspace->id,
+                'user_id' => $creator->id,
+                'title' => Str::random(16),
+                'type' => $type,
+                'price_cents' => $price,
+                'currency' => 'ETB',
+                'status' => $status,
+            ]);
+        };
+        $paid = $make('digital', 1000);
+        $make('ebook', 0);
+        $make('course', 1000);
+        $archived = $make('digital', 1000, 'archived');
+
+        $file = FileEntry::query()->create([
+            'name' => 'quota.pdf',
+            'file_name' => 'quota.pdf',
+            'mime' => 'application/pdf',
+            'extension' => 'pdf',
+            'file_size' => 100,
+            'workspace_id' => $workspace->id,
+            'owner_id' => $creator->id,
+        ]);
+        $this->stateful()->actingAs($creator);
+        $payload = [
+            'title' => 'New product',
+            'price_cents' => 1000,
+            'currency' => 'ETB',
+            'file_ids' => [$file->id],
+        ];
+        $this->getJson('/api/v1/usage')->assertOk()
+            ->assertJsonPath('data.digital_products.used', 2)
+            ->assertJsonPath('data.free_products.used', 1)
+            ->assertJsonPath('data.paid_products.used', 1)
+            ->assertJsonPath('data.digital_products.create.allowed', false);
+        $this->postJson('/api/v1/items', $payload)->assertStatus(422)
+            ->assertJsonPath('message', "You've reached your {$plan->name} limit of 2 digital products.");
+        $this->putJson("/api/v1/items/{$paid->id}", $payload)->assertOk();
+        $this->postJson("/api/v1/items/{$archived->id}/unarchive")->assertStatus(422);
+        $this->postJson("/api/v1/items/{$paid->id}/duplicate")->assertStatus(422);
+
+        $coursePayload = [
+            'title' => 'New course',
+            'type' => 'course',
+            'price_cents' => 1000,
+            'currency' => 'ETB',
+            'file_ids' => [],
+        ];
+        $this->postJson('/api/v1/items', $coursePayload)->assertCreated();
+        $this->postJson('/api/v1/items', $coursePayload)->assertStatus(422)
+            ->assertJsonPath('message', "You've reached your {$plan->name} limit of 2 courses.");
+
+        $this->postJson("/api/v1/items/{$paid->id}/archive")->assertOk();
+        $this->postJson("/api/v1/items/{$archived->id}/unarchive")->assertOk()
+            ->assertJsonPath('data.status', 'draft');
+        $this->getJson('/api/v1/usage')->assertOk()
+            ->assertJsonPath('data.digital_products.used', 2);
+    }
+
+    public function testExplicitUnlimitedSubLimitsDoNotInheritTheDigitalProductCap(): void
+    {
+        $benefits = \App\Entitlements\Entitlements::normalize([
+            'max_products' => 5,
+            'max_courses' => null,
+            'max_free_products' => null,
+        ]);
+        $this->assertSame(5, $benefits['max_products']);
+        $this->assertNull($benefits['max_courses']);
+        $this->assertNull($benefits['max_free_products']);
+        $this->assertSame(5, $benefits['max_paid_products']);
+    }
+
 }
