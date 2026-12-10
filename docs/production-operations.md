@@ -72,6 +72,8 @@ Install one cron entry for the web server user:
 * * * * * cd /var/www/linket && /usr/bin/php artisan schedule:run >> /dev/null 2>&1
 ```
 
+Use the same verified PHP 8.4 executable for deploy, cron and manual Artisan maintenance. On the current cPanel host this is `/opt/alt/php84/usr/bin/php`; do not rely on the shell's default PHP version. For GeoIP updates use the command-specific memory limit and staged updater described in [location analytics setup](analytics-location-setup.md).
+
 The scheduler records a health heartbeat every minute. Chapa renewal reminders, grace-period transitions, and subscription expiry run hourly with overlap and single-server protection.
 
 ## Private product storage
@@ -185,6 +187,14 @@ php artisan up
 ```
 
 Do not automatically roll back a migration after new production writes. Prefer a forward fix. Restore the database only as a coordinated incident action with matching private-storage state, because restoring one without the other can orphan entitlements or downloadable objects.
+
+## Sentry release and scheduler verification
+
+Production CI artifacts include the verified full `RELEASE_SHA`. Both Laravel and React report this revision through `config('sentry.release')`; it takes precedence over a stale shared `SENTRY_RELEASE` environment value. Outside artifact-based deployments set `SENTRY_RELEASE` to the actual revision.
+
+Before approving a release, run the focused `ProductionSchedulerRegressionTest`, `GeoIpDatabaseUpdaterTest`, and `SentryReleaseTest` plus all required CI checks. After an explicitly approved deployment, verify `linket:production-preflight --strict --json` and `schedule:list` with the production PHP binary. Observe Sentry production issues for at least 30 minutes (two leap-link cleanup intervals); verify no new LINKET-LARAVEL-E/F/G events, validate a successful staged GeoIP update and a new location event, and confirm reported release tags match the artifact SHA. Never resolve issues on the strength of CI alone.
+
+Tinker is not installed. Use the preflight command, `schedule:list`, `migrate:status`, or approved read-only diagnostics instead.
 
 ## Production preflight command
 

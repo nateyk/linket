@@ -66,7 +66,7 @@ interface TicketFormProps {
 }
 export function TicketForm({data}: TicketFormProps) {
   const navigate = useNavigate();
-  const {captchaToken, captchaEnabled, resetCaptcha} = useCaptcha('new_ticket');
+  const {captchaToken, captchaEnabled, resetCaptcha, captchaRef} = useCaptcha('new_ticket');
 
   const {
     form,
@@ -164,7 +164,7 @@ export function TicketForm({data}: TicketFormProps) {
           />
         );
       })}
-      {captchaEnabled && <CaptchaContainer className="mb-24" />}
+      {captchaEnabled && <CaptchaContainer captchaRef={captchaRef} className="mb-24" />}
       <div className="flex flex-col items-center gap-8">
         <Button
           variant="flat"

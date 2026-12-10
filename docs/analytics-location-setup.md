@@ -7,8 +7,8 @@ The Top Locations chart reads countries and cities captured on new tracking even
 Linket uses Torann GeoIP with the local MaxMind GeoLite2 City database in storage/app/geoip.mmdb. Composer alone does not install the database.
 
 1. Obtain a MaxMind GeoLite license key and set MAXMIND_LICENSE_KEY in the deployment environment. Never commit it.
-2. Run php artisan geoip:update from the deployed release and verify the database exists and is readable by PHP.
-3. Keep the database in persistent/shared storage across releases and schedule a periodic update (for example weekly); check the logs for failures.
+2. From the deployed release, use the same PHP 8.4 binary as the scheduler, with a command-specific memory limit (on the current cPanel host: `/opt/alt/php84/usr/bin/php -d memory_limit=512M artisan linket:geoip-update`). On other hosts substitute their verified PHP 8.4 path. The command stages and validates the City database before atomically replacing it; it exits nonzero on failure. Do not use the vendor `geoip:update` command on production.
+3. Keep the database in persistent/shared storage across releases and schedule a periodic update (for example weekly) using the same explicit binary and memory limit; prevent overlapping runs and check logs for failures. Run as the application user so both web and CLI can read the database.
 4. If stale unknown lookups remain, php artisan geoip:clear works with tag-supporting cache drivers. For file/database caches use your established cache maintenance process instead.
 5. Verify via a known public test IP, such as geoip('8.8.8.8')->iso_code, then check a newly recorded real visitor click.
 

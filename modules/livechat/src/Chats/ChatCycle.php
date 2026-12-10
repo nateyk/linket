@@ -8,9 +8,8 @@ use App\Conversations\Models\Conversation;
 use App\Conversations\Models\ConversationStatus;
 use App\Core\HelpDeskChannel;
 use App\Models\User;
-use Common\Auth\UserSession;
+use Common\Auth\Models\UserSession;
 use Common\Websockets\API\WebsocketAPI;
-use Exception;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 
@@ -172,13 +171,14 @@ class ChatCycle
         $onlineAgentsSessionIds = $this->allAgents
             ->filter(fn($agent) => $onlineUserIds->contains($agent->id))
             ->pluck('latestUserSession.id')
-            ->toArray();
+            ->filter()
+            ->all();
 
         // touch user sessions. agent will be considered offline
         // if active session was last updated more then a minute ago
-        UserSession::whereIn('id', $onlineAgentsSessionIds)->touch(
-            'updated_at',
-        );
+        if ($onlineAgentsSessionIds !== []) {
+            UserSession::query()->whereIn('id', $onlineAgentsSessionIds)->touch('updated_at');
+        }
     }
 
     protected function latestMessageOrEventIsOlderThan(

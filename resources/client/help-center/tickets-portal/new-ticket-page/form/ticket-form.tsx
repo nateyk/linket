@@ -33,7 +33,7 @@ export function TicketForm({data}: Props) {
   const [searchParams] = useSearchParams();
   const supportOwnerId = searchParams.get('support_owner_id');
   const inputFieldClassNames = getInputFieldClassNames();
-  const {captchaToken, captchaEnabled, resetCaptcha} = useCaptcha('new_ticket');
+  const {captchaToken, captchaEnabled, resetCaptcha, captchaRef} = useCaptcha('new_ticket');
 
   const {
     form,
@@ -151,7 +151,7 @@ export function TicketForm({data}: Props) {
           />
         );
       })}
-      {captchaEnabled && <CaptchaContainer className="mb-6" />}
+      {captchaEnabled && <CaptchaContainer captchaRef={captchaRef} className="mb-6" />}
       <Button
         variant="flat"
         color="primary"

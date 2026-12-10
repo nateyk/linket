@@ -8,7 +8,7 @@ use App\Conversations\Models\Conversation;
 use App\Models\User;
 use App\Triggers\Conditions\ValuesComparator;
 use Carbon\Carbon;
-use Common\Auth\UserSession;
+use Common\Auth\Models\UserSession;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 

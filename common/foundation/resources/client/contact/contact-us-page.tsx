@@ -20,7 +20,7 @@ import {
 export function Component() {
   const form = useForm<ContactPagePayload>();
   const submitForm = useSubmitContactForm(form);
-  const {captchaToken, captchaEnabled, resetCaptcha} = useCaptcha('contact');
+  const {captchaToken, captchaEnabled, resetCaptcha, captchaRef} = useCaptcha('contact');
 
   return (
     <div className="flex min-h-screen flex-col bg-muted">
@@ -82,7 +82,7 @@ export function Component() {
                   <Field.Error />
                 </HookForm.Field>
               </Field.Group>
-              {captchaEnabled && <CaptchaContainer className="mt-5" />}
+              {captchaEnabled && <CaptchaContainer captchaRef={captchaRef} className="mt-5" />}
               <Button
                 type="submit"
                 className="mt-5"
