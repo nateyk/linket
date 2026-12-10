@@ -230,7 +230,7 @@ class DigitalProductsController extends Controller
             $digitalProduct = DigitalProduct::query()->lockForUpdate()->findOrFail($digitalProduct->id);
             $this->assertOwner($digitalProduct, $request);
             abort_unless($digitalProduct->status === 'archived', 422, __('Only archived products can be restored to draft.'));
-            $quota->assertMutationAllowed($creator, $digitalProduct->workspace_id, (int) $digitalProduct->price_cents, $digitalProduct->type ?? 'digital', null);
+            $quota->assertMutationAllowed($creator, $digitalProduct->workspace_id, [], $digitalProduct);
             $digitalProduct->update([
                 'status' => 'draft',
                 'rejection_reason' => null,
