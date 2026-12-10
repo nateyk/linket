@@ -2,7 +2,7 @@
 
 namespace App\Biolinks\Console;
 
-use App\Biolinks\Models\Biolink;
+use App\Biolinks\Models\BiolinkPivot;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 
@@ -12,12 +12,11 @@ class DisableExpiredLeapLinks extends Command
 
     public function handle(): int
     {
-        Biolink::query()
-            ->links()
+        $disabled = BiolinkPivot::query()
             ->where('leap_until', '<', Carbon::now())
             ->update(['leap_until' => null]);
 
-        $this->info('Disabled all expired leap links.');
+        $this->info("Disabled {$disabled} expired leap links.");
 
         return 0;
     }
