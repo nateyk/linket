@@ -13,11 +13,11 @@ class DisableExpiredLeapLinks extends Command
 
     public function handle(): int
     {
-        DB::table(Store::pivotTable())
+        $disabled = DB::table(Store::pivotTable())
             ->where('leap_until', '<', Carbon::now())
             ->update(['leap_until' => null]);
 
-        $this->info('Disabled all expired leap links.');
+        $this->info("Disabled {$disabled} expired leap links.");
 
         return 0;
     }
