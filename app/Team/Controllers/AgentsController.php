@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Team\Events\AgentUpdated;
 use App\Team\Models\AgentSettings;
 use Carbon\Carbon;
-use Common\Auth\UserSession;
+use Common\Auth\Models\UserSession;
 use Common\Core\BaseController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
