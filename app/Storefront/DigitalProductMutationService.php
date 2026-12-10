@@ -24,12 +24,16 @@ final class DigitalProductMutationService
     public function create(array $data, User $creator, ?int $maxUploadBytes): DigitalProduct
     {
         $product = DB::transaction(function () use ($data, $creator, $maxUploadBytes): DigitalProduct {
+            $quota = app(ProductQuota::class);
+            $lockedCreator = $quota->lockCreator($creator->id);
+            $workspaceId = ActiveWorkspace::get()->id;
             $type = $data['type'] ?? 'digital';
+            $quota->assertMutationAllowed($lockedCreator, $workspaceId, (int) ($data['price_cents'] ?? 0), $type, null);
             $product = DigitalProduct::create([
                 ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'sample_file_ids', 'sample_titles', 'sample_durations']),
                 'type' => $type,
                 'user_id' => $creator->id,
-                'workspace_id' => ActiveWorkspace::get()->id,
+                'workspace_id' => $workspaceId,
                 'currency' => $data['currency'] ?? config('storefront.currency'),
             ]);
 
@@ -68,6 +72,8 @@ final class DigitalProductMutationService
         $coverBefore = $product->cover_file_entry_id;
 
         $updated = DB::transaction(function () use ($product, $data, $maxUploadBytes, $actor, $aiCopySourceFingerprint, &$coverBefore): DigitalProduct {
+            $quota = app(ProductQuota::class);
+            $lockedCreator = $quota->lockCreator($product->user_id);
             // Every form writer shares this row lock. A separate pre-save AI
             // verification cannot protect against changes made after it.
             $product = DigitalProduct::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
@@ -88,6 +94,7 @@ final class DigitalProductMutationService
             }
             $this->abortUnlessTypeChangeIsSafe($product, $data);
             $type = $data['type'] ?? $product->type ?? 'digital';
+            $quota->assertMutationAllowed($lockedCreator, $product->workspace_id, (int) ($data['price_cents'] ?? $product->price_cents), $type, $product);
             $snapshot = $product->status === 'approved'
                 ? app(\App\Storefront\ApprovedContentSnapshot::class)->capture($product)
                 : null;
