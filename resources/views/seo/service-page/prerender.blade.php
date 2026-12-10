@@ -12,7 +12,7 @@
     @endif
 
     @isset ($data['service']['cover']['url'])
-        <img src="{{ $data['service']['cover']['url'] }}" alt="{{ $data['service']['title'] ?? '' }}" />
+        <img src="{{ app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($data['service']['cover']['url']) ?? $data['service']['cover']['url'] }}" alt="{{ $data['service']['title'] ?? '' }}" />
     @endisset
 
     @if (($data['service']['starting_price_cents'] ?? null) !== null)

@@ -3,7 +3,6 @@
 namespace Common\Database;
 
 use Common\Core\Manifest\BuildManifestFile;
-use Common\Settings\GenerateFavicon;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
@@ -35,10 +34,6 @@ class MigrateAndSeed
         // Manifest
         app(BuildManifestFile::class)->execute();
 
-        $defaultFaviconPath = public_path('images/favicon-original.png');
-        if (!env('INSTALLED') && file_exists($defaultFaviconPath)) {
-            app(GenerateFavicon::class)->execute($defaultFaviconPath);
-        }
     }
 
     public function runCommonSeeders(): void

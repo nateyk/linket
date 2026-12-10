@@ -53,6 +53,7 @@ class BaseBootstrapData implements BootstrapData
         $this->data['is_mobile_device'] = app(Agent::class)->isMobile();
         $this->data['settings']['base_url'] = config('app.url');
         $this->data['settings']['asset_url'] = config('app.asset_url');
+        $this->data['settings']['public_images_url'] = config('app.public_images_url');
         $this->data['settings']['html_base_uri'] = app(
             AppUrl::class,
         )->htmlBaseUri;

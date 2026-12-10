@@ -4,7 +4,7 @@ import {
   DetailsListItem,
 } from '@app/dashboard/conversations/conversation-page/details-sidebar/details-list';
 import {Trans} from '@ui/i18n/trans';
-import {useSettings} from '@ui/settings/use-settings';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 
 interface Props {
   session: CustomerSession;
@@ -47,14 +47,13 @@ interface BrowserIconProps {
   browserName: string;
 }
 export function BrowserIcon({browserName}: BrowserIconProps) {
-  const {base_url} = useSettings();
   const normalizedName = browsers.find(b =>
     browserName.toLowerCase().includes(b.toLowerCase()),
   );
   if (normalizedName) {
     return (
       <img
-        src={`${base_url}/images/browsers/${normalizedName}.svg`}
+        src={getAssetUrl(`images/browsers/${normalizedName}.svg`)}
         alt={browserName}
         className="inline-block h-12 w-12 align-middle"
       />
@@ -77,7 +76,7 @@ export function PlatformIcon({platformName}: PlatformIconProps) {
   if (normalizedName) {
     return (
       <img
-        src={`${base_url}/images/platforms/${normalizedName}.png`}
+        src={getAssetUrl(`images/platforms/${normalizedName}.png`)}
         alt={platformName}
         className="mb-2 inline-block h-12 w-12 align-middle"
       />

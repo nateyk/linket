@@ -15,6 +15,7 @@ import {useTrans} from '@ui/i18n/use-trans';
 import {SearchIcon} from '@ui/icons/material/Search';
 import {useSettings} from '@ui/settings/use-settings';
 import {useState} from 'react';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 
 const DEFAULT_HC_PATTERN = 'images/hc-header-pattern.svg';
 
@@ -35,7 +36,7 @@ export function ColorfulHeader() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-foreground/60"
           style={{
-            maskImage: `url(${DEFAULT_HC_PATTERN})`,
+            maskImage: `url(${getAssetUrl(DEFAULT_HC_PATTERN)})`,
             maskSize: 'cover',
             maskPosition: 'center top',
             maskRepeat: 'no-repeat',

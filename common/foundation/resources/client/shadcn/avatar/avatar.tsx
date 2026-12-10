@@ -31,7 +31,7 @@ function AvatarImage({
 }) {
   return (
     <AvatarPrimitive.Image
-      src={src ?? undefined}
+      src={src ? getAssetUrl(src) : undefined}
       data-slot="avatar-image"
       className={cn(
         'aspect-square size-full rounded-full object-cover',

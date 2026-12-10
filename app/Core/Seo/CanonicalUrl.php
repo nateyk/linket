@@ -15,7 +15,94 @@ class CanonicalUrl
     {
         $base = rtrim(app(AppUrl::class)->originalAppUrl ?? config('app.url'), '/');
 
-        return $path === '' ? $base : $base.'/'.ltrim($path, '/');
+        if ($path === '') {
+            return $base;
+        }
+
+        $parsed = parse_url($path);
+        $pathOnly = is_array($parsed) ? ($parsed['path'] ?? $path) : $path;
+        if ($this->isPublicImagePath($pathOnly)) {
+            return $this->publicImage($pathOnly)
+                .(isset($parsed['query']) ? '?'.$parsed['query'] : '')
+                .(isset($parsed['fragment']) ? '#'.$parsed['fragment'] : '');
+        }
+
+        return $base.'/'.ltrim($path, '/');
+    }
+
+    public function publicImage(string $path): string
+    {
+        return rtrim((string) config('app.public_images_url', 'https://media.link.et'), '/')
+            .'/'.ltrim($path, '/');
+    }
+
+    /**
+     * Route bundled public images through R2 while preserving user-uploaded,
+     * platform storage, and third-party image URLs.
+     */
+    public function imageUrl(?string $url): ?string
+    {
+        if (!is_string($url) || trim($url) === '') {
+            return null;
+        }
+
+        $url = trim($url);
+        $parsed = parse_url($url);
+        if (!is_array($parsed)) {
+            return null;
+        }
+
+        $path = $parsed['path'] ?? $url;
+        $platformUrl = app(AppUrl::class)->originalAppUrl ?? config('app.url');
+        $platformHost = strtolower((string) parse_url($platformUrl, PHP_URL_HOST));
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+
+        if (
+            $this->isPublicImagePath($path)
+            && ($host === '' || $host === $platformHost)
+            && (!isset($parsed['scheme']) || in_array(strtolower($parsed['scheme']), ['http', 'https'], true))
+        ) {
+            return $this->publicImage($path)
+                .(isset($parsed['query']) ? '?'.$parsed['query'] : '')
+                .(isset($parsed['fragment']) ? '#'.$parsed['fragment'] : '');
+        }
+
+        return $url;
+    }
+
+    private function isPublicImagePath(string $path): bool
+    {
+        $decodedPath = rawurldecode($path);
+        if (
+            str_contains($decodedPath, '\\')
+            || preg_match('~(^|/)\\.\\.(?:/|$)~', $decodedPath) === 1
+        ) {
+            return false;
+        }
+
+        $path = ltrim($path, '/');
+
+        return str_starts_with($path, 'images/')
+            || str_starts_with($path, 'favicon/')
+            || preg_match('/^favicon(?:-dark)?\.(?:svg|ico)$/i', $path) === 1;
+    }
+
+    public function resolveImageUrlsInHtml(string $html): string
+    {
+        $resolved = preg_replace_callback(
+            "~(<img\\b[^>]*?\\bsrc\\s*=\\s*)([\"'])([^\"']*)\\2~i",
+            function (array $matches): string {
+                $source = html_entity_decode($matches[3], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $source = $this->imageUrl($source) ?? $source;
+
+                return $matches[1].$matches[2]
+                    .htmlspecialchars($source, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                    .$matches[2];
+            },
+            $html,
+        );
+
+        return $resolved ?? $html;
     }
 
     /**

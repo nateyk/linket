@@ -148,7 +148,7 @@ function FaviconSection() {
       title={<Trans message="Favicon" />}
       description={
         <div>
-          <Trans message="This will generate different size favicons. Image should be at least 512x512 in size." />
+          <Trans message="Upload a square image that is at least 512 × 512 pixels." />
         </div>
       }
     >

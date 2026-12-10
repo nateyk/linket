@@ -6,12 +6,10 @@ use App\Models\User;
 use Common\Permissions\Models\Permission;
 use Common\Database\MigrateAndSeed;
 use Common\Settings\DotEnvEditor;
-use Common\Settings\GenerateFavicon;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 
 class InstallController
@@ -168,12 +166,6 @@ class InstallController
             'cache.default' => 'file',
             'app.installed' => true,
         ]);
-
-        // move default favicons
-        File::copyDirectory(
-            base_path('assets/favicons'),
-            public_path(GenerateFavicon::FAVICON_DIR),
-        );
 
         Cache::flush();
 

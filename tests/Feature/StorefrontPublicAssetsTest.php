@@ -98,8 +98,9 @@ class StorefrontPublicAssetsTest extends TestCase
         $this->assertSame('/storage/link-images/cover.jpg', $file->url);
     }
 
-    public function testPublicFaviconExists(): void
+    public function testPublicFaviconUsesCloudflareR2(): void
     {
-        $this->assertFileExists(public_path('favicon.ico'));
+        $favicon = app(\App\Core\Seo\CanonicalUrl::class)->platform('favicon.ico');
+        $this->assertSame('https://media.link.et/favicon.ico', $favicon);
     }
 }

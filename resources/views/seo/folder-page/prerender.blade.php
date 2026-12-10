@@ -9,7 +9,7 @@
     <p>{{ $data['description'] ?? '' }}</p>
 
     @isset ($data['image'])
-        <img src="{{ $data['image'] }}" alt="" />
+        <img src="{{ app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($data['image']) ?? $data['image'] }}" alt="" />
     @endisset
 
     <ul>
@@ -19,7 +19,7 @@
                 <div class="long-url">
                     <img
                         class="favicon-img"
-                        src="{{ $link['image'] }}"
+                        src="{{ app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($link['image']) ?? $link['image'] }}"
                         alt=""
                     />
                     <span>{{ $link['long_url'] }}</span>

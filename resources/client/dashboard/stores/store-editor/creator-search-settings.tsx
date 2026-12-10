@@ -5,6 +5,7 @@ import {Input} from '@shadcn/forms/input/input';
 import {Switch} from '@shadcn/forms/switch/switch';
 import {Textarea} from '@shadcn/forms/textarea/textarea';
 import {Trans} from '@ui/i18n/trans';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import {type UseFormReturn, useWatch} from 'react-hook-form';
 import type {CreatorProfileForm} from './creator-profile-form-values';
 
@@ -72,7 +73,7 @@ export function CreatorSearchSettings({
         </HookForm.Field>
         <div className="min-w-0 rounded-lg border p-3">
           <p className="mb-2 text-xs text-muted-foreground"><Trans message="Sharing preview" /></p>
-          <img src={image} alt="" loading="lazy" className="aspect-[1200/630] w-full rounded-md object-cover" />
+          <img src={getAssetUrl(image)} alt="" loading="lazy" className="aspect-[1200/630] w-full rounded-md object-cover" />
           <p className="mt-2 break-words text-sm font-semibold">{title}</p>
           <p className="break-words text-sm text-muted-foreground">{summary}</p>
         </div>

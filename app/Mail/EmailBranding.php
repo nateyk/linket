@@ -2,12 +2,15 @@
 
 namespace App\Mail;
 
+use App\Core\Seo\CanonicalUrl;
 use Common\Files\PublicMediaUrl;
 use Common\Settings\Themes\CssTheme;
 use Illuminate\Support\Str;
 
 final class EmailBranding
 {
+    public function __construct(private CanonicalUrl $urls) {}
+
     /**
      * Shared branding props merged into every React Email render.
      *
@@ -55,8 +58,8 @@ final class EmailBranding
     }
 
     /**
-     * Email clients often blank SVG in <img>. Prefer a local .png sibling when
-     * the configured logo is SVG (default Linket marks), otherwise use raster URLs as-is.
+     * Email clients often blank SVG in <img>. Use the R2 PNG sibling for
+     * bundled Linket logos and the local sibling for custom uploaded logos.
      */
     private function resolveRasterLogo(string $value): ?string
     {
@@ -67,6 +70,12 @@ final class EmailBranding
         $pngCandidate = (string) preg_replace('/\.svg$/i', '.png', $value);
         if ($pngCandidate === $value) {
             return null;
+        }
+
+        $pngPath = parse_url($pngCandidate, PHP_URL_PATH) ?: $pngCandidate;
+        $relative = ltrim((string) (PublicMediaUrl::normalize($pngPath) ?? $pngPath), '/');
+        if (in_array($relative, ['images/logo-dark.png', 'images/logo-light.png'], true)) {
+            return $this->urls->publicImage($relative);
         }
 
         $relative = ltrim((string) (PublicMediaUrl::normalize($pngCandidate) ?? $pngCandidate), '/');
@@ -106,12 +115,13 @@ final class EmailBranding
                 return 'https:'.$value;
             }
 
-            return $value;
+            return $this->urls->imageUrl($value) ?? $value;
         }
 
         $normalized = PublicMediaUrl::normalize($value) ?? $value;
         $path = ltrim((string) $normalized, '/');
+        $absolute = rtrim((string) config('app.url'), '/').'/'.$path;
 
-        return rtrim((string) config('app.url'), '/').'/'.$path;
+        return $this->urls->imageUrl($absolute) ?? $absolute;
     }
 }

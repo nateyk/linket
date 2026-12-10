@@ -13,7 +13,7 @@ interface Props {
  */
 export const SvgImage = memo(({src, className, height = 'h-full'}: Props) => (
   <img
-    src={src}
+    src={getAssetUrl(src)}
     alt=""
     className={clsx(
       'svg-image-container inline-block bg-no-repeat',

@@ -1,5 +1,6 @@
 @php
-    $platform = app(\App\Core\Seo\CanonicalUrl::class)->platform();
+    $urls = app(\App\Core\Seo\CanonicalUrl::class);
+    $platform = $urls->platform();
     $root = rtrim($platform, '/').'/';
     $brand = settings('branding.site_name') ?: 'Linket';
     $description = 'Build your storefront with '.$brand.'. Sell digital products and online courses, list services, and manage your digital business in Ethiopia.';
@@ -13,7 +14,7 @@
                 '@id' => $organization,
                 'name' => $brand,
                 'url' => $platform,
-                'logo' => $root.'images/linket-icon.png',
+                'logo' => $urls->publicImage('images/linket-icon.png'),
                 'description' => $description,
             ],
             [
@@ -30,7 +31,9 @@
     'title' => $brand.' - Sell Digital Products & Courses in Ethiopia',
     'description' => $description,
     'canonical' => $platform,
-    'image' => $customImage ? asset($customImage) : $root.'images/linket-share.png',
+    'image' => $customImage
+        ? ($urls->imageUrl(asset($customImage)) ?? asset($customImage))
+        : $urls->publicImage('images/linket-share.png'),
 ])
 @if (!$customImage)
     <meta property="og:image:width" content="1200" />

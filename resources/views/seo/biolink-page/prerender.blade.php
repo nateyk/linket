@@ -33,7 +33,7 @@
                   <div class="long-url">
                       <img
                           class="favicon-img"
-                          src="{{ $item['image'] }}"
+                          src="{{ app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($item['image']) ?? $item['image'] }}"
                           alt=""
                       />
                       <span>{{ $item['long_url'] }}</span>

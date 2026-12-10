@@ -7,6 +7,7 @@ import {Switch} from '@shadcn/forms/switch/switch';
 import {Textarea} from '@shadcn/forms/textarea/textarea';
 import {Trans} from '@ui/i18n/trans';
 import {ImageZoomDialog} from '@ui/overlays/dialog/image-zoom-dialog';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import {useContext} from 'react';
 import {useForm} from 'react-hook-form';
 import {
@@ -65,10 +66,10 @@ function AdSection({adConfig}: {adConfig: AdConfig}) {
         <Textarea className="flex-1" />
         <Field.Error />
       </HookForm.Field>
-      <ImageZoomDialog image={adConfig.image}>
+      <ImageZoomDialog image={getAssetUrl(adConfig.image)}>
         <Dialog.Trigger className="block h-36 cursor-zoom-in rounded-input transition hover:scale-105 max-md:hidden">
           <img
-            src={adConfig.image}
+            src={getAssetUrl(adConfig.image)}
             className="h-full overflow-hidden rounded-input border"
             alt="Ad slot example"
           />

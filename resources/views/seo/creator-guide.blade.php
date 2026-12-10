@@ -4,7 +4,8 @@
         'description' => $page['description'],
         'canonical' => $canonical,
         'image' => settings('branding.social_image')
-            ? asset(settings('branding.social_image')) : $urls->platform('images/linket-share.png'),
+            ? ($urls->imageUrl(asset(settings('branding.social_image'))) ?? asset(settings('branding.social_image')))
+            : $urls->platform('images/linket-share.png'),
     ],
 ])
 
