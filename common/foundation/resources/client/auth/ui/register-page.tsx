@@ -38,7 +38,7 @@ export function RegisterPage({inviteType, fields, children}: Props) {
   const {trans} = useTrans();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const {captchaToken, captchaEnabled, resetCaptcha} = useCaptcha('register');
+  const {captchaToken, captchaEnabled, resetCaptcha, captchaRef} = useCaptcha('register');
 
   const {pathname} = useLocation();
   const [searchParams] = useSearchParams();
@@ -198,7 +198,7 @@ export function RegisterPage({inviteType, fields, children}: Props) {
               </HookForm.Field>
 
               {fields}
-              {captchaEnabled && <CaptchaContainer className="mb-8" />}
+              {captchaEnabled && <CaptchaContainer captchaRef={captchaRef} className="mb-8" />}
               <PolicyCheckboxes />
               <Button
                 className="w-full"
