@@ -9,6 +9,8 @@ use RuntimeException;
 
 final class ConcurrentPayoutWorkers
 {
+    public function __construct(private readonly string $worker = 'tests/Support/payout-dispatch-race-worker.php') {}
+
     public function run(string $table, int $id, array $operations): array
     {
         $workers = [];
@@ -53,7 +55,7 @@ final class ConcurrentPayoutWorkers
             $exit = proc_close($process);
             unset($workers[$index]);
             if ($exit !== 0 || $error !== '') {
-                throw new RuntimeException('Independent payout worker failed.');
+                throw new RuntimeException('Independent MySQL worker failed.');
             }
         }
 
@@ -83,10 +85,10 @@ final class ConcurrentPayoutWorkers
 
     private function start(array $operation): array
     {
-        $process = proc_open([PHP_BINARY, base_path('tests/Support/payout-dispatch-race-worker.php')],
+        $process = proc_open([PHP_BINARY, base_path($this->worker)],
             [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, base_path());
         if (!is_resource($process)) {
-            throw new RuntimeException('Cannot start independent payout worker.');
+            throw new RuntimeException('Cannot start independent MySQL worker.');
         }
         stream_set_timeout($pipes[1], 15);
         fwrite($pipes[0], json_encode(['database' => DB::connection()->getDatabaseName(), ...$operation], JSON_THROW_ON_ERROR)."\n");
@@ -100,7 +102,7 @@ final class ConcurrentPayoutWorkers
         $line = trim((string) fgets($pipe));
         $matches = $prefix ? str_starts_with($line, $expected) : $line === $expected;
         if (!$matches) {
-            throw new RuntimeException('Payout worker did not reach the expected lock boundary.');
+            throw new RuntimeException('MySQL worker did not reach the expected lock boundary.');
         }
     }
 
