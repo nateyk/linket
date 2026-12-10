@@ -26,10 +26,17 @@ export function useCaptcha(action: CaptchaAction, disabled = false) {
 
   useEffect(() => {
     let cancelled = false;
+    let renderTimeout: ReturnType<typeof setTimeout> | undefined;
+    let onloadCallback: (() => void) | undefined;
     if (captchaEnabled && !cancelled && !alreadyRendered.current) {
       if (cancelled || alreadyRendered.current) return;
 
       const renderCaptcha = () => {
+        // the component might have unmounted (e.g. user navigated to a page
+        // without a captcha) before the deferred render had a chance to run
+        if (cancelled || !document.getElementById('captcha-container')) {
+          return;
+        }
         if (provider === 'recaptcha') {
           window.grecaptcha.render('captcha-container', {
             sitekey: siteKey,
@@ -50,11 +57,12 @@ export function useCaptcha(action: CaptchaAction, disabled = false) {
       };
 
       if (window.turnstile || window.grecaptcha) {
-        setTimeout(() => renderCaptcha());
+        renderTimeout = setTimeout(() => renderCaptcha());
       } else {
-        window.captchaOnloadCallback = function () {
+        onloadCallback = function () {
           renderCaptcha();
         };
+        window.captchaOnloadCallback = onloadCallback;
       }
 
       loadCaptchaScript();
@@ -64,6 +72,12 @@ export function useCaptcha(action: CaptchaAction, disabled = false) {
 
     return () => {
       cancelled = true;
+      if (renderTimeout !== undefined) {
+        clearTimeout(renderTimeout);
+      }
+      if (onloadCallback && window.captchaOnloadCallback === onloadCallback) {
+        window.captchaOnloadCallback = undefined;
+      }
       if (window.turnstile) {
         window.turnstile?.remove('#captcha-container');
       }
