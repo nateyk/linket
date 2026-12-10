@@ -888,4 +888,29 @@ class EntitlementSystemTest extends TestCase
         $this->assertSame(5, $benefits['max_paid_products']);
     }
 
+    public function testDirectMutationCannotBypassCourseQuota(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $plan = $creator->getSubscriptionProduct();
+        $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
+            'max_courses' => 1,
+            'course_creation_enabled' => true,
+        ])]);
+        $this->actingAs($creator);
+        $service = app(\App\Storefront\DigitalProductMutationService::class);
+        $payload = ['title' => 'Quota course', 'type' => 'course', 'price_cents' => 1000, 'file_ids' => []];
+        $course = $service->create($payload, $creator, null);
+
+        try {
+            $service->create($payload, $creator, null);
+            $this->fail('Direct service calls must enforce course quotas.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+        }
+
+        $this->assertSame(1, DigitalProduct::where('workspace_id', $workspace->id)->count());
+        $this->assertSame($course->id, $service->update($course, ['title' => 'Renamed course'], null)->id);
+    }
+
 }
