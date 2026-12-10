@@ -10,12 +10,14 @@ interface Props {
   label: ReactNode;
   colorName: string;
   initialThemeValue: string;
+  onApply: (value: string) => void;
   size?: 'sm' | 'lg';
 }
 export function ThemeColorButton({
   label,
   colorName,
   initialThemeValue,
+  onApply,
   size = 'lg',
 }: Props) {
   const preview = useSettingsPageStore(s => s.preview);
@@ -38,6 +40,7 @@ export function ThemeColorButton({
     <ColorPickerPopover
       value={convertColorToFormat(selectedThemeValue, 'hex')}
       onChange={selectThemeValue}
+      onApply={onApply}
       side="right"
     >
       <Popover.Trigger
