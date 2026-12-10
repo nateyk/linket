@@ -48,7 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  delete window.turnstile;
+  Reflect.deleteProperty(window, 'turnstile');
   delete window.grecaptcha;
   delete window.captchaOnloadCallback;
   vi.resetAllMocks();
