@@ -57,7 +57,9 @@ class UsageController extends Controller
 
         $digitalProducts = DigitalProduct::query()
             ->where('workspace_id', $workspaceId)
-            ->whereNull('deleted_at')
+            ->where('user_id', $owner->id)
+            ->where('status', '!=', 'archived')
+            ->where(fn ($query) => $query->where('type', '!=', 'course')->orWhereNull('type'))
             ->get();
 
         $freeProductsUsed = $digitalProducts->where('price_cents', '<=', 0)->count();
