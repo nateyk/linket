@@ -127,22 +127,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 // The only published lesson in this fixture has no content, so it must
-// not count toward the gate. The reason appears only after an attempt.
-test('reports the missing publishable lesson on submit without calling the API', async () => {
+// not count toward the gate. The button stays disabled and explains why.
+test('disables submission and explains the missing publishable lesson', async () => {
   mount();
   await screen.findByRole('tab', {name: 'Curriculum'});
-  const message = 'Publish at least one lesson before submitting.';
+  const message = 'Publish at least one lesson with content before submitting.';
   const button = screen.getByRole('button', {name: 'Submit for review'}) as HTMLButtonElement;
 
-  expect(button.disabled).toBe(false);
-  expect(screen.queryByText(message)).toBeNull();
+  expect(button.disabled).toBe(true);
+  expect(await screen.findByText(message)).toBeTruthy();
   expect(toastDanger).not.toHaveBeenCalled();
 
   await userEvent.setup().click(button);
 
-  expect(toastDanger).toHaveBeenCalledWith(message);
+  expect(toastDanger).not.toHaveBeenCalled();
   expect(post).not.toHaveBeenCalled();
-  expect(screen.queryByText(message)).toBeNull();
+  expect(screen.getByText(message)).toBeTruthy();
 });
 
 // P1-C: the editor save guard blocks publishing an empty lesson with a
@@ -233,7 +233,7 @@ test('flags an empty course name inline in settings', async () => {
     screen.getByRole('tabpanel', {name: 'Course settings'}),
   );
   fireEvent.change(
-    settings.getByRole('textbox', {name: 'Course Name'}),
+    settings.getByRole('textbox', {name: 'Course title'}),
     {target: {value: ''}},
   );
   await user.click(settings.getByRole('button', {name: 'Save changes'}));

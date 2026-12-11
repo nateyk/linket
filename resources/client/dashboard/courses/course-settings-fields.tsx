@@ -16,20 +16,38 @@ import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {useSortable} from '@ui/interactions/dnd/sortable/use-sortable';
 import {GripVerticalIcon, XIcon} from 'lucide-react';
-import {useRef, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 
 function CourseSettingsDescriptionEditor({
+  id,
+  labelId,
+  descriptionId,
   value,
   onChange,
 }: {
+  id: string;
+  labelId: string;
+  descriptionId: string;
   value: string;
   onChange: (value: string) => void;
 }) {
+  const contentAttributes = useMemo(
+    () => ({
+      id,
+      role: 'textbox',
+      'aria-labelledby': labelId,
+      'aria-multiline': 'true',
+      'aria-describedby': descriptionId,
+    }),
+    [id, labelId, descriptionId],
+  );
+
   return (
     <TipTapEditorProvider
       extensions={articleEditorTipTapExtensions}
       initialContent={value}
       onChange={onChange}
+      contentAttributes={contentAttributes}
     >
       <div className="flex flex-col overflow-hidden rounded-input border border-input bg-background transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring">
         <div className="no-scrollbar flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border bg-muted/20 px-1.5 py-1 text-muted-foreground">
@@ -58,13 +76,23 @@ export function CourseSettingsDescriptionField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const editorId = `${inputId}-description`;
+  const labelId = `${inputId}-description-label`;
+  const descriptionId = `${inputId}-description-help`;
+
   return (
     <Field.Root className="min-w-0 gap-2">
-      <Field.Label htmlFor={`${inputId}-description`} className="text-sm font-medium leading-5">
+      <Field.Label id={labelId} htmlFor={editorId} className="text-sm font-medium leading-5">
         <Trans message="Description" />
       </Field.Label>
-      <CourseSettingsDescriptionEditor value={value} onChange={onChange} />
-      <Field.Description>
+      <CourseSettingsDescriptionEditor
+        id={editorId}
+        labelId={labelId}
+        descriptionId={descriptionId}
+        value={value}
+        onChange={onChange}
+      />
+      <Field.Description id={descriptionId}>
         <Trans message="Summarize who the course is for and what learners will walk away with." />
       </Field.Description>
     </Field.Root>
