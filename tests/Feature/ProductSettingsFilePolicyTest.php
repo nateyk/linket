@@ -128,6 +128,7 @@ class ProductSettingsFilePolicyTest extends TestCase
         $plan = $creator->getSubscriptionProduct();
         $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
             'max_upload_bytes' => 200,
+            'max_private_storage_bytes' => 200,
         ])]);
         $creator->refresh();
         settings()->save(['product.max_file_bytes' => 1073741824]);

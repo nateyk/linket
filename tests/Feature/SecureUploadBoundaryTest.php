@@ -4,15 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Common\Database\Seeders\RolesTableSeeder;
+use Common\Files\FileEntryPayload;
+use Common\Files\S3\S3FileEntryController;
 use Common\Files\Uploads\SecureUpload;
 use Common\Files\Tus\TusCache;
 use Common\Files\Uploads\UploadGrant;
+use Common\Files\Uploads\Uploads;
 use Common\Roles\Models\Role;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
 class SecureUploadBoundaryTest extends TestCase
@@ -24,6 +28,12 @@ class SecureUploadBoundaryTest extends TestCase
         parent::setUp();
         $this->seed(RolesTableSeeder::class);
         Cache::flush();
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        settings()->loadSettings();
     }
 
     public function testGuestCannotUploadFiles(): void
@@ -165,6 +175,60 @@ class SecureUploadBoundaryTest extends TestCase
 
         $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
         app(UploadGrant::class)->resolve($request, $token, 'simple', true);
+    }
+
+    public function testS3FinalizationRejectsAndRemovesAnObjectLargerThanItsReservation(): void
+    {
+        [$user, $workspace] = $this->creator();
+        settings()->set('uploading.backends', [
+            ['id' => 'local', 'name' => 'Local', 'type' => 'local', 'root' => ''],
+        ]);
+        settings()->set('uploading.types', [
+            'digitalProductFiles' => ['backends' => ['local']],
+        ]);
+
+        $request = Request::create('/api/v1/s3/entries', 'POST');
+        $request->setUserResolver(fn () => $user);
+        $metadata = app(SecureUpload::class)->prepare($request, [
+            'workspaceId' => $workspace->id,
+            'uploadType' => 'digitalProductFiles',
+            'backendId' => 'local',
+            'clientName' => 'guide.pdf',
+            'clientExtension' => 'pdf',
+            'clientMime' => 'application/pdf',
+            'clientSize' => 16,
+        ])['metadata'];
+        $grant = app(UploadGrant::class)->issue($request, $metadata, 'unused-server-key', 'simple');
+        $payload = new FileEntryPayload($metadata);
+        $disk = Uploads::disk($payload->uploadType, $payload->backend);
+        $objectPath = trim(($payload->diskPrefix ?? '').'/'.$payload->filename, '/');
+        $disk->put($objectPath, str_repeat('x', 17));
+
+        $request->merge([
+            'clientExtension' => 'pdf',
+            'clientMime' => 'application/pdf',
+            'clientName' => 'guide.pdf',
+            'clientSize' => 16,
+            'uploadGrant' => $grant,
+            'uploadType' => 'digitalProductFiles',
+            'backendId' => 'local',
+            'workspaceId' => $workspace->id,
+        ]);
+
+        try {
+            (new S3FileEntryController())->store($request);
+            $this->fail('Finalization should reject an object larger than its reservation.');
+        } catch (HttpExceptionInterface $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+        }
+
+        $this->assertFalse($disk->exists($objectPath));
+        $this->assertDatabaseMissing('file_entries', [
+            'workspace_id' => $workspace->id,
+            'file_name' => $payload->filename,
+        ]);
+        $this->assertDatabaseCount('creator_private_storage_reservations', 0);
+        $disk->deleteDirectory($payload->filename);
     }
 
     private function creator(): array

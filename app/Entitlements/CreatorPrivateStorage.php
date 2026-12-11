@@ -180,6 +180,41 @@ final class CreatorPrivateStorage
         }
     }
 
+    public function usageBytes(User $creator): int
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Private storage attachment checks require a transaction.');
+        }
+
+        $reserved = (int) DB::table('creator_private_storage_reservations')
+            ->where('creator_id', $creator->id)
+            ->where('expires_at', '>', now())
+            ->sum('file_size');
+
+        return $this->usedBytes($creator->id) + $reserved;
+    }
+
+    public function assertAttachmentWithinLimit(User $creator, int $usageBeforeMutation): void
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Private storage attachment checks require a transaction.');
+        }
+
+        $limit = app(Entitlements::class)->limit($creator, 'max_private_storage_bytes');
+        if ($limit === null) {
+            return;
+        }
+
+        $usage = $this->usageBytes($creator);
+        abort_if(
+            $usage > $limit && $usage > $usageBeforeMutation,
+            422,
+            __('Uploading this file would exceed your :size private storage allowance.', [
+                'size' => Entitlements::formatBytes($limit),
+            ]),
+        );
+    }
+
     public function cleanExpiredReservations(?int $creatorId = null, ?string $exceptId = null): int
     {
         $query = DB::table('creator_private_storage_reservations')

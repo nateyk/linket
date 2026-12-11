@@ -75,6 +75,12 @@ class LessonsController extends Controller
         ]);
 
         return DB::transaction(function () use ($lesson, $data, $request): LessonResource {
+            $product = $lesson->course->product;
+            $creator = app(\App\Storefront\ProductQuota::class)->lockCreator($product->user_id);
+            $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+            $usageBeforeMutation = $storage->usageBytes($creator);
+            $previousVideoFileEntryId = $lesson->video_file_entry_id;
+
             // Sanitize content/summary: strip script/iframe except allowed; use html-sanitizer if available
             if (array_key_exists('content', $data) && $data['content'] !== null) {
                 $data['content'] = $this->sanitizeContent($data['content']);
@@ -127,6 +133,10 @@ class LessonsController extends Controller
             }
 
             $lesson->update($data);
+
+            if ($lesson->video_file_entry_id !== null && $lesson->video_file_entry_id !== $previousVideoFileEntryId) {
+                $storage->assertAttachmentWithinLimit($creator, $usageBeforeMutation);
+            }
 
             // Re-review gate (A4b): substantive lesson edits on an approved
             // course revert the product to draft and unpublish the course.

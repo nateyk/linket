@@ -25,6 +25,10 @@ final class DigitalProductMutationService
         $product = DB::transaction(function () use ($data, $creator, $maxUploadBytes): DigitalProduct {
             $quota = app(ProductQuota::class);
             $lockedCreator = $quota->lockCreator($creator->id);
+            $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+            $storageUsageBefore = array_key_exists('file_ids', $data)
+                ? $storage->usageBytes($lockedCreator)
+                : null;
             $workspaceId = ActiveWorkspace::get()->id;
             $type = $data['type'] ?? 'digital';
             $quota->assertMutationAllowed($lockedCreator, $workspaceId, $data);
@@ -41,6 +45,9 @@ final class DigitalProductMutationService
                 $this->courses->ensureForProduct($product);
             }
             $this->syncProductFiles($product, $data, $type, $maxUploadBytes);
+            if ($storageUsageBefore !== null) {
+                $storage->assertAttachmentWithinLimit($lockedCreator, $storageUsageBefore);
+            }
             $this->syncProductSamples($product, $data, $type);
             $this->visibility->sync($product, $data['biolink_ids'] ?? []);
 
@@ -73,9 +80,13 @@ final class DigitalProductMutationService
         $updated = DB::transaction(function () use ($product, $data, $maxUploadBytes, $actor, $aiCopySourceFingerprint, &$coverBefore): DigitalProduct {
             $quota = app(ProductQuota::class);
             $lockedCreator = $quota->lockCreator($product->user_id);
+            $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
             // Every form writer shares this row lock. A separate pre-save AI
             // verification cannot protect against changes made after it.
             $product = DigitalProduct::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
+            $storageUsageBefore = array_key_exists('file_ids', $data)
+                ? $storage->usageBytes($lockedCreator)
+                : null;
             $coverBefore = $product->cover_file_entry_id;
             $copyDrafts = app(\App\CreatorAi\Writing\CreatorProductCopyDraftService::class);
             if (isset($data['ai_copy_draft_id'])) {
@@ -104,6 +115,9 @@ final class DigitalProductMutationService
             $samplesBefore = $this->sampleSignature($product);
             $biolinkIdsBefore = $product->biolinks()->pluck('biolinks.id')->sort()->values()->all();
             $this->syncProductFiles($product, $data, $type, $maxUploadBytes);
+            if ($storageUsageBefore !== null) {
+                $storage->assertAttachmentWithinLimit($lockedCreator, $storageUsageBefore);
+            }
             $this->syncProductSamples($product, $data, $type);
             if ($type === 'course') {
                 $this->courses->ensureForProduct($product->fresh());

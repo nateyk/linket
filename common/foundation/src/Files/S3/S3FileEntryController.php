@@ -39,9 +39,19 @@ class S3FileEntryController extends Controller
 
         $reservationId = $resolved['grant']['privateStorageReservationId'] ?? null;
         $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+        $disk = Uploads::disk($payload->uploadType, $payload->backend);
+        $objectPath = trim(($payload->diskPrefix ?? '').'/'.$payload->filename, '/');
         $committed = false;
 
         try {
+            $actualFileSize = $disk->size($objectPath);
+            abort_unless(
+                $actualFileSize === $payload->size,
+                422,
+                __('The uploaded file size does not match its reservation.'),
+            );
+            $payload->size = $actualFileSize;
+
             $fileEntry = $storage->commit(
                 $reservationId,
                 (int) $request->user()->id,
@@ -59,13 +69,17 @@ class S3FileEntryController extends Controller
             $committed = true;
         } finally {
             if (!$committed) {
-                $disk = Uploads::disk($payload->uploadType, $payload->backend);
-                $disk->deleteDirectory($payload->filename);
-                abort_if(
-                    $disk->exists($payload->filename.'/'.$payload->filename),
-                    500,
-                    __('The failed upload could not be removed from storage.'),
-                );
+                $fileEntryExists = FileEntry::query()
+                    ->where('file_name', $payload->filename)
+                    ->exists();
+                if (!$fileEntryExists) {
+                    $disk->delete($objectPath);
+                    abort_if(
+                        $disk->exists($objectPath),
+                        500,
+                        __('The failed upload could not be removed from storage.'),
+                    );
+                }
                 $storage->release($reservationId);
             }
         }

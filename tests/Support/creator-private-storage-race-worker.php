@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Entitlements\CreatorPrivateStorage;
 use App\Models\User;
+use App\Storefront\ProductQuota;
 use Common\Settings\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -43,21 +44,36 @@ try {
         }
     });
 
-    fwrite(STDOUT, "Batch 0 guard: creator row lock\n");
     fwrite(STDOUT, json_encode(['connection' => (int) DB::selectOne('SELECT CONNECTION_ID() AS id')->id], JSON_THROW_ON_ERROR)."\n");
     fflush(STDOUT);
 
     try {
-        app(CreatorPrivateStorage::class)->reserve(
-            $creator->id,
-            (int) $input['workspace_id'],
-            'digitalProductFiles',
-            (int) $input['size'],
-            (string) Illuminate\Support\Str::uuid(),
-            null,
-            'test',
-        );
-        $result = ['outcome' => 'reserved'];
+        if (($input['action'] ?? 'reserve') === 'attach') {
+            DB::transaction(function () use ($creator, $input): void {
+                $lockedCreator = app(ProductQuota::class)->lockCreator($creator->id);
+                $storage = app(CreatorPrivateStorage::class);
+                $usageBeforeMutation = $storage->usageBytes($lockedCreator);
+                DB::table('digital_product_files')->insert([
+                    'digital_product_id' => $input['product_id'],
+                    'file_entry_id' => $input['file_entry_id'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $storage->assertAttachmentWithinLimit($lockedCreator, $usageBeforeMutation);
+            });
+            $result = ['outcome' => 'attached'];
+        } else {
+            app(CreatorPrivateStorage::class)->reserve(
+                $creator->id,
+                (int) $input['workspace_id'],
+                'digitalProductFiles',
+                (int) $input['size'],
+                (string) Illuminate\Support\Str::uuid(),
+                null,
+                'test',
+            );
+            $result = ['outcome' => 'reserved'];
+        }
     } catch (HttpExceptionInterface $exception) {
         if ($exception->getStatusCode() !== 422) {
             throw $exception;
