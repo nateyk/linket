@@ -45,6 +45,14 @@ class CrupdateBiolink extends CrupdateLinkeable
                 ?: $creator?->name
                 ?: Str::before((string) $creator?->email, '@');
             $defaultSlug = Str::slug($accountSlug) ?: Str::random(5);
+            if (
+                ! isset($inlineData['back_half'])
+                && Biolink::query()
+                    ->where('user_id', $creator?->id ?? Auth::id())
+                    ->exists()
+            ) {
+                $defaultSlug = Str::random(5);
+            }
 
             $biolink = Biolink::query()->create([
                 ...$inlineData,
