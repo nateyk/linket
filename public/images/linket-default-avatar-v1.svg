@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="0" cy="0" r="1" gradientTransform="matrix(312 296 -296 312 110 71)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#293E77"/>
+      <stop offset=".56" stop-color="#11172F"/>
+      <stop offset="1" stop-color="#090E1E"/>
+    </radialGradient>
+    <linearGradient id="spark" x1="145" y1="120" x2="376" y2="393" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B8AFF"/>
+      <stop offset=".5" stop-color="#53DDE5"/>
+      <stop offset="1" stop-color="#A5F5EA"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="matrix(151 136 -136 151 256 256)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5A67D8" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#53DDE5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="256" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="205" fill="url(#halo)"/>
+  <circle cx="256" cy="256" r="156" stroke="#9CB4FF" stroke-opacity=".2" stroke-width="2"/>
+  <circle cx="256" cy="256" r="126" stroke="url(#spark)" stroke-opacity=".48" stroke-width="2"/>
+  <path d="m256 129 29 91 91 36-91 29-29 98-29-98-91-29 91-36 29-91Z" fill="url(#spark)"/>
+  <circle cx="256" cy="256" r="17" fill="#F1FFFF"/>
+  <path d="M256 96v18M416 256h-18M256 416v-18M96 256h18" stroke="#9EEEF4" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  <circle cx="140" cy="151" r="4" fill="#E5F8FF" opacity=".82"/>
+  <circle cx="371" cy="161" r="5" fill="#B3FAF2" opacity=".9"/>
+  <circle cx="380" cy="361" r="3.5" fill="#E5F8FF" opacity=".78"/>
+  <circle cx="129" cy="355" r="3" fill="#A4C5FF" opacity=".8"/>
+</svg>
