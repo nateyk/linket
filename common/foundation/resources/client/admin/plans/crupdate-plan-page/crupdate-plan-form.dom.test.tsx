@@ -20,8 +20,11 @@ function FormHarness() {
       trial_period_days: 0,
       feature_list: [],
       storefront_benefits: {
+        max_products: 10,
         max_free_products: 5,
         max_paid_products: 5,
+        max_courses: 2,
+        course_creation_enabled: true,
         max_upload_bytes: 1073741824,
         max_storefronts: 1,
         max_workspaces: 1,
@@ -41,6 +44,9 @@ test('plan editor keeps product limits without the retired verified-sales allowa
   render(<FormHarness />);
 
   expect(screen.queryByText('Lifetime Free verified sales')).toBeNull();
+  expect(screen.getByText('Published digital items')).toBeTruthy();
   expect(screen.getByText('Free products')).toBeTruthy();
   expect(screen.getByText('Paid products')).toBeTruthy();
+  expect(screen.getByText('Published courses')).toBeTruthy();
+  expect(screen.getByText('Course creation')).toBeTruthy();
 });

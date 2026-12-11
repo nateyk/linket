@@ -12,16 +12,52 @@ import {Skeleton} from '@ui/skeleton/skeleton';
 import {prettyBytes} from '@ui/utils/files/pretty-bytes';
 import {ReactElement, ReactNode} from 'react';
 
-const usageLabels: Partial<
-  Record<
-    keyof GetUsage200Data,
-    {
-      label: ReactNode;
-      tone: string;
-      formatValue?: (value: number) => string | number | ReactElement;
-    }
-  >
-> = {
+type UsageCount = {used: number; total: number | null};
+type UsageGridData = GetUsage200Data & {
+  courses?: UsageCount;
+  draft_products?: UsageCount;
+};
+type UsageKey =
+  | 'digital_products'
+  | 'courses'
+  | 'draft_products'
+  | 'free_products'
+  | 'paid_products'
+  | 'storage'
+  | 'storefronts'
+  | 'tracked_events'
+  | 'workspaces';
+type UsageLabel = {
+  label: ReactNode;
+  tone: string;
+  formatValue?: (value: number) => string | number | ReactElement;
+};
+
+const usageKeys: UsageKey[] = [
+  'digital_products',
+  'courses',
+  'draft_products',
+  'free_products',
+  'paid_products',
+  'storage',
+  'storefronts',
+  'tracked_events',
+  'workspaces',
+];
+
+const usageLabels: Record<UsageKey, UsageLabel> = {
+  digital_products: {
+    label: <Trans message="Published digital items" />,
+    tone: 'var(--color-primary)',
+  },
+  courses: {
+    label: <Trans message="Published courses" />,
+    tone: 'var(--color-positive)',
+  },
+  draft_products: {
+    label: <Trans message="Draft items" />,
+    tone: 'var(--color-muted-foreground)',
+  },
   free_products: {
     label: <Trans message="Free products" />,
     tone: 'var(--color-primary)',
@@ -50,27 +86,12 @@ const usageLabels: Partial<
 } as const;
 
 export function UsageDialogContent() {
-  const {data} = useUsage();
-  const {user} = useAuth();
-  const subscription = user?.subscription;
-  const renewalDate = subscription?.renews_at;
   const shouldShowUpgradeMessage = useShouldShowUpgradeMessage();
-
-  if (!data) {
-    return null;
-  }
 
   return (
     <div className="flex flex-col gap-4">
       <UsageGrid />
-      {renewalDate && (
-        <p className="text-xs text-muted-foreground">
-          <Trans
-            message="Usage will reset :date"
-            values={{date: <FormattedDate date={renewalDate} />}}
-          />
-        </p>
-      )}
+      <SubscriptionSchedule />
       {shouldShowUpgradeMessage ? (
         <UpgradeButton
           variant="default"
@@ -85,17 +106,93 @@ export function UsageDialogContent() {
   );
 }
 
-export function UsageGrid({excludeWorkspaces = false}: {excludeWorkspaces?: boolean} = {}) {
-  const {data} = useUsage();
-  const rows = Object.entries(usageLabels).filter(([key]) => !excludeWorkspaces || key !== 'workspaces').map(([key, label]) => {
-    const usage = data?.data[key as keyof typeof usageLabels];
-    const unlimited = !usage || usage.total === null;
-    const percentage = usage ? getUsagePercentage(usage.used, usage.total) : 0;
-    const atLimit = !!usage && usage.total !== null && usage.used >= usage.total;
+export function SubscriptionSchedule() {
+  const {user} = useAuth();
+  const subscription = user?.subscription;
 
-    return {key, label, usage, unlimited, percentage, atLimit};
-  });
-  const limited = rows.filter(row => row.usage && !row.unlimited);
+  if (!user) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        <Trans message="Subscription schedule unavailable" />
+      </p>
+    );
+  }
+
+  if (!subscription) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        <Trans message="No scheduled renewal or expiry" />
+      </p>
+    );
+  }
+
+  if (subscription.ends_at) {
+    const expiresAt = Date.parse(subscription.ends_at);
+    if (Number.isNaN(expiresAt)) {
+      return (
+        <p className="text-xs text-muted-foreground">
+          <Trans message="Expiry date unavailable" />
+        </p>
+      );
+    }
+
+    return (
+      <p className="text-xs text-muted-foreground">
+        {expiresAt <= Date.now() ? (
+          <Trans
+            message="Access expired :date"
+            values={{date: <FormattedDate date={subscription.ends_at} />}}
+          />
+        ) : (
+          <Trans
+            message="Access ends :date"
+            values={{date: <FormattedDate date={subscription.ends_at} />}}
+          />
+        )}
+      </p>
+    );
+  }
+
+  if (subscription.renews_at) {
+    if (Number.isNaN(Date.parse(subscription.renews_at))) {
+      return (
+        <p className="text-xs text-muted-foreground">
+          <Trans message="Renewal date unavailable" />
+        </p>
+      );
+    }
+
+    return (
+      <p className="text-xs text-muted-foreground">
+        <Trans
+          message="Renews :date"
+          values={{date: <FormattedDate date={subscription.renews_at} />}}
+        />
+      </p>
+    );
+  }
+
+  return (
+    <p className="text-xs text-muted-foreground">
+      <Trans message="Renewal date unavailable" />
+    </p>
+  );
+}
+
+export function UsageGrid({excludeWorkspaces = false}: {excludeWorkspaces?: boolean} = {}) {
+  const query = useUsage();
+  const usageData: UsageGridData | undefined = query.data?.data;
+  const rows = usageKeys
+    .filter(key => !excludeWorkspaces || key !== 'workspaces')
+    .map(key => {
+      const usage = usageData?.[key];
+      const label = usageLabels[key];
+      const percentage = usage ? getUsagePercentage(usage.used, usage.total) : 0;
+      const atLimit = !!usage && usage.total !== null && usage.used >= usage.total;
+
+      return {key, label, usage, percentage, atLimit};
+    });
+  const limited = rows.filter(row => row.usage && row.usage.total !== null);
   const atLimitCount = limited.filter(row => row.atLimit).length;
   const weightSum = limited.reduce(
     (sum, row) => sum + Math.max(row.percentage, 4),
@@ -135,7 +232,7 @@ export function UsageGrid({excludeWorkspaces = false}: {excludeWorkspaces?: bool
       </div>
       <ul className="flex flex-col gap-2" role="list">
         {rows.map(row =>
-          row.usage && row.label ? (
+          row.usage ? (
             <li key={row.key}>
               <GridItem
                 label={row.label}
@@ -143,9 +240,13 @@ export function UsageGrid({excludeWorkspaces = false}: {excludeWorkspaces?: bool
                 percentage={row.percentage}
               />
             </li>
+          ) : query.isPending ? (
+            <li key={row.key}>
+              <SkeletonGridItem label={row.label} />
+            </li>
           ) : (
             <li key={row.key}>
-              <SkeletonGridItem label={row.label!} />
+              <UnavailableGridItem label={row.label} />
             </li>
           ),
         )}
@@ -155,8 +256,8 @@ export function UsageGrid({excludeWorkspaces = false}: {excludeWorkspaces?: bool
 }
 
 type GridItemProps = {
-  label: NonNullable<(typeof usageLabels)[keyof typeof usageLabels]>;
-  usage: {used: number; total: number | null};
+  label: UsageLabel;
+  usage: UsageCount;
   percentage: number;
 };
 
@@ -208,12 +309,24 @@ function getUsagePercentage(used: number, total: number | null): number {
   return Math.min(Math.max((used / total) * 100, 0), 100);
 }
 
-function SkeletonGridItem({label}: {label: GridItemProps['label']}) {
+function SkeletonGridItem({label}: {label: UsageLabel}) {
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-xs">
       <span aria-hidden="true" className="size-2.5 rounded-full bg-muted" />
       <span>{label.label}</span>
       <Skeleton className="h-3 w-16" />
+    </div>
+  );
+}
+
+function UnavailableGridItem({label}: {label: UsageLabel}) {
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-xs">
+      <span aria-hidden="true" className="size-2.5 rounded-full bg-muted" />
+      <span>{label.label}</span>
+      <span className="text-muted-foreground">
+        <Trans message="Usage unavailable" />
+      </span>
     </div>
   );
 }

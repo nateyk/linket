@@ -24,11 +24,19 @@ import type {ReactNode} from 'react';
 import {useFieldArray, useFormContext, useWatch} from 'react-hook-form';
 import {PriceForm} from './price-form';
 
+type PlanStorefrontBenefits = NonNullable<
+  CrupdateProductBody['storefront_benefits']
+> & {
+  max_courses?: number | null;
+  course_creation_enabled?: boolean | null;
+};
+
 export type CrupdatePlanFormValues = Omit<
   CrupdateProductBody,
-  'feature_list'
+  'feature_list' | 'storefront_benefits'
 > & {
   feature_list: {value: string}[];
+  storefront_benefits: PlanStorefrontBenefits;
 };
 
 const positionItems = [
@@ -306,6 +314,13 @@ function CommerceSection() {
       </FieldSet.Legend>
       <Field.Group>
         <LimitField
+          name="storefront_benefits.max_products"
+          label={<Trans message="Published digital items" />}
+          description={
+            <Trans message="Maximum number of published digital items per workspace." />
+          }
+        />
+        <LimitField
           name="storefront_benefits.max_free_products"
           label={<Trans message="Free products" />}
           description={
@@ -319,6 +334,23 @@ function CommerceSection() {
             <Trans message="Maximum number of paid products a creator can sell." />
           }
         />
+        <LimitField
+          name="storefront_benefits.max_courses"
+          label={<Trans message="Published courses" />}
+          description={
+            <Trans message="Maximum number of published courses per workspace." />
+          }
+        />
+        <HookForm.Field name="storefront_benefits.course_creation_enabled">
+          <Field.Label>
+            <Switch />
+            <Trans message="Course creation" />
+          </Field.Label>
+          <Field.Description>
+            <Trans message="Creators can create and publish courses." />
+          </Field.Description>
+          <Field.Error />
+        </HookForm.Field>
         <StorageLimitField />
       </Field.Group>
     </FieldSet.Root>
@@ -375,8 +407,10 @@ function GrowthSection() {
 
 type LimitFieldProps = {
   name:
+    | 'storefront_benefits.max_products'
     | 'storefront_benefits.max_free_products'
     | 'storefront_benefits.max_paid_products'
+    | 'storefront_benefits.max_courses'
     | 'storefront_benefits.max_storefronts'
     | 'storefront_benefits.max_workspaces';
   label: ReactNode;

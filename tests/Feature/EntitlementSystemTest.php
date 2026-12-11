@@ -864,6 +864,7 @@ class EntitlementSystemTest extends TestCase
             'workspace_id' => $workspace->id,
             'owner_id' => $creator->id,
         ]);
+        $paid->files()->attach($file->id);
         $this->stateful()->actingAs($creator);
         $payload = [
             'title' => 'New product',
@@ -878,7 +879,8 @@ class EntitlementSystemTest extends TestCase
             ->assertJsonPath('data.digital_products.create.allowed', true)
             ->assertJsonPath('data.draft_products.used', 0)
             ->assertJsonPath('data.draft_products.total', 4)
-            ->assertJsonPath('data.courses.used', 1);
+            ->assertJsonPath('data.courses.used', 1)
+            ->assertJsonPath('data.storage.used', 100);
         $newProduct = $this->postJson('/api/v1/items', $payload)->assertCreated();
         $newProductId = $newProduct->json('data.id');
         $this->putJson("/api/v1/items/{$paid->id}", $payload)->assertOk();
