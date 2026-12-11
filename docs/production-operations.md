@@ -190,9 +190,11 @@ Do not automatically roll back a migration after new production writes. Prefer a
 
 ## Sentry release and scheduler verification
 
+Set `SENTRY_REACT_DSN` in the server-only shared `.env` to the **linket-react** client DSN before deploying the separate-project configuration. Keep the existing Laravel DSN pointed at **linket-laravel**. The React DSN is intentionally public at runtime through `logging.sentry_public`; it must not be a Sentry auth token. With no React DSN, browser instrumentation stays disabled rather than sending events to the Laravel project. Rebuild Laravel configuration using the existing deployment procedure and verify new browser spans and a controlled test error in `linket-react`, then verify Laravel errors still arrive in `linket-laravel`.
+
 Production CI artifacts include the verified full `RELEASE_SHA`. Both Laravel and React report this revision through `config('sentry.release')`; it takes precedence over a stale shared `SENTRY_RELEASE` environment value. Outside artifact-based deployments set `SENTRY_RELEASE` to the actual revision.
 
-Before approving a release, run the focused `ProductionSchedulerRegressionTest`, `GeoIpDatabaseUpdaterTest`, and `SentryReleaseTest` plus all required CI checks. After an explicitly approved deployment, verify `linket:production-preflight --strict --json` and `schedule:list` with the production PHP binary. Observe Sentry production issues for at least 30 minutes (two leap-link cleanup intervals); verify no new LINKET-LARAVEL-E/F/G events, validate a successful staged GeoIP update and a new location event, and confirm reported release tags match the artifact SHA. Never resolve issues on the strength of CI alone.
+Before approving a release, run the focused `ProductionSchedulerRegressionTest`, `GeoIpDatabaseUpdaterTest`, `SentryReleaseTest`, and `SentryProjectRoutingTest` plus all required CI checks. After an explicitly approved deployment, verify `linket:production-preflight --strict --json` and `schedule:list` with the production PHP binary. Observe Sentry production issues for at least 30 minutes (two leap-link cleanup intervals); verify no new LINKET-LARAVEL-E/F/G events, validate a successful staged GeoIP update and a new location event, and confirm reported release tags match the artifact SHA. Never resolve issues on the strength of CI alone.
 
 Tinker is not installed. Use the preflight command, `schedule:list`, `migrate:status`, or approved read-only diagnostics instead.
 
