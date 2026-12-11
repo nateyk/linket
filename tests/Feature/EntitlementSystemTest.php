@@ -119,6 +119,10 @@ class EntitlementSystemTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'pending_approval');
 
+        $this->app['auth']->forgetGuards();
+        $this->app['auth']->shouldUse('web');
+        $this->flushSession();
+        \Common\Workspaces\ActiveWorkspace::clearCache();
         $admin = $this->createAdmin();
         $this->stateful()->actingAs($admin)
             ->post("/api/v1/admin/items/{$productId}/approve")
@@ -787,7 +791,9 @@ class EntitlementSystemTest extends TestCase
             DigitalProduct::where('workspace_id', $workspace->id)->count(),
         );
 
-        // no new resources allowed
+        settings()->save(['product.adding_requires_review' => 0]);
+
+        // Drafts remain creatable, but publishing still respects the downgraded plan.
         $file = FileEntry::query()->create([
             'name' => 'test.pdf',
             'file_name' => 'test.pdf',
@@ -804,19 +810,28 @@ class EntitlementSystemTest extends TestCase
                 'currency' => 'ETB',
                 'file_ids' => [$file->id],
             ]);
-        $response->assertStatus(422);
+        $response->assertCreated();
+        $productId = $response->json('data.id');
+
+        $this->stateful()->actingAs($creator)
+            ->post("/api/v1/items/{$productId}/submit")
+            ->assertUnprocessable();
+        $this->assertDatabaseHas('digital_products', [
+            'id' => $productId,
+            'status' => 'draft',
+        ]);
 
         // upgrade restores immediately
         $subscription->update(['ends_at' => null]);
         $creator->refresh();
-        $response = $this->stateful()->actingAs($creator)
-            ->post('/api/v1/items', [
-                'title' => 'Upgraded Product',
-                'price_cents' => 5000,
-                'currency' => 'ETB',
-                'file_ids' => [$file->id],
-            ]);
-        $response->assertStatus(201);
+        $this->stateful()->actingAs($creator)
+            ->post("/api/v1/items/{$productId}/submit")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved');
+        $this->assertDatabaseHas('digital_products', [
+            'id' => $productId,
+            'status' => 'approved',
+        ]);
     }
 
     public function testDigitalAndCourseQuotasAreIndependentAndArchivedItemsDoNotConsumeSlots(): void
@@ -1110,6 +1125,7 @@ class EntitlementSystemTest extends TestCase
             'workspace_id' => $workspace->id,
             'user_id' => $creator->id,
             'title' => Str::random(16),
+            'price_cents' => 0,
             'currency' => 'ETB',
             'status' => 'draft',
         ], $attributes));
