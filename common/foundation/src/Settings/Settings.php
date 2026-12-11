@@ -23,7 +23,7 @@ class Settings
         'billing.stripe_public_key' => 'services.stripe.key',
         'billing.paypal.public_key' => 'services.paypal.client_id',
         'site.demo' => 'app.demo',
-        'logging.sentry_public' => 'sentry.dsn',
+        'logging.sentry_public' => 'sentry.react_dsn',
         'i18n.default_localization' => 'app.locale',
         'billing.integrated' => 'app.billing_integrated',
         'websockets.integrated' => 'app.websockets_integrated',
