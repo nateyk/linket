@@ -67,7 +67,7 @@
     "ralphjsmit/laravel-seo": "^1.8.3",
     "react/promise": "^2.3",
     "sentry/sentry-laravel": "^4.1",
-    "smalot/pdfparser": "^2.11",
+    "smalot/pdfparser": "dev-master#5554d3d8e075332e591b6f16923ebc8bc0823e07 as 2.14.x-dev",
     "spatie/laravel-ignition": "^2.9",
     "stripe/stripe-php": "^16.6",
     "symfony/browser-kit": "^7.2",
