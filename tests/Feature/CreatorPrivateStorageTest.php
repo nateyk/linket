@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Entitlements\CreatorPrivateStorage;
+use App\Courses\Models\Chapter;
+use App\Courses\Models\Course;
+use App\Courses\Models\Lesson;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\DigitalProductMutationService;
 use Common\Files\FileEntry;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\ActiveWorkspace;
@@ -106,6 +110,115 @@ class CreatorPrivateStorageTest extends TestCase
         $this->assertStorageRejected($creator, $workspace, 'courseVideos', 1);
     }
 
+    public function testAttachingExistingPrivateFilesToProductChecksAggregateQuota(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $this->actingAs($creator);
+        ActiveWorkspace::clearCache();
+        $this->commitFile($creator, $workspace, 'digitalProductFiles', 60);
+        $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 50);
+
+        try {
+            app(DigitalProductMutationService::class)->create([
+                'title' => 'Over quota guide',
+                'price_cents' => 100,
+                'file_ids' => [$privateFile->id],
+            ], $creator, null);
+            $this->fail('Attaching the private file should exceed the creator quota.');
+        } catch (HttpExceptionInterface $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+        }
+
+        $this->assertDatabaseMissing('digital_products', ['title' => 'Over quota guide']);
+        $this->assertDatabaseMissing('digital_product_files', ['file_entry_id' => $privateFile->id]);
+    }
+
+    public function testReplacingAttachedFilesAllowsNonGrowingStorageUsage(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $this->actingAs($creator);
+        ActiveWorkspace::clearCache();
+        $existingFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 70);
+        $product = app(DigitalProductMutationService::class)->create([
+            'title' => 'Storage replacement guide',
+            'price_cents' => 100,
+            'file_ids' => [$existingFile->id],
+        ], $creator, null);
+        $replacement = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 30);
+
+        $updated = app(DigitalProductMutationService::class)->update(
+            $product,
+            ['file_ids' => [$replacement->id]],
+            null,
+        );
+
+        $this->assertSame([$replacement->id], $updated->files()->pluck('file_entries.id')->all());
+        $this->assertSame(30, (int) DB::table('file_entries')
+            ->whereIn('id', DB::table('digital_product_files')->select('file_entry_id'))
+            ->where('workspace_id', $workspace->id)
+            ->sum('file_size'));
+    }
+
+    public function testAttachingTheSamePrivateFileAcrossProductsAndResourcesCountsItOnce(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(50);
+        $this->actingAs($creator);
+        ActiveWorkspace::clearCache();
+        $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 50);
+        app(DigitalProductMutationService::class)->create([
+            'title' => 'Shared file guide',
+            'price_cents' => 100,
+            'file_ids' => [$privateFile->id],
+        ], $creator, null);
+        $lesson = $this->createCourseLesson($creator, $workspace);
+        ActiveWorkspace::clearCache();
+
+        $this->stateful()->actingAs($creator)
+            ->postJson("/api/v1/course-lessons/{$lesson->id}/resources?workspace_id={$workspace->id}", [
+                'file_entry_id' => $privateFile->id,
+            ])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('digital_product_files', ['file_entry_id' => $privateFile->id]);
+        $this->assertDatabaseHas('course_lesson_resources', ['file_entry_id' => $privateFile->id]);
+    }
+
+    public function testAttachingExistingPrivateFilesToCourseResourcesChecksAggregateQuota(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $this->commitFile($creator, $workspace, 'courseResources', 60);
+        $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 50);
+        $lesson = $this->createCourseLesson($creator, $workspace);
+        ActiveWorkspace::clearCache();
+
+        $this->stateful()->actingAs($creator)
+            ->postJson("/api/v1/course-lessons/{$lesson->id}/resources?workspace_id={$workspace->id}", [
+                'file_entry_id' => $privateFile->id,
+            ])
+            ->assertStatus(422);
+
+        $this->assertDatabaseMissing('course_lesson_resources', ['file_entry_id' => $privateFile->id]);
+    }
+
+    public function testAttachingExistingPrivateVideoChecksAggregateQuota(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $this->commitFile($creator, $workspace, 'courseVideos', 60);
+        $video = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 50);
+        $video->update(['name' => 'lesson.mp4', 'extension' => 'mp4', 'mime' => 'video/mp4']);
+        $lesson = $this->createCourseLesson($creator, $workspace);
+        ActiveWorkspace::clearCache();
+
+        $this->stateful()->actingAs($creator)
+            ->putJson("/api/v1/course-lessons/{$lesson->id}?workspace_id={$workspace->id}", [
+                'video_type' => 'upload',
+                'video_file_entry_id' => $video->id,
+            ])
+            ->assertStatus(422);
+
+        $this->assertNull($lesson->fresh()->video_file_entry_id);
+    }
+
     public function testExpiredAbandonedUploadReservationStopsConsumingStorage(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
@@ -185,6 +298,45 @@ class CreatorPrivateStorageTest extends TestCase
             'workspace_id' => $workspace->id,
             'owner_id' => $creator->id,
         ]);
+    }
+
+    private function createCourseLesson(User $creator, Workspace $workspace): Lesson
+    {
+        $product = DigitalProduct::query()->create([
+            'workspace_id' => $workspace->id,
+            'user_id' => $creator->id,
+            'title' => 'Storage test course',
+            'price_cents' => 100,
+            'currency' => 'ETB',
+            'type' => 'course',
+        ]);
+        $course = Course::query()->create([
+            'digital_product_id' => $product->id,
+            'instructor_user_id' => $creator->id,
+        ]);
+        $chapter = Chapter::query()->create([
+            'course_id' => $course->id,
+            'title' => 'Storage test chapter',
+            'sort_order' => 0,
+        ]);
+
+        return Lesson::query()->create([
+            'chapter_id' => $chapter->id,
+            'course_id' => $course->id,
+            'title' => 'Storage test lesson',
+            'content_type' => 'video',
+            'status' => 'draft',
+            'sort_order' => 0,
+        ]);
+    }
+
+    private function stateful(): static
+    {
+        $token = 'test-csrf-token';
+
+        return $this->withSession(['_token' => $token])
+            ->withHeader('Referer', config('app.url'))
+            ->withHeader('X-CSRF-TOKEN', $token);
     }
 
     private function assertStorageRejected(

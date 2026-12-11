@@ -9,6 +9,7 @@ use Common\Files\FileEntry;
 use Common\Workspaces\ActiveWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 
 class LessonResourcesController extends Controller
 {
@@ -31,19 +32,25 @@ class LessonResourcesController extends Controller
         $extOk = in_array(strtolower((string) $file->extension), ['pdf','zip','doc','docx','xls','xlsx','ppt','pptx','txt','csv','png','jpg','jpeg','webp','gif','svg'], true);
         abort_unless($mimeOk || $extOk, 422, 'File type not allowed for course resources.');
 
-        $maxOrder = (int) ($lesson->resources()->max('sort_order') ?? -1) + 1;
+        $resource = DB::transaction(function () use ($lesson, $product, $file, $data): LessonResource {
+            $creator = app(\App\Storefront\ProductQuota::class)->lockCreator($product->user_id);
+            $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+            $usageBeforeMutation = $storage->usageBytes($creator);
+            $maxOrder = (int) ($lesson->resources()->max('sort_order') ?? -1) + 1;
+            $resource = LessonResource::create([
+                'lesson_id' => $lesson->id,
+                'file_entry_id' => $file->id,
+                'display_name' => $data['display_name'] ?? $file->name,
+                'size' => $file->file_size,
+                'mime' => $file->mime,
+                'sort_order' => $maxOrder,
+            ]);
 
-        $resource = LessonResource::create([
-            'lesson_id' => $lesson->id,
-            'file_entry_id' => $file->id,
-            'display_name' => $data['display_name'] ?? $file->name,
-            'size' => $file->file_size,
-            'mime' => $file->mime,
-            'sort_order' => $maxOrder,
-        ]);
+            $storage->assertAttachmentWithinLimit($creator, $usageBeforeMutation);
+            app(\App\Courses\Services\CourseService::class)->revertApprovalForContentChange($lesson->course);
 
-        // Re-review gate: attachment changes are content changes.
-        app(\App\Courses\Services\CourseService::class)->revertApprovalForContentChange($lesson->course);
+            return $resource;
+        }, 3);
 
         return new LessonResourceFileResource($resource->load('file'));
     }

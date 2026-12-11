@@ -8,6 +8,7 @@ use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
+use App\Storefront\ProductQuota;
 use App\Storefront\ProductReviewHistory;
 use App\Storefront\Resources\AdminDigitalProductResource;
 use Common\Files\FileEntry;
@@ -376,14 +377,20 @@ class AdminDigitalProductsController extends Controller
         User $actor,
         bool $notifyCreator = false,
     ): ?array {
-        return DB::transaction(function () use ($id, $approve, $reason, $actor, $notifyCreator): ?array {
+        $creatorId = DigitalProduct::query()->whereKey($id)->value('user_id');
+        if ($creatorId === null) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($id, $creatorId, $approve, $reason, $actor, $notifyCreator): ?array {
+            $creator = app(ProductQuota::class)->lockCreator((int) $creatorId);
             $product = DigitalProduct::query()
                 ->with('creator')
                 ->whereKey($id)
                 ->lockForUpdate()
                 ->first();
 
-            if (!$product) {
+            if (!$product || (int) $product->user_id !== (int) $creator->id) {
                 return null;
             }
 
@@ -392,7 +399,9 @@ class AdminDigitalProductsController extends Controller
                 return null;
             }
 
-            $review = $this->recordDecision($product, $isUpdate, $approve, $reason, $actor);
+            $storageUsageBefore = app(\App\Entitlements\CreatorPrivateStorage::class)
+                ->usageBytes($creator);
+            $review = $this->recordDecision($product, $isUpdate, $approve, $reason, $actor, $creator, $storageUsageBefore);
             app(ProductReviewHistory::class)->resolveAdminReview($product);
             if ($notifyCreator) {
                 app(ProductReviewHistory::class)->queueCreatorInbox($review);
@@ -408,6 +417,8 @@ class AdminDigitalProductsController extends Controller
         bool $approve,
         ?string $reason,
         User $actor,
+        User $creator,
+        int $storageUsageBefore,
     ): DigitalProductReviewEvent {
         $from = $product->status;
         $snapshot = $product->pending_review_snapshot;
@@ -426,6 +437,8 @@ class AdminDigitalProductsController extends Controller
         } elseif ($isUpdate && is_array($snapshot)) {
             $event = 'update_reverted';
             app(\App\Storefront\ApprovedContentSnapshot::class)->restore($product, $snapshot);
+            app(\App\Entitlements\CreatorPrivateStorage::class)
+                ->assertAttachmentWithinLimit($creator, $storageUsageBefore);
             $meta['restored'] = array_keys($snapshot);
         } else {
             $event = $isUpdate ? 'update_rejected' : 'rejected';
