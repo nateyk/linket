@@ -11,8 +11,9 @@ resource="$1"
 issuer="${BASH_REMATCH[1]}"
 host="${BASH_REMATCH[2]}"
 [[ "$host" == "$LINKET_STAGING_HOST" ]] || fail 'The staging URL hostname must match LINKET_STAGING_HOST exactly'
+# Production is link.et; linket.agrigebeya.com is the QA host pinned by the deployment workflow.
 case "$host" in
-  linket.agrigebeya.com|www.linket.agrigebeya.com|localhost|127.0.0.1) fail 'Production and loopback hosts are forbidden' ;;
+  link.et|www.link.et|localhost|127.0.0.1) fail 'Production and loopback hosts are forbidden' ;;
 esac
 
 # Reject invalid/production hosts before checking optional tooling or making requests.
