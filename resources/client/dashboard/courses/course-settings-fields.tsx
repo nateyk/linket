@@ -16,26 +16,38 @@ import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {useSortable} from '@ui/interactions/dnd/sortable/use-sortable';
 import {GripVerticalIcon, XIcon} from 'lucide-react';
-import {useRef, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 
 function CourseSettingsDescriptionEditor({
   id,
-  label,
+  labelId,
   descriptionId,
   value,
   onChange,
 }: {
   id: string;
-  label: string;
+  labelId: string;
   descriptionId: string;
   value: string;
   onChange: (value: string) => void;
 }) {
+  const contentAttributes = useMemo(
+    () => ({
+      id,
+      role: 'textbox',
+      'aria-labelledby': labelId,
+      'aria-multiline': 'true',
+      'aria-describedby': descriptionId,
+    }),
+    [id, labelId, descriptionId],
+  );
+
   return (
     <TipTapEditorProvider
       extensions={articleEditorTipTapExtensions}
       initialContent={value}
       onChange={onChange}
+      contentAttributes={contentAttributes}
     >
       <div className="flex flex-col overflow-hidden rounded-input border border-input bg-background transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring">
         <div className="no-scrollbar flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border bg-muted/20 px-1.5 py-1 text-muted-foreground">
@@ -49,14 +61,7 @@ function CourseSettingsDescriptionEditor({
           <Divider />
           <ClearFormatButton />
         </div>
-        <TiptapEditorContent
-          id={id}
-          role="textbox"
-          aria-label={label}
-          aria-multiline="true"
-          aria-describedby={descriptionId}
-          className="prose prose-sm min-h-[180px] max-w-[60ch] px-3 py-2.5 text-foreground"
-        />
+        <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] px-3 py-2.5 text-foreground" />
       </div>
     </TipTapEditorProvider>
   );
@@ -71,18 +76,18 @@ export function CourseSettingsDescriptionField({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const {trans} = useTrans();
   const editorId = `${inputId}-description`;
+  const labelId = `${inputId}-description-label`;
   const descriptionId = `${inputId}-description-help`;
 
   return (
     <Field.Root className="min-w-0 gap-2">
-      <Field.Label htmlFor={editorId} className="text-sm font-medium leading-5">
+      <Field.Label id={labelId} htmlFor={editorId} className="text-sm font-medium leading-5">
         <Trans message="Description" />
       </Field.Label>
       <CourseSettingsDescriptionEditor
         id={editorId}
-        label={trans(message('Description'))}
+        labelId={labelId}
         descriptionId={descriptionId}
         value={value}
         onChange={onChange}
