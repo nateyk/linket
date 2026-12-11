@@ -6,12 +6,20 @@ use App\Entitlements\CreatorPrivateStorage;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
 use Common\Files\FileEntry;
+use Common\Files\Tus\TusCache;
+use Common\Files\Uploads\Uploads;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\ActiveWorkspace;
 use Common\Workspaces\Models\Workspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use LogicException;
+use Mockery;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
@@ -19,11 +27,22 @@ class CreatorPrivateStorageTest extends TestCase
 {
     use DatabaseTransactions;
 
+    private ?string $testStorageRoot = null;
+    private ?string $testTusUploadKey = null;
+
     protected function tearDown(): void
     {
-        parent::tearDown();
+        if ($this->testStorageRoot !== null && File::isDirectory($this->testStorageRoot)) {
+            File::deleteDirectory($this->testStorageRoot);
+        }
+        if ($this->testTusUploadKey !== null) {
+            File::delete(storage_path("tus/{$this->testTusUploadKey}"));
+            (new TusCache())->delete($this->testTusUploadKey);
+        }
+
         settings()->loadSettings();
         ActiveWorkspace::clearCache();
+        parent::tearDown();
     }
 
     public function testFreeCreatorSharesOneGigabyteAcrossDigitalAndCourseFiles(): void
@@ -109,22 +128,223 @@ class CreatorPrivateStorageTest extends TestCase
     public function testExpiredAbandonedUploadReservationStopsConsumingStorage(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
+        $backendId = $this->configureStorageBackend();
+        $storageKey = (string) Str::uuid();
+        $tusUploadKey = (string) Str::uuid();
+        $this->testTusUploadKey = $tusUploadKey;
+        $disk = Uploads::disk('digitalProductFiles', $backendId);
+        $disk->put("$storageKey/$storageKey", 'unfinished backend object');
+        $tusPath = storage_path("tus/$tusUploadKey");
+        File::ensureDirectoryExists(dirname($tusPath));
+        file_put_contents($tusPath, 'unfinished tus upload');
+        $cache = new TusCache();
+        $cache->set($tusUploadKey, ['upload' => true], now()->addDay());
+
         $reservationId = app(CreatorPrivateStorage::class)->reserve(
             $creator->id,
             $workspace->id,
             'digitalProductFiles',
             100,
-            'abandoned-upload',
-            null,
+            $storageKey,
+            $backendId,
             'tus',
             expiresAt: now()->addHour(),
+            tusUploadKey: $tusUploadKey,
         );
 
         $this->travel(2)->hours();
         $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
         $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertFalse($disk->exists("$storageKey/$storageKey"));
+        $this->assertFalse(is_file($tusPath));
+        $this->assertNull($cache->get($tusUploadKey));
+        $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
 
         $this->assertReservationAllowed($creator, $workspace, 'courseResources', 100);
+    }
+
+    public function testFailedLocalCleanupRetainsReservationForRetry(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $backendId = $this->configureStorageBackend();
+        $storageKey = (string) Str::uuid();
+        $reservationId = $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 'local');
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('deleteDirectory')->times(3)->with($storageKey)->andReturn(false, true, true);
+        $disk->shouldReceive('exists')->twice()->with("$storageKey/$storageKey")->andReturn(false, false);
+        $disk->shouldReceive('directoryExists')->twice()->with($storageKey)->andReturn(false, false);
+        $disk->shouldReceive('allFiles')->twice()->with($storageKey)->andReturn(['still-present'], []);
+        Storage::shouldReceive('build')->times(3)->andReturn($disk);
+
+        try {
+            app(CreatorPrivateStorage::class)->cleanExpiredReservations();
+            $this->fail('A failed backend deletion must retain the reservation.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Abandoned upload data could not be removed from storage.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
+
+        try {
+            app(CreatorPrivateStorage::class)->cleanExpiredReservations();
+            $this->fail('Unverifiable backend deletion must retain the reservation.');
+        } catch (HttpExceptionInterface $exception) {
+            $this->assertSame(500, $exception->getStatusCode());
+        }
+
+        $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+        $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+    }
+
+    public function testExpiredCleanupNeverDeletesACommittedFile(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $backendId = $this->configureStorageBackend();
+        $storageKey = (string) Str::uuid();
+        $disk = Uploads::disk('digitalProductFiles', $backendId);
+        $disk->put("$storageKey/$storageKey", 'buyer-retained file');
+        $this->createFile($creator, $workspace, 'digitalProductFiles', 100, false, $storageKey, $backendId);
+        $reservationId = $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 'local');
+
+        try {
+            app(CreatorPrivateStorage::class)->cleanExpiredReservations();
+            $this->fail('A committed file must block abandoned-upload cleanup.');
+        } catch (LogicException $exception) {
+            $this->assertSame('An expired storage reservation references a committed file.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertTrue($disk->exists("$storageKey/$storageKey"));
+        $this->assertDatabaseHas('file_entries', ['file_name' => $storageKey, 'backend_id' => $backendId]);
+    }
+
+    public function testS3MultipartCleanupVerifiesAbsenceAndRetriesFailures(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $backendId = $this->configureStorageBackend('s3');
+        $storageKey = (string) Str::uuid();
+        $reservationId = $this->reserveExpiredUpload(
+            $creator,
+            $workspace,
+            $backendId,
+            $storageKey,
+            's3-multipart',
+            'multipart-id',
+        );
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $client = Mockery::mock();
+        $disk->shouldReceive('getClient')->twice()->andReturn($client);
+        $disk->shouldReceive('path')->twice()->with("$storageKey/$storageKey")->andReturn("prefix/$storageKey/$storageKey");
+        $disk->shouldReceive('deleteDirectory')->once()->with($storageKey)->andReturn(true);
+        $disk->shouldReceive('exists')->once()->with("$storageKey/$storageKey")->andReturn(false);
+        $disk->shouldReceive('directoryExists')->once()->with($storageKey)->andReturn(false);
+        $disk->shouldReceive('allFiles')->once()->with($storageKey)->andReturn([]);
+        $client->shouldReceive('abortMultipartUpload')->twice()->with([
+            'Bucket' => 'private-storage-test',
+            'Key' => "prefix/$storageKey/$storageKey",
+            'UploadId' => 'multipart-id',
+        ]);
+        $client->shouldReceive('listParts')->twice()->with([
+            'Bucket' => 'private-storage-test',
+            'Key' => "prefix/$storageKey/$storageKey",
+            'UploadId' => 'multipart-id',
+        ])->andReturnUsing(
+            fn () => [],
+            fn () => throw new class extends RuntimeException {
+                public function getAwsErrorCode(): string
+                {
+                    return 'NoSuchUpload';
+                }
+            },
+        );
+        Storage::shouldReceive('build')->twice()->andReturn($disk);
+
+        try {
+            app(CreatorPrivateStorage::class)->cleanExpiredReservations();
+            $this->fail('An upload still present after abort must retain the reservation.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The abandoned multipart upload is still present in storage.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+        $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+    }
+
+    public function testS3SimpleCleanupRemovesAndVerifiesTheUploadDirectory(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $backendId = $this->configureStorageBackend('s3');
+        $storageKey = (string) Str::uuid();
+        $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 's3-simple');
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('deleteDirectory')->once()->with($storageKey)->andReturn(true);
+        $disk->shouldReceive('exists')->once()->with("$storageKey/$storageKey")->andReturn(false);
+        $disk->shouldReceive('directoryExists')->once()->with($storageKey)->andReturn(false);
+        $disk->shouldReceive('allFiles')->once()->with($storageKey)->andReturn([]);
+        Storage::shouldReceive('build')->once()->andReturn($disk);
+
+        $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+        $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+    }
+
+    public function testPlanStorageMigrationUsesSystemKeysAndPreservesAdminValues(): void
+    {
+        $free = \Common\Billing\Models\Product::query()->where('system_key', 'free')->first();
+        $free ??= \Common\Billing\Models\Product::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'name' => 'Renamed entry plan',
+            'free' => false,
+            'system_key' => 'free',
+            'storefront_benefits' => ['commission_bps' => 0],
+        ]);
+        $free->update([
+            'name' => 'Renamed entry plan',
+            'free' => false,
+            'storefront_benefits' => ['commission_bps' => 0],
+        ]);
+        $pro = \Common\Billing\Models\Product::query()->where('system_key', 'pro')->first();
+        $pro ??= \Common\Billing\Models\Product::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'name' => 'Renamed paid plan',
+            'free' => false,
+            'system_key' => 'pro',
+            'storefront_benefits' => ['commission_bps' => 0],
+        ]);
+        $pro->update([
+            'name' => 'Renamed paid plan',
+            'free' => false,
+            'storefront_benefits' => ['commission_bps' => 0],
+        ]);
+        $decoyFree = \Common\Billing\Models\Product::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'name' => 'Free',
+            'free' => true,
+            'storefront_benefits' => ['commission_bps' => 0],
+        ]);
+        $migration = require database_path('migrations/2026_12_11_073401_set_private_storage_plan_entitlements.php');
+
+        $migration->up();
+
+        $this->assertSame(1073741824, $free->fresh()->storefront_benefits['max_private_storage_bytes']);
+        $this->assertSame(21474836480, $pro->fresh()->storefront_benefits['max_private_storage_bytes']);
+        $this->assertArrayNotHasKey('max_private_storage_bytes', $decoyFree->fresh()->storefront_benefits);
+
+        $free->update(['storefront_benefits' => ['max_private_storage_bytes' => null]]);
+        $pro->update(['storefront_benefits' => ['max_private_storage_bytes' => 4321]]);
+        $migration->up();
+        $this->assertNull($free->fresh()->storefront_benefits['max_private_storage_bytes']);
+        $this->assertSame(4321, $pro->fresh()->storefront_benefits['max_private_storage_bytes']);
+
+        $free->update(['storefront_benefits' => ['max_private_storage_bytes' => 12345]]);
+        $pro->update(['storefront_benefits' => ['max_private_storage_bytes' => 54321]]);
+        $migration->down();
+
+        $this->assertSame(12345, $free->fresh()->storefront_benefits['max_private_storage_bytes']);
+        $this->assertSame(54321, $pro->fresh()->storefront_benefits['max_private_storage_bytes']);
     }
 
     private function creatorWithLimit(int $limit): array
@@ -172,19 +392,65 @@ class CreatorPrivateStorageTest extends TestCase
         string $uploadType,
         int $fileSize,
         bool $public = false,
+        ?string $fileName = null,
+        ?string $backendId = null,
     ): FileEntry {
         return FileEntry::query()->create([
             'name' => Str::random(12).'.pdf',
-            'file_name' => (string) Str::uuid(),
+            'file_name' => $fileName ?? (string) Str::uuid(),
             'mime' => $public ? 'image/png' : 'application/pdf',
             'extension' => $public ? 'png' : 'pdf',
             'file_size' => $fileSize,
             'type' => 'file',
             'public' => $public,
             'upload_type' => $uploadType,
+            'backend_id' => $backendId,
             'workspace_id' => $workspace->id,
             'owner_id' => $creator->id,
         ]);
+    }
+
+    private function configureStorageBackend(string $type = 'local'): string
+    {
+        $backendId = 'private-storage-test';
+        $this->testStorageRoot = $type === 'local'
+            ? storage_path('framework/testing/private-storage-'.Str::uuid())
+            : null;
+        settings()->set('uploading.backends', [[
+            'id' => $backendId,
+            'name' => 'Private storage test',
+            'type' => $type,
+            'root' => $this->testStorageRoot,
+            'config' => $type === 's3' ? ['bucket' => 'private-storage-test'] : [],
+        ]]);
+        settings()->set('uploading.types', [
+            'digitalProductFiles' => ['backends' => [$backendId]],
+            'courseVideos' => ['backends' => [$backendId]],
+            'courseResources' => ['backends' => [$backendId]],
+        ]);
+
+        return $backendId;
+    }
+
+    private function reserveExpiredUpload(
+        User $creator,
+        Workspace $workspace,
+        string $backendId,
+        string $storageKey,
+        string $strategy,
+        ?string $multipartUploadId = null,
+    ): string {
+        return app(CreatorPrivateStorage::class)->reserve(
+            $creator->id,
+            $workspace->id,
+            'digitalProductFiles',
+            100,
+            $storageKey,
+            $backendId,
+            $strategy,
+            multipartUploadId: $multipartUploadId,
+            expiresAt: now()->subMinute(),
+        );
     }
 
     private function assertStorageRejected(

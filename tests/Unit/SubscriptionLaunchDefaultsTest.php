@@ -19,6 +19,8 @@ class SubscriptionLaunchDefaultsTest extends TestCase
 
     public function test_launch_defaults_keep_one_store_and_finite_storage(): void
     {
+        $this->assertSame(1073741824, config('store.default_benefits.max_private_storage_bytes'));
+
         foreach (['default_benefits', 'demo_benefits.free'] as $key) {
             $free = config("storefront.$key");
             $this->assertSame(5, $free['max_products']);

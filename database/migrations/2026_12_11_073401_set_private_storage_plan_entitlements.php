@@ -6,24 +6,26 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration {
     public function up(): void
     {
-        if (!DB::getSchemaBuilder()->hasTable('products')) {
+        if (
+            !DB::getSchemaBuilder()->hasTable('products')
+            || !DB::getSchemaBuilder()->hasColumn('products', 'system_key')
+        ) {
             return;
         }
 
-        foreach (DB::table('products')->where('free', true)->get() as $plan) {
-            $benefits = json_decode($plan->storefront_benefits ?? '{}', true) ?: [];
-            $benefits['max_private_storage_bytes'] = 1073741824;
-            DB::table('products')->where('id', $plan->id)->update([
-                'storefront_benefits' => json_encode($benefits),
-                'updated_at' => now(),
-            ]);
-        }
+        foreach (['free' => 1073741824, 'pro' => 21474836480] as $systemKey => $defaultLimit) {
+            $plan = DB::table('products')->where('system_key', $systemKey)->first();
+            if (!$plan) {
+                continue;
+            }
 
-        $pro = DB::table('products')->where('name', 'Pro')->first();
-        if ($pro) {
-            $benefits = json_decode($pro->storefront_benefits ?? '{}', true) ?: [];
-            $benefits['max_private_storage_bytes'] = 21474836480;
-            DB::table('products')->where('id', $pro->id)->update([
+            $benefits = json_decode($plan->storefront_benefits ?? '{}', true);
+            if (!is_array($benefits) || array_key_exists('max_private_storage_bytes', $benefits)) {
+                continue;
+            }
+
+            $benefits['max_private_storage_bytes'] = $defaultLimit;
+            DB::table('products')->where('id', $plan->id)->update([
                 'storefront_benefits' => json_encode($benefits),
                 'updated_at' => now(),
             ]);
@@ -32,17 +34,6 @@ return new class extends Migration {
 
     public function down(): void
     {
-        if (!DB::getSchemaBuilder()->hasTable('products')) {
-            return;
-        }
-
-        foreach (DB::table('products')->where('free', true)->orWhere('name', 'Pro')->get() as $plan) {
-            $benefits = json_decode($plan->storefront_benefits ?? '{}', true) ?: [];
-            unset($benefits['max_private_storage_bytes']);
-            DB::table('products')->where('id', $plan->id)->update([
-                'storefront_benefits' => json_encode($benefits),
-                'updated_at' => now(),
-            ]);
-        }
+        // Plan benefits are administrator-managed and cannot be safely reversed.
     }
 };

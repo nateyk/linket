@@ -3,12 +3,17 @@
 namespace App\Entitlements;
 
 use App\Models\User;
+use Common\Files\Tus\TusCache;
 use Common\Files\Uploads\Uploads;
 use Common\Workspaces\Models\Workspace;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use LogicException;
+use RuntimeException;
 use Throwable;
 
 final class CreatorPrivateStorage
@@ -29,6 +34,7 @@ final class CreatorPrivateStorage
         string $strategy,
         ?string $multipartUploadId = null,
         ?\DateTimeInterface $expiresAt = null,
+        ?string $tusUploadKey = null,
     ): ?string {
         if (!in_array($uploadType, self::UPLOAD_TYPES, true)) {
             return null;
@@ -54,6 +60,7 @@ final class CreatorPrivateStorage
             $strategy,
             $multipartUploadId,
             $expiresAt,
+            $tusUploadKey,
             $reservationId,
         ): string {
             $creator = User::query()->lockForUpdate()->findOrFail($workspace->owner_id);
@@ -69,6 +76,7 @@ final class CreatorPrivateStorage
                 'storage_key' => $storageKey,
                 'upload_strategy' => $strategy,
                 'multipart_upload_id' => $multipartUploadId,
+                'tus_upload_key' => $tusUploadKey,
                 'file_size' => $fileSize,
                 'expires_at' => $expiresAt,
                 'created_at' => now(),
@@ -200,6 +208,10 @@ final class CreatorPrivateStorage
                         return;
                     }
 
+                    if ($this->hasCommittedFile($locked)) {
+                        throw new LogicException('An expired storage reservation references a committed file.');
+                    }
+
                     $this->deleteAbandonedUpload($locked);
                     DB::table('creator_private_storage_reservations')
                         ->where('id', $locked->id)
@@ -221,8 +233,7 @@ final class CreatorPrivateStorage
         }
 
         $query = DB::table('creator_private_storage_reservations')
-            ->where('creator_id', $creator->id)
-            ->where('expires_at', '>', now());
+            ->where('creator_id', $creator->id);
         if ($exceptReservationId !== null) {
             $query->where('id', '!=', $exceptReservationId);
         }
@@ -275,34 +286,119 @@ final class CreatorPrivateStorage
 
     private function deleteAbandonedUpload(object $reservation): void
     {
-        if ($reservation->upload_strategy === 'tus') {
-            return;
-        }
-
         abort_unless($reservation->backend_id && $reservation->storage_key, 500, 'Cannot reconcile an abandoned upload without its storage backend and key.');
         $backend = Uploads::backend($reservation->backend_id);
         abort_unless($backend !== null, 500, 'Cannot reconcile an abandoned upload with an unavailable storage backend.');
         $disk = Uploads::disk($reservation->upload_type, $backend);
+        $storagePath = $reservation->storage_key.'/'.$reservation->storage_key;
 
-        if ($reservation->upload_strategy === 's3-multipart' && $reservation->multipart_upload_id !== null) {
-            try {
-                $disk->getClient()->abortMultipartUpload([
-                    'Bucket' => $backend->bucket(),
-                    'Key' => $disk->path($reservation->storage_key.'/'.$reservation->storage_key),
-                    'UploadId' => $reservation->multipart_upload_id,
-                ]);
-            } catch (Throwable $exception) {
-                if (!method_exists($exception, 'getAwsErrorCode') || $exception->getAwsErrorCode() !== 'NoSuchUpload') {
-                    throw $exception;
-                }
+        if ($reservation->upload_strategy === 'tus') {
+            $this->deleteTusTemporaryFile($reservation);
+        } elseif ($reservation->upload_strategy === 's3-multipart') {
+            abort_unless($backend->isS3(), 500, 'A multipart upload reservation does not reference an S3 backend.');
+            abort_unless($reservation->multipart_upload_id, 500, 'Cannot reconcile an abandoned multipart upload without its upload ID.');
+            abort_unless($backend->bucket(), 500, 'Cannot reconcile an abandoned multipart upload without its bucket.');
+            abort_unless($disk instanceof FilesystemAdapter, 500, 'Cannot verify an abandoned multipart upload on this storage backend.');
+            $this->abortAndVerifyMultipartUpload(
+                $disk,
+                (string) $backend->bucket(),
+                $disk->path($storagePath),
+                $reservation->multipart_upload_id,
+            );
+        } elseif (!in_array($reservation->upload_strategy, ['local', 's3-simple'], true)) {
+            throw new RuntimeException('Cannot reconcile an abandoned upload with an unsupported strategy.');
+        } elseif ($reservation->upload_strategy === 's3-simple') {
+            abort_unless($backend->isS3(), 500, 'A direct S3 upload reservation does not reference an S3 backend.');
+        }
+
+        $this->deleteAndVerifyBackendDirectory($disk, $reservation->storage_key, $storagePath);
+    }
+
+    private function hasCommittedFile(object $reservation): bool
+    {
+        return DB::table('file_entries')
+            ->where('backend_id', $reservation->backend_id)
+            ->where('file_name', $reservation->storage_key)
+            ->exists();
+    }
+
+    private function deleteTusTemporaryFile(object $reservation): void
+    {
+        abort_unless(
+            is_string($reservation->tus_upload_key) && Str::isUuid($reservation->tus_upload_key),
+            500,
+            'Cannot reconcile an abandoned TUS upload without its upload key.',
+        );
+
+        $uploadKey = $reservation->tus_upload_key;
+        $path = storage_path('tus/'.$uploadKey);
+
+        if (File::exists($path) && !File::delete($path)) {
+            throw new RuntimeException('The abandoned TUS upload could not be removed.');
+        }
+        abort_if(
+            File::exists($path),
+            500,
+            'The abandoned TUS upload could not be verified as removed.',
+        );
+
+        $cache = new TusCache();
+        if ($cache->get($uploadKey) !== null && !$cache->delete($uploadKey)) {
+            throw new RuntimeException('The abandoned TUS upload cache could not be removed.');
+        }
+    }
+
+    private function abortAndVerifyMultipartUpload(
+        FilesystemAdapter $disk,
+        string $bucket,
+        string $key,
+        string $uploadId,
+    ): void {
+        $client = $disk->getClient();
+        $multipartUpload = [
+            'Bucket' => $bucket,
+            'Key' => $key,
+            'UploadId' => $uploadId,
+        ];
+
+        try {
+            $client->abortMultipartUpload($multipartUpload);
+        } catch (Throwable $exception) {
+            if (!$this->isNoSuchUpload($exception)) {
+                throw $exception;
             }
         }
 
-        $disk->deleteDirectory($reservation->storage_key);
+        try {
+            $client->listParts($multipartUpload);
+        } catch (Throwable $exception) {
+            if ($this->isNoSuchUpload($exception)) {
+                return;
+            }
+            throw $exception;
+        }
+
+        throw new RuntimeException('The abandoned multipart upload is still present in storage.');
+    }
+
+    private function isNoSuchUpload(Throwable $exception): bool
+    {
+        return method_exists($exception, 'getAwsErrorCode')
+            && $exception->getAwsErrorCode() === 'NoSuchUpload';
+    }
+
+    private function deleteAndVerifyBackendDirectory(Filesystem $disk, string $directory, string $filePath): void
+    {
+        if ($disk->deleteDirectory($directory) === false) {
+            throw new RuntimeException('Abandoned upload data could not be removed from storage.');
+        }
+
         abort_if(
-            $disk->exists($reservation->storage_key.'/'.$reservation->storage_key),
+            $disk->exists($filePath)
+            || $disk->directoryExists($directory)
+            || $disk->allFiles($directory) !== [],
             500,
-            'Abandoned upload data could not be removed from storage.',
+            'Abandoned upload data could not be verified as removed from storage.',
         );
     }
 }

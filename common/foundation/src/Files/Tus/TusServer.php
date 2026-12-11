@@ -180,6 +180,7 @@ class TusServer
             $secured['payload']->backend->id,
             'tus',
             expiresAt: $expiresAt,
+            tusUploadKey: $uploadKey,
         );
         $stored = $this->cache->set(
             $uploadKey,
