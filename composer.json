@@ -56,7 +56,7 @@
     "muxinc/mux-php": "^3.11",
     "nateyk/chapa-laravel": "dev-main#978533b87f3e78509048de004f409032cdb685a0",
     "opcodesio/log-viewer": "^3.10",
-    "openai-php/client": "^0.10.1",
+    "openai-php/client": "^0.22.0",
     "ozdemirburak/iris": "^4.1",
     "pda/pheanstalk": "^5.0",
     "phpseclib/phpseclib": "^3.0.57",

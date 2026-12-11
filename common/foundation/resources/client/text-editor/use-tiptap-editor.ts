@@ -14,6 +14,7 @@ export interface TipTapEditorProps {
   autoFocus?: FocusPosition;
   initialContent?: string;
   contentClassName?: string;
+  contentAttributes?: Record<string, string>;
   onChange?: (htmlValue: string) => void;
   onBlur?: () => void;
   onFocus?: () => void;
@@ -28,6 +29,7 @@ export function useTipTapEditor({
   autoFocus,
   initialContent,
   contentClassName,
+  contentAttributes,
   onChange,
   onBlur,
   onFocus,
@@ -80,10 +82,11 @@ export function useTipTapEditor({
   const editorProps = useMemo(
     () => ({
       attributes: {
+        ...contentAttributes,
         class: contentClassName || '',
       },
     }),
-    [contentClassName],
+    [contentClassName, contentAttributes],
   );
 
   const onUpdate = useCallback((e: EditorEvents['update']) => {
