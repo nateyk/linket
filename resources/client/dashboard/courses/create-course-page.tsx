@@ -10,7 +10,6 @@ import {Input} from '@shadcn/forms/input/input';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
-import {toast} from '@ui/toast/toast';
 import {cn} from '@ui/utils/cn';
 import {isAxiosError} from 'axios';
 import {EyeIcon, GraduationCapIcon, TriangleAlertIcon} from 'lucide-react';
@@ -33,7 +32,7 @@ import {
 // product id, and the course id (what /courses/{id} binds) is nested at
 // data.course.id — they only coincide in databases where the two tables
 // share an auto-increment. See DigitalProductResource + CourseFreeE2ETest.
-type CreatedProduct = {id: number; course?: {id: number} | null};
+type CreatedProduct = {id: number};
 type Errors = {title?: string; price?: string};
 type CourseOutcome = {id: string; text: string};
 
@@ -64,12 +63,6 @@ export function Component() {
   // the tag-stripped, trimmed text, and BOTH the gate and the PUT body use
   // it so tag-only junk never counts as content or gets stored.
   const descriptionText = description.replace(/<[^>]*>/g, '').trim();
-  // Settings "content" gate: feeds the progress display AND the follow-up
-  // PUT — any of the three fields being filled makes settings worth sending.
-  const hasSettingsContent =
-    !!descriptionText ||
-    outcomes.some(item => !!item.text.trim()) ||
-    coverFileId != null;
   // Intentionally lighter than the digital-product edit page: chapters and
   // lessons are authored in the course builder after creation, so this setup
   // form has no files or storefront-placement sections.
@@ -77,7 +70,7 @@ export function Component() {
     !!title.trim() &&
     !!billingMode &&
     (isFree || (parseEtbToCents(price) ?? 0) > 0);
-  const completedSections = [detailsComplete, hasSettingsContent].filter(Boolean).length;
+  const completedRequiredSections = detailsComplete ? 1 : 0;
   const createCourse = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     // A missing response may mean the server already created the Course.
@@ -102,36 +95,19 @@ export function Component() {
     createInFlight.current = true;
     setCreating(true); setError(undefined);
     try {
-      const response = await apiClient.post('/api/v1/items', {title: title.trim(), description: null, price_cents: isFree ? 0 : Math.round(Number(price) * 100), currency: 'etb', type: 'course'});
+      const response = await apiClient.post('/api/v1/items', {
+        title: title.trim(),
+        description: descriptionText ? description.trim() : null,
+        learning_outcomes: outcomes.map(item => item.text.trim()).filter(Boolean),
+        cover_file_entry_id: coverFileId,
+        price_cents: isFree ? 0 : Math.round(Number(price) * 100),
+        currency: 'etb',
+        type: 'course',
+      });
       const created = response.data?.data as CreatedProduct | undefined;
       if (!created || !Number.isSafeInteger(created.id) || created.id <= 0) {
         // A malformed 2xx response is not proof that the POST did not commit.
         throw new Error('Course creation response missing a product ID');
-      }
-      // The settings PUT binds the COURSE id (courses.{course} route
-      // binding), never the product id from the response's top level.
-      const courseId = created.course?.id ?? null;
-      const hasValidCourseId = Number.isSafeInteger(courseId) && (courseId ?? 0) > 0;
-      // Second step: the course exists now, so settings go along as a
-      // best-effort PUT of ONLY the settings subset. A rejected PUT must
-      // never re-POST (that would duplicate the course) — the learner is
-      // routed into the builder either way and can fix settings there.
-      if (hasSettingsContent) {
-        if (!hasValidCourseId) {
-          // Should not happen for type=course, but without a course id the
-          // settings cannot be saved: warn once, navigate, never re-create.
-          toast.danger(trans({message: 'Course created, but some settings could not be saved. You can update them from the course builder.'}));
-        } else {
-          try {
-            await apiClient.put(`/api/v1/courses/${courseId}`, {
-              description: descriptionText ? description.trim() : null,
-              learning_outcomes: outcomes.map(item => item.text.trim()).filter(Boolean),
-              cover_file_entry_id: coverFileId,
-            });
-          } catch {
-            toast.danger(trans({message: 'Course created, but some settings could not be saved. You can update them from the course builder.'}));
-          }
-        }
       }
       navigate(`/dashboard/items/${created.id}/course`, {replace: true});
     } catch (reason) {
@@ -221,9 +197,8 @@ export function Component() {
       {error && <Alert.Root role="alert" variant="destructive" fillStyle="subtleFill" className="mb-5"><TriangleAlertIcon /><Alert.Description>{error}</Alert.Description></Alert.Root>}
       <div className="flex min-w-0 flex-col gap-4">
         <ProductFormProgress
-          completed={completedSections}
-          total={2}
-          requiredTotal={1}
+          completed={completedRequiredSections}
+          total={1}
           sectionsNote={
             <Trans message="Course details is required. About Course is optional." />
           }

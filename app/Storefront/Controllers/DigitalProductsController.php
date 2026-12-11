@@ -312,6 +312,8 @@ class DigitalProductsController extends Controller
         if ($isCourse) {
             $rules['file_ids'] = 'nullable|array';
             $rules['file_ids.*'] = 'integer|distinct|exists:file_entries,id';
+            $rules['learning_outcomes'] = 'nullable|array|max:8';
+            $rules['learning_outcomes.*'] = 'string|max:280';
         } else {
             $rules['file_ids'] = 'required|array|min:1';
             $rules['file_ids.*'] = 'integer|distinct|exists:file_entries,id';

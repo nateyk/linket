@@ -113,15 +113,36 @@ export function Component() {
                 <EyeIcon data-icon="inline-start" /><Trans message="Preview mode" />
               </Badge>
               <span className="text-lg font-semibold text-primary sm:ml-auto">
-                {formatMoneyWithOptions(course.product.price_cents, {
-                  currency: course.product.currency,
-                  symbol: 'ETB',
-                  symbolPosition: 'before',
-                })}
+                {course.product.price_cents === 0 ? (
+                  <Trans message="Free" />
+                ) : (
+                  formatMoneyWithOptions(course.product.price_cents, {
+                    currency: course.product.currency,
+                    symbol: 'ETB',
+                    symbolPosition: 'before',
+                  })
+                )}
               </span>
             </div>
 
-            <ProductCover cover={course.product.cover} alt={course.product.title} className="overflow-hidden rounded-card aspect-video w-full" />
+            <ProductCover
+              cover={course.product.cover}
+              alt={course.product.title}
+              className="overflow-hidden rounded-card aspect-video w-full"
+              fallback={
+                <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-card border bg-gradient-to-br from-primary/20 via-background to-muted px-6 text-center">
+                  <div className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <GraduationCapIcon className="size-7" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <p className="font-medium text-foreground">{course.product.title}</p>
+                    <p className="text-sm text-muted-foreground">
+                      <Trans message="Add a cover image in course settings." />
+                    </p>
+                  </div>
+                </div>
+              }
+            />
 
             <section className="mt-6 flex flex-col gap-4 rounded-card border bg-card p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">

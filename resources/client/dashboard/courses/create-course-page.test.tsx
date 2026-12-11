@@ -159,7 +159,6 @@ beforeAll(() => {
 
 const mockPost = vi.hoisted(() => vi.fn());
 const mockPut = vi.hoisted(() => vi.fn());
-const mockToastDanger = vi.hoisted(() => vi.fn());
 
 vi.mock('@common/http/query-client', async () => {
   const {QueryClient} = await import('@tanstack/react-query');
@@ -173,18 +172,6 @@ vi.mock('@common/http/query-client', async () => {
       request: () => Promise.resolve({data: {data: []}}),
     },
   };
-});
-
-// The toast container is mounted at the app root, not inside this page, so
-// the copy is asserted at the call site (toast.danger(trans({message})))
-// rather than through rendered toast DOM.
-vi.mock('@ui/toast/toast', () => {
-  const toast = Object.assign(vi.fn(), {
-    danger: mockToastDanger,
-    positive: vi.fn(),
-    loading: vi.fn(),
-  });
-  return {toast};
 });
 
 // CroppedCover runs a crop + XHR-upload pipeline jsdom cannot drive (object
@@ -281,19 +268,10 @@ async function typeDescription(
   await user.keyboard(text);
 }
 
-const SETTINGS_FAILURE_COPY =
-  'Course created, but some settings could not be saved. You can update them from the course builder.';
-
 beforeEach(() => {
   mockPost.mockReset();
-  // Product id ≠ course id on purpose: the dev DB often has them equal
-  // (same auto-increment), which is exactly how the wrong-id PUT bug hid.
-  // Every PUT-expecting case must target the COURSE id (77), never the
-  // product id (900).
-  mockPost.mockResolvedValue({data: {data: {id: 900, course: {id: 77}}}});
+  mockPost.mockResolvedValue({data: {data: {id: 900}}});
   mockPut.mockReset();
-  mockPut.mockResolvedValue({data: {data: {}}});
-  mockToastDanger.mockReset();
 });
 
 describe('Course creation uncertainty and duplicate prevention', () => {
@@ -397,7 +375,7 @@ describe('Course creation uncertainty and duplicate prevention', () => {
 });
 
 describe('inline course settings', () => {
-  test('settings section renders the three shared fields without helper chrome', async () => {
+  test('renders all shared fields with an accessible description editor', async () => {
     mount();
     await openSettingsSection();
 
@@ -407,6 +385,7 @@ describe('inline course settings', () => {
     expect(screen.queryByText('Course settings')).toBeNull();
     expect(screen.getByText('Cover image')).toBeTruthy();
     expect(await screen.findByText('Description')).toBeTruthy();
+    expect(screen.getByRole('textbox', {name: 'Description'})).toBeTruthy();
     expect(screen.getByText("What you'll learn")).toBeTruthy();
     await vi.waitFor(() => {
       expect(document.querySelector('.ProseMirror')).toBeTruthy();
@@ -421,19 +400,19 @@ describe('inline course settings', () => {
     const matches = await screen.findAllByText('Cafe basics');
     expect(matches.some(el => el.closest('.ProseMirror'))).toBe(true);
   }, 10_000);
-  test('submitting with untouched settings posts once and never PUTs', async () => {
+
+  test('submitting with untouched optional settings sends valid empty shapes once', async () => {
     mount();
     typeTitle();
-
     submitForm();
 
     expect(await screen.findByText('course builder')).toBeTruthy();
-    // The create request stays byte-identical to the pre-settings page —
-    // pinned here so a payload edit has to break a test, not just a diff.
     expect(mockPost).toHaveBeenCalledTimes(1);
     expect(mockPost).toHaveBeenCalledWith('/api/v1/items', {
       title: 'Cafe',
       description: null,
+      learning_outcomes: [],
+      cover_file_entry_id: null,
       price_cents: 0,
       currency: 'etb',
       type: 'course',
@@ -441,112 +420,33 @@ describe('inline course settings', () => {
     expect(mockPut).not.toHaveBeenCalled();
   });
 
-  test('settings content follows creation with one PUT of the subset payload', async () => {
+  test('submits description, outcomes, and cover together in the create request', async () => {
     const user = userEvent.setup();
     mount();
     typeTitle();
     await openSettingsSection(user);
-    // A single keystroke — enough to make the editor's HTML non-empty.
     await typeDescription(user, 'X');
     addOutcome('Ship a working course');
-
-    submitForm();
-
-    await vi.waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
-    // The settings PUT binds the COURSE id, not the product id the dev DB
-    // usually mirrors it with.
-    expect(mockPut).toHaveBeenCalledWith('/api/v1/courses/77', {
-      description: '<p>X</p>',
-      learning_outcomes: ['Ship a working course'],
-      cover_file_entry_id: null,
-    });
-    expect(mockPut).not.toHaveBeenCalledWith(
-      '/api/v1/courses/900',
-      expect.anything(),
-    );
-    expect(mockPost).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText('course builder')).toBeTruthy();
-  }, 10_000);
-
-  test('a rejected settings PUT still navigates, never re-creates, and warns once', async () => {
-    mockPut.mockRejectedValue(new Error('validation failed'));
-    const user = userEvent.setup();
-    mount();
-    typeTitle();
-    await openSettingsSection(user);
-    addOutcome('Ship a working course');
-
-    submitForm();
-
-    // The course exists after the POST: navigate into the builder anyway...
-    expect(await screen.findByText('course builder')).toBeTruthy();
-    // ...without a second create attempt...
-    expect(mockPost).toHaveBeenCalledTimes(1);
-    expect(mockPut).toHaveBeenCalledTimes(1);
-    expect(mockPut).toHaveBeenCalledWith('/api/v1/courses/77', expect.anything());
-    expect(mockPut).not.toHaveBeenCalledWith(
-      '/api/v1/courses/900',
-      expect.anything(),
-    );
-    // ...and surface exactly one danger toast with the new copy.
-    expect(mockToastDanger).toHaveBeenCalledTimes(1);
-    expect(mockToastDanger).toHaveBeenCalledWith(SETTINGS_FAILURE_COPY);
-  });
-
-  // Non-gating is proven by the untouched-settings test above (create still
-  // submits with settings empty); this one pins the progress flip itself.
-  // P1-G: only Course details is required — the second section is optional,
-  // so the copy no longer calls it a required section, and names both.
-  test('a filled description flips the second section to complete', async () => {
-    const user = userEvent.setup();
-    mount();
-
-    // Title valid, settings still empty: only the details section counts.
-    typeTitle();
-    expect(screen.getByText('1 of 2 sections complete')).toBeTruthy();
-    expect(
-      screen.getByText('Course details is required. About Course is optional.'),
-    ).toBeTruthy();
-
-    // A filled description completes the second section (any settings content
-    // would — description is the one the spec pins down).
-    await openSettingsSection(user);
-    await typeDescription(user, 'X');
-    expect(
-      await screen.findByText('2 of 2 sections complete'),
-    ).toBeTruthy();
-  }, 10_000);
-
-  test('a cover alone follows creation with its numeric file id', async () => {
-    const user = userEvent.setup();
-    mount();
-    typeTitle();
-    await openSettingsSection(user);
     await user.click(screen.getByRole('button', {name: 'Set cover'}));
 
     submitForm();
 
-    // coverFileId alone makes settings worth sending — with the other two
-    // fields still empty in their spec-defined empty shapes.
-    await vi.waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
-    expect(mockPut).toHaveBeenCalledWith('/api/v1/courses/77', {
-      description: null,
-      learning_outcomes: [],
-      cover_file_entry_id: 456,
-    });
-    expect(mockPut).not.toHaveBeenCalledWith(
-      '/api/v1/courses/900',
-      expect.anything(),
-    );
-    expect(mockPost).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('course builder')).toBeTruthy();
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(mockPost).toHaveBeenCalledWith('/api/v1/items', {
+      title: 'Cafe',
+      description: '<p>X</p>',
+      learning_outcomes: ['Ship a working course'],
+      cover_file_entry_id: 456,
+      price_cents: 0,
+      currency: 'etb',
+      type: 'course',
+    });
+    expect(mockPut).not.toHaveBeenCalled();
   }, 10_000);
 
-  // Defense for the "should not happen for type=course" branch: if the POST
-  // response ever lacks the nested course id, settings cannot be saved —
-  // warn once and navigate, but NEVER re-POST (the course exists).
-  test('settings without a course id in the response warn and never re-create', async () => {
-    mockPost.mockResolvedValue({data: {data: {id: 900}}});
+  test('creation does not depend on a nested course id in the response', async () => {
+    mockPost.mockResolvedValueOnce({data: {data: {id: 900}}});
     const user = userEvent.setup();
     mount();
     typeTitle();
@@ -556,53 +456,10 @@ describe('inline course settings', () => {
     submitForm();
 
     expect(await screen.findByText('course builder')).toBeTruthy();
-    expect(mockPut).not.toHaveBeenCalled();
     expect(mockPost).toHaveBeenCalledTimes(1);
-    expect(mockToastDanger).toHaveBeenCalledTimes(1);
-    expect(mockToastDanger).toHaveBeenCalledWith(SETTINGS_FAILURE_COPY);
+    expect(mockPut).not.toHaveBeenCalled();
   });
 
-  // A focused-then-cleared TipTap editor can emit tag-only HTML — in this
-  // harness select-all + backspace leaves
-  // `<p ...><br class="ProseMirror-trailingBreak"></p>`, which the shared
-  // hook does NOT normalize to ''. That is not description content: it must
-  // not open the settings gate...
-  test('a cleared description editor does not count as settings content', async () => {
-    const user = userEvent.setup();
-    mount();
-    typeTitle();
-    await openSettingsSection(user);
-    await typeDescription(user, 'X');
-    // What clearing the field does: select all, then delete.
-    await user.keyboard('{Control>}a{/Control}');
-    await user.keyboard('{Backspace}');
-
-    submitForm();
-
-    expect(await screen.findByText('course builder')).toBeTruthy();
-    expect(mockPost).toHaveBeenCalledTimes(1);
-    expect(mockPut).not.toHaveBeenCalled();
-  }, 10_000);
-
-  // Whitespace-only content is a case the shared hook does NOT normalize
-  // (`<p> </p>` passes its exact-`<p></p>` check) — the page-level
-  // tag-strip is what keeps it from counting as settings.
-  test('a whitespace-only description does not count as settings content', async () => {
-    const user = userEvent.setup();
-    mount();
-    typeTitle();
-    await openSettingsSection(user);
-    await typeDescription(user, ' ');
-
-    submitForm();
-
-    expect(await screen.findByText('course builder')).toBeTruthy();
-    expect(mockPost).toHaveBeenCalledTimes(1);
-    expect(mockPut).not.toHaveBeenCalled();
-  }, 10_000);
-
-  // ...and when other settings exist, the PUT must send description: null
-  // instead of the tag-only junk.
   test('an emptied description sends null alongside other settings', async () => {
     const user = userEvent.setup();
     mount();
@@ -615,14 +472,55 @@ describe('inline course settings', () => {
 
     submitForm();
 
-    await vi.waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
-    expect(mockPut).toHaveBeenCalledWith('/api/v1/courses/77', {
+    expect(await screen.findByText('course builder')).toBeTruthy();
+    expect(mockPost).toHaveBeenCalledWith('/api/v1/items', {
+      title: 'Cafe',
       description: null,
       learning_outcomes: ['Ship a working course'],
       cover_file_entry_id: null,
+      price_cents: 0,
+      currency: 'etb',
+      type: 'course',
     });
-    expect(mockToastDanger).not.toHaveBeenCalled();
+    expect(mockPut).not.toHaveBeenCalled();
+  }, 10_000);
+
+  test('a whitespace-only description is sent as null', async () => {
+    const user = userEvent.setup();
+    mount();
+    typeTitle();
+    await openSettingsSection(user);
+    await typeDescription(user, ' ');
+
+    submitForm();
+
     expect(await screen.findByText('course builder')).toBeTruthy();
+    expect(mockPost).toHaveBeenCalledWith('/api/v1/items', {
+      title: 'Cafe',
+      description: null,
+      learning_outcomes: [],
+      cover_file_entry_id: null,
+      price_cents: 0,
+      currency: 'etb',
+      type: 'course',
+    });
+    expect(mockPut).not.toHaveBeenCalled();
+  }, 10_000);
+
+  test('progress reports required details separately from optional About Course', async () => {
+    const user = userEvent.setup();
+    mount();
+
+    expect(screen.getByText('0 of 1 required sections complete')).toBeTruthy();
+    typeTitle();
+    expect(screen.getByText('1 of 1 required sections complete')).toBeTruthy();
+    expect(
+      screen.getByText('Course details is required. About Course is optional.'),
+    ).toBeTruthy();
+
+    await openSettingsSection(user);
+    await typeDescription(user, 'X');
+    expect(screen.getByText('1 of 1 required sections complete')).toBeTruthy();
   }, 10_000);
 });
 

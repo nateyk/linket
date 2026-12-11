@@ -103,6 +103,7 @@ class CourseSystemTest extends TestCase
                     'price_cents' => 2000,
                     'type' => 'course',
                     'description' => 'Test course',
+                    'learning_outcomes' => ['Create an outline', 'Publish a lesson'],
                 ],
             );
         $response->assertCreated();
@@ -111,6 +112,10 @@ class CourseSystemTest extends TestCase
         $this->assertDatabaseHas('courses', [
             'digital_product_id' => $productId,
         ]);
+        $this->assertSame(
+            ['Create an outline', 'Publish a lesson'],
+            DigitalProduct::query()->findOrFail($productId)->learning_outcomes,
+        );
     }
 
     public function testCreatorCannotUseAnotherWorkspacesCoverWhenCreatingCourse(): void
