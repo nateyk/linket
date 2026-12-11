@@ -19,9 +19,15 @@ import {GripVerticalIcon, XIcon} from 'lucide-react';
 import {useRef, useState} from 'react';
 
 function CourseSettingsDescriptionEditor({
+  id,
+  label,
+  descriptionId,
   value,
   onChange,
 }: {
+  id: string;
+  label: string;
+  descriptionId: string;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -43,7 +49,14 @@ function CourseSettingsDescriptionEditor({
           <Divider />
           <ClearFormatButton />
         </div>
-        <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] px-3 py-2.5 text-foreground" />
+        <TiptapEditorContent
+          id={id}
+          role="textbox"
+          aria-label={label}
+          aria-multiline="true"
+          aria-describedby={descriptionId}
+          className="prose prose-sm min-h-[180px] max-w-[60ch] px-3 py-2.5 text-foreground"
+        />
       </div>
     </TipTapEditorProvider>
   );
@@ -58,13 +71,23 @@ export function CourseSettingsDescriptionField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const {trans} = useTrans();
+  const editorId = `${inputId}-description`;
+  const descriptionId = `${inputId}-description-help`;
+
   return (
     <Field.Root className="min-w-0 gap-2">
-      <Field.Label htmlFor={`${inputId}-description`} className="text-sm font-medium leading-5">
+      <Field.Label htmlFor={editorId} className="text-sm font-medium leading-5">
         <Trans message="Description" />
       </Field.Label>
-      <CourseSettingsDescriptionEditor value={value} onChange={onChange} />
-      <Field.Description>
+      <CourseSettingsDescriptionEditor
+        id={editorId}
+        label={trans(message('Description'))}
+        descriptionId={descriptionId}
+        value={value}
+        onChange={onChange}
+      />
+      <Field.Description id={descriptionId}>
         <Trans message="Summarize who the course is for and what learners will walk away with." />
       </Field.Description>
     </Field.Root>
