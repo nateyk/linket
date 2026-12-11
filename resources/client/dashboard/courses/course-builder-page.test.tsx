@@ -249,7 +249,7 @@ describe('course settings and builder polish', () => {
     // the builder wires it in from there.
     expect(settingsFields).toContain('Cover image');
     expect(source).toContain('<CourseSettingsCoverField');
-    expect(source).toContain('Course Name');
+    expect(source).toContain('Course title');
     expect(source).toContain('Collapsible');
     expect(source).toContain('max-w-3xl');
   });
@@ -466,9 +466,21 @@ describe('submit gating guidance', () => {
 
   test('validates missing published lessons on submit rather than rendering a description', () => {
     expect(source).toContain('Edits will return this course to draft.');
-    expect(source).toContain("toast.danger('Publish at least one lesson before submitting.')");
-    expect(source).not.toContain('<Trans message="Publish at least one lesson before submitting."');
-    expect(source).toContain('disabled={publishing || savingSettings || !canSubmit}');
+    expect(source).toContain("toast.danger('Add a chapter and publish a lesson with content before submitting.')");
+    expect(source).toContain("toast.danger('Publish at least one lesson with content before submitting.')");
+    expect(source).toContain('<Trans message="Add a chapter and publish a lesson with content before submitting." />');
+    expect(source).toContain('<Trans message="Publish at least one lesson with content before submitting." />');
+    expect(source).toContain('disabled={publishing || savingSettings || !canSubmitForReview}');
+  });
+
+  test('labels the lesson summary and content editors and connects validation errors', () => {
+    expect(source).toContain("role: 'textbox'");
+    expect(source).toContain("'aria-labelledby': `${summaryEditorId}-label`");
+    expect(source).toContain("'aria-labelledby': `${contentEditorId}-label`");
+    expect(source).toContain('contentAttributes={summaryContentAttributes}');
+    expect(source).toContain('contentAttributes={contentContentAttributes}');
+    expect(source).toContain('<Field.Error id={summaryEditorErrorId}>');
+    expect(source).toContain('<Field.Error id={contentEditorErrorId}>');
   });
 
   test('shows the saving-settings state in the submit button', () => {
