@@ -57,6 +57,9 @@ describe('course preview page', () => {
     // The edit form prices in ETB; the preview must not switch to "Br".
     expect(preview).toContain("symbol: 'ETB'");
     expect(preview).not.toContain('formatMoney(course.product.price_cents');
+    expect(preview).toContain('course.product.price_cents === 0');
+    expect(preview).toContain('<Trans message="Free" />');
+    expect(preview).toContain('Add a cover image in course settings.');
   });
 
   test('one Back to builder action and a disabled Buy now affordance', () => {
