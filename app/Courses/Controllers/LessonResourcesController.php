@@ -5,12 +5,10 @@ namespace App\Courses\Controllers;
 use App\Courses\Models\Lesson;
 use App\Courses\Models\LessonResource;
 use App\Courses\Resources\LessonResourceFileResource;
-use App\Entitlements\Entitlements;
 use Common\Files\FileEntry;
 use Common\Workspaces\ActiveWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\DB;
 
 class LessonResourcesController extends Controller
 {
@@ -32,28 +30,6 @@ class LessonResourcesController extends Controller
         $mimeOk = in_array($file->mime, $allowed, true);
         $extOk = in_array(strtolower((string) $file->extension), ['pdf','zip','doc','docx','xls','xlsx','ppt','pptx','txt','csv','png','jpg','jpeg','webp','gif','svg'], true);
         abort_unless($mimeOk || $extOk, 422, 'File type not allowed for course resources.');
-
-        // Storage quota
-        $entitlements = app(Entitlements::class);
-        $limit = $entitlements->limit($request->user(), 'max_course_storage_bytes') ?? $entitlements->limit($request->user(), 'max_upload_bytes');
-        if ($limit !== null) {
-            $used = (int) DB::table('course_lesson_resources')
-                ->join('course_lessons', 'course_lessons.id', '=', 'course_lesson_resources.lesson_id')
-                ->join('courses', 'courses.id', '=', 'course_lessons.course_id')
-                ->join('digital_products', 'digital_products.id', '=', 'courses.digital_product_id')
-                ->where('digital_products.workspace_id', $product->workspace_id)
-                ->join('file_entries', 'file_entries.id', '=', 'course_lesson_resources.file_entry_id')
-                ->sum('file_entries.file_size');
-            $videoUsed = (int) DB::table('course_lessons')
-                ->join('courses', 'courses.id', '=', 'course_lessons.course_id')
-                ->join('digital_products', 'digital_products.id', '=', 'courses.digital_product_id')
-                ->where('digital_products.workspace_id', $product->workspace_id)
-                ->whereNotNull('course_lessons.video_file_entry_id')
-                ->join('file_entries', 'file_entries.id', '=', 'course_lessons.video_file_entry_id')
-                ->sum('file_entries.file_size');
-            $totalUsed = $used + $videoUsed;
-            abort_if($totalUsed + (int) $file->file_size > $limit, 422, __('Adding this resource would exceed your plan storage of :limit.', ['limit' => Entitlements::formatBytes($limit)]));
-        }
 
         $maxOrder = (int) ($lesson->resources()->max('sort_order') ?? -1) + 1;
 

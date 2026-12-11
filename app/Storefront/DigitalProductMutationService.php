@@ -6,7 +6,6 @@ use App\Courses\Models\Lesson;
 use App\Courses\Services\CourseService;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
-use App\Entitlements\Entitlements;
 use Common\Files\Actions\FileUploadValidator;
 use Common\Files\FileEntry;
 use Common\Workspaces\ActiveWorkspace;
@@ -261,7 +260,7 @@ final class DigitalProductMutationService
         $files = FileEntry::query()->whereIn('id', $ids)->where('workspace_id', $product->workspace_id)->get();
         abort_if($files->count() !== count($ids), 422, __('Every file must belong to the active workspace.'));
         // Platform per-file cap composes with (never loosens) the plan
-        // allowance. Total workspace storage stays plan-only below.
+        // allowance. Aggregate private storage is enforced at upload commit.
         $platformMax = app(ProductSettings::class)->maxFileBytes();
         $perFileMax = $maxBytes;
         $platformBinding = false;
@@ -289,16 +288,6 @@ final class DigitalProductMutationService
                 ? __('The file size may not be greater than :size', ['size' => FileUploadValidator::formatBytes($platformMax)])
                 : __("One or more files exceed your plan's storage allowance per file."))
             : __('One or more files are not allowed for sale. Allowed formats: :formats.', ['formats' => ProductFileFormats::helpText()]));
-
-        if ($maxBytes !== null) {
-            $existingBytes = (int) DB::table('digital_product_files')
-                ->where('digital_product_id', '!=', $product->id)
-                ->join('file_entries', 'file_entries.id', '=', 'digital_product_files.file_entry_id')
-                ->where('file_entries.workspace_id', $product->workspace_id)
-                ->sum('file_entries.file_size');
-            $newBytes = $files->sum('file_size');
-            abort_if($existingBytes + $newBytes > $maxBytes, 422, __("Uploading these files would exceed your plan's storage allowance of :limit.", ['limit' => Entitlements::formatBytes($maxBytes)]));
-        }
 
         $product->files()->sync($ids);
     }

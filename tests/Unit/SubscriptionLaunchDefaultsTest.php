@@ -25,6 +25,7 @@ class SubscriptionLaunchDefaultsTest extends TestCase
             $this->assertSame(2, $free['max_courses']);
             $this->assertSame(1073741824, $free['max_upload_bytes']);
             $this->assertSame(1073741824, $free['max_course_storage_bytes']);
+            $this->assertSame(1073741824, $free['max_private_storage_bytes']);
             $this->assertSame(1, $free['max_storefronts']);
             $this->assertSame(1, $free['max_stores']);
         }
@@ -34,6 +35,7 @@ class SubscriptionLaunchDefaultsTest extends TestCase
         $this->assertNull($pro['max_courses']);
         $this->assertSame(21474836480, $pro['max_upload_bytes']);
         $this->assertSame(21474836480, $pro['max_course_storage_bytes']);
+        $this->assertSame(21474836480, $pro['max_private_storage_bytes']);
         $this->assertSame(1, $pro['max_storefronts']);
         $this->assertSame(1, $pro['max_stores']);
         $this->assertSame(1, $pro['max_workspaces']);

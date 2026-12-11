@@ -30,6 +30,8 @@ Schedule::command(ReconcileMarketplaceFinancesCommand::class)->everyTenMinutes()
 Schedule::command(DrainNotificationOutbox::class)->everyMinute();
 Schedule::command(\App\Telegram\Commands\DrainTelegramDeliveries::class)->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command(MonitorAdminNotificationIncidents::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command(\App\Console\Commands\CleanCreatorPrivateStorageReservations::class)
+    ->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
 
 
 Schedule::command(\App\Telegram\Commands\PruneTelegramRecords::class)

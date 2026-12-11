@@ -104,17 +104,6 @@ class LessonsController extends Controller
                         $ext = strtolower((string) $file->extension);
                         $allowedExts = ['mp4', 'mov', 'avi', 'webm', 'mpeg', 'mkv'];
                         abort_unless(in_array($ext, $allowedExts, true) || in_array($file->mime, $allowedMimes, true), 422, 'Invalid video file type.');
-                        // Enforce storage entitlement
-                        $entitlements = app(Entitlements::class);
-                        $limit = $entitlements->limit($request->user(), 'max_course_storage_bytes') ?? $entitlements->limit($request->user(), 'max_upload_bytes');
-                        if ($limit !== null) {
-                            $used = $this->workspaceCourseStorageBytes($lesson->course->product->workspace_id);
-                            // Allow update without double-count if same file
-                            $isNew = $file->id !== $lesson->video_file_entry_id;
-                            if ($isNew && $used + (int) $file->file_size > $limit) {
-                                abort(422, __('Uploading this video would exceed your plan storage allowance of :limit.', ['limit' => Entitlements::formatBytes($limit)]));
-                            }
-                        }
                     }
                     $data['video_url'] = null;
                 } elseif ($data['video_type'] === null) {
@@ -207,24 +196,6 @@ class LessonsController extends Controller
         $purifier = new \HTMLPurifier($config);
 
         return $purifier->purify($content);
-    }
-
-    private function workspaceCourseStorageBytes(int $workspaceId): int
-    {
-        return (int) DB::table('course_lessons')
-            ->join('courses', 'courses.id', '=', 'course_lessons.course_id')
-            ->join('digital_products', 'digital_products.id', '=', 'courses.digital_product_id')
-            ->where('digital_products.workspace_id', $workspaceId)
-            ->whereNotNull('course_lessons.video_file_entry_id')
-            ->join('file_entries', 'file_entries.id', '=', 'course_lessons.video_file_entry_id')
-            ->sum('file_entries.file_size')
-            + (int) DB::table('course_lesson_resources')
-                ->join('course_lessons', 'course_lessons.id', '=', 'course_lesson_resources.lesson_id')
-                ->join('courses', 'courses.id', '=', 'course_lessons.course_id')
-                ->join('digital_products', 'digital_products.id', '=', 'courses.digital_product_id')
-                ->where('digital_products.workspace_id', $workspaceId)
-                ->join('file_entries', 'file_entries.id', '=', 'course_lesson_resources.file_entry_id')
-                ->sum('file_entries.file_size');
     }
 
     private function assertOwner($course, Request $request): void

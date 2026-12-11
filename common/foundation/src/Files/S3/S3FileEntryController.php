@@ -7,6 +7,7 @@ use Common\Files\Events\FileUploaded;
 use Common\Files\FileEntry;
 use Common\Files\FileEntryPayload;
 use Common\Files\Uploads\UploadGrant;
+use Common\Files\Uploads\Uploads;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
@@ -36,14 +37,38 @@ class S3FileEntryController extends Controller
         $payload = $resolved['payload'];
         $validatedData = $resolved['grant']['metadata'];
 
-        $fileEntry = (new CreateFileEntry())->execute($payload);
+        $reservationId = $resolved['grant']['privateStorageReservationId'] ?? null;
+        $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+        $committed = false;
 
-        $fileEntry = $payload->uploadType->runHandler(
-            $fileEntry,
-            $validatedData,
-        );
+        try {
+            $fileEntry = $storage->commit(
+                $reservationId,
+                (int) $request->user()->id,
+                (int) $payload->workspaceId,
+                $payload->uploadType->name,
+                $payload->size,
+                function () use ($payload, $validatedData): FileEntry {
+                    $fileEntry = (new CreateFileEntry())->execute($payload);
+                    $fileEntry = $payload->uploadType->runHandler($fileEntry, $validatedData);
+                    event(new FileUploaded($fileEntry));
 
-        event(new FileUploaded($fileEntry));
+                    return $fileEntry;
+                },
+            );
+            $committed = true;
+        } finally {
+            if (!$committed) {
+                $disk = Uploads::disk($payload->uploadType, $payload->backend);
+                $disk->deleteDirectory($payload->filename);
+                abort_if(
+                    $disk->exists($payload->filename.'/'.$payload->filename),
+                    500,
+                    __('The failed upload could not be removed from storage.'),
+                );
+                $storage->release($reservationId);
+            }
+        }
 
         return response()->json(['fileEntry' => $fileEntry]);
     }
