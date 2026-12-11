@@ -63,7 +63,7 @@ class CrupdateBiolink extends CrupdateLinkeable
                     'display_name' => $creator?->name ?: $creator?->username ?: $inlineData['name'],
                     'profile_title' => '',
                     'bio' => 'Welcome to my storefront — explore my work and find ways to connect.',
-                    'about_html' => '',
+                    'about_html' => '<p>Welcome to my storefront. I share my work, current projects, and ways to get in touch.</p>',
                     'avatar_url' => $creator?->image ?: asset('images/linket-default-avatar-v1.svg'),
                     'cover_url' => asset('images/linket-default-cover-v1.svg'),
                     'available_for_work' => false,
