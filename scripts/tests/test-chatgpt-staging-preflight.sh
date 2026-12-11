@@ -28,7 +28,7 @@ stub_dir="$(mktemp -d)"
 trap 'rm -rf "$stub_dir"' EXIT
 cat >"$stub_dir/curl" <<'CURL'
 #!/usr/bin/env bash
-printf 'STAGING_HOST_ACCEPTED_BY_GUARD\\n' >&2
+printf 'STAGING_HOST_ACCEPTED_BY_GUARD\n' >&2
 exit 97
 CURL
 cat >"$stub_dir/jq" <<'JQ'
@@ -41,7 +41,7 @@ if output="$(PATH="$stub_dir:$PATH" LINKET_STAGING_HOST=linket.agrigebeya.com ba
   exit 1
 fi
 [[ "$output" == *'STAGING_HOST_ACCEPTED_BY_GUARD'* ]] || {
-  printf 'The QA host was rejected before the stubbed network call: [%s]\\n' "$output" >&2
+  printf 'The QA host was rejected before the stubbed network call: [%s]\n' "$output" >&2
   exit 1
 }
 assert_fails_with 'hostname must match LINKET_STAGING_HOST' 'staging.example.com' 'https://foreign.example.com/mcp'
