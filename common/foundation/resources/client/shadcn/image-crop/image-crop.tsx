@@ -638,8 +638,14 @@ async function getCroppedImage({
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not create canvas context');
 
-  const outWidth = Math.max(1, Math.round(crop.width));
-  const outHeight = Math.max(1, Math.round(crop.height));
+  // Keep crops crisp for storefront display while avoiding oversized canvas
+  // allocations and unnecessarily large uploads from high-resolution photos.
+  const maxEdge = 2048;
+  const sourceWidth = Math.max(1, Math.round(crop.width));
+  const sourceHeight = Math.max(1, Math.round(crop.height));
+  const scale = Math.min(1, maxEdge / Math.max(sourceWidth, sourceHeight));
+  const outWidth = Math.max(1, Math.round(sourceWidth * scale));
+  const outHeight = Math.max(1, Math.round(sourceHeight * scale));
   canvas.width = outWidth;
   canvas.height = outHeight;
 

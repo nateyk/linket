@@ -99,7 +99,7 @@ class CreatorProfileTest extends TestCase
         $this->assertSame(Biolink::BUILDER_MODE_CREATOR_PROFILE, $biolink->builder_mode);
         $this->assertSame($user->name, $biolink->profile_config['display_name']);
         $this->assertSame($user->image, $biolink->profile_config['avatar_url']);
-        $this->assertSame('', $biolink->profile_config['about_html']);
+        $this->assertSame('<p>Welcome to my storefront. I share my work, current projects, and ways to get in touch.</p>', $biolink->profile_config['about_html']);
         $this->assertCount(0, $biolink->widgets);
     }
 
