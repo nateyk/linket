@@ -41,18 +41,23 @@ class CrupdateBiolink extends CrupdateLinkeable
             $creator = isset($inlineData['user_id'])
                 ? User::query()->find($inlineData['user_id'])
                 : Auth::user();
+            $accountSlug = $creator?->username
+                ?: $creator?->name
+                ?: Str::before((string) $creator?->email, '@');
+            $defaultSlug = Str::slug($accountSlug) ?: Str::random(5);
+
             $biolink = Biolink::query()->create([
                 ...$inlineData,
                 'user_id' => $inlineData['user_id'] ?? Auth::id(),
-                'back_half' => $inlineData['back_half'] ?? Str::random(5),
+                'back_half' => $inlineData['back_half'] ?? $defaultSlug,
                 'builder_mode' => Biolink::BUILDER_MODE_CREATOR_PROFILE,
                 'profile_config' => [
-                    'display_name' => $creator?->name ?? $inlineData['name'],
+                    'display_name' => $creator?->name ?: $creator?->username ?: $inlineData['name'],
                     'profile_title' => '',
-                    'bio' => '',
+                    'bio' => 'Welcome to my storefront — explore my work and find ways to connect.',
                     'about_html' => '',
-                    'avatar_url' => $creator?->image,
-                    'cover_url' => null,
+                    'avatar_url' => $creator?->image ?: asset('images/linket-default-avatar-v1.svg'),
+                    'cover_url' => asset('images/linket-default-cover-v1.svg'),
                     'available_for_work' => false,
                     'skills' => [],
                     'follow_url' => null,

@@ -5,6 +5,7 @@ import {useDatatableRouteType} from '@app/dashboard/use-datatable-route-type';
 import {CrupdateBiolinkBody} from '@app/gen/schemas/crupdate-biolink-body';
 import {onFormQueryError} from '@common/http/errors/on-form-query-error';
 import {useNavigate} from '@common/ui/navigation/use-navigate';
+import {useBootstrapDataStore} from '@ui/bootstrap-data/bootstrap-data-store';
 import {useControlledState} from '@react-stately/utils';
 import {Button} from '@shadcn/button/button';
 import {Dialog} from '@shadcn/dialog/dialog';
@@ -16,7 +17,7 @@ import {useMutation} from '@tanstack/react-query';
 import {Trans} from '@ui/i18n/trans';
 import {useSettings} from '@ui/settings/use-settings';
 import {nanoid} from 'nanoid';
-import {ReactElement} from 'react';
+import {ReactElement, useEffect} from 'react';
 import {useForm} from 'react-hook-form';
 
 type Props = {
@@ -46,19 +47,53 @@ export function CreateBiolinkDialog({
   );
 }
 
+function defaultStorefrontSlug(
+  user: {name: string | null; email: string} | null,
+  selectedStoreId: number | null,
+): string {
+  if (selectedStoreId !== null) return nanoid(6);
+
+  const candidates = [user?.name, user?.email?.split('@')[0]];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const slug = candidate
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 50)
+      .replace(/-+$/g, '');
+    if (slug.length >= 3) return slug;
+  }
+
+  return nanoid(6);
+}
+
 function DialogContent({onClose}: {onClose: () => void}) {
   const {custom_domains} = useSettings();
+  const user = useBootstrapDataStore(s => s.data?.user ?? null);
   const navigate = useNavigate();
   const {routeType} = useDatatableRouteType();
-  const [, setSelectedBiolinkId] = useSelectedStoreId();
+  const [selectedBiolinkId, setSelectedBiolinkId] = useSelectedStoreId();
   const form = useForm<CrupdateBiolinkBody>({
     defaultValues: {
       name: '',
-      back_half: nanoid(6),
+      back_half: defaultStorefrontSlug(user, selectedBiolinkId),
       domain_id: custom_domains?.allow_all_option ? undefined : 0,
     },
   });
   const createBiolink = useMutation(createStoreOptions());
+
+  useEffect(() => {
+    if (!form.getFieldState('back_half').isDirty) {
+      form.setValue(
+        'back_half',
+        defaultStorefrontSlug(user, selectedBiolinkId),
+        {shouldDirty: false},
+      );
+    }
+  }, [form, selectedBiolinkId, user]);
 
   const handleSubmit = (values: CrupdateBiolinkBody) => {
     createBiolink.mutate(values, {
