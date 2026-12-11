@@ -8,6 +8,7 @@ use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductReviewEvent;
 use App\Storefront\Notifications\ProductModerationNotification;
 use App\Storefront\Notifications\ProductModerationSummaryNotification;
+use App\Storefront\ProductQuota;
 use App\Storefront\ProductReviewHistory;
 use App\Storefront\Resources\AdminDigitalProductResource;
 use Common\Files\FileEntry;
@@ -239,6 +240,16 @@ class AdminDigitalProductsController extends Controller
     {
         $processed = 0;
         $byCreator = [];
+        $creatorIds = DigitalProduct::query()
+            ->whereIn('id', $ids)
+            ->orderBy('user_id')
+            ->distinct()
+            ->pluck('user_id');
+        $quota = app(ProductQuota::class);
+        foreach ($creatorIds as $creatorId) {
+            $quota->lockCreator((int) $creatorId);
+        }
+
         foreach ($ids as $id) {
             $result = $this->decide($id, $approve, $reason, $actor);
             if ($result === null) {
@@ -311,6 +322,13 @@ class AdminDigitalProductsController extends Controller
     private function applyReReview(int $id, string $reason, User $actor): ?DigitalProduct
     {
         $result = DB::transaction(function () use ($id, $reason, $actor): ?array {
+            $creatorId = DigitalProduct::query()->whereKey($id)->value('user_id');
+            if ($creatorId === null) {
+                return null;
+            }
+
+            $quota = app(ProductQuota::class);
+            $creator = $quota->lockCreator((int) $creatorId);
             $product = DigitalProduct::query()
                 ->with('creator')
                 ->whereKey($id)
@@ -321,6 +339,7 @@ class AdminDigitalProductsController extends Controller
                 return null;
             }
 
+            $quota->assertTransitionAllowed($creator, $product, 'pending_approval');
             $product->update([
                 'status' => 'pending_approval',
                 'rejection_reason' => $reason,
@@ -377,6 +396,13 @@ class AdminDigitalProductsController extends Controller
         bool $notifyCreator = false,
     ): ?array {
         return DB::transaction(function () use ($id, $approve, $reason, $actor, $notifyCreator): ?array {
+            $creatorId = DigitalProduct::query()->whereKey($id)->value('user_id');
+            if ($creatorId === null) {
+                return null;
+            }
+
+            $quota = app(ProductQuota::class);
+            $creator = $quota->lockCreator((int) $creatorId);
             $product = DigitalProduct::query()
                 ->with('creator')
                 ->whereKey($id)
@@ -391,6 +417,26 @@ class AdminDigitalProductsController extends Controller
             if ($product->status !== 'pending_approval' && !$isUpdate) {
                 return null;
             }
+
+            $snapshot = $product->pending_review_snapshot;
+            $restoringSnapshot = !$approve && $isUpdate && is_array($snapshot);
+            $targetStatus = $approve || $restoringSnapshot ? 'approved' : 'rejected';
+            $targetType = $restoringSnapshot
+                ? ($snapshot['type'] ?? $product->type ?? 'digital')
+                : ($product->type ?? 'digital');
+            $targetPriceCents = $restoringSnapshot
+                ? (int) ($snapshot['price_cents'] ?? $product->price_cents)
+                : (int) $product->price_cents;
+            $quota->assertTransitionAllowed(
+                $creator,
+                $product,
+                $targetStatus,
+                $targetType,
+                $targetPriceCents,
+                $targetType === 'course'
+                    ? $product->course()->whereNotNull('published_at')->exists()
+                    : null,
+            );
 
             $review = $this->recordDecision($product, $isUpdate, $approve, $reason, $actor);
             app(ProductReviewHistory::class)->resolveAdminReview($product);

@@ -30,8 +30,9 @@ final class DigitalProductMutationService
             $type = $data['type'] ?? 'digital';
             $quota->assertMutationAllowed($lockedCreator, $workspaceId, $data);
             $product = DigitalProduct::create([
-                ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'sample_file_ids', 'sample_titles', 'sample_durations']),
+                ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'status', 'sample_file_ids', 'sample_titles', 'sample_durations']),
                 'type' => $type,
+                'status' => 'draft',
                 'user_id' => $creator->id,
                 'workspace_id' => $workspaceId,
                 'currency' => $data['currency'] ?? config('storefront.currency'),
@@ -93,7 +94,7 @@ final class DigitalProductMutationService
                 ? app(\App\Storefront\ApprovedContentSnapshot::class)->capture($product)
                 : null;
             $product->update([
-                ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'sample_file_ids', 'sample_titles', 'sample_durations', 'ai_copy_source_fingerprint', 'ai_copy_draft_id', 'ai_copy_draft_version']),
+                ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'status', 'sample_file_ids', 'sample_titles', 'sample_durations', 'ai_copy_source_fingerprint', 'ai_copy_draft_id', 'ai_copy_draft_version']),
                 'type' => $type,
                 'currency' => $data['currency'] ?? $product->currency,
             ]);

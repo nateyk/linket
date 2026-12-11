@@ -73,7 +73,7 @@ class EntitlementSystemTest extends TestCase
         $this->assertTrue($plan->free || $plan->is_default);
     }
 
-    public function testPaidProductLimitEnforcedViaHttp(): void
+    public function testPaidProductLimitIsEnforcedWhenTheDraftIsApproved(): void
     {
         $creator = $this->createCreator();
         $workspace = $creator->workspaces()->first();
@@ -91,7 +91,7 @@ class EntitlementSystemTest extends TestCase
             'title' => 'Existing Paid Product',
             'price_cents' => 500,
             'currency' => 'ETB',
-            'status' => 'draft',
+            'status' => 'approved',
         ]);
 
         $file = FileEntry::query()->create([
@@ -112,7 +112,21 @@ class EntitlementSystemTest extends TestCase
                 'file_ids' => [$file->id],
             ]);
 
-        $response->assertStatus(422);
+        $response->assertCreated();
+        $productId = $response->json('data.id');
+        $this->stateful()->actingAs($creator)
+            ->post("/api/v1/items/{$productId}/submit")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending_approval');
+
+        $admin = $this->createAdmin();
+        $this->stateful()->actingAs($admin)
+            ->post("/api/v1/admin/items/{$productId}/approve")
+            ->assertUnprocessable();
+        $this->assertDatabaseHas('digital_products', [
+            'id' => $productId,
+            'status' => 'pending_approval',
+        ]);
     }
 
     public function testProductUpdateReChecksPaidLimitWhenPriceChanges(): void
@@ -144,7 +158,7 @@ class EntitlementSystemTest extends TestCase
             'title' => 'Existing Paid',
             'price_cents' => 1000,
             'currency' => 'ETB',
-            'status' => 'draft',
+            'status' => 'approved',
         ]);
         $freeProduct = DigitalProduct::query()->create([
             'uuid' => Str::uuid(),
@@ -153,7 +167,7 @@ class EntitlementSystemTest extends TestCase
             'title' => 'Existing Free',
             'price_cents' => 0,
             'currency' => 'ETB',
-            'status' => 'draft',
+            'status' => 'approved',
         ]);
 
         $response = $this->stateful()->actingAs($creator)
@@ -658,9 +672,11 @@ class EntitlementSystemTest extends TestCase
                 'title' => "Product $price",
                 'price_cents' => $price,
                 'currency' => 'ETB',
-                'status' => 'draft',
+                'status' => 'approved',
             ]);
         }
+        config(['store.max_draft_products' => 10]);
+        settings()->save(['product.adding_requires_review' => 0]);
 
         $response = $this->stateful()->actingAs($creator)
             ->post('/api/v1/items', [
@@ -669,21 +685,21 @@ class EntitlementSystemTest extends TestCase
                 'currency' => 'ETB',
                 'file_ids' => [$file->id],
             ]);
-        $response->assertStatus(422);
+        $response->assertCreated();
+        $thirdProductId = $response->json('data.id');
+        $this->stateful()->actingAs($creator)
+            ->post("/api/v1/items/{$thirdProductId}/submit")
+            ->assertUnprocessable();
 
         $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
             'max_paid_products' => 3,
         ])]);
         $creator->refresh();
 
-        $response = $this->stateful()->actingAs($creator)
-            ->post('/api/v1/items', [
-                'title' => 'Third Product',
-                'price_cents' => 3000,
-                'currency' => 'ETB',
-                'file_ids' => [$file->id],
-            ]);
-        $response->assertStatus(201);
+        $this->stateful()->actingAs($creator)
+            ->post("/api/v1/items/{$thirdProductId}/submit")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved');
 
         $response = $this->stateful()->actingAs($creator)
             ->post('/api/v1/items', [
@@ -692,7 +708,11 @@ class EntitlementSystemTest extends TestCase
                 'currency' => 'ETB',
                 'file_ids' => [$file->id],
             ]);
-        $response->assertStatus(422);
+        $response->assertCreated();
+        $fourthProductId = $response->json('data.id');
+        $this->stateful()->actingAs($creator)
+            ->post("/api/v1/items/{$fourthProductId}/submit")
+            ->assertUnprocessable();
     }
 
     public function testDowngradeFallsBackToDefaultPlanDataIntact(): void
@@ -813,9 +833,26 @@ class EntitlementSystemTest extends TestCase
         ])]);
         $creator->refresh();
 
-        $paid = $this->createQuotaProduct($creator, $workspace, ['type' => 'digital', 'price_cents' => 1000]);
-        $this->createQuotaProduct($creator, $workspace, ['type' => 'ebook', 'price_cents' => 0]);
-        $this->createQuotaProduct($creator, $workspace, ['type' => 'course', 'price_cents' => 1000]);
+        config(['store.max_draft_products' => 4]);
+        $paid = $this->createQuotaProduct($creator, $workspace, [
+            'type' => 'digital',
+            'price_cents' => 1000,
+            'status' => 'approved',
+        ]);
+        $this->createQuotaProduct($creator, $workspace, [
+            'type' => 'ebook',
+            'price_cents' => 0,
+            'status' => 'approved',
+        ]);
+        $courseProduct = $this->createQuotaProduct($creator, $workspace, [
+            'type' => 'course',
+            'price_cents' => 1000,
+            'status' => 'approved',
+        ]);
+        \App\Courses\Models\Course::query()->create([
+            'digital_product_id' => $courseProduct->id,
+            'published_at' => now(),
+        ]);
         $archived = $this->createQuotaProduct($creator, $workspace, ['type' => 'digital', 'price_cents' => 1000, 'status' => 'archived']);
 
         $file = FileEntry::query()->create([
@@ -838,12 +875,14 @@ class EntitlementSystemTest extends TestCase
             ->assertJsonPath('data.digital_products.used', 2)
             ->assertJsonPath('data.free_products.used', 1)
             ->assertJsonPath('data.paid_products.used', 1)
-            ->assertJsonPath('data.digital_products.create.allowed', false);
-        $this->postJson('/api/v1/items', $payload)->assertStatus(422)
-            ->assertJsonPath('message', "You've reached your {$plan->name} limit of 2 digital products.");
+            ->assertJsonPath('data.digital_products.create.allowed', true)
+            ->assertJsonPath('data.draft_products.used', 0)
+            ->assertJsonPath('data.draft_products.total', 4)
+            ->assertJsonPath('data.courses.used', 1);
+        $newProduct = $this->postJson('/api/v1/items', $payload)->assertCreated();
+        $newProductId = $newProduct->json('data.id');
         $this->putJson("/api/v1/items/{$paid->id}", $payload)->assertOk();
-        $this->postJson("/api/v1/items/{$archived->id}/unarchive")->assertStatus(422);
-        $this->postJson("/api/v1/items/{$paid->id}/duplicate")->assertStatus(422);
+        $this->postJson("/api/v1/items/{$paid->id}/duplicate")->assertCreated();
 
         $coursePayload = [
             'title' => 'New course',
@@ -853,14 +892,215 @@ class EntitlementSystemTest extends TestCase
             'file_ids' => [],
         ];
         $this->postJson('/api/v1/items', $coursePayload)->assertCreated();
-        $this->postJson('/api/v1/items', $coursePayload)->assertStatus(422)
-            ->assertJsonPath('message', "You've reached your {$plan->name} limit of 2 courses.");
+        $this->postJson('/api/v1/items', $coursePayload)->assertCreated();
 
-        $this->postJson("/api/v1/items/{$paid->id}/archive")->assertOk();
+        $this->postJson('/api/v1/items', $payload)->assertUnprocessable()
+            ->assertJsonPath('message', "You've reached the limit of 4 drafts.");
+        $this->postJson("/api/v1/items/{$archived->id}/unarchive")->assertUnprocessable();
+        $this->postJson("/api/v1/items/{$newProductId}/archive")->assertOk();
         $this->postJson("/api/v1/items/{$archived->id}/unarchive")->assertOk()
             ->assertJsonPath('data.status', 'draft');
+        $this->postJson("/api/v1/items/{$paid->id}/archive")->assertOk();
         $this->getJson('/api/v1/usage')->assertOk()
-            ->assertJsonPath('data.digital_products.used', 2);
+            ->assertJsonPath('data.digital_products.used', 1)
+            ->assertJsonPath('data.draft_products.used', 4)
+            ->assertJsonPath('data.digital_products.create.allowed', false);
+    }
+
+    public function testFreePublishedDigitalProductLimitIsFiveAndDraftsRemainCreatable(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $plan = $creator->getSubscriptionProduct();
+        $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
+            'max_products' => 5,
+            'max_free_products' => 5,
+            'max_paid_products' => 5,
+        ])]);
+        config(['store.max_draft_products' => 6]);
+
+        foreach (range(1, 5) as $number) {
+            $this->createQuotaProduct($creator, $workspace, [
+                'title' => "Published digital {$number}",
+                'type' => 'digital',
+                'price_cents' => 1000,
+                'status' => 'approved',
+            ]);
+        }
+
+        $this->actingAs($creator);
+        \Common\Workspaces\ActiveWorkspace::clearCache();
+        $candidate = app(\App\Storefront\DigitalProductMutationService::class)->create([
+            'title' => 'Sixth digital',
+            'type' => 'digital',
+            'price_cents' => 1000,
+        ], $creator, null);
+        $candidate->update(['status' => 'pending_approval']);
+        $admin = $this->createAdmin();
+
+        $this->stateful()->actingAs($admin)
+            ->post("/api/v1/admin/items/{$candidate->id}/approve")
+            ->assertUnprocessable()
+            ->assertJsonPath('message', "You've reached your {$plan->name} limit of 5 digital products.");
+
+        $this->assertSame('pending_approval', $candidate->fresh()->status);
+    }
+
+    public function testFreePublishedCourseLimitIsTwo(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $plan = $creator->getSubscriptionProduct();
+        $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
+            'max_courses' => 2,
+            'course_creation_enabled' => true,
+        ])]);
+
+        foreach (range(1, 2) as $number) {
+            $product = $this->createQuotaProduct($creator, $workspace, [
+                'title' => "Published course {$number}",
+                'type' => 'course',
+                'status' => 'approved',
+            ]);
+            \App\Courses\Models\Course::query()->create([
+                'digital_product_id' => $product->id,
+                'published_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($creator);
+        \Common\Workspaces\ActiveWorkspace::clearCache();
+        $candidate = app(\App\Storefront\DigitalProductMutationService::class)->create([
+            'title' => 'Third course',
+            'type' => 'course',
+            'price_cents' => 1000,
+            'file_ids' => [],
+        ], $creator, null);
+        $candidate->update(['status' => 'approved']);
+
+        try {
+            app(\App\Courses\Services\CourseService::class)->publish($candidate->course, $creator);
+            $this->fail('A third published course must exceed the Free limit.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+            $this->assertStringContainsString('limit of 2 courses', $exception->getMessage());
+        }
+
+        $this->assertNull($candidate->course->fresh()->published_at);
+        $this->assertSame('approved', $candidate->fresh()->status);
+    }
+
+    public function testProCanPublishUnlimitedItemsButHasTheConfiguredDraftCap(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $pro = Product::query()->create([
+            'name' => 'Quota Pro',
+            'uuid' => Str::uuid(),
+            'free' => false,
+            'position' => 4,
+            'storefront_benefits' => [
+                'max_products' => null,
+                'max_free_products' => null,
+                'max_paid_products' => null,
+                'max_courses' => null,
+                'course_creation_enabled' => true,
+            ],
+        ]);
+        $price = \Common\Billing\Models\Price::query()->create([
+            'product_id' => $pro->id,
+            'amount' => 5000,
+            'currency' => 'ETB',
+            'interval' => 'month',
+            'interval_count' => 1,
+        ]);
+        \Common\Billing\Subscription::query()->create([
+            'user_id' => $creator->id,
+            'product_id' => $pro->id,
+            'price_id' => $price->id,
+            'gateway_name' => 'none',
+            'gateway_status' => 'active',
+            'renews_at' => now()->addDays(30),
+            'ends_at' => null,
+        ]);
+        config(['store.max_draft_products' => 2]);
+
+        foreach (range(1, 6) as $number) {
+            $this->createQuotaProduct($creator, $workspace, [
+                'title' => "Pro digital {$number}",
+                'type' => 'digital',
+                'price_cents' => 1000,
+                'status' => 'approved',
+            ]);
+        }
+        foreach (range(1, 3) as $number) {
+            $product = $this->createQuotaProduct($creator, $workspace, [
+                'title' => "Pro course {$number}",
+                'type' => 'course',
+                'status' => 'approved',
+            ]);
+            \App\Courses\Models\Course::query()->create([
+                'digital_product_id' => $product->id,
+                'published_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($creator);
+        \Common\Workspaces\ActiveWorkspace::clearCache();
+        $candidate = app(\App\Storefront\DigitalProductMutationService::class)->create([
+            'title' => 'Pro seventh product',
+            'type' => 'digital',
+            'price_cents' => 1000,
+        ], $creator, null);
+        $candidate->update(['status' => 'pending_approval']);
+        $admin = $this->createAdmin();
+        \Illuminate\Support\Facades\Notification::fake();
+        $this->stateful()->actingAs($admin)
+            ->post("/api/v1/admin/items/{$candidate->id}/approve")
+            ->assertOk();
+
+        $this->actingAs($creator);
+        \Common\Workspaces\ActiveWorkspace::clearCache();
+        $newCourse = app(\App\Storefront\DigitalProductMutationService::class)->create([
+            'title' => 'Pro fourth course',
+            'type' => 'course',
+            'price_cents' => 1000,
+            'file_ids' => [],
+        ], $creator, null);
+        $newCourse->update(['status' => 'approved']);
+        app(\App\Courses\Services\CourseService::class)->publish($newCourse->course, $creator);
+
+        $firstDraft = app(\App\Storefront\DigitalProductMutationService::class)->create([
+            'title' => 'Pro draft one',
+            'type' => 'digital',
+            'price_cents' => 1000,
+        ], $creator, null);
+        $secondDraft = app(\App\Storefront\DigitalProductMutationService::class)->create([
+            'title' => 'Pro draft two',
+            'type' => 'digital',
+            'price_cents' => 1000,
+        ], $creator, null);
+
+        try {
+            app(\App\Storefront\DigitalProductMutationService::class)->create([
+                'title' => 'Pro draft three',
+                'type' => 'digital',
+                'price_cents' => 1000,
+            ], $creator, null);
+            $this->fail('Pro drafts must still respect the configured bound.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+            $this->assertStringContainsString('limit of 2 drafts', $exception->getMessage());
+        }
+
+        $this->assertSame('approved', $candidate->fresh()->status);
+        $this->assertNotNull($newCourse->course->fresh()->published_at);
+        $this->assertSame('draft', $firstDraft->fresh()->status);
+        $this->assertSame('draft', $secondDraft->fresh()->status);
+        \Illuminate\Support\Facades\Notification::assertSentTo(
+            $creator,
+            \App\Storefront\Notifications\ProductModerationNotification::class,
+        );
     }
 
     private function createQuotaProduct(User $creator, Workspace $workspace, array $attributes): DigitalProduct
@@ -888,7 +1128,7 @@ class EntitlementSystemTest extends TestCase
         $this->assertSame(5, $benefits['max_paid_products']);
     }
 
-    public function testDirectMutationCannotBypassCourseQuota(): void
+    public function testDirectMutationCannotPublishPastCourseQuota(): void
     {
         $creator = $this->createCreator();
         $workspace = $creator->workspaces()->first();
@@ -898,19 +1138,26 @@ class EntitlementSystemTest extends TestCase
             'course_creation_enabled' => true,
         ])]);
         $this->actingAs($creator);
+        \Common\Workspaces\ActiveWorkspace::clearCache();
         $service = app(\App\Storefront\DigitalProductMutationService::class);
         $payload = ['title' => 'Quota course', 'type' => 'course', 'price_cents' => 1000, 'file_ids' => []];
-        $course = $service->create($payload, $creator, null);
+        $publishedCourse = $service->create($payload, $creator, null);
+        $publishedCourse->update(['status' => 'approved']);
+        $publishedCourse->course->update(['published_at' => now()]);
+        $draftCourse = $service->create($payload, $creator, null);
+        settings()->save(['product.adding_requires_review' => 0]);
 
         try {
-            $service->create($payload, $creator, null);
-            $this->fail('Direct service calls must enforce course quotas.');
+            app(\App\Courses\Services\CourseService::class)->publish($draftCourse->course, $creator);
+            $this->fail('Direct course publication must enforce published-course quotas.');
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
             $this->assertSame(422, $exception->getStatusCode());
         }
 
-        $this->assertSame(1, DigitalProduct::where('workspace_id', $workspace->id)->count());
-        $this->assertSame($course->id, $service->update($course, ['title' => 'Renamed course'], null)->id);
+        $this->assertSame(2, DigitalProduct::where('workspace_id', $workspace->id)->count());
+        $this->assertSame('draft', $draftCourse->fresh()->status);
+        $this->assertNull($draftCourse->course->fresh()->published_at);
+        $this->assertSame($draftCourse->id, $service->update($draftCourse, ['title' => 'Renamed course'], null)->id);
     }
 
 }

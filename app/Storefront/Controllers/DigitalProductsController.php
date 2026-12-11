@@ -120,7 +120,10 @@ class DigitalProductsController extends Controller
 
     public function submit(Request $request, DigitalProduct $digitalProduct)
     {
+        $this->assertOwner($digitalProduct, $request);
         $product = DB::transaction(function () use ($request, $digitalProduct): DigitalProduct {
+            $quota = app(ProductQuota::class);
+            $creator = $quota->lockCreator($digitalProduct->user_id);
             $product = DigitalProduct::query()->lockForUpdate()->findOrFail($digitalProduct->id);
             $this->assertOwner($product, $request);
             abort_unless(
@@ -138,9 +141,16 @@ class DigitalProductsController extends Controller
             $wasApproved = $product->approved_at !== null;
             $requiresReview = $this->prepareSubmission($product, $policy, $wasApproved);
             $from = $product->status;
+            $targetStatus = $requiresReview ? 'pending_approval' : 'approved';
+            $quota->assertTransitionAllowed(
+                $creator,
+                $product,
+                $targetStatus,
+                targetCoursePublished: $product->isCourse() ? true : null,
+            );
 
             $attributes = [
-                'status' => $requiresReview ? 'pending_approval' : 'approved',
+                'status' => $targetStatus,
                 'rejection_reason' => null,
             ];
             if (!$requiresReview) {
@@ -200,8 +210,14 @@ class DigitalProductsController extends Controller
         $this->assertOwner($digitalProduct, $request);
         abort_if($digitalProduct->status === 'archived', 422, __('This product is already archived.'));
 
-        $from = $digitalProduct->status;
-        DB::transaction(function () use ($digitalProduct, $from, $request): void {
+        DB::transaction(function () use ($digitalProduct, $request): void {
+            $quota = app(ProductQuota::class);
+            $creator = $quota->lockCreator($request->user()->id);
+            $digitalProduct = DigitalProduct::query()->lockForUpdate()->findOrFail($digitalProduct->id);
+            $this->assertOwner($digitalProduct, $request);
+            abort_if($digitalProduct->status === 'archived', 422, __('This product is already archived.'));
+            $quota->assertTransitionAllowed($creator, $digitalProduct, 'archived');
+            $from = $digitalProduct->status;
             app(DigitalProductVisibility::class)->sync($digitalProduct, []);
             $digitalProduct->update([
                 'status' => 'archived',
@@ -231,6 +247,7 @@ class DigitalProductsController extends Controller
             $this->assertOwner($digitalProduct, $request);
             abort_unless($digitalProduct->status === 'archived', 422, __('Only archived products can be restored to draft.'));
             $quota->assertMutationAllowed($creator, $digitalProduct->workspace_id, [], $digitalProduct);
+            $quota->assertTransitionAllowed($creator, $digitalProduct, 'draft');
             $digitalProduct->update([
                 'status' => 'draft',
                 'rejection_reason' => null,
@@ -254,14 +271,20 @@ class DigitalProductsController extends Controller
     public function destroy(Request $request, DigitalProduct $digitalProduct)
     {
         $this->assertOwner($digitalProduct, $request);
-        abort_if(
-            $digitalProduct->orders()->whereIn('status', ['paid', 'fulfilled'])->exists(),
-            409,
-            __('Products with paid orders cannot be deleted. Archive them instead so buyers keep their downloads.'),
-        );
+        DB::transaction(function () use ($request, $digitalProduct): void {
+            $quota = app(ProductQuota::class);
+            $quota->lockCreator($request->user()->id);
+            $digitalProduct = DigitalProduct::query()->lockForUpdate()->findOrFail($digitalProduct->id);
+            $this->assertOwner($digitalProduct, $request);
+            abort_if(
+                $digitalProduct->orders()->whereIn('status', ['paid', 'fulfilled'])->exists(),
+                409,
+                __('Products with paid orders cannot be deleted. Archive them instead so buyers keep their downloads.'),
+            );
 
-        app(DigitalProductVisibility::class)->sync($digitalProduct, []);
-        $digitalProduct->delete();
+            app(DigitalProductVisibility::class)->sync($digitalProduct, []);
+            $digitalProduct->delete();
+        });
 
         return response()->noContent();
     }
