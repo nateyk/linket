@@ -35,6 +35,7 @@
         ? ($urls->imageUrl(asset($customImage)) ?? asset($customImage))
         : $urls->publicImage('images/linket-share.png'),
 ])
+<meta property="og:locale" content="en_ET" />
 @if (!$customImage)
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
