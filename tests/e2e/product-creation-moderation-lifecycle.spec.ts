@@ -248,7 +248,7 @@ for (const scenario of [
         await configure.click();
         const settings = creator.getByRole('tabpanel', {name: 'Course settings'});
         await expect(settings).toBeVisible();
-        await settings.getByRole('textbox', {name: 'Course Name'}).fill(approvedTitle);
+        await settings.getByRole('textbox', {name: 'Course title'}).fill(approvedTitle);
         // Linket transports logical PUT via POST + method override.
         // Wait for the real persisted response, not an impossible wire PUT.
         const updated = creator.waitForResponse(response =>

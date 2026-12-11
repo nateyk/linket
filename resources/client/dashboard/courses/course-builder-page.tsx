@@ -81,6 +81,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -729,11 +730,17 @@ function CourseBuilder() {
       lesson => lesson.status === 'published' && isLessonPublishable(lesson),
     ),
   );
+  const hasChapters = !!course && course.chapters.length > 0;
+  const canSubmitForReview = canSubmit && hasChapters && hasPublishedLesson;
 
   const submit = async () => {
     if (!course || publishing || settingsSaveInFlight.current || !canSubmit) return;
+    if (!hasChapters) {
+      toast.danger('Add a chapter and publish a lesson with content before submitting.');
+      return;
+    }
     if (!hasPublishedLesson) {
-      toast.danger('Publish at least one lesson before submitting.');
+      toast.danger('Publish at least one lesson with content before submitting.');
       return;
     }
     setPublishing(true);
@@ -943,11 +950,21 @@ function CourseBuilder() {
                 <Trans message="Edits will return this course to draft." />
               </p>
             )}
+            {canSubmit && !hasChapters && (
+              <p className="max-w-64 text-right text-xs text-muted-foreground">
+                <Trans message="Add a chapter and publish a lesson with content before submitting." />
+              </p>
+            )}
+            {canSubmit && hasChapters && !hasPublishedLesson && (
+              <p className="max-w-64 text-right text-xs text-muted-foreground">
+                <Trans message="Publish at least one lesson with content before submitting." />
+              </p>
+            )}
             <Button
               size="sm"
               aria-label="Submit for review"
               onClick={() => void submit()}
-              disabled={publishing || savingSettings || !canSubmit}
+              disabled={publishing || savingSettings || !canSubmitForReview}
             >
               <Trans
                 message={publishing ? 'Submitting...' : savingSettings ? 'Saving settings…' : 'Submit for review'}
@@ -1724,6 +1741,36 @@ function LessonEditor({
     video?: string;
     content?: string;
   }>({});
+  const summaryEditorId = `lesson-${lesson.id}-summary`;
+  const summaryEditorErrorId = `${summaryEditorId}-error`;
+  const summaryContentAttributes = useMemo(
+    () => ({
+      id: summaryEditorId,
+      role: 'textbox',
+      'aria-labelledby': `${summaryEditorId}-label`,
+      'aria-multiline': 'true',
+      'aria-invalid': publishErrors.content ? 'true' : 'false',
+      ...(publishErrors.content
+        ? {'aria-describedby': summaryEditorErrorId}
+        : {}),
+    }),
+    [publishErrors.content, summaryEditorErrorId, summaryEditorId],
+  );
+  const contentEditorId = `lesson-${lesson.id}-content`;
+  const contentEditorErrorId = `${contentEditorId}-error`;
+  const contentContentAttributes = useMemo(
+    () => ({
+      id: contentEditorId,
+      role: 'textbox',
+      'aria-labelledby': `${contentEditorId}-label`,
+      'aria-multiline': 'true',
+      'aria-invalid': publishErrors.content ? 'true' : 'false',
+      ...(publishErrors.content
+        ? {'aria-describedby': contentEditorErrorId}
+        : {}),
+    }),
+    [contentEditorErrorId, contentEditorId, publishErrors.content],
+  );
   const [resources, setResources] = useState<LessonResource[]>(
     lesson.resources ?? [],
   );
@@ -2272,7 +2319,10 @@ function LessonEditor({
         {contentType === 'video' && (
           <Tabs.Panel value="summary">
             <Field.Root invalid={!!publishErrors.content}>
-              <Field.Label>
+              <Field.Label
+                id={`${summaryEditorId}-label`}
+                htmlFor={summaryEditorId}
+              >
                 <Trans message="Summary" />
               </Field.Label>
               <TipTapEditorProvider
@@ -2280,6 +2330,7 @@ function LessonEditor({
                 extensions={articleEditorTipTapExtensions}
                 initialContent={content}
                 onChange={setContent}
+                contentAttributes={summaryContentAttributes}
               >
                 <EditorContentSync content={content} />
                 <div>
@@ -2298,7 +2349,7 @@ function LessonEditor({
                 </div>
               </TipTapEditorProvider>
               {publishErrors.content && (
-                <Field.Error>{publishErrors.content}</Field.Error>
+                <Field.Error id={summaryEditorErrorId}>{publishErrors.content}</Field.Error>
               )}
             </Field.Root>
           </Tabs.Panel>
@@ -2307,7 +2358,10 @@ function LessonEditor({
         {contentType === 'readable' && (
           <Tabs.Panel value="content">
             <Field.Root invalid={!!publishErrors.content}>
-              <Field.Label>
+              <Field.Label
+                id={`${contentEditorId}-label`}
+                htmlFor={contentEditorId}
+              >
                 <Trans message="Content" />
               </Field.Label>
               <TipTapEditorProvider
@@ -2315,6 +2369,7 @@ function LessonEditor({
                 extensions={articleEditorTipTapExtensions}
                 initialContent={content}
                 onChange={setContent}
+                contentAttributes={contentContentAttributes}
               >
                 <EditorContentSync content={content} />
                 <div>
@@ -2333,7 +2388,7 @@ function LessonEditor({
                 </div>
               </TipTapEditorProvider>
               {publishErrors.content && (
-                <Field.Error>{publishErrors.content}</Field.Error>
+                <Field.Error id={contentEditorErrorId}>{publishErrors.content}</Field.Error>
               )}
             </Field.Root>
           </Tabs.Panel>
@@ -2803,7 +2858,7 @@ function CourseSettingsContent({
     <div className="flex flex-col gap-6">
       <Field.Root>
         <Field.Label htmlFor={inputId}>
-          <Trans message="Course Name" />
+          <Trans message="Course title" />
         </Field.Label>
         <Input
           id={inputId}
@@ -3103,7 +3158,7 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
               <div className="flex flex-col gap-5">
                 <Field.Root invalid={!!settingsErrors.title}>
                   <Field.Label htmlFor={inputId}>
-                    <Trans message="Course Name" />
+                    <Trans message="Course title" />
                     <span aria-hidden="true" className="text-destructive">
                       {' '}*
                     </span>
