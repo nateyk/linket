@@ -111,8 +111,8 @@ test('saves course SEO inline, keeps other edits, and sends only SEO fields', as
   await user.click(screen.getByRole('tab', {name: 'Course settings'}));
   const settings = screen.getByRole('tabpanel', {name: 'Course settings'});
   // P1-G: the label now carries a red `*` (aria-hidden), so query by the
-  // input's accessible name, which is still exactly "Course Name".
-  fireEvent.change(within(settings).getByRole('textbox', {name: 'Course Name'}), {
+  // input's accessible name, which is still exactly "Course title".
+  fireEvent.change(within(settings).getByRole('textbox', {name: 'Course title'}), {
     target: {value: 'Unsaved course name'},
   });
 
@@ -154,7 +154,7 @@ test('saves course SEO inline, keeps other edits, and sends only SEO fields', as
 
   await user.click(screen.getByRole('tab', {name: 'Course settings'}));
   expect(
-    (within(settings).getByRole('textbox', {name: 'Course Name'}) as HTMLInputElement).value,
+    (within(settings).getByRole('textbox', {name: 'Course title'}) as HTMLInputElement).value,
   ).toBe('Unsaved course name');
   await user.click(screen.getByRole('tab', {name: 'Curriculum'}));
   expect(
