@@ -409,7 +409,7 @@ class AdminDigitalProductsController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (!$product) {
+            if (!$product || (int) $product->user_id !== (int) $creator->id) {
                 return null;
             }
 
@@ -438,7 +438,17 @@ class AdminDigitalProductsController extends Controller
                     : null,
             );
 
-            $review = $this->recordDecision($product, $isUpdate, $approve, $reason, $actor);
+            $storageUsageBefore = app(\App\Entitlements\CreatorPrivateStorage::class)
+                ->usageBytes($creator);
+            $review = $this->recordDecision(
+                $product,
+                $isUpdate,
+                $approve,
+                $reason,
+                $actor,
+                $creator,
+                $storageUsageBefore,
+            );
             app(ProductReviewHistory::class)->resolveAdminReview($product);
             if ($notifyCreator) {
                 app(ProductReviewHistory::class)->queueCreatorInbox($review);
@@ -454,6 +464,8 @@ class AdminDigitalProductsController extends Controller
         bool $approve,
         ?string $reason,
         User $actor,
+        User $creator,
+        int $storageUsageBefore,
     ): DigitalProductReviewEvent {
         $from = $product->status;
         $snapshot = $product->pending_review_snapshot;
@@ -472,6 +484,8 @@ class AdminDigitalProductsController extends Controller
         } elseif ($isUpdate && is_array($snapshot)) {
             $event = 'update_reverted';
             app(\App\Storefront\ApprovedContentSnapshot::class)->restore($product, $snapshot);
+            app(\App\Entitlements\CreatorPrivateStorage::class)
+                ->assertAttachmentWithinLimit($creator, $storageUsageBefore);
             $meta['restored'] = array_keys($snapshot);
         } else {
             $event = $isUpdate ? 'update_rejected' : 'rejected';

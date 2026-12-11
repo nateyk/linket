@@ -67,7 +67,7 @@ it('shows published digital items, courses, drafts, and storage usage', () => {
   expect(screen.getByText('Published digital items')).toBeTruthy();
   expect(screen.getByText('Published courses')).toBeTruthy();
   expect(screen.getByText('Draft items')).toBeTruthy();
-  expect(screen.getByText('Storage')).toBeTruthy();
+  expect(screen.getByText('Private storage')).toBeTruthy();
 });
 
 it('marks usage unavailable when a server field is missing', () => {

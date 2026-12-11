@@ -108,6 +108,45 @@ class ProductUpdateRevertTest extends TestCase
         $this->assertNotNull(collect($listed->json('data'))->firstWhere('id', $product->id));
     }
 
+    public function testRejectingAnUpdateCannotRestoreAttachmentsBeyondPrivateStorageLimit(): void
+    {
+        settings()->set('billing.enable', false);
+        settings()->save(['product.updating_requires_review' => 1]);
+        config([
+            'store.default_benefits.max_private_storage_bytes' => 60,
+            'store.default_benefits.max_upload_bytes' => null,
+        ]);
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $original = $this->createFile($creator, $workspace, ['file_size' => 70]);
+        $replacement = $this->createFile($creator, $workspace, ['file_size' => 50]);
+        $product = $this->product($workspace, $creator, [
+            'status' => 'approved',
+            'approved_at' => now(),
+            'title' => 'Original',
+        ]);
+        $product->files()->attach($original->id);
+
+        $this->updateProduct($creator, $product, [
+            'title' => 'Edited',
+            'file_ids' => [$replacement->id],
+        ]);
+
+        $this->stateful()->actingAs($admin)->postJson(
+            "/api/v1/admin/items/{$product->id}/reject",
+            ['reason' => 'Restore would exceed storage'],
+        )->assertUnprocessable();
+
+        $this->assertSame('approved', $product->fresh()->status);
+        $this->assertSame('Edited', $product->fresh()->title);
+        $this->assertSame([$replacement->id], $product->fresh()->files()->pluck('file_entries.id')->all());
+        $this->assertSame('Original', $product->fresh()->pending_review_snapshot['title']);
+        $this->assertDatabaseMissing('digital_product_review_events', [
+            'digital_product_id' => $product->id,
+            'event' => 'update_reverted',
+        ]);
+    }
+
     public function testRejectingAnUpdateWithoutSnapshotFallsBackToRejected(): void
     {
         $admin = $this->createAdmin();

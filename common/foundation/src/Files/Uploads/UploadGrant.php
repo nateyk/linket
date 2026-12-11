@@ -5,6 +5,8 @@ namespace Common\Files\Uploads;
 use Common\Files\FileEntryPayload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 
 /**
  * Short-lived, single-use upload grants. All S3 operations must resolve
@@ -15,13 +17,36 @@ final class UploadGrant
     public function issue(Request $request, array $metadata, string $key, string $strategy, ?string $uploadId = null): string
     {
         $token = Str::random(64);
-        cache()->put($this->cacheKey($token), [
-            'userId' => (int) $request->user()->id,
-            'metadata' => $metadata,
-            'key' => $key,
-            'strategy' => $strategy,
-            'uploadId' => $uploadId,
-        ], now()->addHours(2));
+        $payload = new FileEntryPayload($metadata);
+        $reservationId = app(\App\Entitlements\CreatorPrivateStorage::class)->reserve(
+            (int) $request->user()->id,
+            $payload->workspaceId,
+            $payload->uploadType->name,
+            $payload->size,
+            $payload->filename,
+            $payload->backend->id,
+            $strategy === 'multipart' ? 's3-multipart' : 's3-simple',
+            $uploadId,
+            now()->addHours(2),
+        );
+
+        try {
+            $stored = cache()->put($this->cacheKey($token), [
+                'userId' => (int) $request->user()->id,
+                'metadata' => $metadata,
+                'key' => $key,
+                'strategy' => $strategy,
+                'uploadId' => $uploadId,
+                'privateStorageReservationId' => $reservationId,
+            ], now()->addHours(2));
+            if (!$stored) {
+                throw new RuntimeException('Could not persist the single-use upload grant.');
+            }
+        } catch (Throwable $exception) {
+            app(\App\Entitlements\CreatorPrivateStorage::class)->release($reservationId);
+            throw $exception;
+        }
+
         return $token;
     }
 

@@ -57,6 +57,7 @@ class EntitlementSystemTest extends TestCase
         $this->assertArrayHasKey('max_free_products', $benefits);
         $this->assertArrayHasKey('max_paid_products', $benefits);
         $this->assertArrayHasKey('max_upload_bytes', $benefits);
+        $this->assertArrayHasKey('max_private_storage_bytes', $benefits);
         $this->assertArrayHasKey('max_storefronts', $benefits);
         $this->assertArrayHasKey('max_workspaces', $benefits);
         $this->assertArrayHasKey('tracking_pixels_enabled', $benefits);
@@ -487,7 +488,7 @@ class EntitlementSystemTest extends TestCase
 
         $plan = $creator->getSubscriptionProduct();
         $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
-            'max_upload_bytes' => 200,
+            'max_private_storage_bytes' => 200,
         ])]);
 
         $file = \Illuminate\Http\UploadedFile::fake()->create('file.pdf', 1);
@@ -502,7 +503,7 @@ class EntitlementSystemTest extends TestCase
         $response->assertStatus(422);
 
         $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
-            'max_upload_bytes' => 1073741824,
+            'max_private_storage_bytes' => 1073741824,
         ])]);
 
         $file2 = \Illuminate\Http\UploadedFile::fake()->createWithContent(

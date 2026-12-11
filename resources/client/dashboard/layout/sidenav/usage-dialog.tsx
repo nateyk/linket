@@ -67,7 +67,7 @@ const usageLabels: Record<UsageKey, UsageLabel> = {
     tone: 'var(--color-positive)',
   },
   storage: {
-    label: <Trans message="Storage" />,
+    label: <Trans message="Private storage" />,
     tone: 'var(--color-warning)',
     formatValue: value => prettyBytes(value),
   },

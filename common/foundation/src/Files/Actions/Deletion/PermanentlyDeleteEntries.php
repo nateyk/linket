@@ -15,8 +15,12 @@ class PermanentlyDeleteEntries extends SoftDeleteEntries
     protected function delete(Collection|array $entries): void
     {
         $this->chunkChildEntries($entries, function ($chunk) {
-            $this->deleteEntries($chunk);
-            $this->deleteFiles($chunk);
+            DB::transaction(function () use ($chunk): void {
+                app(\App\Entitlements\CreatorPrivateStorage::class)
+                    ->lockForDeletion($chunk->pluck('id')->all());
+                $this->deleteEntries($chunk);
+                $this->deleteFiles($chunk);
+            }, 3);
             event(new FileEntriesDeleted($chunk->pluck('id')->toArray(), true));
         });
     }
@@ -54,11 +58,17 @@ class PermanentlyDeleteEntries extends SoftDeleteEntries
                 return $entry->type !== 'folder';
             })
             ->each(function (FileEntry $entry) {
+                $disk = $entry->getDisk();
                 if ($entry->public) {
-                    $entry->getDisk()->delete($entry->getStoragePath());
+                    $disk->delete($entry->getStoragePath());
                 } else {
-                    $entry->getDisk()->deleteDirectory($entry->file_name);
+                    $disk->deleteDirectory($entry->file_name);
                 }
+                abort_if(
+                    $disk->exists($entry->getStoragePath()),
+                    500,
+                    'File data could not be removed from storage.',
+                );
             });
     }
 }

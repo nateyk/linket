@@ -171,7 +171,18 @@ class TusServer
 
         $expiresAt = now()->addDay();
         $formattedExpiresAt = $expiresAt->format('D, d M Y H:i:s \G\M\T');
-        $this->cache->set(
+        $reservationId = app(\App\Entitlements\CreatorPrivateStorage::class)->reserve(
+            (int) request()->user()->id,
+            $secured['payload']->workspaceId,
+            $secured['payload']->uploadType->name,
+            $secured['payload']->size,
+            $secured['payload']->filename,
+            $secured['payload']->backend->id,
+            'tus',
+            expiresAt: $expiresAt,
+            tusUploadKey: $uploadKey,
+        );
+        $stored = $this->cache->set(
             $uploadKey,
             [
                 'size' => (int) request()->header('Upload-Length'),
@@ -183,9 +194,14 @@ class TusServer
                 'user_id' => (int) request()->user()->id,
                 'created_at' => Carbon::now()->timestamp,
                 'expires_at' => $formattedExpiresAt,
+                'private_storage_reservation_id' => $reservationId,
             ],
             $expiresAt,
         );
+        if (!$stored) {
+            app(\App\Entitlements\CreatorPrivateStorage::class)->release($reservationId);
+            abort(Response::HTTP_INTERNAL_SERVER_ERROR, 'Could not persist the resumable upload.');
+        }
 
         return $this->response(null, Response::HTTP_CREATED, [
             'Location' => $location,
@@ -279,11 +295,16 @@ class TusServer
 
         $isDeleted = $this->cache->delete($uploadKey);
 
-        if (!$isDeleted || !file_exists($resource)) {
+        if (!$isDeleted) {
             return $this->response(null, Response::HTTP_GONE);
         }
 
-        unlink($resource);
+        if (file_exists($resource) && !unlink($resource)) {
+            abort(Response::HTTP_INTERNAL_SERVER_ERROR, 'Could not remove the cancelled upload.');
+        }
+
+        app(\App\Entitlements\CreatorPrivateStorage::class)
+            ->release($tusData['private_storage_reservation_id'] ?? null);
 
         return $this->response(null, Response::HTTP_NO_CONTENT, [
             'Tus-Extension' => 'termination',

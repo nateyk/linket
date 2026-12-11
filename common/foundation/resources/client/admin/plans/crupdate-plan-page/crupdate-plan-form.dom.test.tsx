@@ -26,6 +26,7 @@ function FormHarness() {
         max_courses: 2,
         course_creation_enabled: true,
         max_upload_bytes: 1073741824,
+        max_private_storage_bytes: 1073741824,
         max_storefronts: 1,
         max_workspaces: 1,
       },
@@ -49,4 +50,5 @@ test('plan editor keeps product limits without the retired verified-sales allowa
   expect(screen.getByText('Paid products')).toBeTruthy();
   expect(screen.getByText('Published courses')).toBeTruthy();
   expect(screen.getByText('Course creation')).toBeTruthy();
+  expect(screen.getByText('Combined private storage')).toBeTruthy();
 });
