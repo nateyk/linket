@@ -36,7 +36,9 @@ final class ChapaDemoProCheckoutTest extends TestCase
         $this->assertNotNull($annual);
         $this->configureProvider();
 
-        $pricingResponse = $this->getJson('/api/v1/billing/products?fields_preset=pricing-page')->assertOk();
+        $pricingResponse = $this->withHeader('Referer', config('app.url'))
+            ->getJson('/api/v1/billing/products?fields_preset=pricing-page')
+            ->assertOk();
         $publicPlan = collect($pricingResponse->json('data'))->firstWhere('system_key', 'pro');
         $this->assertNotNull($publicPlan);
         $this->assertSame(
@@ -306,10 +308,10 @@ final class ChapaDemoProCheckoutTest extends TestCase
         return Http::response([
             'status' => 'success',
             'data' => [
-                'merchant_reference' => basename($url),
-                'amount' => 299,
+                'tx_ref' => basename($url),
+                'amount' => '299.00',
                 'currency' => 'ETB',
-                'status' => 'SUCCESS',
+                'status' => 'success',
                 'chapa_reference' => 'sandbox-demo-pro-fixture',
             ],
         ]);
