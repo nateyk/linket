@@ -464,7 +464,7 @@ describe('submit gating guidance', () => {
     'utf8',
   );
 
-  test('validates missing published lessons on submit rather than rendering a description', () => {
+  test('shows submission readiness guidance and disables incomplete courses', () => {
     expect(source).toContain('Edits will return this course to draft.');
     expect(source).toContain("toast.danger('Add a chapter and publish a lesson with content before submitting.')");
     expect(source).toContain("toast.danger('Publish at least one lesson with content before submitting.')");
