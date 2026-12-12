@@ -420,6 +420,17 @@ describe('inline course settings', () => {
     expect(mockPut).not.toHaveBeenCalled();
   });
 
+  test('Enter adds a learning outcome without submitting the course', async () => {
+    const user = userEvent.setup();
+    mount();
+    typeTitle();
+    await openSettingsSection(user);
+    const outcome = screen.getByPlaceholderText(/build and launch/i);
+    await user.type(outcome, 'Learn a new skill{Enter}');
+    expect(screen.getByText('Learn a new skill')).toBeTruthy();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
   test('submits description, outcomes, and cover together in the create request', async () => {
     const user = userEvent.setup();
     mount();

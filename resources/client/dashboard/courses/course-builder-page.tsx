@@ -54,19 +54,24 @@ import {
   CollapsibleTrigger,
 } from '@shadcn/collapsible/collapsible';
 import {
+  ArrowDownIcon,
   ArrowLeftIcon,
+  ArrowUpIcon,
   BarChart3Icon,
   BookOpenIcon,
   ChevronDownIcon,
   CopyIcon,
   EyeIcon,
+  EyeOffIcon,
   FileTextIcon,
+  FolderInputIcon,
   GraduationCapIcon,
   GripVerticalIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
+  SendIcon,
   SlidersHorizontalIcon,
   StoreIcon,
   TagIcon,
@@ -1131,6 +1136,7 @@ function CourseBuilder() {
                                       moveChapterByOffset(chapter.id, -1)
                                     }
                                   >
+                                    <ArrowUpIcon aria-hidden="true" />
                                     <Trans message="Move up" />
                                   </Dropdown.Item>
                                   <Dropdown.Item
@@ -1143,6 +1149,7 @@ function CourseBuilder() {
                                       moveChapterByOffset(chapter.id, 1)
                                     }
                                   >
+                                    <ArrowDownIcon aria-hidden="true" />
                                     <Trans message="Move down" />
                                   </Dropdown.Item>
                                 </Dropdown.Content>
@@ -1268,6 +1275,7 @@ function CourseBuilder() {
                                                   )
                                                 }
                                               >
+                                                <ArrowUpIcon aria-hidden="true" />
                                                 <Trans message="Move up" />
                                               </Dropdown.Item>
                                               <Dropdown.Item
@@ -1284,6 +1292,7 @@ function CourseBuilder() {
                                                   )
                                                 }
                                               >
+                                                <ArrowDownIcon aria-hidden="true" />
                                                 <Trans message="Move down" />
                                               </Dropdown.Item>
                                               <Dropdown.Item
@@ -1293,6 +1302,11 @@ function CourseBuilder() {
                                                   )
                                                 }
                                               >
+                                                {lesson.status === 'published' ? (
+                                                  <EyeOffIcon aria-hidden="true" />
+                                                ) : (
+                                                  <SendIcon aria-hidden="true" />
+                                                )}
                                                 <Trans
                                                   message={
                                                     lesson.status ===
@@ -1342,6 +1356,7 @@ function CourseBuilder() {
                                                     })
                                                   }
                                                 >
+                                                  <FolderInputIcon aria-hidden="true" />
                                                   <Trans message="Move to chapter" />
                                                 </Dropdown.Item>
                                               )}

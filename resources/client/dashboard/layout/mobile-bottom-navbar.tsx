@@ -13,7 +13,7 @@ import {UserIcon} from 'lucide-react';
 import {cn} from '@ui/utils/cn';
 import {NavLink} from 'react-router';
 
-/** Compact labels so six tabs stay one line on narrow phones.
+/** Compact labels that can wrap on narrow phones.
  * These are true shortenings of the canonical destination labels
  * (sidebar = H1 = browser title); the bottom nav never invents a
  * different name for a destination. */
@@ -60,6 +60,7 @@ export function MobileBottomNavbar() {
 }
 
 function MobileNavItem({item}: {item: MenuItemConfig}) {
+  const {trans} = useTrans();
   const shortLabel = mobileNavLabel(item);
   const icon = (
     <MenuItemIcon
@@ -72,8 +73,8 @@ function MobileNavItem({item}: {item: MenuItemConfig}) {
     <NavLink
       to={item.action}
       end={item.action.split('?')[0] === '/dashboard'}
-      aria-label={item.label}
-      title={item.label}
+      aria-label={trans(message(item.label))}
+      title={trans(message(item.label))}
       // Mirror the sidebar: only the dashboard root matches exactly, so a
       // nested route marks one section current instead of also claiming home.
       className={({isActive}) =>
@@ -85,7 +86,7 @@ function MobileNavItem({item}: {item: MenuItemConfig}) {
         )
       }
     >
-      {icon}
+      <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center">{icon}</span>
       <span className="w-full break-words text-center text-xs leading-tight">
         <Trans message={shortLabel} />
       </span>

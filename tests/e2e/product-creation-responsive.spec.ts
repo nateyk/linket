@@ -222,6 +222,13 @@ test.describe('product creation responsive evidence', () => {
         await verifyProductBreadcrumb(page, item.heading, item.type, viewport.width);
         await verifyNoProductOverflow(page, item.type, viewport.width, testInfo);
 
+        if (item.type === 'course' && viewport.width <= 430) {
+          const bold = page.getByRole('button', {name: 'Bold', exact: true});
+          await expect(bold).toBeAttached();
+          const toolbar = bold.locator('..');
+          expect(await toolbar.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+        }
+
         if (item.type !== 'course') {
           const previewOpener = await openProductPreview(page);
           await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();

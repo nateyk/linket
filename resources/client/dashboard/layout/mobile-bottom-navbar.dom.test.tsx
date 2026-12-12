@@ -148,7 +148,7 @@ test('remaining destinations share the bar with equal tabs and safe focus', asyn
     expect(item.className).toContain('min-w-0');
     expect(item.className).toContain('flex-1');
     expect(item.className).toContain('focus-visible:outline-2');
-    expect(item.querySelector('span')?.className).toContain('break-words');
+    expect(item.querySelector('span:not([aria-hidden])')?.className).toContain('break-words');
     expect(item.className).toContain('min-h-11');
   }
 });
