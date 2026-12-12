@@ -719,12 +719,8 @@ class EntitlementSystemTest extends TestCase
             ->assertUnprocessable();
     }
 
-    public function testDowngradeFallsBackToDefaultPlanDataIntact(): void
+    private function createDowngradeSubscription(User $creator): \Common\Billing\Subscription
     {
-        $creator = $this->createCreator();
-        $workspace = $creator->workspaces()->first();
-        $freePlan = Product::where('is_default', true)->first();
-
         $proPlan = Product::create([
             'name' => 'Pro Test',
             'uuid' => Str::uuid(),
@@ -757,6 +753,17 @@ class EntitlementSystemTest extends TestCase
             'renews_at' => now()->addDays(30),
             'ends_at' => null,
         ]);
+
+        return $subscription;
+    }
+
+    public function testDowngradeFallsBackToDefaultPlanDataIntact(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $freePlan = Product::where('is_default', true)->first();
+
+        $subscription = $this->createDowngradeSubscription($creator);
         $creator->refresh();
 
         // over free limits while on Pro (free plan allows 5 paid products)
