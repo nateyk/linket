@@ -91,10 +91,9 @@ class PublishedItemQuotaTest extends TestCase
     }
 
 
-    public function testDigitalAndCourseQuotasAreIndependentAndArchivedItemsDoNotConsumeSlots(): void
+    /** @return array{DigitalProduct, DigitalProduct, FileEntry} */
+    private function preparePublishedQuotaScenario(User $creator, Workspace $workspace): array
     {
-        $creator = $this->createCreator();
-        $workspace = $creator->workspaces()->first();
         $plan = $creator->getSubscriptionProduct();
         $plan->update(['storefront_benefits' => array_merge($plan->storefront_benefits ?? [], [
             'max_products' => 2,
@@ -136,6 +135,14 @@ class PublishedItemQuotaTest extends TestCase
             'workspace_id' => $workspace->id,
             'owner_id' => $creator->id,
         ]);
+        return [$paid, $archived, $file];
+    }
+
+    public function testDigitalAndCourseQuotasAreIndependentAndArchivedItemsDoNotConsumeSlots(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        [$paid, $archived, $file] = $this->preparePublishedQuotaScenario($creator, $workspace);
         $this->stateful()->actingAs($creator);
         $payload = [
             'title' => 'New product',
