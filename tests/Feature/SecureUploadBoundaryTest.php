@@ -32,8 +32,8 @@ class SecureUploadBoundaryTest extends TestCase
 
     protected function tearDown(): void
     {
-        parent::tearDown();
         settings()->loadSettings();
+        parent::tearDown();
     }
 
     public function testGuestCannotUploadFiles(): void
