@@ -76,12 +76,19 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         );
         $disk = Mockery::mock(FilesystemAdapter::class);
         $client = Mockery::mock();
+        $directoryDeleteCalls = 0;
         $disk->shouldReceive('getClient')->twice()->andReturn($client);
         $disk->shouldReceive('path')->twice()->with("$storageKey/$storageKey")->andReturn("prefix/$storageKey/$storageKey");
-        $disk->shouldReceive('deleteDirectory')->once()->with($storageKey)->andReturn(true);
-        $disk->shouldReceive('exists')->once()->with("$storageKey/$storageKey")->andReturn(false);
-        $disk->shouldReceive('directoryExists')->once()->with($storageKey)->andReturn(false);
-        $disk->shouldReceive('allFiles')->once()->with($storageKey)->andReturn([]);
+        $disk->shouldReceive('deleteDirectory')->with($storageKey)->andReturnUsing(
+            function () use (&$directoryDeleteCalls): bool {
+                $directoryDeleteCalls++;
+
+                return true;
+            },
+        );
+        $disk->shouldReceive('exists')->with("$storageKey/$storageKey")->andReturn(false);
+        $disk->shouldReceive('directoryExists')->with($storageKey)->andReturn(false);
+        $disk->shouldReceive('allFiles')->with($storageKey)->andReturn([]);
         $client->shouldReceive('abortMultipartUpload')->twice()->with([
             'Bucket' => 'private-storage-test',
             'Key' => "prefix/$storageKey/$storageKey",
@@ -105,11 +112,15 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
         $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
         $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id]);
+        $this->assertDatabaseMissing('file_entries', ['file_name' => $storageKey]);
+        $this->assertSame(0, DB::transactionLevel());
+        $this->assertSame(1, DB::table('pending_file_deletions')->where('creator_id', $creator->id)->count());
 
         $drainer = app(\App\Entitlements\DrainPendingFileDeletions::class);
         $this->assertSame(0, $drainer->run());
         $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id]);
         $this->assertSame(1, $drainer->run());
+        $this->assertSame(1, $directoryDeleteCalls);
         $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
         $this->assertSame(0, $drainer->run());
     }
