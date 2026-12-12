@@ -79,16 +79,16 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         $directoryDeleteCalls = 0;
         $disk->shouldReceive('getClient')->twice()->andReturn($client);
         $disk->shouldReceive('path')->twice()->with("$storageKey/$storageKey")->andReturn("prefix/$storageKey/$storageKey");
-        $disk->shouldReceive('deleteDirectory')->with($storageKey)->andReturnUsing(
+        $disk->shouldReceive('deleteDirectory')->zeroOrMoreTimes()->with($storageKey)->andReturnUsing(
             function () use (&$directoryDeleteCalls): bool {
                 $directoryDeleteCalls++;
 
                 return true;
             },
         );
-        $disk->shouldReceive('exists')->with("$storageKey/$storageKey")->andReturn(false);
-        $disk->shouldReceive('directoryExists')->with($storageKey)->andReturn(false);
-        $disk->shouldReceive('allFiles')->with($storageKey)->andReturn([]);
+        $disk->shouldReceive('exists')->zeroOrMoreTimes()->with("$storageKey/$storageKey")->andReturn(false);
+        $disk->shouldReceive('directoryExists')->zeroOrMoreTimes()->with($storageKey)->andReturn(false);
+        $disk->shouldReceive('allFiles')->zeroOrMoreTimes()->with($storageKey)->andReturn([]);
         $client->shouldReceive('abortMultipartUpload')->twice()->with([
             'Bucket' => 'private-storage-test',
             'Key' => "prefix/$storageKey/$storageKey",
