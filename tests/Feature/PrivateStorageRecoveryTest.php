@@ -29,7 +29,10 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
 {
     protected function shouldRunOutsideDatabaseTransaction(): bool
     {
-        return $this->name() === 'testS3MultipartCleanupVerifiesAbsenceAndRetriesFailures';
+        return in_array($this->name(), [
+            'testS3MultipartCleanupVerifiesAbsenceAndRetriesFailures',
+            'testS3SimpleCleanupRemovesAndVerifiesTheUploadDirectory',
+        ], true);
     }
 
     public function testExpiredCleanupNeverDeletesACommittedFile(): void
@@ -130,7 +133,7 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         [$creator, $workspace] = $this->creatorWithLimit(100);
         $backendId = $this->configureStorageBackend('s3');
         $storageKey = (string) Str::uuid();
-        $this->reserveExpiredUpload($creator, $workspace, [
+        $reservationId = $this->reserveExpiredUpload($creator, $workspace, [
             'backend_id' => $backendId,
             'storage_key' => $storageKey,
             'strategy' => 's3-simple',
@@ -143,7 +146,13 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         Storage::shouldReceive('build')->once()->andReturn($disk);
 
         $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
-        $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+        $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id]);
+
+        $drainer = app(\App\Entitlements\DrainPendingFileDeletions::class);
+        $this->assertSame(1, $drainer->run());
+        $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
+        $this->assertSame(0, $drainer->run());
     }
 
     public function testPlanStorageMigrationUsesSystemKeysAndPreservesAdminValues(): void
