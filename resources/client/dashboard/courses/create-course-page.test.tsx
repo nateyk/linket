@@ -19,11 +19,11 @@ const source = fs.readFileSync(
 
 describe('large text responsive Course header UX-34', () => {
   test('keeps the heading readable and icon controls named at tablet text sizes', () => {
-    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1');
+    expect(source).toContain('max-sm:h-auto max-sm:flex-wrap max-sm:gap-2');
     expect(source).toContain('max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden');
     expect(source).toContain('<h1 className="sr-only">');
-    expect(source).toContain('max-lg:hidden');
-    expect(source).toContain('max-lg:size-11 max-lg:px-0');
+    expect(source).toContain('max-sm:w-full');
+    expect(source).toContain('max-lg:min-h-11 max-lg:min-w-11');
     expect(source).toContain('aria-label={trans({message: \'Preview\'})}');
     expect(source).toContain('<Trans message="Create course" />');
     expect(source).toContain('<Trans message="Creating..." />');
@@ -418,6 +418,17 @@ describe('inline course settings', () => {
       type: 'course',
     });
     expect(mockPut).not.toHaveBeenCalled();
+  });
+
+  test('Enter adds a learning outcome without submitting the course', async () => {
+    const user = userEvent.setup();
+    mount();
+    typeTitle();
+    await openSettingsSection(user);
+    const outcome = screen.getByPlaceholderText(/build and launch/i);
+    await user.type(outcome, 'Learn a new skill{Enter}');
+    expect(screen.getByText('Learn a new skill')).toBeTruthy();
+    expect(mockPost).not.toHaveBeenCalled();
   });
 
   test('submits description, outcomes, and cover together in the create request', async () => {

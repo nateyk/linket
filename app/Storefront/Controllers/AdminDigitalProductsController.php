@@ -420,6 +420,7 @@ class AdminDigitalProductsController extends Controller
 
             $this->assertDecisionQuota($quota, $creator, $product, $approve, $isUpdate);
 
+<<<<<<< HEAD
             $storageUsageBefore = app(\App\Entitlements\CreatorPrivateStorage::class)
                 ->usageBytes($creator);
             $review = $this->recordDecision(
@@ -431,6 +432,9 @@ class AdminDigitalProductsController extends Controller
                 $creator,
                 $storageUsageBefore,
             );
+=======
+            $review = $this->recordDecision($product, $isUpdate, $approve, $reason, $actor);
+>>>>>>> refs/remotes/origin/main
             app(ProductReviewHistory::class)->resolveAdminReview($product);
             if ($notifyCreator) {
                 app(ProductReviewHistory::class)->queueCreatorInbox($review);

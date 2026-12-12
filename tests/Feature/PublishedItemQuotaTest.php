@@ -143,7 +143,10 @@ class PublishedItemQuotaTest extends TestCase
         $creator = $this->createCreator();
         $workspace = $creator->workspaces()->first();
         [$paid, $archived, $file] = $this->preparePublishedQuotaScenario($creator, $workspace);
+<<<<<<< HEAD
         $paid->files()->attach($file->id);
+=======
+>>>>>>> refs/remotes/origin/main
         $this->stateful()->actingAs($creator);
         $payload = [
             'title' => 'New product',
@@ -158,8 +161,12 @@ class PublishedItemQuotaTest extends TestCase
             ->assertJsonPath('data.digital_products.create.allowed', true)
             ->assertJsonPath('data.draft_products.used', 0)
             ->assertJsonPath('data.draft_products.total', 4)
+<<<<<<< HEAD
             ->assertJsonPath('data.courses.used', 1)
             ->assertJsonPath('data.storage.used', 100);
+=======
+            ->assertJsonPath('data.courses.used', 1);
+>>>>>>> refs/remotes/origin/main
         $newProduct = $this->postJson('/api/v1/items', $payload)->assertCreated();
         $newProductId = $newProduct->json('data.id');
         $this->putJson("/api/v1/items/{$paid->id}", $payload)->assertOk();

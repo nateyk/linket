@@ -40,6 +40,7 @@ export const dashboardSidebarIcons: Record<
   '/dashboard/insights': <ChartColumnBigIcon />,
   '/dashboard/search': <SearchIcon />,
   '/dashboard/items': <PackageIcon />,
+  '/dashboard/my-products': <PackageIcon />,
   '/dashboard/services': <BriefcaseBusinessIcon />,
   '/dashboard/orders': <ShoppingBagIcon />,
   '/dashboard/withdrawals': <HandCoinsIcon />,

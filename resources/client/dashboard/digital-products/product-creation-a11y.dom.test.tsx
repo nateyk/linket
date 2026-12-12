@@ -999,7 +999,9 @@ describe('UX-35 Course Builder heading semantics', () => {
       expect(heading).toContain('max-lg:whitespace-normal');
       expect(heading).toContain('max-lg:text-clip');
     }
-    expect(source).toContain('max-lg:w-full max-lg:basis-full max-lg:flex-wrap max-lg:justify-end');
+    expect(source).toContain('max-lg:grid max-lg:w-full max-lg:basis-full max-lg:grid-cols-[auto_minmax(0,1fr)]');
+    expect(source).toContain('max-lg:col-start-2 max-lg:row-start-1');
+    expect(source).toContain('max-lg:col-span-2 max-lg:row-start-2');
     // The real-browser moderation lifecycle also measures heading clipping,
     // whitespace and viewport overflow at 375px.
     expect(source).toContain('message="Course Builder"');

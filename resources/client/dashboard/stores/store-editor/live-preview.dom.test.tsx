@@ -366,10 +366,15 @@ describe('preview bottom drawer below lg (A-19)', () => {
     await waitFor(() => expect(popup).toBeTruthy());
     expect(popup?.getAttribute('data-position')).toBe('bottom');
     expect(popup?.className).toContain('94dvh');
-    expect(popup?.className).toContain('max-h-none');
+    expect(popup?.className).toContain('flex-col');
+    expect(popup?.className).toContain('safe-area-inset-top');
+    const content = document.querySelector<HTMLElement>('[data-slot="drawer-content"]');
+    expect(content?.className).toContain('h-auto');
+    expect(content?.className).toContain('flex-1');
+    expect(content?.querySelector('[class*="safe-area-inset-bottom"]')).toBeTruthy();
     expect(document.querySelector('[data-slot="drawer-overlay"]')).toBeTruthy();
     expect(document.querySelector('[data-slot="drawer-content"] iframe')).toBeTruthy();
-    expect(screen.getByRole('button', {name: 'Close preview'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Close preview'}).className).toContain('size-11');
   });
 
   test('the drawer is a titled modal that lazily mounts its own frame', async () => {
