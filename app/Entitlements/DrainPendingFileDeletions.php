@@ -3,10 +3,11 @@
 namespace App\Entitlements;
 
 use App\Models\User;
-use Common\Files\FileEntry;
 use Common\Files\Tus\TusCache;
 use Common\Files\Tus\TusUploadLock;
+use Common\Files\Uploads\UploadBackend;
 use Common\Files\Uploads\UploadLocationFingerprint;
+use Common\Files\Uploads\UploadType;
 use Common\Files\Uploads\Uploads;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
@@ -47,10 +48,9 @@ final class DrainPendingFileDeletions
 
     private function processSnapshot(object $row): bool
     {
-        $attributes = json_decode($row->file_attributes, true, 512, JSON_THROW_ON_ERROR);
-        if (($attributes['kind'] ?? null) === 'upload'
-            && ($attributes['upload_strategy'] ?? null) === 'tus') {
-            $uploadKey = $attributes['tus_upload_key'] ?? null;
+        $attributes = $this->decodeAttributes($row->file_attributes);
+        if ($attributes->kind === 'upload' && $attributes->upload->strategy === 'tus') {
+            $uploadKey = $attributes->upload->tusUploadKey;
             if (!is_string($uploadKey) || !Str::isUuid($uploadKey)) {
                 throw new RuntimeException('A pending resumable upload has an invalid upload key.');
             }
@@ -84,7 +84,7 @@ final class DrainPendingFileDeletions
                 return false;
             }
 
-            $attributes = json_decode($pending->file_attributes, true, 512, JSON_THROW_ON_ERROR);
+            $attributes = $this->decodeAttributes($pending->file_attributes);
             $identity = $this->resolveIdentity($pending, $attributes);
             if ($this->hasActiveReservation($identity)) {
                 return false;
@@ -103,48 +103,59 @@ final class DrainPendingFileDeletions
         }, 3);
     }
 
-    private function resolveIdentity(object $pending, array $attributes): array
+    private function decodeAttributes(string $json): PendingFileDeletionAttributes
     {
-        [$typeName, $storageKey] = $this->extractStorageTarget($attributes);
-        [$backendId, $fingerprint, $storageKeyHash] = $this->validatePendingIdentity($pending, $storageKey);
-        [$type, $backend] = $this->resolveConfiguredStorage($typeName, $backendId, $fingerprint);
+        $attributes = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($attributes)) {
+            throw new RuntimeException('A pending deletion has invalid file attributes.');
+        }
 
-        return [
-            'backend_id' => $backendId,
-            'fingerprint' => $fingerprint,
-            'storage_key_hash' => $storageKeyHash,
-            'storage_key' => $storageKey,
-            'type' => $type,
-            'backend' => $backend,
-        ];
+        return new PendingFileDeletionAttributes(
+            $this->nullableAttribute($attributes, 'kind'),
+            new PendingFileDeletionTarget(
+                $this->nullableAttribute($attributes, 'upload_type'),
+                $this->nullableAttribute($attributes, 'storage_key'),
+            ),
+            new PendingFileDeletionUpload(
+                $this->nullableAttribute($attributes, 'upload_strategy'),
+                $this->nullableAttribute($attributes, 'multipart_upload_id'),
+                $this->nullableAttribute($attributes, 'tus_upload_key'),
+            ),
+        );
     }
 
-    private function extractStorageTarget(array $attributes): array
+    private function nullableAttribute(array $attributes, string $key): ?string
     {
-        return [$this->requiredUploadType($attributes), $this->requiredStorageKey($attributes)];
+        $value = $attributes[$key] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
-    private function requiredUploadType(array $attributes): string
+    private function resolveIdentity(object $pending, PendingFileDeletionAttributes $attributes): PendingFileDeletionIdentity
     {
-        $typeName = $attributes['upload_type'] ?? null;
-        if (!is_string($typeName)) {
+        $target = $this->extractStorageTarget($attributes);
+        $path = $this->validatePendingIdentity($pending, $target->storageKey);
+        $type = $this->resolveUploadType($target->uploadType);
+        $backend = $this->resolveUploadBackend($path->backendId);
+        $this->assertCurrentLocation($type, $backend, $path->fingerprint);
+
+        return new PendingFileDeletionIdentity($path, $type, $backend);
+    }
+
+    private function extractStorageTarget(PendingFileDeletionAttributes $attributes): PendingFileDeletionTarget
+    {
+        $target = $attributes->target;
+        if ($target->uploadType === null) {
+            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
+        }
+        if ($target->storageKey === null || !$this->isSafeStorageKey($target->storageKey)) {
             throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
         }
 
-        return $typeName;
+        return $target;
     }
 
-    private function requiredStorageKey(array $attributes): string
-    {
-        $storageKey = $attributes['storage_key'] ?? null;
-        if (!is_string($storageKey) || !$this->isSafeStorageKey($storageKey)) {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
-
-        return $storageKey;
-    }
-
-    private function validatePendingIdentity(object $pending, string $storageKey): array
+    private function validatePendingIdentity(object $pending, string $storageKey): PendingFileDeletionPath
     {
         $backendId = $this->requiredPendingBackendId($pending);
         $fingerprint = $this->requiredPendingFingerprint($pending);
@@ -153,7 +164,7 @@ final class DrainPendingFileDeletions
             throw new RuntimeException('A pending deletion has incomplete storage identity data.');
         }
 
-        return [$backendId, $fingerprint, $storageKeyHash];
+        return new PendingFileDeletionPath($backendId, $fingerprint, $storageKeyHash, $storageKey);
     }
 
     private function requiredPendingBackendId(object $pending): string
@@ -176,83 +187,93 @@ final class DrainPendingFileDeletions
         return $fingerprint;
     }
 
-    private function resolveConfiguredStorage(string $typeName, string $backendId, string $fingerprint): array
+    private function resolveUploadType(string $typeName): UploadType
     {
-        $backend = Uploads::backend($backendId);
         $type = Uploads::type($typeName);
-        if ($backend === null || $type === null) {
+        if ($type === null) {
             throw new RuntimeException('The pending deletion storage backend is unavailable.');
         }
 
+        return $type;
+    }
+
+    private function resolveUploadBackend(string $backendId): UploadBackend
+    {
+        $backend = Uploads::backend($backendId);
+        if ($backend === null) {
+            throw new RuntimeException('The pending deletion storage backend is unavailable.');
+        }
+
+        return $backend;
+    }
+
+    private function assertCurrentLocation(UploadType $type, UploadBackend $backend, string $fingerprint): void
+    {
         $currentFingerprint = app(UploadLocationFingerprint::class)->for($type, $backend);
         if (!hash_equals($fingerprint, $currentFingerprint)) {
             throw new RuntimeException('The configured storage location changed; pending deletion is retained.');
         }
-
-        return [$type, $backend];
     }
 
-    private function hasActiveReservation(array $identity): bool
+    private function hasActiveReservation(PendingFileDeletionIdentity $identity): bool
     {
         return DB::table('creator_private_storage_reservations')
             ->where(function ($query) use ($identity): void {
                 $query->where(function ($exact) use ($identity): void {
-                    $exact->where('location_fingerprint', $identity['fingerprint'])
-                        ->where('storage_key_hash', $identity['storage_key_hash']);
+                    $exact->where('location_fingerprint', $identity->path->fingerprint)
+                        ->where('storage_key_hash', $identity->path->storageKeyHash);
                 })->orWhere(function ($legacy) use ($identity): void {
-                    $legacy->where('backend_id', $identity['backend_id'])
-                        ->where('storage_key', $identity['storage_key']);
+                    $legacy->where('backend_id', $identity->path->backendId)
+                        ->where('storage_key', $identity->path->storageKey);
                 });
             })
             ->exists();
     }
 
-    private function hasLiveFileClaim(array $identity): bool
+    private function hasLiveFileClaim(PendingFileDeletionIdentity $identity): bool
     {
         return DB::table('file_entries')
-            ->where('file_name', $identity['storage_key'])
+            ->where('file_name', $identity->path->storageKey)
             ->where('public', false)
             ->where(function ($query) use ($identity): void {
-                $query->where('storage_fingerprint', $identity['fingerprint'])
+                $query->where('storage_fingerprint', $identity->path->fingerprint)
                     ->orWhere(function ($unknown) use ($identity): void {
-                        $unknown->where('backend_id', $identity['backend_id'])
+                        $unknown->where('backend_id', $identity->path->backendId)
                             ->whereNull('storage_fingerprint');
                     });
             })
             ->exists();
     }
 
-    private function deleteStorage(array $identity, array $attributes): void
+    private function deleteStorage(PendingFileDeletionIdentity $identity, PendingFileDeletionAttributes $attributes): void
     {
-        $kind = $attributes['kind'] ?? null;
-        if ($kind === 'upload') {
+        if ($attributes->kind === 'upload') {
             $this->deleteAbandonedUpload($identity, $attributes);
             return;
         }
-        if ($kind !== 'file') {
+        if ($attributes->kind !== 'file') {
             throw new RuntimeException('A pending deletion has an unsupported record type.');
         }
 
-        $disk = Uploads::disk($identity['type'], $identity['backend']);
-        $this->deleteAndVerifyDirectory($disk, $identity['storage_key']);
+        $disk = Uploads::disk($identity->type, $identity->backend);
+        $this->deleteAndVerifyDirectory($disk, $identity->path->storageKey);
     }
 
-    private function deleteAbandonedUpload(array $identity, array $attributes): void
+    private function deleteAbandonedUpload(PendingFileDeletionIdentity $identity, PendingFileDeletionAttributes $attributes): void
     {
-        $strategy = $this->pendingUploadStrategy($attributes);
+        $strategy = $this->pendingUploadStrategy($attributes->upload->strategy);
         $this->deleteTusStateIfNeeded($strategy, $attributes);
 
-        $disk = Uploads::disk($identity['type'], $identity['backend']);
-        $directory = $identity['storage_key'];
+        $disk = Uploads::disk($identity->type, $identity->backend);
+        $directory = $identity->path->storageKey;
         $filePath = $directory.'/'.$directory;
 
         $this->reconcileUploadProviderState($strategy, $identity, $attributes, $disk, $filePath);
         $this->deleteAndVerifyDirectory($disk, $directory);
     }
 
-    private function pendingUploadStrategy(array $attributes): string
+    private function pendingUploadStrategy(?string $strategy): string
     {
-        $strategy = $attributes['upload_strategy'] ?? null;
         if (!is_string($strategy) || !in_array($strategy, ['local', 's3-simple', 's3-multipart', 'tus'], true)) {
             throw new RuntimeException('A pending upload has an unsupported strategy.');
         }
@@ -260,45 +281,45 @@ final class DrainPendingFileDeletions
         return $strategy;
     }
 
-    private function deleteTusStateIfNeeded(string $strategy, array $attributes): void
+    private function deleteTusStateIfNeeded(string $strategy, PendingFileDeletionAttributes $attributes): void
     {
         if ($strategy === 'tus') {
-            $this->deleteTusTemporaryFile((string) ($attributes['tus_upload_key'] ?? ''));
+            $this->deleteTusTemporaryFile((string) $attributes->upload->tusUploadKey);
         }
     }
 
     private function reconcileUploadProviderState(
         string $strategy,
-        array $identity,
-        array $attributes,
+        PendingFileDeletionIdentity $identity,
+        PendingFileDeletionAttributes $attributes,
         FilesystemAdapter $disk,
         string $filePath,
     ): void {
         if ($strategy === 's3-multipart') {
             $this->abortPendingMultipartUpload($identity, $attributes, $disk, $filePath);
         } elseif ($strategy === 's3-simple') {
-            abort_unless($identity['backend']->isS3(), 500, 'A direct S3 upload references a non-S3 backend.');
+            abort_unless($identity->backend->isS3(), 500, 'A direct S3 upload references a non-S3 backend.');
         }
     }
 
     private function abortPendingMultipartUpload(
-        array $identity,
-        array $attributes,
+        PendingFileDeletionIdentity $identity,
+        PendingFileDeletionAttributes $attributes,
         FilesystemAdapter $disk,
         string $filePath,
     ): void {
-        $uploadId = $attributes['multipart_upload_id'] ?? null;
+        $uploadId = $attributes->upload->multipartUploadId;
         abort_unless(
-            $identity['backend']->isS3()
+            $identity->backend->isS3()
             && is_string($uploadId)
             && $uploadId !== ''
-            && $identity['backend']->bucket(),
+            && $identity->backend->bucket(),
             500,
             'Cannot reconcile the pending multipart upload.',
         );
         $this->abortAndVerifyMultipartUpload(
             $disk,
-            (string) $identity['backend']->bucket(),
+            (string) $identity->backend->bucket(),
             $disk->path($filePath),
             $uploadId,
         );

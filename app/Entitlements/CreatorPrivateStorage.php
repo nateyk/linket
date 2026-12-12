@@ -342,7 +342,13 @@ final class CreatorPrivateStorage
             ->lockForUpdate()
             ->first();
 
-        if ($locked === null || now()->lessThan($locked->expires_at) || !$this->hasCleanableIdentity($locked)) {
+        if ($locked === null) {
+            return false;
+        }
+        if (now()->lessThan($locked->expires_at)) {
+            return false;
+        }
+        if (!$this->hasCleanableIdentity($locked)) {
             return false;
         }
         if ($this->hasCommittedFile($locked)) {
