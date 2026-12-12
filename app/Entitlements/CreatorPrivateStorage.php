@@ -137,35 +137,42 @@ final class CreatorPrivateStorage
         }
 
         DB::transaction(function () use ($reservationId): void {
-            $snapshot = DB::table('creator_private_storage_reservations')
-                ->where('id', $reservationId)
-                ->first();
-            if ($snapshot === null) {
-                return;
-            }
-
-            User::query()->whereKey($snapshot->creator_id)->lockForUpdate()->first();
-            $reservation = DB::table('creator_private_storage_reservations')
-                ->where('id', $reservationId)
-                ->lockForUpdate()
-                ->first();
-            if ($reservation === null) {
-                return;
-            }
-
-            if (!$reservation->backend_id || !$reservation->storage_key
-                || ($reservation->upload_strategy === 'tus'
-                    && (!is_string($reservation->tus_upload_key) || !Str::isUuid($reservation->tus_upload_key)))) {
-                return;
-            }
-            if ($this->hasCommittedFile($reservation)) {
-                DB::table('creator_private_storage_reservations')->where('id', $reservationId)->delete();
-                return;
-            }
-
-            app(PendingFileDeletionQueue::class)->enqueueReservation($reservation);
-            DB::table('creator_private_storage_reservations')->where('id', $reservationId)->delete();
+            $this->releaseReservationWithinTransaction($reservationId);
         }, 3);
+    }
+
+    private function releaseReservationWithinTransaction(string $reservationId): void
+    {
+        $reservation = $this->lockReservationForRelease($reservationId);
+        if ($reservation === null || !$this->hasCleanableIdentity($reservation)) {
+            return;
+        }
+
+        if ($this->hasCommittedFile($reservation)) {
+            DB::table('creator_private_storage_reservations')->where('id', $reservationId)->delete();
+
+            return;
+        }
+
+        app(PendingFileDeletionQueue::class)->enqueueReservation($reservation);
+        DB::table('creator_private_storage_reservations')->where('id', $reservationId)->delete();
+    }
+
+    private function lockReservationForRelease(string $reservationId): ?object
+    {
+        $snapshot = DB::table('creator_private_storage_reservations')
+            ->where('id', $reservationId)
+            ->first();
+        if ($snapshot === null) {
+            return null;
+        }
+
+        User::query()->whereKey($snapshot->creator_id)->lockForUpdate()->first();
+
+        return DB::table('creator_private_storage_reservations')
+            ->where('id', $reservationId)
+            ->lockForUpdate()
+            ->first();
     }
 
     public function lockForDeletion(array $fileEntryIds): void

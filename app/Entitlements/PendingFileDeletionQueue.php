@@ -35,20 +35,53 @@ final class PendingFileDeletionQueue
 
     private function resolveReservationIdentity(object $reservation): array
     {
+        return [
+            'backend_id' => $this->requiredReservationBackendId($reservation),
+            'storage_key' => $this->requiredReservationStorageKey($reservation),
+            'type' => $this->requiredReservationType($reservation),
+            'backend' => $this->requiredReservationBackend($reservation),
+        ];
+    }
+
+    private function requiredReservationBackendId(object $reservation): string
+    {
         $backendId = (string) ($reservation->backend_id ?? '');
-        $storageKey = (string) ($reservation->storage_key ?? '');
-        $type = Uploads::type((string) ($reservation->upload_type ?? ''));
-        $backend = $backendId !== '' ? Uploads::backend($backendId) : null;
-        if ($backend === null || $type === null || $storageKey === '') {
+        if ($backendId === '') {
             throw new InvalidArgumentException('An upload reservation has no resolvable storage identity.');
         }
 
-        return [
-            'backend_id' => $backendId,
-            'storage_key' => $storageKey,
-            'type' => $type,
-            'backend' => $backend,
-        ];
+        return $backendId;
+    }
+
+    private function requiredReservationStorageKey(object $reservation): string
+    {
+        $storageKey = (string) ($reservation->storage_key ?? '');
+        if ($storageKey === '') {
+            throw new InvalidArgumentException('An upload reservation has no resolvable storage identity.');
+        }
+
+        return $storageKey;
+    }
+
+    private function requiredReservationType(object $reservation): \Common\Files\Uploads\UploadType
+    {
+        $type = Uploads::type((string) ($reservation->upload_type ?? ''));
+        if ($type === null) {
+            throw new InvalidArgumentException('An upload reservation has no resolvable storage identity.');
+        }
+
+        return $type;
+    }
+
+    private function requiredReservationBackend(object $reservation): \Common\Files\Uploads\UploadBackend
+    {
+        $backendId = $this->requiredReservationBackendId($reservation);
+        $backend = Uploads::backend($backendId);
+        if ($backend === null) {
+            throw new InvalidArgumentException('An upload reservation has no resolvable storage identity.');
+        }
+
+        return $backend;
     }
 
     private function reservationFingerprint(object $reservation, array $identity): string

@@ -121,13 +121,27 @@ final class DrainPendingFileDeletions
 
     private function extractStorageTarget(array $attributes): array
     {
+        return [$this->requiredUploadType($attributes), $this->requiredStorageKey($attributes)];
+    }
+
+    private function requiredUploadType(array $attributes): string
+    {
         $typeName = $attributes['upload_type'] ?? null;
-        $storageKey = $attributes['storage_key'] ?? null;
-        if (!is_string($typeName) || !is_string($storageKey) || !$this->isSafeStorageKey($storageKey)) {
+        if (!is_string($typeName)) {
             throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
         }
 
-        return [$typeName, $storageKey];
+        return $typeName;
+    }
+
+    private function requiredStorageKey(array $attributes): string
+    {
+        $storageKey = $attributes['storage_key'] ?? null;
+        if (!is_string($storageKey) || !$this->isSafeStorageKey($storageKey)) {
+            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
+        }
+
+        return $storageKey;
     }
 
     private function validatePendingIdentity(object $pending, string $storageKey): array
