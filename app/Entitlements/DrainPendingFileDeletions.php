@@ -16,6 +16,10 @@ final class DrainPendingFileDeletions
      */
     public function run(int $limit = 100): int
     {
+        if (DB::transactionLevel() !== 0) {
+            throw new LogicException('Pending file deletions cannot be drained inside an existing transaction.');
+        }
+
         $rows = DB::table('pending_file_deletions')->orderBy('updated_at')->orderBy('id')->limit($limit)->get();
         $cleaned = 0;
 
