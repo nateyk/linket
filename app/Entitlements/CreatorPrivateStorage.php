@@ -122,14 +122,7 @@ final class CreatorPrivateStorage
 
             if ($reservationId !== null) {
                 abort_unless($reservation !== null, 409, __('This upload reservation has expired or was already used.'));
-                abort_unless(
-                    (int) $reservation->creator_id === (int) $creator->id
-                    && (int) $reservation->workspace_id === $workspaceId
-                    && $reservation->upload_type === $uploadType
-                    && (int) $reservation->file_size === $fileSize,
-                    403,
-                    __('This upload does not match its storage reservation.'),
-                );
+                $this->assertReservationMatches($reservation, $creator, $workspaceId, $uploadType, $fileSize);
             }
 
             if ($reservation === null || now()->greaterThanOrEqualTo($reservation->expires_at)) {
@@ -147,6 +140,18 @@ final class CreatorPrivateStorage
 
             return $result;
         }, 3);
+    }
+
+    private function assertReservationMatches(object $reservation, User $creator, int $workspaceId, string $uploadType, int $fileSize): void
+    {
+        abort_unless(
+            (int) $reservation->creator_id === (int) $creator->id
+            && (int) $reservation->workspace_id === $workspaceId
+            && $reservation->upload_type === $uploadType
+            && (int) $reservation->file_size === $fileSize,
+            403,
+            __('This upload does not match its storage reservation.'),
+        );
     }
 
     public function release(?string $reservationId): void
@@ -231,32 +236,36 @@ final class CreatorPrivateStorage
         do {
             $batchCleaned = 0;
             foreach ((clone $query)->limit(100)->get() as $reservation) {
-                DB::transaction(function () use ($reservation, &$batchCleaned): void {
-                    User::query()->lockForUpdate()->find($reservation->creator_id);
-                    $locked = DB::table('creator_private_storage_reservations')
-                        ->where('id', $reservation->id)
-                        ->lockForUpdate()
-                        ->first();
-
-                    if ($locked === null || now()->lessThan($locked->expires_at)) {
-                        return;
-                    }
-
-                    if ($this->hasCommittedFile($locked)) {
-                        throw new LogicException('An expired storage reservation references a committed file.');
-                    }
-
-                    $this->deleteAbandonedUpload($locked);
-                    DB::table('creator_private_storage_reservations')
-                        ->where('id', $locked->id)
-                        ->delete();
-                    $batchCleaned++;
-                }, 3);
+                $batchCleaned += (int) $this->cleanExpiredReservation($reservation);
             }
             $cleaned += $batchCleaned;
         } while ($batchCleaned === 100);
 
         return $cleaned;
+    }
+
+    private function cleanExpiredReservation(object $reservation): bool
+    {
+        return DB::transaction(function () use ($reservation): bool {
+            User::query()->lockForUpdate()->find($reservation->creator_id);
+            $locked = DB::table('creator_private_storage_reservations')
+                ->where('id', $reservation->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($locked === null || now()->lessThan($locked->expires_at)) {
+                return false;
+            }
+
+            if ($this->hasCommittedFile($locked)) {
+                throw new LogicException('An expired storage reservation references a committed file.');
+            }
+
+            $this->deleteAbandonedUpload($locked);
+            DB::table('creator_private_storage_reservations')->where('id', $locked->id)->delete();
+
+            return true;
+        }, 3);
     }
 
     private function assertWithinLimit(User $creator, int $fileSize, ?string $exceptReservationId = null): void
