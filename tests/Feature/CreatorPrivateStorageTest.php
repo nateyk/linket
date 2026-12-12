@@ -49,6 +49,14 @@ class CreatorPrivateStorageTest extends TestCase
         parent::tearDown();
     }
 
+    public function testPendingDeletionWorkerRejectsAnOuterTransaction(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Pending file deletions cannot be drained inside an existing transaction.');
+
+        app(\App\Entitlements\DrainPendingFileDeletions::class)->run();
+    }
+
     public function testFreeCreatorSharesOneGigabyteAcrossDigitalAndCourseFiles(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(1073741824);
