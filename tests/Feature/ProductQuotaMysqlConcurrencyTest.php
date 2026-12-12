@@ -11,6 +11,7 @@ use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Support\ConcurrentPayoutWorkers;
@@ -42,7 +43,7 @@ final class ProductQuotaMysqlConcurrencyTest extends TestCase
 
     #[TestWith(['digital'])]
     #[TestWith(['course'])]
-    public function testOnlyOneConcurrentMutationConsumesLastSlot(string $type): void
+    public function testOnlyOneConcurrentDraftConsumesLastDraftSlot(string $type): void
     {
         $input = ['creator_id' => $this->creator->id, 'workspace_id' => $this->workspace->id, 'type' => $type];
         $workers = new ConcurrentPayoutWorkers('tests/Support/product-quota-race-worker.php');
@@ -64,6 +65,48 @@ final class ProductQuotaMysqlConcurrencyTest extends TestCase
     {
         $this->expectException(LogicException::class);
         app(ProductQuota::class)->lockCreator($this->creator->id);
+    }
+
+    public function testOnlyOneConcurrentPublicationConsumesTheLastPublishedSlot(): void
+    {
+        $published = DigitalProduct::query()->create([
+            'uuid' => Str::uuid(),
+            'workspace_id' => $this->workspace->id,
+            'user_id' => $this->creator->id,
+            'title' => 'Existing published product',
+            'price_cents' => 100,
+            'currency' => 'ETB',
+            'type' => 'digital',
+            'status' => 'approved',
+        ]);
+        $pending = collect(range(1, 2))->map(fn (int $number): DigitalProduct => DigitalProduct::query()->create([
+            'uuid' => Str::uuid(),
+            'workspace_id' => $this->workspace->id,
+            'user_id' => $this->creator->id,
+            'title' => "Concurrent pending {$number}",
+            'price_cents' => 100,
+            'currency' => 'ETB',
+            'type' => 'digital',
+            'status' => 'pending_approval',
+        ]));
+        $operations = $pending->map(fn (DigitalProduct $product): array => [
+            'action' => 'publish',
+            'creator_id' => $this->creator->id,
+            'workspace_id' => $this->workspace->id,
+            'type' => 'digital',
+            'product_id' => $product->id,
+        ])->all();
+
+        $workers = new ConcurrentPayoutWorkers('tests/Support/product-quota-race-worker.php');
+        $results = $workers->run('users', $this->creator->id, $operations);
+
+        $this->assertEqualsCanonicalizing(['created', 'rejected'], array_column($results, 'outcome'));
+        $rejected = collect($results)->firstWhere('outcome', 'rejected');
+        $this->assertSame(422, $rejected['status']);
+        $this->assertStringContainsString('limit of 2 digital products', $rejected['message']);
+        $this->assertSame(2, DigitalProduct::query()->where('user_id', $this->creator->id)->where('status', 'approved')->count());
+        $this->assertSame(1, DigitalProduct::query()->where('user_id', $this->creator->id)->where('status', 'pending_approval')->count());
+        $this->assertModelExists($published);
     }
 
     protected function tearDown(): void

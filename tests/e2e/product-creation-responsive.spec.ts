@@ -276,6 +276,63 @@ test('editor sections scroll within the dashboard content without shifting the p
     .toBeGreaterThan(editorTop);
 });
 
+type HeaderRect = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
+
+async function verifyMobileHeaderAction(
+  target: Locator,
+  name: string,
+  type: string,
+  width: number,
+  header: HeaderRect,
+  breadcrumb: HeaderRect,
+) {
+  await expect(target).toBeVisible();
+  const rect = await target.boundingBox();
+  expect(rect, `${type} ${name} target must render`).not.toBeNull();
+  expect(rect!.width, `${type} ${name} width`).toBeGreaterThanOrEqual(44);
+  expect(rect!.height, `${type} ${name} height`).toBeGreaterThanOrEqual(44);
+  if (type === 'course') {
+    await expect(target).toHaveText(name);
+    expect(rect!.y).toBeGreaterThanOrEqual(breadcrumb.y + breadcrumb.height - 1);
+  } else {
+    expect(
+      Math.abs((rect!.y + rect!.height / 2) - (breadcrumb.y + breadcrumb.height / 2)),
+      `${type} ${name} stays aligned with breadcrumb at ${width}px`,
+    ).toBeLessThanOrEqual(6);
+  }
+  expect(rect!.y + rect!.height, `${type} ${name} fits header`)
+    .toBeLessThanOrEqual(header.y + header.height + 1);
+}
+
+async function verifyMobileEditorHeader(page: Page, type: string, width: number) {
+  const names = type === 'course'
+    ? ['Preview', 'Create course']
+    : ['Product actions', 'Save draft', 'Submit for review'];
+  const header = page.locator('[data-slot="section-header"]');
+  const breadcrumb = header.locator('[data-slot="breadcrumb"]');
+  await page.setViewportSize({width, height: 800});
+  await expect(breadcrumb).toBeVisible();
+  const headerRect = await header.boundingBox();
+  const breadcrumbRect = await breadcrumb.boundingBox();
+  expect(headerRect).not.toBeNull();
+  expect(breadcrumbRect).not.toBeNull();
+  expect(headerRect!.height, `${type} at ${width}px uses a compact header`)
+    .toBeLessThanOrEqual(type === 'course' ? 140 : 60);
+
+  for (const name of names) {
+    await verifyMobileHeaderAction(
+      page.getByRole('button', {name, exact: true}),
+      name, type, width, headerRect!, breadcrumbRect!,
+    );
+  }
+
+  const overflow = await page.evaluate(
+    () => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  );
+  expect(overflow, `${type} must not horizontally overflow at ${width}px`)
+    .toBeLessThanOrEqual(1);
+}
+
 test('mobile creator header keeps reachable 44px actions and course text labels', async ({page}) => {
   test.skip(
     process.env.LINKET_ISOLATED_E2E !== '1',
@@ -284,47 +341,8 @@ test('mobile creator header keeps reachable 44px actions and course text labels'
   await loginAsSeededCreator(page);
   for (const type of ['digital', 'ebook', 'audio', 'course'] as const) {
     await page.goto(`/dashboard/items/new/${type}`);
-    const names = type === 'course'
-      ? ['Preview', 'Create course']
-      : ['Product actions', 'Save draft', 'Submit for review'];
-    const header = page.locator('[data-slot="section-header"]');
-    const breadcrumb = header.locator('[data-slot="breadcrumb"]');
-
     for (const width of [320, 360, 390]) {
-      await page.setViewportSize({width, height: 800});
-      await expect(breadcrumb).toBeVisible();
-      const headerRect = await header.boundingBox();
-      const breadcrumbRect = await breadcrumb.boundingBox();
-      expect(headerRect).not.toBeNull();
-      expect(breadcrumbRect).not.toBeNull();
-      expect(headerRect!.height, `${type} at ${width}px uses a compact header`)
-        .toBeLessThanOrEqual(type === 'course' ? 140 : 60);
-
-      for (const name of names) {
-        const target = page.getByRole('button', {name, exact: true});
-        await expect(target).toBeVisible();
-        const rect = await target.boundingBox();
-        expect(rect, `${type} ${name} target must render`).not.toBeNull();
-        expect(rect!.width, `${type} ${name} width`).toBeGreaterThanOrEqual(44);
-        expect(rect!.height, `${type} ${name} height`).toBeGreaterThanOrEqual(44);
-        if (type === 'course') {
-          await expect(target).toHaveText(name);
-          expect(rect!.y).toBeGreaterThanOrEqual(breadcrumbRect!.y + breadcrumbRect!.height - 1);
-        } else {
-          expect(
-            Math.abs((rect!.y + rect!.height / 2) - (breadcrumbRect!.y + breadcrumbRect!.height / 2)),
-            `${type} ${name} stays aligned with breadcrumb at ${width}px`,
-          ).toBeLessThanOrEqual(6);
-        }
-        expect(rect!.y + rect!.height, `${type} ${name} fits header`)
-          .toBeLessThanOrEqual(headerRect!.y + headerRect!.height + 1);
-      }
-
-      const overflow = await page.evaluate(
-        () => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
-      );
-      expect(overflow, `${type} must not horizontally overflow at ${width}px`)
-        .toBeLessThanOrEqual(1);
+      await verifyMobileEditorHeader(page, type, width);
     }
   }
 });

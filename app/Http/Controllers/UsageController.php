@@ -9,7 +9,7 @@ use App\Links\Models\Link;
 use App\LinkOverlays\Models\LinkOverlay;
 use App\LinkPages\Models\LinkPage;
 use App\QrCodes\Models\QrCode;
-use App\Storefront\Models\DigitalProduct;
+use App\Storefront\ProductQuota;
 use App\Storefront\StorefrontBenefits;
 use App\Stores\Models\Store;
 use App\TrackingPixels\Models\TrackingPixel;
@@ -49,18 +49,19 @@ class UsageController extends Controller
         $owner = ActiveWorkspace::get()->getOwnerUser();
         $benefits = app(StorefrontBenefits::class)->forCreator($owner);
         $workspaceId = ActiveWorkspace::get()->id;
+        $quota = app(ProductQuota::class);
 
         $clickMaxCount = $owner->getRestrictionValue(
             'links.create',
             'click_count',
         );
 
-        $digitalProducts = DigitalProduct::query()
-            ->where('workspace_id', $workspaceId)
-            ->where('user_id', $owner->id)
-            ->where('status', '!=', 'archived')
-            ->where(fn ($query) => $query->where('type', '!=', 'course')->orWhereNull('type'))
-            ->get();
+        $digitalProducts = $quota->publishedDigitalProductsQuery($owner->id, $workspaceId)
+            ->get(['id', 'price_cents']);
+        $draftProductsUsed = $quota->draftProductsQuery($owner->id, $workspaceId)->count();
+        $draftProductsLimit = max(0, (int) config('store.max_draft_products', 5));
+        $draftSlotsAvailable = $draftProductsUsed < $draftProductsLimit;
+        $publishedCoursesUsed = $quota->publishedCoursesQuery($owner->id, $workspaceId)->count();
 
         $freeProductsUsed = $digitalProducts->where('price_cents', '<=', 0)->count();
         $paidProductsUsed = $digitalProducts->where('price_cents', '>', 0)->count();
@@ -102,9 +103,22 @@ class UsageController extends Controller
                     'used' => $digitalProducts->count(),
                     /** @var int|null */
                     'total' => $benefits['max_products'] ?? null,
-                    'create' => ['allowed' => $benefits['max_products'] === null || $digitalProducts->count() < $benefits['max_products']],
+                    'create' => ['allowed' => $draftSlotsAvailable],
                     'delete' => ['allowed' => true],
                     'update' => ['allowed' => true],
+                ],
+                'draft_products' => [
+                    'used' => $draftProductsUsed,
+                    'total' => $draftProductsLimit,
+                    'create' => ['allowed' => $draftSlotsAvailable],
+                ],
+                'courses' => [
+                    'used' => $publishedCoursesUsed,
+                    /** @var int|null */
+                    'total' => $benefits['max_courses'] ?? null,
+                    'create' => [
+                        'allowed' => $draftSlotsAvailable && (bool) $benefits['course_creation_enabled'],
+                    ],
                 ],
                 'free_products' => [
                     'used' => $freeProductsUsed,

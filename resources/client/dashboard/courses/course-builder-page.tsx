@@ -956,12 +956,12 @@ function CourseBuilder() {
               </p>
             )}
             {canSubmit && !hasChapters && (
-              <p className="max-w-64 text-right text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2 max-lg:max-w-none max-lg:text-start">
+              <p className="max-w-64 text-right text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2 max-lg:max-w-full max-lg:text-start">
                 <Trans message="Add a chapter and publish a lesson with content before submitting." />
               </p>
             )}
             {canSubmit && hasChapters && !hasPublishedLesson && (
-              <p className="max-w-64 text-right text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2 max-lg:max-w-none max-lg:text-start">
+              <p className="max-w-64 text-right text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2 max-lg:max-w-full max-lg:text-start">
                 <Trans message="Publish at least one lesson with content before submitting." />
               </p>
             )}
