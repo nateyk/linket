@@ -49,8 +49,8 @@ function CourseSettingsDescriptionEditor({
       onChange={onChange}
       contentAttributes={contentAttributes}
     >
-      <div className="flex flex-col overflow-hidden rounded-input border border-input bg-background transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring">
-        <div className="no-scrollbar flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border bg-muted/20 px-1.5 py-1 text-muted-foreground">
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-input border border-input bg-background transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring">
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-0.5 border-b border-border bg-muted/20 px-1.5 py-1 text-muted-foreground [&>button]:shrink-0">
           <FormatDropdown />
           <Divider />
           <FontStyleButtons />
@@ -159,11 +159,17 @@ function OutcomesChipList({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Input
+          className="min-w-0 flex-1"
           value={newOutcome}
           onChange={e => setNewOutcome(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && addOutcome()}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              addOutcome();
+            }
+          }}
           placeholder="e.g. Build and launch your first course"
           disabled={outcomes.length >= MAX_OUTCOMES}
         />
@@ -175,7 +181,7 @@ function OutcomesChipList({
           <Trans message="Add" />
         </Button>
         {outcomes.length >= MAX_OUTCOMES && (
-          <span className="text-xs text-muted-foreground self-center">
+          <span className="w-full text-xs text-muted-foreground">
             <Trans message="Maximum of 8 outcomes reached" />
           </span>
         )}
