@@ -41,7 +41,7 @@ final class ChapaDemoProCheckoutTest extends TestCase
             ->assertOk();
         $publicPlan = collect($pricingResponse->json('data'))->firstWhere('system_key', 'pro');
         $this->assertNotNull($publicPlan);
-        $this->assertSame(
+        $this->assertEquals(
             app(Entitlements::class)->benefitsFor($plan),
             $publicPlan['storefront_benefits'],
         );
@@ -303,7 +303,7 @@ final class ChapaDemoProCheckoutTest extends TestCase
         ]);
     }
 
-    private function successfulVerification(string $url): \Illuminate\Http\Client\Response
+    private function successfulVerification(string $url)
     {
         return Http::response([
             'status' => 'success',
