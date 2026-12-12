@@ -21,30 +21,46 @@ final readonly class PendingFileDeletionTarget
 
     public function requireStorageKey(): string
     {
-        $storageKey = $this->storageKey;
-        if ($storageKey === null) {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
-
-        if ($storageKey === '') {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
-        if (strlen($storageKey) > 1024) {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
-        if (str_contains($storageKey, '..')) {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
-        if (str_contains($storageKey, '/')) {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
-        if (str_contains($storageKey, '\\')) {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
-        if (basename($storageKey) !== $storageKey) {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
+        $storageKey = $this->storageKey ?? $this->invalidStorageKey();
+        $this->assertStorageKeyLength($storageKey);
+        $this->assertNoTraversal($storageKey);
+        $this->assertFlatStorageKey($storageKey);
 
         return $storageKey;
+    }
+
+    private function assertStorageKeyLength(string $storageKey): void
+    {
+        if ($storageKey === '') {
+            $this->invalidStorageKey();
+        }
+        if (strlen($storageKey) > 1024) {
+            $this->invalidStorageKey();
+        }
+    }
+
+    private function assertNoTraversal(string $storageKey): void
+    {
+        if (str_contains($storageKey, '..')) {
+            $this->invalidStorageKey();
+        }
+    }
+
+    private function assertFlatStorageKey(string $storageKey): void
+    {
+        if (str_contains($storageKey, '/')) {
+            $this->invalidStorageKey();
+        }
+        if (str_contains($storageKey, '\\')) {
+            $this->invalidStorageKey();
+        }
+        if (basename($storageKey) !== $storageKey) {
+            $this->invalidStorageKey();
+        }
+    }
+
+    private function invalidStorageKey(): never
+    {
+        throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
     }
 }
