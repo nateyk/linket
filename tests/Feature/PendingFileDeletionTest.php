@@ -84,6 +84,39 @@ class PendingFileDeletionTest extends TestCase
         $this->assertSame(0, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
     }
 
+    public function testPendingDeletionFailsClosedWhenBackendRootChanges(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $backendId = $this->configureStorageBackend();
+        $storageKey = (string) Str::uuid();
+        $oldDisk = Uploads::disk('digitalProductFiles', $backendId);
+        $path = "$storageKey/$storageKey";
+        $oldDisk->put($path, 'original');
+        $file = $this->createFile($creator, $workspace, 'digitalProductFiles', 100, false, $storageKey, $backendId);
+        app(\Common\Files\Actions\Deletion\PermanentlyDeleteEntries::class)->execute([$file->id]);
+
+        $pending = DB::table('pending_file_deletions')->where('creator_id', $creator->id)->first();
+        $this->assertIsString($pending->backend_fingerprint);
+        $this->assertSame(64, strlen($pending->backend_fingerprint));
+        $backends = settings('uploading.backends');
+        $changed = $backends;
+        $changed[0]['root'] = $this->testStorageRoot.'/other';
+        settings()->set('uploading.backends', $changed);
+        $newDisk = Uploads::disk('digitalProductFiles', $backendId);
+        $newDisk->put($path, 'replacement');
+
+        $this->assertSame(0, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
+        $this->assertSame('original', $oldDisk->get($path));
+        $this->assertSame('replacement', $newDisk->get($path));
+        $this->assertDatabaseHas('pending_file_deletions', ['id' => $pending->id]);
+        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+
+        settings()->set('uploading.backends', $backends);
+        $this->assertSame(1, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
+        $this->assertFalse($oldDisk->exists($path));
+        $this->assertSame('replacement', $newDisk->get($path));
+    }
+
     public function testPendingDeletionDoesNotRemoveAReusedLiveStoragePath(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(200);
