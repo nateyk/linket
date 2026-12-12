@@ -150,6 +150,24 @@ class SubscriptionDowngradeProtectionTest extends TestCase
         return [$course, $enrollment, $lesson];
     }
 
+    /** @return array{DigitalProduct, DigitalProduct, Course, DigitalProduct, DigitalProduct} */
+    private function createDowngradedCreatorContent(User $creator, Workspace $workspace): array
+    {
+        $existingProduct = $this->createProduct($creator, $workspace, 'Existing paid product');
+        $existingCourseProduct = $this->createProduct($creator, $workspace, 'Existing course', 'course');
+        $existingCourse = Course::query()->create([
+            'digital_product_id' => $existingCourseProduct->id,
+            'published_at' => now(),
+        ]);
+        $restoredProduct = $this->createProduct($creator, $workspace, 'Archived product', 'digital', 'archived');
+        $file = $this->createFile($creator, $workspace, 'publication.pdf');
+        $restoredProduct->files()->attach($file->id);
+        $newDraft = $this->createProduct($creator, $workspace, 'New draft', 'digital', 'draft');
+        $newDraft->files()->attach($file->id);
+
+        return [$existingProduct, $existingCourseProduct, $existingCourse, $restoredProduct, $newDraft];
+    }
+
     public function test_downgraded_creator_can_manage_existing_content_but_new_and_restored_publications_obey_free_quotas(): void
     {
         $this->freezeTime();
@@ -169,17 +187,7 @@ class SubscriptionDowngradeProtectionTest extends TestCase
         ]);
         $creator->refresh();
 
-        $existingProduct = $this->createProduct($creator, $workspace, 'Existing paid product');
-        $existingCourseProduct = $this->createProduct($creator, $workspace, 'Existing course', 'course');
-        $existingCourse = Course::query()->create([
-            'digital_product_id' => $existingCourseProduct->id,
-            'published_at' => now(),
-        ]);
-        $restoredProduct = $this->createProduct($creator, $workspace, 'Archived product', 'digital', 'archived');
-        $file = $this->createFile($creator, $workspace, 'publication.pdf');
-        $restoredProduct->files()->attach($file->id);
-        $newDraft = $this->createProduct($creator, $workspace, 'New draft', 'digital', 'draft');
-        $newDraft->files()->attach($file->id);
+        [$existingProduct, $existingCourseProduct, $existingCourse, $restoredProduct, $newDraft] = $this->createDowngradedCreatorContent($creator, $workspace);
 
         $this->assertTrue(app(Entitlements::class)->planFor($creator)->free);
 
