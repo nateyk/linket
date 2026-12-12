@@ -112,9 +112,7 @@ final class DigitalProductMutationService
             $changed = array_values(array_diff(array_keys($product->getChanges()), ['updated_at']));
 
             $this->assertCoverBelongsToWorkspace($product);
-            $fileIdsBefore = $product->files()->pluck('file_entries.id')->sort()->values()->all();
-            $samplesBefore = $this->sampleSignature($product);
-            $biolinkIdsBefore = $product->biolinks()->pluck('biolinks.id')->sort()->values()->all();
+            $relationsBefore = $this->relatedContentSignature($product);
             $this->syncProductFiles($product, $data, $type, $maxUploadBytes);
             if ($storageUsageBefore !== null) {
                 $storage->assertAttachmentWithinLimit($lockedCreator, $storageUsageBefore);
@@ -128,15 +126,7 @@ final class DigitalProductMutationService
                 $data['biolink_ids'] ?? $product->biolinks()->pluck('biolinks.id')->all(),
             );
 
-            if ($product->files()->pluck('file_entries.id')->sort()->values()->all() !== $fileIdsBefore) {
-                $changed[] = 'file_ids';
-            }
-            if ($this->sampleSignature($product) !== $samplesBefore) {
-                $changed[] = 'sample_file_ids';
-            }
-            if ($product->biolinks()->pluck('biolinks.id')->sort()->values()->all() !== $biolinkIdsBefore) {
-                $changed[] = 'biolink_ids';
-            }
+            $changed = [...$changed, ...$this->changedRelatedContent($product, $relationsBefore)];
 
             if ($changed !== []) {
                 $queuedReview = array_diff($changed, ['biolink_ids']) !== []
@@ -160,6 +150,27 @@ final class DigitalProductMutationService
         }
 
         return $updated;
+    }
+
+    private function relatedContentSignature(DigitalProduct $product): array
+    {
+        return [
+            'file_ids' => $product->files()->pluck('file_entries.id')->sort()->values()->all(),
+            'sample_file_ids' => $this->sampleSignature($product),
+            'biolink_ids' => $product->biolinks()->pluck('biolinks.id')->sort()->values()->all(),
+        ];
+    }
+
+    private function changedRelatedContent(DigitalProduct $product, array $before): array
+    {
+        $changed = [];
+        foreach ($this->relatedContentSignature($product) as $field => $value) {
+            if ($value !== $before[$field]) {
+                $changed[] = $field;
+            }
+        }
+
+        return $changed;
     }
 
     private function verifyAiCopyRevision(DigitalProduct $product, array $data, ?User $actor, ?string $fingerprint): void
