@@ -290,15 +290,13 @@ final class DigitalProductMutationService
         $existingIds = $product->exists
             ? $product->files()->pluck('file_entries.id')->all()
             : [];
-        abort_if($files->contains(function (FileEntry $file) use ($perFileMax, $existingIds): bool {
+        $newFiles = $files->reject(fn (FileEntry $file): bool => in_array($file->id, $existingIds, true));
+        abort_if($newFiles->contains(function (FileEntry $file) use ($perFileMax): bool {
             if ($perFileMax !== null && $file->file_size > $perFileMax) {
                 return true;
             }
-            if (ProductFileFormats::isSellableExtension($file->extension)) {
-                return false;
-            }
-            return !in_array($file->id, $existingIds, true);
-        }), 422, $perFileMax !== null && $files->max('file_size') > $perFileMax
+            return !ProductFileFormats::isSellableExtension($file->extension);
+        }), 422, $perFileMax !== null && $newFiles->max('file_size') > $perFileMax
             ? ($platformBinding
                 ? __('The file size may not be greater than :size', ['size' => FileUploadValidator::formatBytes($platformMax)])
                 : __("One or more files exceed your plan's storage allowance per file."))
