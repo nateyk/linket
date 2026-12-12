@@ -68,20 +68,16 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
         return [$creator, $workspace];
     }
 
-    protected function commitFile(User $creator, Workspace $workspace, string $uploadType, int $fileSize): FileEntry
+    protected function commitFile(User $creator, Workspace $workspace, array $file): FileEntry
     {
         $storage = app(CreatorPrivateStorage::class);
         $backendId = $this->testBackendId ?? $this->configureStorageBackend();
         $storageKey = (string) Str::uuid();
         $reservationId = $storage->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: $uploadType,
-                fileSize: $fileSize,
-                storageKey: $storageKey,
-                backendId: $backendId,
-                strategy: 'tus',
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData($file['upload_type'], $file['file_size'], $storageKey),
+                new \App\Entitlements\PrivateStorageUploadData($backendId, 'tus'),
             ),
         );
 
@@ -90,35 +86,29 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
             new \App\Entitlements\PrivateStorageCommitData(
                 uploaderId: $creator->id,
                 workspaceId: $workspace->id,
-                uploadType: $uploadType,
-                fileSize: $fileSize,
+                uploadType: $file['upload_type'],
+                fileSize: $file['file_size'],
             ),
             fn (): FileEntry => $this->createFile(
                 $creator,
                 $workspace,
-                $uploadType,
-                $fileSize,
-                ['file_name' => $storageKey, 'backend_id' => $backendId],
+                [...$file, 'file_name' => $storageKey, 'backend_id' => $backendId],
             ),
         );
     }
-    protected function createFile(
-        User $creator,
-        Workspace $workspace,
-        string $uploadType,
-        int $fileSize,
-        array $options = [],
-    ): FileEntry {
-        $public = $options['public'] ?? false;
-        $fileName = $options['file_name'] ?? null;
-        $backendId = $options['backend_id'] ?? null;
+    protected function createFile(User $creator, Workspace $workspace, array $file): FileEntry
+    {
+        $public = $file['public'] ?? false;
+        $fileName = $file['file_name'] ?? null;
+        $backendId = $file['backend_id'] ?? null;
+        $uploadType = $file['upload_type'];
 
         return FileEntry::query()->create([
             'name' => Str::random(12).'.pdf',
             'file_name' => $fileName ?? (string) Str::uuid(),
             'mime' => $public ? 'image/png' : 'application/pdf',
             'extension' => $public ? 'png' : 'pdf',
-            'file_size' => $fileSize,
+            'file_size' => $file['file_size'],
             'type' => 'file',
             'public' => $public,
             'upload_type' => $uploadType,
@@ -154,25 +144,23 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
         return $backendId;
     }
 
-    protected function reserveExpiredUpload(
-        User $creator,
-        Workspace $workspace,
-        string $backendId,
-        string $storageKey,
-        string $strategy,
-        ?string $multipartUploadId = null,
-    ): string {
+    protected function reserveExpiredUpload(User $creator, Workspace $workspace, array $upload): string
+    {
         return app(CreatorPrivateStorage::class)->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: 'digitalProductFiles',
-                fileSize: 100,
-                storageKey: $storageKey,
-                backendId: $backendId,
-                strategy: $strategy,
-                multipartUploadId: $multipartUploadId,
-                expiresAt: now()->subMinute(),
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData(
+                    $upload['upload_type'] ?? 'digitalProductFiles',
+                    $upload['file_size'] ?? 100,
+                    $upload['storage_key'],
+                ),
+                new \App\Entitlements\PrivateStorageUploadData(
+                    $upload['backend_id'],
+                    $upload['strategy'],
+                    $upload['multipart_upload_id'] ?? null,
+                    $upload['expires_at'] ?? now()->subMinute(),
+                    $upload['tus_upload_key'] ?? null,
+                ),
             ),
         );
     }
@@ -216,36 +204,28 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
             ->withHeader('X-CSRF-TOKEN', $token);
     }
 
-    protected function assertStorageRejected(
-        User $creator,
-        Workspace $workspace,
-        string $uploadType,
-        int $fileSize,
-    ): void {
+    protected function assertStorageRejected(User $creator, Workspace $workspace, array $reservation): void
+    {
         try {
-            $this->assertReservationAllowed($creator, $workspace, $uploadType, $fileSize);
+            $this->assertReservationAllowed($creator, $workspace, $reservation);
             $this->fail('The storage reservation should have exceeded the creator limit.');
         } catch (HttpExceptionInterface $exception) {
             $this->assertSame(422, $exception->getStatusCode());
         }
     }
 
-    protected function assertReservationAllowed(
-        User $creator,
-        Workspace $workspace,
-        string $uploadType,
-        int $fileSize,
-    ): void {
+    protected function assertReservationAllowed(User $creator, Workspace $workspace, array $reservation): void
+    {
         $backendId = $this->testBackendId ?? $this->configureStorageBackend();
         $reservationId = app(CreatorPrivateStorage::class)->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: $uploadType,
-                fileSize: $fileSize,
-                storageKey: (string) Str::uuid(),
-                backendId: $backendId,
-                strategy: 'tus',
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData(
+                    $reservation['upload_type'],
+                    $reservation['file_size'],
+                    (string) Str::uuid(),
+                ),
+                new \App\Entitlements\PrivateStorageUploadData($backendId, 'tus'),
             ),
         );
 

@@ -74,6 +74,22 @@ final class UploadLocationFingerprint
         }
 
         $path = str_replace('\\', '/', $path);
+        [$probe, $missingParts] = $this->nearestExistingAncestor($path);
+        $resolvedPath = realpath($probe);
+        if ($resolvedPath === false) {
+            return rtrim($path, '/');
+        }
+
+        $normalizedPath = rtrim(str_replace('\\', '/', $resolvedPath), '/');
+        if ($missingParts !== []) {
+            $normalizedPath .= '/'.implode('/', $missingParts);
+        }
+
+        return rtrim(str_replace('\\', '/', $normalizedPath), '/');
+    }
+
+    private function nearestExistingAncestor(string $path): array
+    {
         $probe = $path;
         $missingParts = [];
 
@@ -86,14 +102,6 @@ final class UploadLocationFingerprint
             $probe = $parent;
         }
 
-        $resolvedPath = realpath($probe);
-        if ($resolvedPath !== false) {
-            $path = rtrim(str_replace('\\', '/', $resolvedPath), '/');
-            if ($missingParts !== []) {
-                $path .= '/'.implode('/', $missingParts);
-            }
-        }
-
-        return rtrim(str_replace('\\', '/', $path), '/');
+        return [$probe, $missingParts];
     }
 }

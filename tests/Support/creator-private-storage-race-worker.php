@@ -85,13 +85,9 @@ try {
         } else {
             app(CreatorPrivateStorage::class)->reserve(
                 new \App\Entitlements\PrivateStorageReservationData(
-                    uploaderId: $creator->id,
-                    workspaceId: (int) $input['workspace_id'],
-                    uploadType: 'digitalProductFiles',
-                    fileSize: (int) $input['size'],
-                    storageKey: (string) Illuminate\Support\Str::uuid(),
-                    backendId: $backendId,
-                    strategy: 'test',
+                    new \App\Entitlements\PrivateStorageReservationOwner($creator->id, (int) $input['workspace_id']),
+                    new \App\Entitlements\PrivateStorageFileData('digitalProductFiles', (int) $input['size'], (string) Illuminate\Support\Str::uuid()),
+                    new \App\Entitlements\PrivateStorageUploadData($backendId, 'test'),
                 ),
             );
             $result = ['outcome' => 'reserved'];

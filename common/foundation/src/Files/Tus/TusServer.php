@@ -179,15 +179,14 @@ class TusServer
         $formattedExpiresAt = $expiresAt->format('D, d M Y H:i:s \G\M\T');
         $reservationId = app(\App\Entitlements\CreatorPrivateStorage::class)->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: (int) request()->user()->id,
-                workspaceId: $secured['payload']->workspaceId,
-                uploadType: $secured['payload']->uploadType->name,
-                fileSize: $secured['payload']->size,
-                storageKey: $secured['payload']->filename,
-                backendId: $secured['payload']->backend->id,
-                strategy: 'tus',
-                expiresAt: $expiresAt,
-                tusUploadKey: $uploadKey,
+                new \App\Entitlements\PrivateStorageReservationOwner((int) request()->user()->id, $secured['payload']->workspaceId),
+                new \App\Entitlements\PrivateStorageFileData($secured['payload']->uploadType->name, $secured['payload']->size, $secured['payload']->filename),
+                new \App\Entitlements\PrivateStorageUploadData(
+                    $secured['payload']->backend->id,
+                    'tus',
+                    expiresAt: $expiresAt,
+                    tusUploadKey: $uploadKey,
+                ),
             ),
         );
         $stored = $this->cache->set(

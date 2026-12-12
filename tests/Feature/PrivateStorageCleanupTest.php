@@ -32,8 +32,8 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
     public function testAttachingExistingPrivateFilesToCourseResourcesChecksAggregateQuota(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
-        $this->commitFile($creator, $workspace, 'courseResources', 60);
-        $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 50);
+        $this->commitFile($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 60]);
+        $privateFile = $this->createFile($creator, $workspace, ['upload_type' => 'legacyPrivateFiles', 'file_size' => 50]);
         $lesson = $this->createCourseLesson($creator, $workspace);
         ActiveWorkspace::clearCache();
 
@@ -49,8 +49,8 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
     public function testAttachingExistingPrivateVideoChecksAggregateQuota(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
-        $this->commitFile($creator, $workspace, 'courseVideos', 60);
-        $video = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 50);
+        $this->commitFile($creator, $workspace, ['upload_type' => 'courseVideos', 'file_size' => 60]);
+        $video = $this->createFile($creator, $workspace, ['upload_type' => 'legacyPrivateFiles', 'file_size' => 50]);
         $video->update(['name' => 'lesson.mp4', 'extension' => 'mp4', 'mime' => 'video/mp4']);
         $lesson = $this->createCourseLesson($creator, $workspace);
         ActiveWorkspace::clearCache();
@@ -82,15 +82,14 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
 
         $reservationId = app(CreatorPrivateStorage::class)->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: 'digitalProductFiles',
-                fileSize: 100,
-                storageKey: $storageKey,
-                backendId: $backendId,
-                strategy: 'tus',
-                expiresAt: now()->addHour(),
-                tusUploadKey: $tusUploadKey,
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData('digitalProductFiles', 100, $storageKey),
+                new \App\Entitlements\PrivateStorageUploadData(
+                    $backendId,
+                    'tus',
+                    expiresAt: now()->addHour(),
+                    tusUploadKey: $tusUploadKey,
+                ),
             ),
         );
 
@@ -101,7 +100,7 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
         $this->assertTrue($disk->exists("$storageKey/$storageKey"));
         $this->assertTrue(is_file($tusPath));
         $this->assertNotNull($cache->get($tusUploadKey));
-        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 1]);
 
         $this->assertSame(1, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
         $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
@@ -110,7 +109,7 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
         $this->assertNull($cache->get($tusUploadKey));
         $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
 
-        $this->assertReservationAllowed($creator, $workspace, 'courseResources', 100);
+        $this->assertReservationAllowed($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 100]);
     }
 
     public function testFailedLocalCleanupRetainsPendingBytesForRetry(): void
@@ -118,11 +117,11 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
         [$creator, $workspace] = $this->creatorWithLimit(100);
         $backendId = $this->configureStorageBackend();
         $storageKey = (string) Str::uuid();
-        $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 'local');
+        $this->reserveExpiredUpload($creator, $workspace, ['backend_id' => $backendId, 'storage_key' => $storageKey, 'strategy' => 'local']);
         $storage = app(CreatorPrivateStorage::class);
         $this->assertSame(1, $storage->cleanExpiredReservations());
         $this->assertDatabaseMissing('creator_private_storage_reservations', ['creator_id' => $creator->id]);
-        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 1]);
 
         $disk = Mockery::mock(FilesystemAdapter::class);
         $disk->shouldReceive('deleteDirectory')->times(3)->with($storageKey)->andReturn(false, true, true);
@@ -138,7 +137,7 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
         $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id, 'private_bytes' => 100]);
         $this->assertSame(1, $drainer->run());
         $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
-        $this->assertReservationAllowed($creator, $workspace, 'courseResources', 100);
+        $this->assertReservationAllowed($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 100]);
     }
 
 }

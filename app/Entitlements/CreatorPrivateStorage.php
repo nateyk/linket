@@ -281,42 +281,8 @@ final class CreatorPrivateStorage
 
     private function cleanExpiredReservation(object $reservation): bool
     {
-        $clean = fn (): bool => DB::transaction(function () use ($reservation): bool {
-            $snapshot = DB::table('creator_private_storage_reservations')
-                ->where('id', $reservation->id)
-                ->first();
-            if ($snapshot === null) {
-                return false;
-            }
-
-            User::query()->whereKey($snapshot->creator_id)->lockForUpdate()->first();
-            $locked = DB::table('creator_private_storage_reservations')
-                ->where('id', $reservation->id)
-                ->lockForUpdate()
-                ->first();
-
-            if ($locked === null || now()->lessThan($locked->expires_at)) {
-                return false;
-            }
-
-            if (!$locked->backend_id || !$locked->storage_key
-                || ($locked->upload_strategy === 'tus'
-                    && (!is_string($locked->tus_upload_key) || !Str::isUuid($locked->tus_upload_key)))) {
-                return false;
-            }
-            if ($this->hasCommittedFile($locked)) {
-                DB::table('creator_private_storage_reservations')->where('id', $locked->id)->delete();
-                return true;
-            }
-
-            app(PendingFileDeletionQueue::class)->enqueueReservation($locked);
-            DB::table('creator_private_storage_reservations')->where('id', $locked->id)->delete();
-
-            return true;
-        }, 3);
-
         if ($reservation->upload_strategy !== 'tus') {
-            return $clean();
+            return $this->cleanExpiredReservationRecord($reservation);
         }
 
         $uploadKey = $reservation->tus_upload_key ?? null;
@@ -324,7 +290,59 @@ final class CreatorPrivateStorage
             return false;
         }
 
-        return app(TusUploadLock::class)->run($uploadKey, $clean, wait: false) === true;
+        return app(TusUploadLock::class)->run(
+            $uploadKey,
+            fn (): bool => $this->cleanExpiredReservationRecord($reservation),
+            wait: false,
+        ) === true;
+    }
+
+    private function cleanExpiredReservationRecord(object $reservation): bool
+    {
+        return DB::transaction(
+            fn (): bool => $this->cleanExpiredReservationWithinTransaction($reservation),
+            3,
+        );
+    }
+
+    private function cleanExpiredReservationWithinTransaction(object $reservation): bool
+    {
+        $snapshot = DB::table('creator_private_storage_reservations')
+            ->where('id', $reservation->id)
+            ->first();
+        if ($snapshot === null) {
+            return false;
+        }
+
+        User::query()->whereKey($snapshot->creator_id)->lockForUpdate()->first();
+        $locked = DB::table('creator_private_storage_reservations')
+            ->where('id', $reservation->id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($locked === null || now()->lessThan($locked->expires_at) || !$this->hasCleanableIdentity($locked)) {
+            return false;
+        }
+        if ($this->hasCommittedFile($locked)) {
+            DB::table('creator_private_storage_reservations')->where('id', $locked->id)->delete();
+
+            return true;
+        }
+
+        app(PendingFileDeletionQueue::class)->enqueueReservation($locked);
+        DB::table('creator_private_storage_reservations')->where('id', $locked->id)->delete();
+
+        return true;
+    }
+
+    private function hasCleanableIdentity(object $reservation): bool
+    {
+        if (!$reservation->backend_id || !$reservation->storage_key) {
+            return false;
+        }
+
+        return $reservation->upload_strategy !== 'tus'
+            || (is_string($reservation->tus_upload_key) && Str::isUuid($reservation->tus_upload_key));
     }
 
     private function assertReservationMatches(

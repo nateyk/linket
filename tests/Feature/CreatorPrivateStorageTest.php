@@ -32,16 +32,16 @@ class CreatorPrivateStorageTest extends CreatorPrivateStorageTestCase
     public function testFreeCreatorSharesOneGigabyteAcrossDigitalAndCourseFiles(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(1073741824);
-        $this->createFile($creator, $workspace, 'linkImages', 3221225472, ['public' => true]);
+        $this->createFile($creator, $workspace, ['upload_type' => 'linkImages', 'file_size' => 3221225472, 'public' => true]);
 
-        $digitalFile = $this->commitFile($creator, $workspace, 'digitalProductFiles', 536870912);
-        $courseResource = $this->commitFile($creator, $workspace, 'courseResources', 536870912);
+        $digitalFile = $this->commitFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 536870912]);
+        $courseResource = $this->commitFile($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 536870912]);
 
         $this->assertSame(1073741824, (int) DB::table('file_entries')
             ->whereIn('id', [$digitalFile->id, $courseResource->id])
             ->sum('file_size'));
 
-        $this->assertStorageRejected($creator, $workspace, 'courseVideos', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseVideos', 'file_size' => 1]);
         $this->assertDatabaseCount('creator_private_storage_reservations', 0);
     }
 
@@ -49,24 +49,24 @@ class CreatorPrivateStorageTest extends CreatorPrivateStorageTestCase
     {
         [$creator, $workspace] = $this->creatorWithLimit(21474836480);
 
-        $digitalFile = $this->commitFile($creator, $workspace, 'digitalProductFiles', 11811160064);
-        $courseVideo = $this->commitFile($creator, $workspace, 'courseVideos', 9663676416);
+        $digitalFile = $this->commitFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 11811160064]);
+        $courseVideo = $this->commitFile($creator, $workspace, ['upload_type' => 'courseVideos', 'file_size' => 9663676416]);
 
         $this->assertSame(21474836480, (int) DB::table('file_entries')
             ->whereIn('id', [$digitalFile->id, $courseVideo->id])
             ->sum('file_size'));
 
-        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 1]);
     }
 
     public function testCreatorUsageReportsCombinedPrivateStorageAndConfiguredLimits(): void
     {
         settings()->set('billing.enable', false);
         [$creator, $workspace] = $this->creatorWithLimit(100);
-        $this->createFile($creator, $workspace, 'digitalProductFiles', 60);
-        $this->createFile($creator, $workspace, 'courseVideos', 30);
-        $this->createFile($creator, $workspace, 'courseResources', 20);
-        $this->createFile($creator, $workspace, 'linkImages', 5000, ['public' => true]);
+        $this->createFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 60]);
+        $this->createFile($creator, $workspace, ['upload_type' => 'courseVideos', 'file_size' => 30]);
+        $this->createFile($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 20]);
+        $this->createFile($creator, $workspace, ['upload_type' => 'linkImages', 'file_size' => 5000, 'public' => true]);
         $this->actingAs($creator);
         ActiveWorkspace::clearCache();
 
@@ -91,7 +91,7 @@ class CreatorPrivateStorageTest extends CreatorPrivateStorageTestCase
     public function testReplacingProductFilesRetainsSoldBytesAndPhysicalDeletionFreesSpace(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
-        $original = $this->commitFile($creator, $workspace, 'digitalProductFiles', 70);
+        $original = $this->commitFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 70]);
         $product = DigitalProduct::query()->create([
             'workspace_id' => $workspace->id,
             'user_id' => $creator->id,
@@ -123,19 +123,19 @@ class CreatorPrivateStorageTest extends CreatorPrivateStorageTestCase
             'updated_at' => now(),
         ]);
 
-        $replacement = $this->commitFile($creator, $workspace, 'digitalProductFiles', 30);
+        $replacement = $this->commitFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 30]);
         $product->files()->sync([$replacement->id]);
 
         $this->assertDatabaseHas('download_entitlements', ['file_entry_id' => $original->id]);
         $this->assertModelExists($original);
-        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 1]);
 
         $replacement->delete();
-        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 1]);
         config(['store.default_benefits.max_private_storage_bytes' => 50]);
         $replacement->forceDelete();
 
-        $this->assertStorageRejected($creator, $workspace, 'courseVideos', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseVideos', 'file_size' => 1]);
     }
 
 }

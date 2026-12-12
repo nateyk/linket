@@ -56,7 +56,7 @@ class PendingFileDeletionTest extends TestCase
         $storageKey = (string) Str::uuid();
         $disk = Uploads::disk('digitalProductFiles', $backendId);
         $disk->put("$storageKey/$storageKey", str_repeat('x', 100));
-        $file = $this->createFile($creator, $workspace, 'digitalProductFiles', 100, ['file_name' => $storageKey, 'backend_id' => $backendId]);
+        $file = $this->createFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 100, 'file_name' => $storageKey, 'backend_id' => $backendId]);
         $deletion = app(\Common\Files\Actions\Deletion\PermanentlyDeleteEntries::class);
 
         DB::beginTransaction();
@@ -75,12 +75,12 @@ class PendingFileDeletionTest extends TestCase
             'creator_id' => $creator->id,
             'private_bytes' => 100,
         ]);
-        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 1]);
 
         $this->assertSame(1, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
         $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
         $this->assertFalse($disk->exists("$storageKey/$storageKey"));
-        $this->assertReservationAllowed($creator, $workspace, 'courseResources', 1);
+        $this->assertReservationAllowed($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 1]);
         $this->assertSame(0, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
     }
 
@@ -91,9 +91,9 @@ class PendingFileDeletionTest extends TestCase
         $storageKey = (string) Str::uuid();
         $disk = Uploads::disk('digitalProductFiles', $backendId);
         $disk->put("$storageKey/$storageKey", 'buyer file');
-        $first = $this->createFile($creator, $workspace, 'digitalProductFiles', 50, ['file_name' => $storageKey, 'backend_id' => $backendId]);
+        $first = $this->createFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 50, 'file_name' => $storageKey, 'backend_id' => $backendId]);
         app(\Common\Files\Actions\Deletion\PermanentlyDeleteEntries::class)->execute([$first->id]);
-        $this->createFile($creator, $workspace, 'digitalProductFiles', 50, ['file_name' => $storageKey, 'backend_id' => $backendId]);
+        $this->createFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 50, 'file_name' => $storageKey, 'backend_id' => $backendId]);
 
         $this->assertSame(1, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
         $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
@@ -108,25 +108,17 @@ class PendingFileDeletionTest extends TestCase
         $storage = app(CreatorPrivateStorage::class);
         $reservationId = $storage->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: 'digitalProductFiles',
-                fileSize: 100,
-                storageKey: $storageKey,
-                backendId: $backendId,
-                strategy: 'local',
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData('digitalProductFiles', 100, $storageKey),
+                new \App\Entitlements\PrivateStorageUploadData($backendId, 'local'),
             ),
         );
 
         try {
             $storage->reserve(new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: 'digitalProductFiles',
-                fileSize: 1,
-                storageKey: $storageKey,
-                backendId: $backendId,
-                strategy: 'local',
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData('digitalProductFiles', 1, $storageKey),
+                new \App\Entitlements\PrivateStorageUploadData($backendId, 'local'),
             ));
             $this->fail('An active reservation must own its storage path.');
         } catch (HttpExceptionInterface $exception) {
@@ -142,13 +134,9 @@ class PendingFileDeletionTest extends TestCase
 
         try {
             $storage->reserve(new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: 'digitalProductFiles',
-                fileSize: 1,
-                storageKey: $storageKey,
-                backendId: $backendId,
-                strategy: 'local',
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData('digitalProductFiles', 1, $storageKey),
+                new \App\Entitlements\PrivateStorageUploadData($backendId, 'local'),
             ));
             $this->fail('A pending deletion must keep ownership of its storage path.');
         } catch (HttpExceptionInterface $exception) {
@@ -162,7 +150,7 @@ class PendingFileDeletionTest extends TestCase
         $storageKey = (string) Str::uuid();
         $disk = Uploads::disk('digitalProductFiles', $backendId);
         $disk->put("$storageKey/$storageKey", str_repeat('x', 100));
-        $file = $this->createFile($creator, $workspace, 'digitalProductFiles', 100, ['file_name' => $storageKey, 'backend_id' => $backendId]);
+        $file = $this->createFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 100, 'file_name' => $storageKey, 'backend_id' => $backendId]);
         app(\Common\Files\Actions\Deletion\PermanentlyDeleteEntries::class)->execute([$file->id]);
         $originalBackends = settings('uploading.backends');
         $replacementRoot = storage_path('framework/testing/private-storage-replaced-'.Str::uuid());
@@ -174,7 +162,7 @@ class PendingFileDeletionTest extends TestCase
             'private_bytes' => 100,
         ]);
         $this->assertTrue($disk->exists("$storageKey/$storageKey"));
-        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+        $this->assertStorageRejected($creator, $workspace, ['upload_type' => 'courseResources', 'file_size' => 1]);
 
         settings()->set('uploading.backends', $originalBackends);
         $this->assertSame(1, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
@@ -196,26 +184,21 @@ class PendingFileDeletionTest extends TestCase
         return [$creator, $workspace];
     }
 
-    private function createFile(
-        User $creator,
-        Workspace $workspace,
-        string $uploadType,
-        int $fileSize,
-        array $options = [],
-    ): FileEntry {
-        $public = $options['public'] ?? false;
-        $fileName = $options['file_name'] ?? null;
-        $backendId = $options['backend_id'] ?? null;
+    private function createFile(User $creator, Workspace $workspace, array $file): FileEntry
+    {
+        $public = $file['public'] ?? false;
+        $fileName = $file['file_name'] ?? null;
+        $backendId = $file['backend_id'] ?? null;
 
         return FileEntry::query()->create([
             'name' => Str::random(12).'.pdf',
             'file_name' => $fileName ?? (string) Str::uuid(),
             'mime' => $public ? 'image/png' : 'application/pdf',
             'extension' => $public ? 'png' : 'pdf',
-            'file_size' => $fileSize,
+            'file_size' => $file['file_size'],
             'type' => 'file',
             'public' => $public,
-            'upload_type' => $uploadType,
+            'upload_type' => $file['upload_type'],
             'backend_id' => $backendId,
             'workspace_id' => $workspace->id,
             'owner_id' => $creator->id,
@@ -244,36 +227,28 @@ class PendingFileDeletionTest extends TestCase
         return $backendId;
     }
 
-    private function assertStorageRejected(
-        User $creator,
-        Workspace $workspace,
-        string $uploadType,
-        int $fileSize,
-    ): void {
+    private function assertStorageRejected(User $creator, Workspace $workspace, array $reservation): void
+    {
         try {
-            $this->assertReservationAllowed($creator, $workspace, $uploadType, $fileSize);
+            $this->assertReservationAllowed($creator, $workspace, $reservation);
             $this->fail('The storage reservation should have exceeded the creator limit.');
         } catch (HttpExceptionInterface $exception) {
             $this->assertSame(422, $exception->getStatusCode());
         }
     }
 
-    private function assertReservationAllowed(
-        User $creator,
-        Workspace $workspace,
-        string $uploadType,
-        int $fileSize,
-    ): void {
+    private function assertReservationAllowed(User $creator, Workspace $workspace, array $reservation): void
+    {
         $backendId = settings('uploading.backends')[0]['id'] ?? $this->configureStorageBackend();
         $reservationId = app(CreatorPrivateStorage::class)->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: $uploadType,
-                fileSize: $fileSize,
-                storageKey: (string) Str::uuid(),
-                backendId: $backendId,
-                strategy: 'tus',
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData(
+                    $reservation['upload_type'],
+                    $reservation['file_size'],
+                    (string) Str::uuid(),
+                ),
+                new \App\Entitlements\PrivateStorageUploadData($backendId, 'tus'),
             ),
         );
 

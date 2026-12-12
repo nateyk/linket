@@ -20,15 +20,14 @@ final class UploadGrant
         $payload = new FileEntryPayload($metadata);
         $reservationId = app(\App\Entitlements\CreatorPrivateStorage::class)->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: (int) $request->user()->id,
-                workspaceId: $payload->workspaceId,
-                uploadType: $payload->uploadType->name,
-                fileSize: $payload->size,
-                storageKey: $payload->filename,
-                backendId: $payload->backend->id,
-                strategy: $strategy === 'multipart' ? 's3-multipart' : 's3-simple',
-                multipartUploadId: $uploadId,
-                expiresAt: now()->addHours(2),
+                new \App\Entitlements\PrivateStorageReservationOwner((int) $request->user()->id, $payload->workspaceId),
+                new \App\Entitlements\PrivateStorageFileData($payload->uploadType->name, $payload->size, $payload->filename),
+                new \App\Entitlements\PrivateStorageUploadData(
+                    $payload->backend->id,
+                    $strategy === 'multipart' ? 's3-multipart' : 's3-simple',
+                    $uploadId,
+                    now()->addHours(2),
+                ),
             ),
         );
 

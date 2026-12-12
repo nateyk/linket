@@ -105,12 +105,33 @@ final class DrainPendingFileDeletions
 
     private function resolveIdentity(object $pending, array $attributes): array
     {
+        [$typeName, $storageKey] = $this->extractStorageTarget($attributes);
+        [$backendId, $fingerprint, $storageKeyHash] = $this->validatePendingIdentity($pending, $storageKey);
+        [$type, $backend] = $this->resolveConfiguredStorage($typeName, $backendId, $fingerprint);
+
+        return [
+            'backend_id' => $backendId,
+            'fingerprint' => $fingerprint,
+            'storage_key_hash' => $storageKeyHash,
+            'storage_key' => $storageKey,
+            'type' => $type,
+            'backend' => $backend,
+        ];
+    }
+
+    private function extractStorageTarget(array $attributes): array
+    {
         $typeName = $attributes['upload_type'] ?? null;
         $storageKey = $attributes['storage_key'] ?? null;
         if (!is_string($typeName) || !is_string($storageKey) || !$this->isSafeStorageKey($storageKey)) {
             throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
         }
 
+        return [$typeName, $storageKey];
+    }
+
+    private function validatePendingIdentity(object $pending, string $storageKey): array
+    {
         $backendId = (string) ($pending->backend_id ?? '');
         $fingerprint = (string) ($pending->location_fingerprint ?? '');
         $storageKeyHash = hash('sha256', $storageKey);
@@ -118,6 +139,11 @@ final class DrainPendingFileDeletions
             throw new RuntimeException('A pending deletion has incomplete storage identity data.');
         }
 
+        return [$backendId, $fingerprint, $storageKeyHash];
+    }
+
+    private function resolveConfiguredStorage(string $typeName, string $backendId, string $fingerprint): array
+    {
         $backend = Uploads::backend($backendId);
         $type = Uploads::type($typeName);
         if ($backend === null || $type === null) {
@@ -129,14 +155,7 @@ final class DrainPendingFileDeletions
             throw new RuntimeException('The configured storage location changed; pending deletion is retained.');
         }
 
-        return [
-            'backend_id' => $backendId,
-            'fingerprint' => $fingerprint,
-            'storage_key_hash' => $storageKeyHash,
-            'storage_key' => $storageKey,
-            'type' => $type,
-            'backend' => $backend,
-        ];
+        return [$type, $backend];
     }
 
     private function hasActiveReservation(array $identity): bool

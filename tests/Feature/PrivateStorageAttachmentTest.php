@@ -34,17 +34,12 @@ class PrivateStorageAttachmentTest extends CreatorPrivateStorageTestCase
         [$creator, $workspace] = $this->creatorWithLimit(100);
         $this->actingAs($creator);
         ActiveWorkspace::clearCache();
-        $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 60);
+        $privateFile = $this->createFile($creator, $workspace, ['upload_type' => 'legacyPrivateFiles', 'file_size' => 60]);
         app(CreatorPrivateStorage::class)->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: $creator->id,
-                workspaceId: $workspace->id,
-                uploadType: 'digitalProductFiles',
-                fileSize: 50,
-                storageKey: (string) Str::uuid(),
-                backendId: $this->testBackendId,
-                strategy: 'tus',
-                expiresAt: now()->subMinute(),
+                new \App\Entitlements\PrivateStorageReservationOwner($creator->id, $workspace->id),
+                new \App\Entitlements\PrivateStorageFileData('digitalProductFiles', 50, (string) Str::uuid()),
+                new \App\Entitlements\PrivateStorageUploadData($this->testBackendId, 'tus', expiresAt: now()->subMinute()),
             ),
         );
 
@@ -67,8 +62,8 @@ class PrivateStorageAttachmentTest extends CreatorPrivateStorageTestCase
         [$creator, $workspace] = $this->creatorWithLimit(100);
         $this->actingAs($creator);
         ActiveWorkspace::clearCache();
-        $this->commitFile($creator, $workspace, 'digitalProductFiles', 60);
-        $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 50);
+        $this->commitFile($creator, $workspace, ['upload_type' => 'digitalProductFiles', 'file_size' => 60]);
+        $privateFile = $this->createFile($creator, $workspace, ['upload_type' => 'legacyPrivateFiles', 'file_size' => 50]);
 
         try {
             app(DigitalProductMutationService::class)->create([
@@ -90,13 +85,13 @@ class PrivateStorageAttachmentTest extends CreatorPrivateStorageTestCase
         [$creator, $workspace] = $this->creatorWithLimit(100);
         $this->actingAs($creator);
         ActiveWorkspace::clearCache();
-        $existingFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 70);
+        $existingFile = $this->createFile($creator, $workspace, ['upload_type' => 'legacyPrivateFiles', 'file_size' => 70]);
         $product = app(DigitalProductMutationService::class)->create([
             'title' => 'Storage replacement guide',
             'price_cents' => 100,
             'file_ids' => [$existingFile->id],
         ], $creator, null);
-        $replacement = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 30);
+        $replacement = $this->createFile($creator, $workspace, ['upload_type' => 'legacyPrivateFiles', 'file_size' => 30]);
 
         $updated = app(DigitalProductMutationService::class)->update(
             $product,
@@ -116,7 +111,7 @@ class PrivateStorageAttachmentTest extends CreatorPrivateStorageTestCase
         [$creator, $workspace] = $this->creatorWithLimit(50);
         $this->actingAs($creator);
         ActiveWorkspace::clearCache();
-        $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 50);
+        $privateFile = $this->createFile($creator, $workspace, ['upload_type' => 'legacyPrivateFiles', 'file_size' => 50]);
         app(DigitalProductMutationService::class)->create([
             'title' => 'Shared file guide',
             'price_cents' => 100,

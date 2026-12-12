@@ -36,8 +36,14 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         $storageKey = (string) Str::uuid();
         $disk = Uploads::disk('digitalProductFiles', $backendId);
         $disk->put("$storageKey/$storageKey", 'buyer-retained file');
-        $reservationId = $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 'local');
-        $this->createFile($creator, $workspace, 'digitalProductFiles', 100, [
+        $reservationId = $this->reserveExpiredUpload($creator, $workspace, [
+            'backend_id' => $backendId,
+            'storage_key' => $storageKey,
+            'strategy' => 'local',
+        ]);
+        $this->createFile($creator, $workspace, [
+            'upload_type' => 'digitalProductFiles',
+            'file_size' => 100,
             'file_name' => $storageKey,
             'backend_id' => $backendId,
         ]);
@@ -62,10 +68,12 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         $reservationId = $this->reserveExpiredUpload(
             $creator,
             $workspace,
-            $backendId,
-            $storageKey,
-            's3-multipart',
-            'multipart-id',
+            [
+                'backend_id' => $backendId,
+                'storage_key' => $storageKey,
+                'strategy' => 's3-multipart',
+                'multipart_upload_id' => 'multipart-id',
+            ],
         );
         $disk = Mockery::mock(FilesystemAdapter::class);
         $client = Mockery::mock();
@@ -113,7 +121,11 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         [$creator, $workspace] = $this->creatorWithLimit(100);
         $backendId = $this->configureStorageBackend('s3');
         $storageKey = (string) Str::uuid();
-        $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 's3-simple');
+        $this->reserveExpiredUpload($creator, $workspace, [
+            'backend_id' => $backendId,
+            'storage_key' => $storageKey,
+            'strategy' => 's3-simple',
+        ]);
         $disk = Mockery::mock(FilesystemAdapter::class);
         $disk->shouldReceive('deleteDirectory')->once()->with($storageKey)->andReturn(true);
         $disk->shouldReceive('exists')->once()->with("$storageKey/$storageKey")->andReturn(false);

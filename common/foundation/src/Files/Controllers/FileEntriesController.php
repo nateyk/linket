@@ -192,13 +192,9 @@ class FileEntriesController extends Controller
         $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
         $reservationId = $storage->reserve(
             new \App\Entitlements\PrivateStorageReservationData(
-                uploaderId: (int) $request->user()->id,
-                workspaceId: $payload->workspaceId,
-                uploadType: $payload->uploadType->name,
-                fileSize: $payload->size,
-                storageKey: $payload->filename,
-                backendId: $payload->backend->id,
-                strategy: 'local',
+                new \App\Entitlements\PrivateStorageReservationOwner((int) $request->user()->id, $payload->workspaceId),
+                new \App\Entitlements\PrivateStorageFileData($payload->uploadType->name, $payload->size, $payload->filename),
+                new \App\Entitlements\PrivateStorageUploadData($payload->backend->id, 'local'),
             ),
         );
         $committed = false;
