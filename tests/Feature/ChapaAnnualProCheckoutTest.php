@@ -98,6 +98,30 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $this->assertSame($monthly->id, ProCheckoutPrices::monthly($plan->fresh())->id);
     }
 
+    public function testCreatingOrEditingAnUnpublishedAnnualPriceDoesNotPublishIt(): void
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $plan->update(['chapa_annual_price_id' => null]);
+        $monthly = ProCheckoutPrices::monthly($plan);
+        $annual = $plan->prices()->create([
+            'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1,
+            'amount' => 2500, 'default' => false,
+        ]);
+        $data = [
+            'name' => $plan->name, 'free' => false, 'active' => true,
+            'prices' => [
+                ['id' => $monthly->id, 'amount' => $monthly->amount, 'currency' => 'ETB', 'interval' => 'month', 'interval_count' => 1],
+                ['id' => $annual->id, 'amount' => 2600, 'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1],
+                ['amount' => 2700, 'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1],
+            ],
+        ];
+
+        app(CrupdateProduct::class)->execute($data, $plan, false);
+
+        $this->assertNull(ProCheckoutPrices::annual($plan->fresh()));
+        $this->assertEquals(2600, $annual->fresh()->amount);
+    }
+
     public function testAmbiguousExistingAnnualPricesRequireAnExplicitSelection(): void
     {
         $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
