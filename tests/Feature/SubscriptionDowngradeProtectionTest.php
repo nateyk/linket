@@ -119,7 +119,7 @@ class SubscriptionDowngradeProtectionTest extends TestCase
     /** @return array{Course, Enrollment, Lesson} */
     private function createPurchasedCourse(User $creator, Workspace $workspace, User $buyer): array
     {
-        $courseProduct = $this->createProduct($creator, $workspace, 'Purchased course', 'course');
+        $courseProduct = $this->createProduct($creator, $workspace, 'Purchased course', ['type' => 'course']);
         $course = Course::query()->create([
             'digital_product_id' => $courseProduct->id,
             'published_at' => now(),
@@ -154,15 +154,15 @@ class SubscriptionDowngradeProtectionTest extends TestCase
     private function createDowngradedCreatorContent(User $creator, Workspace $workspace): array
     {
         $existingProduct = $this->createProduct($creator, $workspace, 'Existing paid product');
-        $existingCourseProduct = $this->createProduct($creator, $workspace, 'Existing course', 'course');
+        $existingCourseProduct = $this->createProduct($creator, $workspace, 'Existing course', ['type' => 'course']);
         $existingCourse = Course::query()->create([
             'digital_product_id' => $existingCourseProduct->id,
             'published_at' => now(),
         ]);
-        $restoredProduct = $this->createProduct($creator, $workspace, 'Archived product', 'digital', 'archived');
+        $restoredProduct = $this->createProduct($creator, $workspace, 'Archived product', ['status' => 'archived']);
         $file = $this->createFile($creator, $workspace, 'publication.pdf');
         $restoredProduct->files()->attach($file->id);
-        $newDraft = $this->createProduct($creator, $workspace, 'New draft', 'digital', 'draft');
+        $newDraft = $this->createProduct($creator, $workspace, 'New draft', ['status' => 'draft']);
         $newDraft->files()->attach($file->id);
 
         return [$existingProduct, $existingCourseProduct, $existingCourse, $restoredProduct, $newDraft];
@@ -266,7 +266,7 @@ class SubscriptionDowngradeProtectionTest extends TestCase
             'download_limit' => 10,
             'expires_at' => now()->addDay(),
         ]);
-        $courseProduct = $this->createProduct($creator, $workspace, 'Existing published course', 'course');
+        $courseProduct = $this->createProduct($creator, $workspace, 'Existing published course', ['type' => 'course']);
         $course = Course::query()->create([
             'digital_product_id' => $courseProduct->id,
             'published_at' => now(),
@@ -359,9 +359,10 @@ class SubscriptionDowngradeProtectionTest extends TestCase
         User $creator,
         Workspace $workspace,
         string $title,
-        string $type = 'digital',
-        string $status = 'approved',
+        array $attributes = [],
     ): DigitalProduct {
+        $status = $attributes['status'] ?? 'approved';
+
         return DigitalProduct::query()->create([
             'uuid' => (string) Str::uuid(),
             'workspace_id' => $workspace->id,
@@ -369,7 +370,7 @@ class SubscriptionDowngradeProtectionTest extends TestCase
             'title' => $title,
             'price_cents' => 1000,
             'currency' => 'ETB',
-            'type' => $type,
+            'type' => $attributes['type'] ?? 'digital',
             'status' => $status,
             'approved_at' => $status === 'approved' ? now() : null,
         ]);
