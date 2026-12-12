@@ -15,13 +15,25 @@ class PermanentlyDeleteEntries extends SoftDeleteEntries
     protected function delete(Collection|array $entries): void
     {
         $this->chunkChildEntries($entries, function ($chunk) {
-            DB::transaction(function () use ($chunk): void {
-                app(\App\Entitlements\CreatorPrivateStorage::class)
-                    ->lockForDeletion($chunk->pluck('id')->all());
-                $this->deleteEntries($chunk);
-                $this->deleteFiles($chunk);
+            $deletedIds = DB::transaction(function () use ($chunk): array {
+                $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+                $storage->lockForDeletion($chunk->pluck('id')->all());
+
+                // Re-read after the creator locks: another deletion may have
+                // already removed an entry selected by the caller.
+                $current = FileEntry::query()->withTrashed()
+                    ->whereIn('id', $chunk->pluck('id'))
+                    ->lockForUpdate()
+                    ->get();
+
+                $storage->queueFileDeletions($current);
+                $this->deleteEntries($current);
+
+                return $current->pluck('id')->all();
             }, 3);
-            event(new FileEntriesDeleted($chunk->pluck('id')->toArray(), true));
+            if ($deletedIds !== []) {
+                event(new FileEntriesDeleted($deletedIds, true));
+            }
         });
     }
 
@@ -48,27 +60,4 @@ class PermanentlyDeleteEntries extends SoftDeleteEntries
             ->forceDelete();
     }
 
-    /**
-     * Delete files from disk.
-     */
-    private function deleteFiles(Collection $entries): void
-    {
-        $entries
-            ->filter(function (FileEntry $entry) {
-                return $entry->type !== 'folder';
-            })
-            ->each(function (FileEntry $entry) {
-                $disk = $entry->getDisk();
-                if ($entry->public) {
-                    $disk->delete($entry->getStoragePath());
-                } else {
-                    $disk->deleteDirectory($entry->file_name);
-                }
-                abort_if(
-                    $disk->exists($entry->getStoragePath()),
-                    500,
-                    'File data could not be removed from storage.',
-                );
-            });
-    }
 }

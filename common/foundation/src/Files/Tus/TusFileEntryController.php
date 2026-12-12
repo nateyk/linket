@@ -31,6 +31,14 @@ class TusFileEntryController extends Controller
             'uploadKey' => 'required|string',
         ]);
 
+        return app(TusUploadLock::class)->run(
+            $data['uploadKey'],
+            fn () => $this->storeLocked($request, $data),
+        );
+    }
+
+    private function storeLocked(Request $request, array $data)
+    {
         $tusData = (new TusCache())->get($data['uploadKey']);
         if (!$tusData) {
             return abort(404);

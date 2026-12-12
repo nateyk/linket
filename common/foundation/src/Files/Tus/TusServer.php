@@ -68,8 +68,8 @@ class TusServer
             'OPTIONS' => $this->handleOptions(),
             'HEAD' => $this->handleHead(),
             'POST' => $this->handlePost(),
-            'PATCH' => $this->handlePatch(),
-            'DELETE' => $this->handleDelete(),
+            'PATCH' => app(TusUploadLock::class)->run($this->getUploadKeyFromUrl(), fn (): Response => $this->handlePatch()),
+            'DELETE' => app(TusUploadLock::class)->run($this->getUploadKeyFromUrl(), fn (): Response => $this->handleDelete()),
         };
     }
 
