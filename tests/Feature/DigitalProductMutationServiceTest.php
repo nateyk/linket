@@ -185,7 +185,7 @@ class DigitalProductMutationServiceTest extends TestCase
     {
         return FileEntry::query()->create([
             'name' => 'guide.pdf',
-            'file_name' => 'guide.pdf',
+            'file_name' => (string) Str::uuid(),
             'file_size' => 1024,
             'mime' => 'application/pdf',
             'extension' => 'pdf',
