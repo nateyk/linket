@@ -90,12 +90,12 @@ class CreatorPrivateStorageTest extends TestCase
         $this->actingAs($creator);
         ActiveWorkspace::clearCache();
 
-        $this->getJson('/api/v1/usage')->assertOk()
+        $this->stateful()->getJson('/api/v1/usage')->assertOk()
             ->assertJsonPath('data.storage.used', 110)
             ->assertJsonPath('data.storage.total', 100);
 
         config(['store.default_benefits.max_private_storage_bytes' => 0]);
-        $this->getJson('/api/v1/usage')->assertOk()
+        $this->stateful()->getJson('/api/v1/usage')->assertOk()
             ->assertJsonPath('data.storage.used', 110)
             ->assertJsonPath('data.storage.total', 0);
 
@@ -103,7 +103,7 @@ class CreatorPrivateStorageTest extends TestCase
             'store.default_benefits.max_private_storage_bytes' => null,
             'store.default_benefits.max_upload_bytes' => 100,
         ]);
-        $this->getJson('/api/v1/usage')->assertOk()
+        $this->stateful()->getJson('/api/v1/usage')->assertOk()
             ->assertJsonPath('data.storage.used', 110)
             ->assertJsonPath('data.storage.total', null);
     }
