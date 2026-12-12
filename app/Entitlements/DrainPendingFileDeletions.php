@@ -48,8 +48,11 @@ final class DrainPendingFileDeletions
 
     private function processSnapshot(object $row): bool
     {
-        $attributes = $this->decodeAttributes($row->file_attributes);
-        if ($attributes->kind === 'upload' && $attributes->upload->strategy === 'tus') {
+        $attributes = PendingFileDeletionAttributes::fromJson($row->file_attributes);
+        if (
+            $attributes->kind === PendingFileDeletionKind::Upload
+            && $attributes->upload->strategy === PendingUploadStrategy::Tus
+        ) {
             $uploadKey = $attributes->upload->tusUploadKey;
             if (!is_string($uploadKey) || !Str::isUuid($uploadKey)) {
                 throw new RuntimeException('A pending resumable upload has an invalid upload key.');
@@ -84,7 +87,7 @@ final class DrainPendingFileDeletions
                 return false;
             }
 
-            $attributes = $this->decodeAttributes($pending->file_attributes);
+            $attributes = PendingFileDeletionAttributes::fromJson($pending->file_attributes);
             $identity = $this->resolveIdentity($pending, $attributes);
             if ($this->hasActiveReservation($identity)) {
                 return false;
@@ -101,34 +104,6 @@ final class DrainPendingFileDeletions
 
             return true;
         }, 3);
-    }
-
-    private function decodeAttributes(string $json): PendingFileDeletionAttributes
-    {
-        $attributes = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($attributes)) {
-            throw new RuntimeException('A pending deletion has invalid file attributes.');
-        }
-
-        return new PendingFileDeletionAttributes(
-            $this->nullableAttribute($attributes, 'kind'),
-            new PendingFileDeletionTarget(
-                $this->nullableAttribute($attributes, 'upload_type'),
-                $this->nullableAttribute($attributes, 'storage_key'),
-            ),
-            new PendingFileDeletionUpload(
-                $this->nullableAttribute($attributes, 'upload_strategy'),
-                $this->nullableAttribute($attributes, 'multipart_upload_id'),
-                $this->nullableAttribute($attributes, 'tus_upload_key'),
-            ),
-        );
-    }
-
-    private function nullableAttribute(array $attributes, string $key): ?string
-    {
-        $value = $attributes[$key] ?? null;
-
-        return is_string($value) ? $value : null;
     }
 
     private function resolveIdentity(object $pending, PendingFileDeletionAttributes $attributes): PendingFileDeletionIdentity
@@ -247,11 +222,11 @@ final class DrainPendingFileDeletions
 
     private function deleteStorage(PendingFileDeletionIdentity $identity, PendingFileDeletionAttributes $attributes): void
     {
-        if ($attributes->kind === 'upload') {
+        if ($attributes->kind === PendingFileDeletionKind::Upload) {
             $this->deleteAbandonedUpload($identity, $attributes);
             return;
         }
-        if ($attributes->kind !== 'file') {
+        if ($attributes->kind !== PendingFileDeletionKind::File) {
             throw new RuntimeException('A pending deletion has an unsupported record type.');
         }
 
@@ -261,7 +236,7 @@ final class DrainPendingFileDeletions
 
     private function deleteAbandonedUpload(PendingFileDeletionIdentity $identity, PendingFileDeletionAttributes $attributes): void
     {
-        $strategy = $this->pendingUploadStrategy($attributes->upload->strategy);
+        $strategy = $attributes->upload->requireStrategy();
         $this->deleteTusStateIfNeeded($strategy, $attributes);
 
         $disk = Uploads::disk($identity->type, $identity->backend);
@@ -272,32 +247,23 @@ final class DrainPendingFileDeletions
         $this->deleteAndVerifyDirectory($disk, $directory);
     }
 
-    private function pendingUploadStrategy(?string $strategy): string
+    private function deleteTusStateIfNeeded(PendingUploadStrategy $strategy, PendingFileDeletionAttributes $attributes): void
     {
-        if (!is_string($strategy) || !in_array($strategy, ['local', 's3-simple', 's3-multipart', 'tus'], true)) {
-            throw new RuntimeException('A pending upload has an unsupported strategy.');
-        }
-
-        return $strategy;
-    }
-
-    private function deleteTusStateIfNeeded(string $strategy, PendingFileDeletionAttributes $attributes): void
-    {
-        if ($strategy === 'tus') {
+        if ($strategy === PendingUploadStrategy::Tus) {
             $this->deleteTusTemporaryFile((string) $attributes->upload->tusUploadKey);
         }
     }
 
     private function reconcileUploadProviderState(
-        string $strategy,
+        PendingUploadStrategy $strategy,
         PendingFileDeletionIdentity $identity,
         PendingFileDeletionAttributes $attributes,
         FilesystemAdapter $disk,
         string $filePath,
     ): void {
-        if ($strategy === 's3-multipart') {
+        if ($strategy === PendingUploadStrategy::S3Multipart) {
             $this->abortPendingMultipartUpload($identity, $attributes, $disk, $filePath);
-        } elseif ($strategy === 's3-simple') {
+        } elseif ($strategy === PendingUploadStrategy::S3Simple) {
             abort_unless($identity->backend->isS3(), 500, 'A direct S3 upload references a non-S3 backend.');
         }
     }

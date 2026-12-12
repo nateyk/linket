@@ -35,11 +35,7 @@ final class CreatorPrivateStorage
             __('A workspace is required for private creator storage.'),
         );
 
-        [$backend, $locationFingerprint, $storageKeyHash] = $this->resolveIdentity(
-            $data->uploadType,
-            $data->backendId,
-            $data->storageKey,
-        );
+        $identity = $this->resolveIdentity($data);
         $workspace = Workspace::query()->findOrFail($data->workspaceId);
         abort_unless(
             Workspace::query()->forUser($data->uploaderId)->whereKey($data->workspaceId)->exists(),
@@ -52,19 +48,12 @@ final class CreatorPrivateStorage
         return DB::transaction(function () use (
             $data,
             $workspace,
-            $backend,
-            $locationFingerprint,
-            $storageKeyHash,
+            $identity,
             $expiresAt,
             $reservationId,
         ): string {
             $creator = User::query()->lockForUpdate()->findOrFail($workspace->owner_id);
-            $this->assertStorageKeyAvailable(
-                $backend->id,
-                $locationFingerprint,
-                $data->storageKey,
-                $storageKeyHash,
-            );
+            $this->assertStorageKeyAvailable($identity);
             $this->assertWithinLimit($creator, $data->fileSize);
 
             DB::table('creator_private_storage_reservations')->insert([
@@ -72,10 +61,10 @@ final class CreatorPrivateStorage
                 'creator_id' => $creator->id,
                 'workspace_id' => $workspace->id,
                 'upload_type' => $data->uploadType,
-                'backend_id' => $backend->id,
-                'storage_key' => $data->storageKey,
-                'location_fingerprint' => $locationFingerprint,
-                'storage_key_hash' => $storageKeyHash,
+                'backend_id' => $identity->location->backend->id,
+                'storage_key' => $identity->path->storageKey,
+                'location_fingerprint' => $identity->location->fingerprint,
+                'storage_key_hash' => $identity->path->storageKeyHash,
                 'upload_strategy' => $data->strategy,
                 'multipart_upload_id' => $data->multipartUploadId,
                 'tus_upload_key' => $data->tusUploadKey,
@@ -427,78 +416,77 @@ final class CreatorPrivateStorage
             ->exists();
     }
 
-    private function assertStorageKeyAvailable(
-        string $backendId,
-        string $locationFingerprint,
-        string $storageKey,
-        string $storageKeyHash,
-    ): void {
+    private function assertStorageKeyAvailable(PrivateStorageIdentity $identity): void
+    {
         $reserved = DB::table('creator_private_storage_reservations')
-            ->where(function (Builder $query) use ($backendId, $locationFingerprint, $storageKey, $storageKeyHash): void {
-                $query->where(function (Builder $identity) use ($locationFingerprint, $storageKeyHash): void {
-                    $identity->where('location_fingerprint', $locationFingerprint)
-                        ->where('storage_key_hash', $storageKeyHash);
-                })->orWhere(function (Builder $legacy) use ($backendId, $storageKey): void {
-                    $legacy->where('backend_id', $backendId)
-                        ->where('storage_key', $storageKey);
+            ->where(function (Builder $query) use ($identity): void {
+                $query->where(function (Builder $current) use ($identity): void {
+                    $current->where('location_fingerprint', $identity->location->fingerprint)
+                        ->where('storage_key_hash', $identity->path->storageKeyHash);
+                })->orWhere(function (Builder $legacy) use ($identity): void {
+                    $legacy->where('backend_id', $identity->location->backend->id)
+                        ->where('storage_key', $identity->path->storageKey);
                 });
             })
             ->exists();
         abort_if($reserved, 409, __('This storage path is already reserved.'));
 
         $pending = DB::table('pending_file_deletions')
-            ->where('location_fingerprint', $locationFingerprint)
-            ->where('storage_key_hash', $storageKeyHash)
+            ->where('location_fingerprint', $identity->location->fingerprint)
+            ->where('storage_key_hash', $identity->path->storageKeyHash)
             ->exists();
         abort_if($pending, 409, __('This storage path is still being cleaned up.'));
 
         $fileExists = DB::table('file_entries')
-            ->where('file_name', $storageKey)
-            ->where(function (Builder $query) use ($backendId, $locationFingerprint): void {
-                $query->where('backend_id', $backendId)
-                    ->orWhere('storage_fingerprint', $locationFingerprint);
+            ->where('file_name', $identity->path->storageKey)
+            ->where(function (Builder $query) use ($identity): void {
+                $query->where('backend_id', $identity->location->backend->id)
+                    ->orWhere('storage_fingerprint', $identity->location->fingerprint);
             })
             ->exists();
         abort_if($fileExists, 409, __('This storage path is already assigned to a file.'));
     }
 
-    private function resolveIdentity(string $uploadType, ?string $backendId, string $storageKey): array
+    private function resolveIdentity(PrivateStorageReservationData $data): PrivateStorageIdentity
     {
-        $this->assertValidStoragePath($backendId, $storageKey);
-        [$type, $backend] = $this->resolveConfiguredIdentity($uploadType, $backendId);
-        $fingerprint = app(UploadLocationFingerprint::class)->for($type, $backend);
+        $this->assertValidStoragePath($data);
+        $type = Uploads::type($data->uploadType);
+        $backend = Uploads::backend($data->backendId);
+        abort_unless(
+            $type instanceof UploadType && $backend instanceof UploadBackend,
+            422,
+            __('The private storage backend is unavailable.'),
+        );
+        $this->assertBackendEnabledForType($backend, $type);
 
-        return [$backend, $fingerprint, hash('sha256', $storageKey)];
+        return new PrivateStorageIdentity(
+            new PrivateStorageLocation(
+                $type,
+                $backend,
+                app(UploadLocationFingerprint::class)->for($type, $backend),
+            ),
+            new PrivateStoragePath($data->storageKey, hash('sha256', $data->storageKey)),
+        );
     }
 
-    private function assertValidStoragePath(?string $backendId, string $storageKey): void
+    private function assertValidStoragePath(PrivateStorageReservationData $data): void
     {
         abort_unless(
-            $backendId !== null
-            && $backendId !== ''
-            && $storageKey !== ''
-            && strlen($storageKey) <= 1024
-            && !str_contains($storageKey, '..')
-            && !str_contains($storageKey, '/')
-            && !str_contains($storageKey, '\\'),
+            $data->backendId !== null
+            && $data->backendId !== ''
+            && $data->storageKey !== ''
+            && strlen($data->storageKey) <= 1024
+            && !str_contains($data->storageKey, '..')
+            && !str_contains($data->storageKey, '/')
+            && !str_contains($data->storageKey, '\\'),
             422,
             __('A valid backend and storage key are required for private creator storage.'),
         );
     }
 
-    private function resolveConfiguredIdentity(string $uploadType, string $backendId): array
+    private function assertBackendEnabledForType(UploadBackend $backend, UploadType $type): void
     {
-        $type = Uploads::type($uploadType);
-        $backend = Uploads::backend($backendId);
-        abort_unless($type instanceof UploadType && $backend instanceof UploadBackend, 422, __('The private storage backend is unavailable.'));
-        $this->assertBackendEnabledForType($backendId, $type);
-
-        return [$type, $backend];
-    }
-
-    private function assertBackendEnabledForType(string $backendId, UploadType $type): void
-    {
-        abort_unless(in_array($backendId, $type->backendIds, true), 422, __('The backend is not enabled for this upload type.'));
+        abort_unless(in_array($backend->id, $type->backendIds, true), 422, __('The backend is not enabled for this upload type.'));
     }
 
     private function assertWithinLimit(User $creator, int $fileSize, ?string $exceptReservationId = null): void
