@@ -205,41 +205,69 @@ final class DrainPendingFileDeletions
 
     private function deleteAbandonedUpload(array $identity, array $attributes): void
     {
-        $strategy = $attributes['upload_strategy'] ?? null;
-        if (!in_array($strategy, ['local', 's3-simple', 's3-multipart', 'tus'], true)) {
-            throw new RuntimeException('A pending upload has an unsupported strategy.');
-        }
-
-        if ($strategy === 'tus') {
-            $this->deleteTusTemporaryFile((string) ($attributes['tus_upload_key'] ?? ''));
-        }
+        $strategy = $this->pendingUploadStrategy($attributes);
+        $this->deleteTusStateIfNeeded($strategy, $attributes);
 
         $disk = Uploads::disk($identity['type'], $identity['backend']);
         $directory = $identity['storage_key'];
         $filePath = $directory.'/'.$directory;
 
+        $this->reconcileUploadProviderState($strategy, $identity, $attributes, $disk, $filePath);
+        $this->deleteAndVerifyDirectory($disk, $directory);
+    }
+
+    private function pendingUploadStrategy(array $attributes): string
+    {
+        $strategy = $attributes['upload_strategy'] ?? null;
+        if (!is_string($strategy) || !in_array($strategy, ['local', 's3-simple', 's3-multipart', 'tus'], true)) {
+            throw new RuntimeException('A pending upload has an unsupported strategy.');
+        }
+
+        return $strategy;
+    }
+
+    private function deleteTusStateIfNeeded(string $strategy, array $attributes): void
+    {
+        if ($strategy === 'tus') {
+            $this->deleteTusTemporaryFile((string) ($attributes['tus_upload_key'] ?? ''));
+        }
+    }
+
+    private function reconcileUploadProviderState(
+        string $strategy,
+        array $identity,
+        array $attributes,
+        FilesystemAdapter $disk,
+        string $filePath,
+    ): void {
         if ($strategy === 's3-multipart') {
-            $uploadId = $attributes['multipart_upload_id'] ?? null;
-            abort_unless(
-                $identity['backend']->isS3()
-                && is_string($uploadId)
-                && $uploadId !== ''
-                && $identity['backend']->bucket()
-                && $disk instanceof FilesystemAdapter,
-                500,
-                'Cannot reconcile the pending multipart upload.',
-            );
-            $this->abortAndVerifyMultipartUpload(
-                $disk,
-                (string) $identity['backend']->bucket(),
-                $disk->path($filePath),
-                $uploadId,
-            );
+            $this->abortPendingMultipartUpload($identity, $attributes, $disk, $filePath);
         } elseif ($strategy === 's3-simple') {
             abort_unless($identity['backend']->isS3(), 500, 'A direct S3 upload references a non-S3 backend.');
         }
+    }
 
-        $this->deleteAndVerifyDirectory($disk, $directory);
+    private function abortPendingMultipartUpload(
+        array $identity,
+        array $attributes,
+        FilesystemAdapter $disk,
+        string $filePath,
+    ): void {
+        $uploadId = $attributes['multipart_upload_id'] ?? null;
+        abort_unless(
+            $identity['backend']->isS3()
+            && is_string($uploadId)
+            && $uploadId !== ''
+            && $identity['backend']->bucket(),
+            500,
+            'Cannot reconcile the pending multipart upload.',
+        );
+        $this->abortAndVerifyMultipartUpload(
+            $disk,
+            (string) $identity['backend']->bucket(),
+            $disk->path($filePath),
+            $uploadId,
+        );
     }
 
     private function deleteTusTemporaryFile(string $uploadKey): void

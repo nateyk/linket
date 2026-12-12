@@ -197,16 +197,31 @@ final class CreatorPrivateStorage
         }
 
         foreach ($entries as $entry) {
-            if (!$entry instanceof FileEntry || $entry->public || $entry->type === 'folder' || !$entry->upload_type || !$entry->backend_id || Uploads::type($entry->upload_type) === null) {
+            if (!$this->isQueueablePrivateFile($entry)) {
                 continue;
             }
 
-            $trackedBytes = $this->privateStorageFileEntriesQuery()
-                ->where('file_entries.id', $entry->id)
-                ->exists() ? (int) $entry->file_size : 0;
-
-            app(PendingFileDeletionQueue::class)->enqueueFileEntry($entry, $trackedBytes);
+            $this->queuePrivateFileDeletion($entry);
         }
+    }
+
+    private function isQueueablePrivateFile(mixed $entry): bool
+    {
+        return $entry instanceof FileEntry
+            && !$entry->public
+            && $entry->type !== 'folder'
+            && (bool) $entry->upload_type
+            && (bool) $entry->backend_id
+            && Uploads::type($entry->upload_type) !== null;
+    }
+
+    private function queuePrivateFileDeletion(FileEntry $entry): void
+    {
+        $tracked = $this->privateStorageFileEntriesQuery()
+            ->where('file_entries.id', $entry->id)
+            ->exists();
+
+        app(PendingFileDeletionQueue::class)->enqueueFileEntry($entry, $tracked ? (int) $entry->file_size : 0);
     }
 
     public function usageBytes(User $creator): int

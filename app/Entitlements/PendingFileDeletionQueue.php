@@ -12,6 +12,29 @@ final class PendingFileDeletionQueue
 {
     public function enqueueReservation(object $reservation): void
     {
+        $identity = $this->resolveReservationIdentity($reservation);
+        $fingerprint = $this->reservationFingerprint($reservation, $identity);
+        $keyHash = $this->reservationKeyHash($reservation, $identity['storage_key']);
+
+        $this->insert(
+            (int) $reservation->creator_id,
+            (int) $reservation->file_size,
+            $identity['backend_id'],
+            $fingerprint,
+            $keyHash,
+            [
+                'kind' => 'upload',
+                'upload_type' => $identity['type']->name,
+                'storage_key' => $identity['storage_key'],
+                'upload_strategy' => (string) $reservation->upload_strategy,
+                'multipart_upload_id' => $reservation->multipart_upload_id,
+                'tus_upload_key' => $reservation->tus_upload_key ?? null,
+            ],
+        );
+    }
+
+    private function resolveReservationIdentity(object $reservation): array
+    {
         $backendId = (string) ($reservation->backend_id ?? '');
         $storageKey = (string) ($reservation->storage_key ?? '');
         $type = Uploads::type((string) ($reservation->upload_type ?? ''));
@@ -20,30 +43,28 @@ final class PendingFileDeletionQueue
             throw new InvalidArgumentException('An upload reservation has no resolvable storage identity.');
         }
 
-        $fingerprint = (string) ($reservation->location_fingerprint ?? '');
-        if ($fingerprint === '') {
-            $fingerprint = app(UploadLocationFingerprint::class)->for($type, $backend);
-        }
-        $keyHash = (string) ($reservation->storage_key_hash ?? '');
-        if ($keyHash === '') {
-            $keyHash = hash('sha256', $storageKey);
-        }
+        return [
+            'backend_id' => $backendId,
+            'storage_key' => $storageKey,
+            'type' => $type,
+            'backend' => $backend,
+        ];
+    }
 
-        $this->insert(
-            (int) $reservation->creator_id,
-            (int) $reservation->file_size,
-            $backendId,
-            $fingerprint,
-            $keyHash,
-            [
-                'kind' => 'upload',
-                'upload_type' => $type->name,
-                'storage_key' => $storageKey,
-                'upload_strategy' => (string) $reservation->upload_strategy,
-                'multipart_upload_id' => $reservation->multipart_upload_id,
-                'tus_upload_key' => $reservation->tus_upload_key ?? null,
-            ],
-        );
+    private function reservationFingerprint(object $reservation, array $identity): string
+    {
+        $fingerprint = (string) ($reservation->location_fingerprint ?? '');
+
+        return $fingerprint !== ''
+            ? $fingerprint
+            : app(UploadLocationFingerprint::class)->for($identity['type'], $identity['backend']);
+    }
+
+    private function reservationKeyHash(object $reservation, string $storageKey): string
+    {
+        $keyHash = (string) ($reservation->storage_key_hash ?? '');
+
+        return $keyHash !== '' ? $keyHash : hash('sha256', $storageKey);
     }
 
     public function enqueueFileEntry(FileEntry $entry, int $privateBytes): void
