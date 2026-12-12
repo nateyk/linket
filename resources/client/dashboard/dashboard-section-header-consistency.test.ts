@@ -55,18 +55,20 @@ describe('dashboard header visual and semantic consistency', () => {
         ? '<Breadcrumb.Root className="w-auto min-w-0 text-xl max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">'
         : '<Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-0 max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">');
     expect(source).toContain(`<Breadcrumb.Link to="${route}">`);
-    expect(source).toContain(_name === 'service' || _name === 'digital product'
-      ? '<Breadcrumb.Separator className="max-sm:hidden" />'
-      : '<Breadcrumb.Separator />');
+    expect(source).toContain('<Breadcrumb.Separator className="max-sm:hidden" />');
     expect(source).toContain(_name === 'service' || _name === 'digital product'
       ? '<Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">'
       : '<Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate">');
     expect(source).toContain(_name === 'digital product'
       ? 'max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-0'
-      : 'max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0');
+      : _name === 'course'
+        ? 'max-sm:h-auto max-sm:flex-wrap max-sm:gap-2 max-sm:px-2 max-sm:py-2'
+        : 'max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0');
     expect(source).toContain(_name === 'digital product'
       ? 'max-sm:ms-0 max-sm:gap-1.5'
-      : 'max-sm:ms-0 max-sm:gap-1');
+      : _name === 'course'
+        ? 'max-sm:ms-0 max-sm:w-full max-sm:gap-1'
+        : 'max-sm:ms-0 max-sm:gap-1');
     expect(source).toContain('<h1 className="sr-only">');
     expect(source).not.toContain('<DashboardLayout.SectionTitle');
     expect(source).not.toContain('aria-label={trans({message: \'Back to');
