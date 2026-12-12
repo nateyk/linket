@@ -353,9 +353,9 @@ function CommerceSection() {
         </HookForm.Field>
         <StorageLimitField
           name="storefront_benefits.max_upload_bytes"
-          label={<Trans message="Product file storage" />}
+          label={<Trans message="Maximum product file size" />}
           description={
-            <Trans message="Maximum size of downloadable product files per workspace." />
+            <Trans message="Maximum size of each newly attached downloadable product file." />
           }
         />
         <StorageLimitField
