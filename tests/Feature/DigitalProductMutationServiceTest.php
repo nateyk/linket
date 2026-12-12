@@ -133,6 +133,41 @@ class DigitalProductMutationServiceTest extends TestCase
         $this->assertSame([], $updated->files()->pluck('file_entries.id')->all());
     }
 
+    public function testExistingAttachmentSurvivesLowerLimitButNewOversizedFileIsRejected(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
+        $existingFile = $this->createFile($creator, $workspace);
+        $newFile = $this->createFile($creator, $workspace);
+        ActiveWorkspace::clearCache();
+        $this->actingAs($creator);
+        $service = app(DigitalProductMutationService::class);
+
+        $product = $service->create([
+            'title' => 'Guide',
+            'price_cents' => 1000,
+            'file_ids' => [$existingFile->id],
+        ], $creator, null);
+
+        $updated = $service->update($product, [
+            'title' => 'Updated guide',
+            'file_ids' => [$existingFile->id],
+        ], 512);
+
+        $this->assertSame([$existingFile->id], $updated->files()->pluck('file_entries.id')->all());
+
+        try {
+            $service->update($updated, [
+                'file_ids' => [$existingFile->id, $newFile->id],
+            ], 512);
+            $this->fail('Expected a new oversized attachment to be rejected.');
+        } catch (HttpException $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+        }
+
+        $this->assertSame([$existingFile->id], $product->fresh()->files()->pluck('file_entries.id')->all());
+    }
+
     private function createCreator(): User
     {
         $token = Str::lower(Str::random(12));
