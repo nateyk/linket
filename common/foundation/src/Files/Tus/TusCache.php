@@ -33,10 +33,19 @@ class TusCache
     public function merge(string $uploadKey, array $partialValue): bool
     {
         $value = $this->get($uploadKey);
+        if (!is_array($value) || empty($value['expires_at'])) {
+            return false;
+        }
+
+        $expiresAt = Carbon::parse($value['expires_at']);
+        if ($expiresAt->isPast()) {
+            return false;
+        }
+
         return cache()->set(
             "tus:$uploadKey",
             array_merge($value, $partialValue),
-            Carbon::parse($value['expires_at']),
+            $expiresAt,
         );
     }
 

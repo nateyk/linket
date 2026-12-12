@@ -6,6 +6,7 @@ use App\Models\User;
 use Common\Files\Events\FileEntryCreated;
 use Common\Files\FileEntry;
 use Common\Files\FileEntryPayload;
+use Common\Files\Uploads\UploadLocationFingerprint;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
@@ -25,6 +26,9 @@ class CreateFileEntry
             'workspace_id' => $payload->workspaceId,
             'upload_type' => $payload->uploadType->name,
             'backend_id' => $payload->backend->id,
+            'storage_fingerprint' => $payload->uploadType->public
+                ? null
+                : app(UploadLocationFingerprint::class)->for($payload->uploadType, $payload->backend),
             'owner_id' => $payload->ownerId,
         ];
 

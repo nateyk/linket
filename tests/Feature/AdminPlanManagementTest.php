@@ -65,6 +65,96 @@ class AdminPlanManagementTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function testAdminCanUpdatePlanLimitsWithoutChangingConfiguredRates(): void
+    {
+        $admin = $this->createAdmin();
+        $pro = $this->proPlan();
+        $pro->update(['storefront_benefits' => [
+            'commission_bps' => 275,
+            'platform_fee_percent' => 2.75,
+            'max_products' => 3,
+            'max_courses' => 1,
+            'max_upload_bytes' => 500,
+            'max_private_storage_bytes' => 1000,
+            'course_creation_enabled' => false,
+        ]]);
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$pro->id}", [
+            'name' => $pro->name,
+            'storefront_benefits' => [
+                'max_products' => 9,
+                'max_courses' => 4,
+                'max_private_storage_bytes' => 0,
+                'course_creation_enabled' => true,
+            ],
+        ])->assertOk()
+            ->assertJsonPath('data.storefront_benefits.max_products', 9)
+            ->assertJsonPath('data.storefront_benefits.max_courses', 4)
+            ->assertJsonPath('data.storefront_benefits.max_private_storage_bytes', 0)
+            ->assertJsonPath('data.storefront_benefits.commission_bps', 275)
+            ->assertJsonPath('data.storefront_benefits.platform_fee_percent', 2.75);
+
+        $benefits = $pro->fresh()->storefront_benefits;
+        $this->assertSame(275, $benefits['commission_bps']);
+        $this->assertSame(2.75, $benefits['platform_fee_percent']);
+        $this->assertSame(500, $benefits['max_upload_bytes']);
+        $this->assertSame(0, $benefits['max_private_storage_bytes']);
+    }
+
+    public function testAdminCanSetCombinedPrivateStorageToUnlimited(): void
+    {
+        $admin = $this->createAdmin();
+        $pro = $this->proPlan();
+        $pro->update(['storefront_benefits' => [
+            'max_upload_bytes' => 500,
+            'max_private_storage_bytes' => 1000,
+        ]]);
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$pro->id}", [
+            'name' => $pro->name,
+            'storefront_benefits' => ['max_private_storage_bytes' => null],
+        ])->assertOk()
+            ->assertJsonPath('data.storefront_benefits.max_private_storage_bytes', null);
+
+        $benefits = $pro->fresh()->storefront_benefits;
+        $this->assertNull($benefits['max_private_storage_bytes']);
+        $this->assertSame(500, $benefits['max_upload_bytes']);
+    }
+
+    public function testAdminCannotSaveNegativePlanLimitsOrPrices(): void
+    {
+        $admin = $this->createAdmin();
+        $pro = $this->proPlan();
+        $price = $pro->prices()->where('interval', 'month')->firstOrFail();
+        $originalBenefits = $pro->storefront_benefits;
+        $originalAmount = (float) $price->amount;
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$pro->id}", [
+            'name' => $pro->name,
+            'storefront_benefits' => [
+                'max_products' => -1,
+                'max_courses' => -1,
+                'max_private_storage_bytes' => -1,
+            ],
+            'prices' => [[
+                'id' => $price->id,
+                'amount' => 0,
+                'currency' => 'ETB',
+                'interval' => 'month',
+                'interval_count' => 1,
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'storefront_benefits.max_products',
+                'storefront_benefits.max_courses',
+                'storefront_benefits.max_private_storage_bytes',
+                'prices.0.amount',
+            ]);
+
+        $this->assertSame($originalBenefits, $pro->fresh()->storefront_benefits);
+        $this->assertSame($originalAmount, (float) $price->fresh()->amount);
+    }
+
     public function testPendingProPaymentSnapshotsItsPriceAndNewCheckoutUsesTheUpdatedPrice(): void
     {
         $creator = User::factory()->create();

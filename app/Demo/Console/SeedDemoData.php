@@ -422,7 +422,7 @@ class SeedDemoData extends Command
     protected function generateProPlan()
     {
         [$featureList, $permissions] = $this->getPlanFeaturesAndPermission(['biolinks' => 1]);
-        (new CrupdateProduct())->execute(
+        $plan = (new CrupdateProduct())->execute(
             [
                 'name' => 'Pro',
                 'position' => 2,
@@ -434,6 +434,13 @@ class SeedDemoData extends Command
             ],
             syncProduct: true,
         );
+
+        $annualPrice = $plan->prices()
+            ->where('currency', 'ETB')
+            ->where('interval', 'year')
+            ->where('interval_count', 1)
+            ->sole();
+        $plan->update(['chapa_annual_price_id' => $annualPrice->id]);
     }
 
     protected function getPlanFeaturesAndPermission(array $params): array

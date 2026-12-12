@@ -24,11 +24,19 @@ import type {ReactNode} from 'react';
 import {useFieldArray, useFormContext, useWatch} from 'react-hook-form';
 import {PriceForm} from './price-form';
 
+type PlanStorefrontBenefits = NonNullable<
+  CrupdateProductBody['storefront_benefits']
+> & {
+  max_courses?: number | null;
+  course_creation_enabled?: boolean | null;
+};
+
 export type CrupdatePlanFormValues = Omit<
   CrupdateProductBody,
-  'feature_list'
+  'feature_list' | 'storefront_benefits'
 > & {
   feature_list: {value: string}[];
+  storefront_benefits: PlanStorefrontBenefits;
 };
 
 const positionItems = [
@@ -306,6 +314,13 @@ function CommerceSection() {
       </FieldSet.Legend>
       <Field.Group>
         <LimitField
+          name="storefront_benefits.max_products"
+          label={<Trans message="Published digital items" />}
+          description={
+            <Trans message="Maximum number of published digital items per workspace." />
+          }
+        />
+        <LimitField
           name="storefront_benefits.max_free_products"
           label={<Trans message="Free products" />}
           description={
@@ -319,7 +334,37 @@ function CommerceSection() {
             <Trans message="Maximum number of paid products a creator can sell." />
           }
         />
-        <StorageLimitField />
+        <LimitField
+          name="storefront_benefits.max_courses"
+          label={<Trans message="Published courses" />}
+          description={
+            <Trans message="Maximum number of published courses per workspace." />
+          }
+        />
+        <HookForm.Field name="storefront_benefits.course_creation_enabled">
+          <Field.Label>
+            <Switch />
+            <Trans message="Course creation" />
+          </Field.Label>
+          <Field.Description>
+            <Trans message="Creators can create and publish courses." />
+          </Field.Description>
+          <Field.Error />
+        </HookForm.Field>
+        <StorageLimitField
+          name="storefront_benefits.max_upload_bytes"
+          label={<Trans message="Maximum product file size" />}
+          description={
+            <Trans message="Maximum size of each newly attached downloadable product file." />
+          }
+        />
+        <StorageLimitField
+          name="storefront_benefits.max_private_storage_bytes"
+          label={<Trans message="Combined private storage" />}
+          description={
+            <Trans message="Combined private file storage for products, courses, and other creator files across all workspaces." />
+          }
+        />
       </Field.Group>
     </FieldSet.Root>
   );
@@ -375,8 +420,10 @@ function GrowthSection() {
 
 type LimitFieldProps = {
   name:
+    | 'storefront_benefits.max_products'
     | 'storefront_benefits.max_free_products'
     | 'storefront_benefits.max_paid_products'
+    | 'storefront_benefits.max_courses'
     | 'storefront_benefits.max_storefronts'
     | 'storefront_benefits.max_workspaces';
   label: ReactNode;
@@ -418,20 +465,23 @@ function LimitField({name, label, description}: LimitFieldProps) {
   );
 }
 
-function StorageLimitField() {
+type StorageLimitFieldProps = {
+  name:
+    | 'storefront_benefits.max_upload_bytes'
+    | 'storefront_benefits.max_private_storage_bytes';
+  label: ReactNode;
+  description: ReactNode;
+};
+
+function StorageLimitField({name, label, description}: StorageLimitFieldProps) {
   const {watch, setValue} = useFormContext<CrupdatePlanFormValues>();
-  const bytes = watch('storefront_benefits.max_upload_bytes') as
-    | number
-    | null
-    | undefined;
+  const bytes = watch(name);
   const unlimited = bytes === null || bytes === undefined;
   const [gb, setGb] = useState<number>(bytes == null ? 1 : bytes / 1073741824);
 
   return (
     <Field.Root>
-      <Field.Label>
-        <Trans message="Storage" />
-      </Field.Label>
+      <Field.Label>{label}</Field.Label>
       <div className="flex items-center gap-3">
         <Input
           type="number"
@@ -444,7 +494,7 @@ function StorageLimitField() {
             const next = Number(e.target.value);
             setGb(next);
             setValue(
-              'storefront_benefits.max_upload_bytes',
+              name,
               Math.round(next * 1073741824),
               {shouldDirty: true},
             );
@@ -458,23 +508,17 @@ function StorageLimitField() {
             checked={unlimited}
             onCheckedChange={checked => {
               if (checked) {
-                setValue('storefront_benefits.max_upload_bytes', null, {
-                  shouldDirty: true,
-                });
+                setValue(name, null, {shouldDirty: true});
               } else {
                 setGb(1);
-                setValue('storefront_benefits.max_upload_bytes', 1073741824, {
-                  shouldDirty: true,
-                });
+                setValue(name, 1073741824, {shouldDirty: true});
               }
             }}
           />
           <Trans message="Unlimited" />
         </label>
       </div>
-      <Field.Description>
-        <Trans message="Total size of all downloadable product files per workspace." />
-      </Field.Description>
+      <Field.Description>{description}</Field.Description>
     </Field.Root>
   );
 }

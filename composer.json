@@ -26,7 +26,6 @@
     "http-interop/http-factory-guzzle": "^1.2",
     "intervention/image": "^3.0",
     "itsgoingd/clockwork": "^5.1",
-    "james-heinrich/getid3": "^1.9",
     "jenssegers/agent": "^2.6",
     "laravel-notification-channels/telegram": "^8.0",
     "laravel/ai": "^1.0",

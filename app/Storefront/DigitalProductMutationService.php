@@ -6,7 +6,6 @@ use App\Courses\Models\Lesson;
 use App\Courses\Services\CourseService;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
-use App\Entitlements\Entitlements;
 use Common\Files\Actions\FileUploadValidator;
 use Common\Files\FileEntry;
 use Common\Workspaces\ActiveWorkspace;
@@ -26,6 +25,10 @@ final class DigitalProductMutationService
         $product = DB::transaction(function () use ($data, $creator, $maxUploadBytes): DigitalProduct {
             $quota = app(ProductQuota::class);
             $lockedCreator = $quota->lockCreator($creator->id);
+            $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+            $storageUsageBefore = array_key_exists('file_ids', $data)
+                ? $storage->usageBytes($lockedCreator)
+                : null;
             $workspaceId = ActiveWorkspace::get()->id;
             $type = $data['type'] ?? 'digital';
             $quota->assertMutationAllowed($lockedCreator, $workspaceId, $data);
@@ -43,6 +46,9 @@ final class DigitalProductMutationService
                 $this->courses->ensureForProduct($product);
             }
             $this->syncProductFiles($product, $data, $type, $maxUploadBytes);
+            if ($storageUsageBefore !== null) {
+                $storage->assertAttachmentWithinLimit($lockedCreator, $storageUsageBefore);
+            }
             $this->syncProductSamples($product, $data, $type);
             $this->visibility->sync($product, $data['biolink_ids'] ?? []);
 
@@ -75,9 +81,13 @@ final class DigitalProductMutationService
         $updated = DB::transaction(function () use ($product, $data, $maxUploadBytes, $actor, $aiCopySourceFingerprint, &$coverBefore): DigitalProduct {
             $quota = app(ProductQuota::class);
             $lockedCreator = $quota->lockCreator($product->user_id);
+            $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
             // Every form writer shares this row lock. A separate pre-save AI
             // verification cannot protect against changes made after it.
             $product = DigitalProduct::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
+            $storageUsageBefore = array_key_exists('file_ids', $data)
+                ? $storage->usageBytes($lockedCreator)
+                : null;
             $coverBefore = $product->cover_file_entry_id;
             $copyDrafts = app(\App\CreatorAi\Writing\CreatorProductCopyDraftService::class);
             if (isset($data['ai_copy_draft_id'])) {
@@ -102,10 +112,11 @@ final class DigitalProductMutationService
             $changed = array_values(array_diff(array_keys($product->getChanges()), ['updated_at']));
 
             $this->assertCoverBelongsToWorkspace($product);
-            $fileIdsBefore = $product->files()->pluck('file_entries.id')->sort()->values()->all();
-            $samplesBefore = $this->sampleSignature($product);
-            $biolinkIdsBefore = $product->biolinks()->pluck('biolinks.id')->sort()->values()->all();
+            $relationsBefore = $this->relatedContentSignature($product);
             $this->syncProductFiles($product, $data, $type, $maxUploadBytes);
+            if ($storageUsageBefore !== null) {
+                $storage->assertAttachmentWithinLimit($lockedCreator, $storageUsageBefore);
+            }
             $this->syncProductSamples($product, $data, $type);
             if ($type === 'course') {
                 $this->courses->ensureForProduct($product->fresh());
@@ -115,15 +126,7 @@ final class DigitalProductMutationService
                 $data['biolink_ids'] ?? $product->biolinks()->pluck('biolinks.id')->all(),
             );
 
-            if ($product->files()->pluck('file_entries.id')->sort()->values()->all() !== $fileIdsBefore) {
-                $changed[] = 'file_ids';
-            }
-            if ($this->sampleSignature($product) !== $samplesBefore) {
-                $changed[] = 'sample_file_ids';
-            }
-            if ($product->biolinks()->pluck('biolinks.id')->sort()->values()->all() !== $biolinkIdsBefore) {
-                $changed[] = 'biolink_ids';
-            }
+            $changed = [...$changed, ...$this->changedRelatedContent($product, $relationsBefore)];
 
             if ($changed !== []) {
                 $queuedReview = array_diff($changed, ['biolink_ids']) !== []
@@ -147,6 +150,27 @@ final class DigitalProductMutationService
         }
 
         return $updated;
+    }
+
+    private function relatedContentSignature(DigitalProduct $product): array
+    {
+        return [
+            'file_ids' => $product->files()->pluck('file_entries.id')->sort()->values()->all(),
+            'sample_file_ids' => $this->sampleSignature($product),
+            'biolink_ids' => $product->biolinks()->pluck('biolinks.id')->sort()->values()->all(),
+        ];
+    }
+
+    private function changedRelatedContent(DigitalProduct $product, array $before): array
+    {
+        $changed = [];
+        foreach ($this->relatedContentSignature($product) as $field => $value) {
+            if ($value !== $before[$field]) {
+                $changed[] = $field;
+            }
+        }
+
+        return $changed;
     }
 
     private function verifyAiCopyRevision(DigitalProduct $product, array $data, ?User $actor, ?string $fingerprint): void
@@ -262,7 +286,7 @@ final class DigitalProductMutationService
         $files = FileEntry::query()->whereIn('id', $ids)->where('workspace_id', $product->workspace_id)->get();
         abort_if($files->count() !== count($ids), 422, __('Every file must belong to the active workspace.'));
         // Platform per-file cap composes with (never loosens) the plan
-        // allowance. Total workspace storage stays plan-only below.
+        // allowance. Aggregate private storage is enforced at upload commit.
         $platformMax = app(ProductSettings::class)->maxFileBytes();
         $perFileMax = $maxBytes;
         $platformBinding = false;
@@ -277,29 +301,17 @@ final class DigitalProductMutationService
         $existingIds = $product->exists
             ? $product->files()->pluck('file_entries.id')->all()
             : [];
-        abort_if($files->contains(function (FileEntry $file) use ($perFileMax, $existingIds): bool {
+        $newFiles = $files->reject(fn (FileEntry $file): bool => in_array($file->id, $existingIds, true));
+        abort_if($newFiles->contains(function (FileEntry $file) use ($perFileMax): bool {
             if ($perFileMax !== null && $file->file_size > $perFileMax) {
                 return true;
             }
-            if (ProductFileFormats::isSellableExtension($file->extension)) {
-                return false;
-            }
-            return !in_array($file->id, $existingIds, true);
-        }), 422, $perFileMax !== null && $files->max('file_size') > $perFileMax
+            return !ProductFileFormats::isSellableExtension($file->extension);
+        }), 422, $perFileMax !== null && $newFiles->max('file_size') > $perFileMax
             ? ($platformBinding
                 ? __('The file size may not be greater than :size', ['size' => FileUploadValidator::formatBytes($platformMax)])
                 : __("One or more files exceed your plan's storage allowance per file."))
             : __('One or more files are not allowed for sale. Allowed formats: :formats.', ['formats' => ProductFileFormats::helpText()]));
-
-        if ($maxBytes !== null) {
-            $existingBytes = (int) DB::table('digital_product_files')
-                ->where('digital_product_id', '!=', $product->id)
-                ->join('file_entries', 'file_entries.id', '=', 'digital_product_files.file_entry_id')
-                ->where('file_entries.workspace_id', $product->workspace_id)
-                ->sum('file_entries.file_size');
-            $newBytes = $files->sum('file_size');
-            abort_if($existingBytes + $newBytes > $maxBytes, 422, __("Uploading these files would exceed your plan's storage allowance of :limit.", ['limit' => Entitlements::formatBytes($maxBytes)]));
-        }
 
         $product->files()->sync($ids);
     }

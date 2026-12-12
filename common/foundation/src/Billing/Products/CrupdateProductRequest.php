@@ -46,6 +46,7 @@ class CrupdateProductRequest extends FormRequest
             'storefront_benefits.max_free_products' => 'nullable|integer|min:0',
             'storefront_benefits.max_paid_products' => 'nullable|integer|min:0',
             'storefront_benefits.max_upload_bytes' => 'nullable|integer|min:0',
+            'storefront_benefits.max_private_storage_bytes' => 'nullable|integer|min:0',
             'storefront_benefits.max_storefronts' => 'nullable|integer|min:0',
             'storefront_benefits.max_workspaces' => 'nullable|integer|min:0',
             'storefront_benefits.max_courses' => 'nullable|integer|min:0',

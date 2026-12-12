@@ -24,6 +24,8 @@ export type ProductStorefrontBenefits = {
   /** @nullable */
   max_upload_bytes?: number | null;
   /** @nullable */
+  max_private_storage_bytes?: number | null;
+  /** @nullable */
   max_storefronts?: number | null;
   /** @nullable */
   max_workspaces?: number | null;

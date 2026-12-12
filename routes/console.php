@@ -30,6 +30,8 @@ Schedule::command(ReconcileMarketplaceFinancesCommand::class)->everyTenMinutes()
 Schedule::command(DrainNotificationOutbox::class)->everyMinute();
 Schedule::command(\App\Telegram\Commands\DrainTelegramDeliveries::class)->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command(MonitorAdminNotificationIncidents::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command(\App\Console\Commands\CleanCreatorPrivateStorageReservations::class)
+    ->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
 
 
 Schedule::command(\App\Telegram\Commands\PruneTelegramRecords::class)
@@ -37,3 +39,6 @@ Schedule::command(\App\Telegram\Commands\PruneTelegramRecords::class)
 
 // Refresh public discovery files using the existing cPanel scheduler.
 Schedule::command('sitemap:generate')->dailyAt('02:30')->withoutOverlapping(125);
+
+Schedule::command(\App\Console\Commands\CleanPendingFileDeletions::class)
+    ->everyFiveMinutes()->withoutOverlapping();
