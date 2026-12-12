@@ -132,7 +132,6 @@ class CrupdateProduct
         $versionedProPriceId = null;
         $requestedAnnualId = isset($data['publish_annual_price_id']) ? (int) $data['publish_annual_price_id'] : null;
         $selectedAnnualId = null;
-        $submittedAnnualIds = [];
         abort_if($requestedAnnualId !== null && $product->system_key !== 'pro', 422,
             __('Only Pro can publish an annual checkout price.'));
 
@@ -146,10 +145,7 @@ class CrupdateProduct
             if ($product->system_key !== 'pro') {
                 continue;
             }
-            if (ProCheckoutPrices::isAnnual($price)) {
-                $submittedAnnualIds[$price->id] = $price->id;
-            }
-            $annualPriceId = $this->nextAnnualPriceId($annualPriceId, $payload, $price, $changed);
+            $annualPriceId = $this->nextAnnualPriceId($annualPriceId, $payload, $price);
             if ($requestedAnnualId !== null && (int) ($payload['id'] ?? 0) === $requestedAnnualId) {
                 abort_unless(ProCheckoutPrices::isAnnual($price), 422, __('Select a valid annual ETB price.'));
                 $selectedAnnualId = $price->id;
@@ -162,11 +158,7 @@ class CrupdateProduct
         if ($product->system_key === 'pro') {
             abort_if($requestedAnnualId !== null && $selectedAnnualId === null, 422,
                 __('Select an annual price from this plan.'));
-            // A deliberate plan save with exactly one eligible annual price
-            // is sufficient to configure it. Never infer from historical rows
-            // omitted from the request, or choose between ambiguous prices.
-            $onlySubmittedAnnualId = count($submittedAnnualIds) === 1 ? reset($submittedAnnualIds) : null;
-            $this->publishProPrices($product, $selectedAnnualId ?? $annualPriceId ?? $onlySubmittedAnnualId, $versionedProPriceId);
+            $this->publishProPrices($product, $selectedAnnualId ?? $annualPriceId, $versionedProPriceId);
         }
     }
 
@@ -233,14 +225,10 @@ class CrupdateProduct
         return $product->prices()->create([...$values, 'default' => $wasDefault]);
     }
 
-    private function nextAnnualPriceId(?int $annualPriceId, array $payload, Price $price, bool $changed): ?int
+    private function nextAnnualPriceId(?int $annualPriceId, array $payload, Price $price): ?int
     {
-        if ($changed && ProCheckoutPrices::isAnnual($price)) {
-            return $price->id;
-        }
-
-        if ((int) ($payload['id'] ?? 0) === $annualPriceId && !ProCheckoutPrices::isAnnual($price)) {
-            return null;
+        if ($annualPriceId !== null && (int) ($payload['id'] ?? 0) === $annualPriceId) {
+            return ProCheckoutPrices::isAnnual($price) ? $price->id : null;
         }
 
         return $annualPriceId;
