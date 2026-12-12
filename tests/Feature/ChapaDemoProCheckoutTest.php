@@ -111,6 +111,8 @@ final class ChapaDemoProCheckoutTest extends TestCase
         $this->get('/billing/chapa/callback/'.$renewalReference)->assertNoContent();
 
         $subscription->refresh();
+        $this->assertSame('paid', $renewal->fresh()->status);
+        $this->assertNotSame($payment->gateway_transaction_id, $renewal->fresh()->gateway_transaction_id);
         $this->assertSame(2, $subscription->invoices()->count());
         $this->assertSame(29900, $subscription->invoices()->latest('id')->firstOrFail()->amount_paid);
         $this->assertTrue($subscription->renews_at->equalTo(now()->addMonth()));
@@ -312,7 +314,7 @@ final class ChapaDemoProCheckoutTest extends TestCase
                 'amount' => '299.00',
                 'currency' => 'ETB',
                 'status' => 'success',
-                'chapa_reference' => 'sandbox-demo-pro-fixture',
+                'chapa_reference' => 'sandbox-'.basename($url),
             ],
         ]);
     }
