@@ -13,6 +13,7 @@ return new class extends Migration
             $table->unsignedBigInteger('creator_id')->nullable()->index();
             $table->unsignedBigInteger('private_bytes')->default(0);
             $table->json('file_attributes');
+            $table->string('backend_fingerprint', 64)->nullable();
             $table->timestamps();
         });
     }
