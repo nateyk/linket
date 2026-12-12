@@ -378,8 +378,8 @@ class CreatorPrivateStorageTest extends TestCase
         $storageKey = (string) Str::uuid();
         $disk = Uploads::disk('digitalProductFiles', $backendId);
         $disk->put("$storageKey/$storageKey", 'buyer-retained file');
-        $this->createFile($creator, $workspace, 'digitalProductFiles', 100, false, $storageKey, $backendId);
         $reservationId = $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 'local');
+        $this->createFile($creator, $workspace, 'digitalProductFiles', 100, false, $storageKey, $backendId);
 
         try {
             app(CreatorPrivateStorage::class)->cleanExpiredReservations();
