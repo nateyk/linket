@@ -262,10 +262,8 @@ class PublishedItemQuotaTest extends TestCase
         $this->assertSame('approved', $candidate->fresh()->status);
     }
 
-    public function testProCanPublishUnlimitedItemsButHasTheConfiguredDraftCap(): void
+    private function subscribeCreatorToUnlimitedPro(User $creator): void
     {
-        $creator = $this->createCreator();
-        $workspace = $creator->workspaces()->first();
         $pro = Product::query()->create([
             'name' => 'Quota Pro',
             'uuid' => Str::uuid(),
@@ -295,6 +293,13 @@ class PublishedItemQuotaTest extends TestCase
             'renews_at' => now()->addDays(30),
             'ends_at' => null,
         ]);
+    }
+
+    public function testProCanPublishUnlimitedItemsButHasTheConfiguredDraftCap(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $this->subscribeCreatorToUnlimitedPro($creator);
         config(['store.max_draft_products' => 2]);
 
         foreach (range(1, 6) as $number) {
