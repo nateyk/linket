@@ -158,6 +158,37 @@ class CreatorPrivateStorageTest extends TestCase
         $this->assertStorageRejected($creator, $workspace, 'courseVideos', 1);
     }
 
+    public function testExpiredReservationCountsUntilCleanupBeforeAttachingPrivateFiles(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $this->actingAs($creator);
+        ActiveWorkspace::clearCache();
+        $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 60);
+        app(CreatorPrivateStorage::class)->reserve(
+            $creator->id,
+            $workspace->id,
+            'digitalProductFiles',
+            50,
+            (string) Str::uuid(),
+            null,
+            'tus',
+            expiresAt: now()->subMinute(),
+        );
+
+        try {
+            app(DigitalProductMutationService::class)->create([
+                'title' => 'Over quota with abandoned upload',
+                'price_cents' => 100,
+                'file_ids' => [$privateFile->id],
+            ], $creator, null);
+            $this->fail('An expired reservation still occupies storage until cleanup succeeds.');
+        } catch (HttpExceptionInterface $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+        }
+
+        $this->assertDatabaseMissing('digital_products', ['title' => 'Over quota with abandoned upload']);
+    }
+
     public function testAttachingExistingPrivateFilesToProductChecksAggregateQuota(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
