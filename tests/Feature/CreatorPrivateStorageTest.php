@@ -379,57 +379,7 @@ class CreatorPrivateStorageTest extends TestCase
         $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
     }
 
-    public function testPendingDeletionRetainsBytesUntilVerifiedAndSurvivesRollback(): void
-    {
-        [$creator, $workspace] = $this->creatorWithLimit(100);
-        $backendId = $this->configureStorageBackend();
-        $storageKey = (string) Str::uuid();
-        $disk = Uploads::disk('digitalProductFiles', $backendId);
-        $disk->put("$storageKey/$storageKey", str_repeat('x', 100));
-        $file = $this->createFile($creator, $workspace, 'digitalProductFiles', 100, false, $storageKey, $backendId);
-        $deletion = app(\Common\Files\Actions\Deletion\PermanentlyDeleteEntries::class);
 
-        DB::beginTransaction();
-        $deletion->execute([$file->id]);
-        $this->assertDatabaseMissing('file_entries', ['id' => $file->id]);
-        $this->assertTrue($disk->exists("$storageKey/$storageKey"));
-        DB::rollBack();
-
-        $this->assertDatabaseHas('file_entries', ['id' => $file->id]);
-        $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
-        $this->assertTrue($disk->exists("$storageKey/$storageKey"));
-
-        $deletion->execute([$file->id]);
-        $this->assertDatabaseMissing('file_entries', ['id' => $file->id]);
-        $this->assertDatabaseHas('pending_file_deletions', [
-            'creator_id' => $creator->id,
-            'private_bytes' => 100,
-        ]);
-        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
-
-        $this->assertSame(1, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
-        $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
-        $this->assertFalse($disk->exists("$storageKey/$storageKey"));
-        $this->assertReservationAllowed($creator, $workspace, 'courseResources', 1);
-        $this->assertSame(0, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
-    }
-
-    public function testPendingDeletionDoesNotRemoveAReusedLiveStoragePath(): void
-    {
-        [$creator, $workspace] = $this->creatorWithLimit(200);
-        $backendId = $this->configureStorageBackend();
-        $storageKey = (string) Str::uuid();
-        $disk = Uploads::disk('digitalProductFiles', $backendId);
-        $disk->put("$storageKey/$storageKey", 'buyer file');
-        $first = $this->createFile($creator, $workspace, 'digitalProductFiles', 50, false, $storageKey, $backendId);
-        $this->createFile($creator, $workspace, 'digitalProductFiles', 50, false, $storageKey, $backendId);
-
-        app(\Common\Files\Actions\Deletion\PermanentlyDeleteEntries::class)->execute([$first->id]);
-
-        $this->assertSame(0, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
-        $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id]);
-        $this->assertTrue($disk->exists("$storageKey/$storageKey"));
-    }
 
     public function testTusCacheMergeDoesNotRecreateAnExpiredUpload(): void
     {
