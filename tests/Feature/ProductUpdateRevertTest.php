@@ -411,7 +411,7 @@ class ProductUpdateRevertTest extends TestCase
     {
         return FileEntry::query()->create(array_merge([
             'name' => 'download.pdf',
-            'file_name' => 'download.pdf',
+            'file_name' => (string) Str::uuid(),
             'mime' => 'application/pdf',
             'extension' => 'pdf',
             'file_size' => 1024,
