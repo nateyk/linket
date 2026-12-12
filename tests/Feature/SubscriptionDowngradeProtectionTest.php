@@ -76,17 +76,13 @@ class SubscriptionDowngradeProtectionTest extends TestCase
         $downloadProduct->files()->attach($downloadFile->id);
         $buyer = User::factory()->create();
         $downloadOrder = $this->createPaidOrder($downloadProduct, $creator, $buyer);
-        $this->travel(2)->days();
-        $creator->refresh();
-        $this->assertTrue(app(Entitlements::class)->planFor($creator)->free);
-
         $download = DownloadEntitlement::query()->create([
             'token' => (string) Str::uuid(),
             'storefront_order_id' => $downloadOrder->id,
             'file_entry_id' => $downloadFile->id,
             'download_count' => 0,
             'download_limit' => 10,
-            'expires_at' => now()->addDay(),
+            'expires_at' => now()->addDays(3),
         ]);
 
         $courseProduct = $this->createProduct($creator, $workspace, 'Purchased course', 'course');
@@ -116,6 +112,10 @@ class SubscriptionDowngradeProtectionTest extends TestCase
             'content' => '<p>Paid course content</p>',
             'sort_order' => 0,
         ]);
+
+        $this->travel(2)->days();
+        $creator->refresh();
+        $this->assertTrue(app(Entitlements::class)->planFor($creator)->free);
 
         $disk = $downloadFile->getDisk();
         $storagePath = $downloadFile->getStoragePath();
