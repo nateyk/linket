@@ -30,17 +30,25 @@ try {
     $settings = Mockery::mock(Settings::class);
     $settings->shouldReceive('get')->andReturnUsing(static fn ($key, $default = null) => $key === 'billing.enable' ? false : $default);
     app()->instance(Settings::class, $settings);
+    $digitalLimit = ($input['action'] ?? 'create') === 'publish' ? 2 : 1;
     $benefits = [
-        'max_products' => 1, 'max_free_products' => 1, 'max_paid_products' => 1,
+        'max_products' => $digitalLimit,
+        'max_free_products' => $digitalLimit, 'max_paid_products' => $digitalLimit,
         'max_courses' => 1, 'course_creation_enabled' => true,
     ];
-    config(['store.default_benefits' => $benefits, 'storefront.default_benefits' => $benefits, 'storefront.currency' => 'ETB']);
+    config([
+        'store.default_benefits' => $benefits,
+        'storefront.default_benefits' => $benefits,
+        'storefront.currency' => 'ETB',
+        'store.max_draft_products' => 1,
+    ]);
 
     $creator = User::query()->findOrFail($input['creator_id']);
     Auth::setUser($creator);
     ActiveWorkspace::clearCache();
+    $expectedLimit = ($input['action'] ?? 'create') === 'publish' && $input['type'] !== 'course' ? 2 : 1;
     if (ActiveWorkspace::get()->id !== $input['workspace_id']
-        || app(Entitlements::class)->limit($creator, $input['type'] === 'course' ? 'max_courses' : 'max_products') !== 1) {
+        || app(Entitlements::class)->limit($creator, $input['type'] === 'course' ? 'max_courses' : 'max_products') !== $expectedLimit) {
         throw new RuntimeException('Quota fixture is not configured.');
     }
 
@@ -56,12 +64,26 @@ try {
     fflush(STDOUT);
 
     try {
-        $product = app(DigitalProductMutationService::class)->create([
-            'title' => 'Concurrent quota draft',
-            'type' => $input['type'],
-            'price_cents' => 100,
-            'currency' => 'ETB',
-        ], $creator, null);
+        if (($input['action'] ?? 'create') === 'publish') {
+            $product = DB::transaction(function () use ($creator, $input): \App\Storefront\Models\DigitalProduct {
+                $quota = app(\App\Storefront\ProductQuota::class);
+                $lockedCreator = $quota->lockCreator($creator->id);
+                $product = \App\Storefront\Models\DigitalProduct::query()
+                    ->lockForUpdate()
+                    ->findOrFail($input['product_id']);
+                $quota->assertTransitionAllowed($lockedCreator, $product, 'approved');
+                $product->update(['status' => 'approved']);
+
+                return $product;
+            }, 3);
+        } else {
+            $product = app(DigitalProductMutationService::class)->create([
+                'title' => 'Concurrent quota draft',
+                'type' => $input['type'],
+                'price_cents' => 100,
+                'currency' => 'ETB',
+            ], $creator, null);
+        }
         $result = ['outcome' => 'created', 'id' => $product->id];
     } catch (HttpExceptionInterface $error) {
         if ($error->getStatusCode() !== 422) {

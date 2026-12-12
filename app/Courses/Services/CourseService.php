@@ -7,6 +7,7 @@ use App\Courses\Models\Course;
 use App\Courses\Models\Lesson;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
+use App\Storefront\ProductQuota;
 use App\Storefront\ProductReviewHistory;
 use App\Storefront\ProductSettings;
 use Illuminate\Support\Collection;
@@ -25,28 +26,57 @@ class CourseService
     public function publish(Course $course, ?User $actor = null): Course
     {
         return DB::transaction(function () use ($course, $actor): Course {
+            $quota = app(ProductQuota::class);
+            $creatorId = (int) DigitalProduct::query()
+                ->whereKey($course->digital_product_id)
+                ->value('user_id');
+            if ($actor !== null) {
+                abort_unless($creatorId === $actor->id, 403);
+            }
+            $creator = $quota->lockCreator($creatorId);
             $product = DigitalProduct::query()->lockForUpdate()->findOrFail($course->digital_product_id);
             if ($actor !== null) {
                 abort_unless($product->user_id === $actor->id, 403);
             }
+            $course = Course::query()->lockForUpdate()->findOrFail($course->id);
+
+            $requiresReview = false;
+            $targetStatus = $product->status;
+            if (in_array($product->status, ['draft', 'rejected'], true)) {
+                $requiresReview = $this->requiresReviewForPublication($product);
+                $targetStatus = $requiresReview ? 'pending_approval' : 'approved';
+            }
+
+            $quota->assertTransitionAllowed(
+                $creator,
+                $product,
+                $targetStatus,
+                targetCoursePublished: true,
+            );
             $course->update(['published_at' => now()]);
 
             if (in_array($product->status, ['draft', 'rejected'], true)) {
-                $this->submitForPublication($product, $actor);
+                $this->submitForPublication($product, $actor, $requiresReview);
             }
 
             return $course->fresh();
         }, 3);
     }
 
-    private function submitForPublication(DigitalProduct $product, ?User $actor): void
+    private function requiresReviewForPublication(DigitalProduct $product): bool
+    {
+        $wasApproved = $product->approved_at !== null;
+        $policy = app(ProductSettings::class);
+
+        return $wasApproved
+            ? $policy->updatingRequiresReviewForCourse()
+            : $policy->addingRequiresReviewForCourse();
+    }
+
+    private function submitForPublication(DigitalProduct $product, ?User $actor, bool $requiresReview): void
     {
         $from = $product->status;
         $wasApproved = $product->approved_at !== null;
-        $policy = app(ProductSettings::class);
-        $requiresReview = $wasApproved
-            ? $policy->updatingRequiresReviewForCourse()
-            : $policy->addingRequiresReviewForCourse();
         $attributes = [
             'status' => $requiresReview ? 'pending_approval' : 'approved',
             'rejection_reason' => null,
@@ -62,6 +92,19 @@ class CourseService
     public function unpublish(Course $course): Course
     {
         return DB::transaction(function () use ($course): Course {
+            $quota = app(ProductQuota::class);
+            $creatorId = (int) DigitalProduct::query()
+                ->whereKey($course->digital_product_id)
+                ->value('user_id');
+            $creator = $quota->lockCreator($creatorId);
+            $product = DigitalProduct::query()->lockForUpdate()->findOrFail($course->digital_product_id);
+            $course = Course::query()->lockForUpdate()->findOrFail($course->id);
+            $quota->assertTransitionAllowed(
+                $creator,
+                $product,
+                $product->status,
+                targetCoursePublished: false,
+            );
             $course->update(['published_at' => null]);
             // Keep product approved — visibility is course.published_at gated for published curriculum.
             return $course->fresh();
