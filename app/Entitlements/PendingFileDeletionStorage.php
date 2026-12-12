@@ -50,31 +50,42 @@ final class PendingFileDeletionStorage
         PendingFileDeletionUpload $upload,
         FilesystemAdapter $disk,
     ): void {
+        $request = $this->multipartUploadRequest($identity, $upload, $disk);
+        $client = $disk->getClient();
+        $this->abortMultipartUpload($client, $request);
+        $this->assertMultipartUploadAborted($client, $request);
+    }
+
+    private function multipartUploadRequest(
+        PendingFileDeletionIdentity $identity,
+        PendingFileDeletionUpload $upload,
+        FilesystemAdapter $disk,
+    ): array {
         $uploadId = $upload->multipartUploadId;
         $bucket = $identity->backend->bucket();
-        abort_unless(
-            $identity->backend->isS3()
-            && is_string($uploadId)
-            && $uploadId !== ''
-            && $bucket,
-            500,
-            'Cannot reconcile the pending multipart upload.',
-        );
+        abort_unless($identity->backend->isS3(), 500, 'Cannot reconcile the pending multipart upload.');
+        abort_unless(is_string($uploadId), 500, 'Cannot reconcile the pending multipart upload.');
+        abort_unless($uploadId !== '', 500, 'Cannot reconcile the pending multipart upload.');
+        abort_unless((bool) $bucket, 500, 'Cannot reconcile the pending multipart upload.');
 
-        $request = [
-            'Bucket' => (string) $bucket,
+        return [
+            'Bucket' => $bucket,
             'Key' => $disk->path($identity->path->storageKey.'/'.$identity->path->storageKey),
             'UploadId' => $uploadId,
         ];
-        $client = $disk->getClient();
+    }
+
+    private function abortMultipartUpload(object $client, array $request): void
+    {
         try {
             $client->abortMultipartUpload($request);
         } catch (Throwable $exception) {
-            if (!$this->isNoSuchUpload($exception)) {
-                throw $exception;
-            }
+            $this->rethrowUnlessUploadIsMissing($exception);
         }
+    }
 
+    private function assertMultipartUploadAborted(object $client, array $request): void
+    {
         try {
             $client->listParts($request);
         } catch (Throwable $exception) {
@@ -85,6 +96,15 @@ final class PendingFileDeletionStorage
         }
 
         throw new RuntimeException('The abandoned multipart upload is still present in storage.');
+    }
+
+    private function rethrowUnlessUploadIsMissing(Throwable $exception): void
+    {
+        if ($this->isNoSuchUpload($exception)) {
+            return;
+        }
+
+        throw $exception;
     }
 
     private function deleteTusTemporaryFile(PendingFileDeletionUpload $upload): void

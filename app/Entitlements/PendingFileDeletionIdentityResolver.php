@@ -12,48 +12,72 @@ final class PendingFileDeletionIdentityResolver
 {
     public function resolve(object $pending, PendingFileDeletionAttributes $attributes): PendingFileDeletionIdentity
     {
-        $target = $attributes->target;
-        if ($target->uploadType === null || $target->storageKey === null || !$this->isSafeStorageKey($target->storageKey)) {
-            throw new RuntimeException('A pending deletion has an invalid upload type or storage key.');
-        }
-
-        $backendId = (string) ($pending->backend_id ?? '');
-        $fingerprint = (string) ($pending->location_fingerprint ?? '');
-        $storageKeyHash = hash('sha256', $target->storageKey);
-        if (
-            $backendId === ''
-            || $fingerprint === ''
-            || !hash_equals((string) $pending->storage_key_hash, $storageKeyHash)
-        ) {
-            throw new RuntimeException('A pending deletion has incomplete storage identity data.');
-        }
-
-        $type = Uploads::type($target->uploadType);
-        $backend = Uploads::backend($backendId);
-        if (!$type instanceof UploadType || !$backend instanceof UploadBackend) {
-            throw new RuntimeException('The pending deletion storage backend is unavailable.');
-        }
-
-        $identity = new PendingFileDeletionIdentity(
-            new PendingFileDeletionPath($backendId, $fingerprint, $storageKeyHash, $target->storageKey),
-            $type,
-            $backend,
-        );
-        $currentFingerprint = app(UploadLocationFingerprint::class)->for($type, $backend);
-        if (!hash_equals($fingerprint, $currentFingerprint)) {
-            throw new RuntimeException('The configured storage location changed; pending deletion is retained.');
-        }
+        $type = $this->resolveUploadType($attributes->target->requireUploadType());
+        $path = $this->resolvePath($pending, $attributes->target->requireStorageKey());
+        $backend = $this->resolveUploadBackend($path->backendId);
+        $identity = new PendingFileDeletionIdentity($path, $type, $backend);
+        $this->assertCurrentLocation($identity);
 
         return $identity;
     }
 
-    private function isSafeStorageKey(string $storageKey): bool
+    private function resolvePath(object $pending, string $storageKey): PendingFileDeletionPath
     {
-        return $storageKey !== ''
-            && strlen($storageKey) <= 1024
-            && !str_contains($storageKey, '..')
-            && !str_contains($storageKey, '/')
-            && !str_contains($storageKey, '\\')
-            && basename($storageKey) === $storageKey;
+        $path = new PendingFileDeletionPath(
+            $this->requiredIdentityField($pending->backend_id ?? null),
+            $this->requiredIdentityField($pending->location_fingerprint ?? null),
+            hash('sha256', $storageKey),
+            $storageKey,
+        );
+        $this->assertStorageKeyHashMatches($pending, $path);
+
+        return $path;
+    }
+
+    private function requiredIdentityField(mixed $value): string
+    {
+        if (!is_string($value)) {
+            throw new RuntimeException('A pending deletion has incomplete storage identity data.');
+        }
+        if ($value === '') {
+            throw new RuntimeException('A pending deletion has incomplete storage identity data.');
+        }
+
+        return $value;
+    }
+
+    private function assertStorageKeyHashMatches(object $pending, PendingFileDeletionPath $path): void
+    {
+        if (!hash_equals((string) ($pending->storage_key_hash ?? ''), $path->storageKeyHash)) {
+            throw new RuntimeException('A pending deletion has incomplete storage identity data.');
+        }
+    }
+
+    private function resolveUploadType(string $typeName): UploadType
+    {
+        $type = Uploads::type($typeName);
+        if (!$type instanceof UploadType) {
+            throw new RuntimeException('The pending deletion storage backend is unavailable.');
+        }
+
+        return $type;
+    }
+
+    private function resolveUploadBackend(string $backendId): UploadBackend
+    {
+        $backend = Uploads::backend($backendId);
+        if (!$backend instanceof UploadBackend) {
+            throw new RuntimeException('The pending deletion storage backend is unavailable.');
+        }
+
+        return $backend;
+    }
+
+    private function assertCurrentLocation(PendingFileDeletionIdentity $identity): void
+    {
+        $fingerprint = app(UploadLocationFingerprint::class)->for($identity->type, $identity->backend);
+        if (!hash_equals($identity->path->fingerprint, $fingerprint)) {
+            throw new RuntimeException('The configured storage location changed; pending deletion is retained.');
+        }
     }
 }
