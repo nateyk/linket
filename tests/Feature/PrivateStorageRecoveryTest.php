@@ -29,7 +29,7 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
 {
     protected function shouldRunOutsideDatabaseTransaction(): bool
     {
-        return $this->getName() === 'testS3MultipartCleanupVerifiesAbsenceAndRetriesFailures';
+        return $this->name() === 'testS3MultipartCleanupVerifiesAbsenceAndRetriesFailures';
     }
 
     public function testExpiredCleanupNeverDeletesACommittedFile(): void

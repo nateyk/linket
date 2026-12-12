@@ -39,7 +39,7 @@ class PendingFileDeletionTest extends TestCase
 
     public function beginDatabaseTransaction(): void
     {
-        if (in_array($this->getName(), [
+        if (in_array($this->name(), [
             'testPendingDeletionRetainsBytesUntilVerifiedAndSurvivesRollback',
             'testPendingDeletionDoesNotRemoveAReusedLiveStoragePath',
             'testPendingDeletionFailsClosedWhenBackendRootChanges',

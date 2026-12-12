@@ -31,7 +31,7 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
 {
     protected function shouldRunOutsideDatabaseTransaction(): bool
     {
-        return in_array($this->getName(), [
+        return in_array($this->name(), [
             'testExpiredAbandonedUploadReservationStaysChargedUntilVerifiedCleanup',
             'testFailedLocalCleanupRetainsPendingBytesForRetry',
         ], true);
