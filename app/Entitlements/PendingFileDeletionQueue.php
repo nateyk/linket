@@ -19,9 +19,11 @@ final class PendingFileDeletionQueue
         $this->insert(
             (int) $reservation->creator_id,
             (int) $reservation->file_size,
-            $identity['backend_id'],
-            $fingerprint,
-            $keyHash,
+            [
+                'backend_id' => $identity['backend_id'],
+                'fingerprint' => $fingerprint,
+                'storage_key_hash' => $keyHash,
+            ],
             [
                 'kind' => 'upload',
                 'upload_type' => $identity['type']->name,
@@ -114,9 +116,11 @@ final class PendingFileDeletionQueue
         $this->insert(
             $creatorId === null ? null : (int) $creatorId,
             max(0, $privateBytes),
-            $identity['backend_id'],
-            $identity['fingerprint'],
-            hash('sha256', $identity['storage_key']),
+            [
+                'backend_id' => $identity['backend_id'],
+                'fingerprint' => $identity['fingerprint'],
+                'storage_key_hash' => hash('sha256', $identity['storage_key']),
+            ],
             [
                 'kind' => 'file',
                 'upload_type' => $identity['upload_type'],
@@ -152,14 +156,12 @@ final class PendingFileDeletionQueue
     private function insert(
         ?int $creatorId,
         int $privateBytes,
-        string $backendId,
-        string $fingerprint,
-        string $storageKeyHash,
+        array $identity,
         array $attributes,
     ): void {
         if (DB::table('pending_file_deletions')
-            ->where('location_fingerprint', $fingerprint)
-            ->where('storage_key_hash', $storageKeyHash)
+            ->where('location_fingerprint', $identity['fingerprint'])
+            ->where('storage_key_hash', $identity['storage_key_hash'])
             ->exists()) {
             return;
         }
@@ -167,9 +169,9 @@ final class PendingFileDeletionQueue
         DB::table('pending_file_deletions')->insert([
             'creator_id' => $creatorId,
             'private_bytes' => $privateBytes,
-            'backend_id' => $backendId,
-            'location_fingerprint' => $fingerprint,
-            'storage_key_hash' => $storageKeyHash,
+            'backend_id' => $identity['backend_id'],
+            'location_fingerprint' => $identity['fingerprint'],
+            'storage_key_hash' => $identity['storage_key_hash'],
             'file_attributes' => json_encode($attributes, JSON_THROW_ON_ERROR),
             'created_at' => now(),
             'updated_at' => now(),

@@ -146,14 +146,34 @@ final class DrainPendingFileDeletions
 
     private function validatePendingIdentity(object $pending, string $storageKey): array
     {
-        $backendId = (string) ($pending->backend_id ?? '');
-        $fingerprint = (string) ($pending->location_fingerprint ?? '');
+        $backendId = $this->requiredPendingBackendId($pending);
+        $fingerprint = $this->requiredPendingFingerprint($pending);
         $storageKeyHash = hash('sha256', $storageKey);
-        if ($backendId === '' || $fingerprint === '' || !hash_equals((string) $pending->storage_key_hash, $storageKeyHash)) {
+        if (!hash_equals((string) $pending->storage_key_hash, $storageKeyHash)) {
             throw new RuntimeException('A pending deletion has incomplete storage identity data.');
         }
 
         return [$backendId, $fingerprint, $storageKeyHash];
+    }
+
+    private function requiredPendingBackendId(object $pending): string
+    {
+        $backendId = (string) ($pending->backend_id ?? '');
+        if ($backendId === '') {
+            throw new RuntimeException('A pending deletion has incomplete storage identity data.');
+        }
+
+        return $backendId;
+    }
+
+    private function requiredPendingFingerprint(object $pending): string
+    {
+        $fingerprint = (string) ($pending->location_fingerprint ?? '');
+        if ($fingerprint === '') {
+            throw new RuntimeException('A pending deletion has incomplete storage identity data.');
+        }
+
+        return $fingerprint;
     }
 
     private function resolveConfiguredStorage(string $typeName, string $backendId, string $fingerprint): array

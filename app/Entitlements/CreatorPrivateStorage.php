@@ -458,6 +458,15 @@ final class CreatorPrivateStorage
 
     private function resolveIdentity(string $uploadType, ?string $backendId, string $storageKey): array
     {
+        $this->assertValidStoragePath($backendId, $storageKey);
+        [$type, $backend] = $this->resolveConfiguredIdentity($uploadType, $backendId);
+        $fingerprint = app(UploadLocationFingerprint::class)->for($type, $backend);
+
+        return [$backend, $fingerprint, hash('sha256', $storageKey)];
+    }
+
+    private function assertValidStoragePath(?string $backendId, string $storageKey): void
+    {
         abort_unless(
             $backendId !== null
             && $backendId !== ''
@@ -469,15 +478,21 @@ final class CreatorPrivateStorage
             422,
             __('A valid backend and storage key are required for private creator storage.'),
         );
+    }
 
+    private function resolveConfiguredIdentity(string $uploadType, string $backendId): array
+    {
         $type = Uploads::type($uploadType);
         $backend = Uploads::backend($backendId);
         abort_unless($type instanceof UploadType && $backend instanceof UploadBackend, 422, __('The private storage backend is unavailable.'));
+        $this->assertBackendEnabledForType($backendId, $type);
+
+        return [$type, $backend];
+    }
+
+    private function assertBackendEnabledForType(string $backendId, UploadType $type): void
+    {
         abort_unless(in_array($backendId, $type->backendIds, true), 422, __('The backend is not enabled for this upload type.'));
-
-        $fingerprint = app(UploadLocationFingerprint::class)->for($type, $backend);
-
-        return [$backend, $fingerprint, hash('sha256', $storageKey)];
     }
 
     private function assertWithinLimit(User $creator, int $fileSize, ?string $exceptReservationId = null): void
