@@ -87,7 +87,7 @@ export function Component() {
           <DashboardLayout.SectionTitle render={<h1 />}>{title}</DashboardLayout.SectionTitle>
         </DashboardLayout.SectionHeader>
         <DashboardLayout.SectionContent className="overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 py-4">
+          <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-5 py-4">
             <StatCards dateRange={dateRange} />
             <CreatorSetupChecklist />
             <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-12">
@@ -175,14 +175,14 @@ function SalesTrend({
 
   return (
     <Card size="sm" className="min-w-0 lg:col-span-12">
-      <Card.Header>
+      <Card.Header className="max-sm:flex max-sm:flex-col max-sm:items-stretch">
         <Card.Title>
           <Trans message="Sales trend" />
         </Card.Title>
         <Card.Description>
           <Trans message="Gross revenue from completed orders in the selected period" />
         </Card.Description>
-        <Card.Action className="max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-3 max-sm:mt-2 max-sm:w-full max-sm:[&>button]:w-full">
+        <Card.Action className="max-sm:mt-2 max-sm:w-full max-sm:[&>button]:w-full">
           <ReportDateSelector
             value={dateRange}
             onChange={onDateRangeChange}
@@ -373,7 +373,7 @@ function EngagementTrend({
 
   return (
     <Card size="sm" className="min-w-0 lg:col-span-8">
-      <Card.Header>
+      <Card.Header className="max-sm:flex max-sm:flex-col max-sm:items-stretch">
         <Card.Title>
           <Trans message="Engagement trend" />
         </Card.Title>
@@ -383,7 +383,7 @@ function EngagementTrend({
             values={{count: <FormattedNumber value={report?.total ?? 0} />}}
           />
         </Card.Description>
-        <Card.Action className="max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-3 max-sm:mt-2 max-sm:w-full max-sm:[&>button]:w-full">
+        <Card.Action className="max-sm:mt-2 max-sm:w-full max-sm:[&>button]:w-full">
           <ReportDateSelector
             value={dateRange}
             onChange={onDateRangeChange}

@@ -135,31 +135,31 @@ export function Component() {
   // FileUploadContext — same provider wrap as the builder and the
   // digital-product form, or opening the section throws during render.
   return <FileUploadProvider><DashboardLayout.MainSection>
-    <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2 max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0">
+    <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2 max-sm:h-auto max-sm:flex-wrap max-sm:gap-2 max-sm:px-2 max-sm:py-2">
       <DashboardLayout.SidebarToggle />
       <h1 className="sr-only"><Trans message="Create course" /></h1>
       <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-0 max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
-        <Breadcrumb.Item>
+        <Breadcrumb.Item className="max-sm:hidden">
           <Breadcrumb.Link to="/dashboard/items">
             <Trans message="All products" />
           </Breadcrumb.Link>
         </Breadcrumb.Item>
-        <Breadcrumb.Separator />
+        <Breadcrumb.Separator className="max-sm:hidden" />
         <Breadcrumb.Item className="max-sm:min-w-0">
           <Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate"><Trans message="Create course" /></Breadcrumb.Page>
         </Breadcrumb.Item>
       </Breadcrumb.Root>
-      <div className="ms-auto flex shrink-0 items-center gap-2 max-sm:ms-0 max-sm:gap-1">
+      <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:ms-0 max-sm:w-full max-sm:gap-1">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="max-lg:size-11 max-lg:px-0"
+          className="max-lg:min-h-11 max-lg:min-w-11"
           aria-label={trans({message: 'Preview'})}
           onClick={() => setPreviewOpen(true)}
         >
           <EyeIcon className="size-4" aria-hidden="true" />
-          <span className="max-lg:hidden"><Trans message="Preview" /></span>
+          <span className="whitespace-normal"><Trans message="Preview" /></span>
         </Button>
         {creationUncertain && (
           <Button
@@ -172,7 +172,7 @@ export function Component() {
         )}
         <Button
           size="sm"
-          className="max-lg:size-11 max-lg:px-0"
+          className="max-lg:min-h-11 max-lg:min-w-11 max-w-full whitespace-normal"
           type="submit"
           form="course-create-form"
           aria-label={
@@ -187,13 +187,13 @@ export function Component() {
           ) : (
             <GraduationCapIcon className="size-4" data-icon="inline-start" />
           )}
-          <span className="max-lg:hidden">
+          <span className="whitespace-normal">
             {creating ? <Trans message="Creating..." /> : <Trans message="Create course" />}
           </span>
         </Button>
       </div>
     </DashboardLayout.SectionHeader>
-    <DashboardLayout.SectionContent className="overflow-y-auto"><form id="course-create-form" onSubmit={createCourse} className="mx-auto w-full max-w-6xl py-4 sm:py-5">
+    <DashboardLayout.SectionContent className="overflow-y-auto"><form id="course-create-form" onSubmit={createCourse} className="mx-auto w-full min-w-0 max-w-6xl py-4 sm:py-5">
       {error && <Alert.Root role="alert" variant="destructive" fillStyle="subtleFill" className="mb-5"><TriangleAlertIcon /><Alert.Description>{error}</Alert.Description></Alert.Root>}
       <div className="flex min-w-0 flex-col gap-4">
         <ProductFormProgress
@@ -205,7 +205,7 @@ export function Component() {
           heading={<Trans message="Course setup" />}
           progressAriaLabel="Course setup progress"
         />
-        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2 lg:gap-5">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">
           <CreateCoursePanel
             title="Course details"
             description="Title, cover image, and pricing shown before learners enroll."
@@ -306,7 +306,8 @@ export function Component() {
           price={previewPrice}
           productType="course"
           coverUrl={coverUrl || undefined}
-          description={descriptionText || undefined}
+          description={description || undefined}
+          hideHeading
           imageFallback={
             <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
               <GraduationCapIcon className="size-8" aria-hidden="true" />

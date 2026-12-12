@@ -211,6 +211,7 @@ function PreviewDevice() {
 }
 
 export function LivePreview() {
+  const {trans} = useTrans();
   const {pathname} = useLocation();
   const isInsightsTab = pathname.split('/').pop() === 'insights';
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -270,8 +271,8 @@ export function LivePreview() {
           <Drawer.Portal keepMounted={drawerVisited}>
             <Drawer.Backdrop />
             <Drawer.Content
-              popupClassName="h-[min(94dvh,56rem)] max-h-none p-0"
-              className="min-h-0 gap-0 overflow-hidden"
+              popupClassName="mt-0 flex h-[min(94dvh,56rem)] min-h-0 max-h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col p-0"
+              className="h-auto min-h-0 flex-1 gap-0 overflow-hidden"
             >
               <Drawer.Header className="flex shrink-0 flex-row items-center justify-between gap-2 border-b px-4 py-3 text-start">
                 <Drawer.Title>
@@ -283,14 +284,15 @@ export function LivePreview() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Close preview"
+                      className="size-11"
+                      aria-label={trans({message: 'Close preview'})}
                     />
                   }
                 >
                   <XIcon aria-hidden="true" />
                 </Drawer.Close>
               </Drawer.Header>
-              <div className="flex min-h-0 flex-1 flex-col px-2 pt-2 pb-[calc(.75rem+env(safe-area-inset-bottom,0px))]">
+              <div className="flex min-h-0 flex-1 flex-col px-3 pt-2 pb-[calc(.75rem+env(safe-area-inset-bottom,0px))]">
                 <PreviewDevice />
               </div>
             </Drawer.Content>

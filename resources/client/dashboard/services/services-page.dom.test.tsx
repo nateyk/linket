@@ -96,12 +96,15 @@ describe('services list', () => {
     // Confirm the menu really opened before asserting what it omits.
     await waitFor(() => expect(screen.getByText('Publish')).toBeTruthy());
     expect(screen.queryByText('View public page')).toBeNull();
+    expect(screen.getByRole('menuitem', {name: 'Publish'}).querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 
     await userEvent.click(triggers[1]);
 
     await waitFor(() =>
       expect(screen.getByText('View public page')).toBeTruthy(),
     );
+
+    expect(screen.getByRole('menuitem', {name: 'Move to drafts'}).querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 
     expect(
       screen

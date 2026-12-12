@@ -17,11 +17,13 @@ import {toast} from '@ui/toast/toast';
 import {
   BriefcaseBusinessIcon,
   CircleAlertIcon,
+  FilePenLineIcon,
   ExternalLinkIcon,
   InboxIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
+  SendIcon,
   StoreIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -463,9 +465,15 @@ function ServiceCard({
             )}
             <Dropdown.Item disabled={busy} onClick={onToggleStatus}>
               {service.status === 'published' ? (
-                <Trans message="Move to drafts" />
+                <>
+                  <FilePenLineIcon aria-hidden="true" />
+                  <Trans message="Move to drafts" />
+                </>
               ) : (
-                <Trans message="Publish" />
+                <>
+                  <SendIcon aria-hidden="true" />
+                  <Trans message="Publish" />
+                </>
               )}
             </Dropdown.Item>
             <Dropdown.Separator />
