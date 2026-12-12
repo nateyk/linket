@@ -466,7 +466,7 @@ export function ImageCropZoomControls({
         type="button"
         variant="ghost"
         size="icon-xs"
-        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+        className="size-7 shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
         aria-label={trans(message('Zoom out'))}
         disabled={disabled || safeZoom <= minZoom + 0.001}
         onClick={() => onZoomChange(clamp(safeZoom - buttonStep))}
@@ -495,7 +495,7 @@ export function ImageCropZoomControls({
           <Slider.Label className="sr-only">
             <Trans message="Zoom" />
           </Slider.Label>
-          <Slider.Control className="min-w-0 flex-1 py-1">
+          <Slider.Control className="min-w-0 flex-1 py-1 pointer-coarse:py-3">
             <Slider.Track className="bg-foreground/12 data-horizontal:h-1.5">
               <Slider.Indicator />
             </Slider.Track>
@@ -511,7 +511,7 @@ export function ImageCropZoomControls({
         type="button"
         variant="ghost"
         size="icon-xs"
-        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+        className="size-7 shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
         aria-label={trans(message('Zoom in'))}
         disabled={disabled || safeZoom >= maxZoom - 0.001}
         onClick={() => onZoomChange(clamp(safeZoom + buttonStep))}

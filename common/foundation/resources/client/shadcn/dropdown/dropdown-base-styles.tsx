@@ -2,7 +2,7 @@ import clsx from 'clsx';
 
 export const dropdownBaseStyles = {
   item: clsx([
-    "group/dropdown-menu-item flex w-full cursor-default items-center gap-2.5 rounded-card-sm px-3 py-2 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "group/dropdown-menu-item flex w-full cursor-default items-center gap-2.5 rounded-card-sm px-3 py-2 data-inset:ps-9.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     'data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:bg-destructive/10 data-[variant=destructive]:data-highlighted:text-destructive data-[variant=destructive]:*:[svg]:text-destructive',
   ]),
   itemIndicatorWrapper: clsx(

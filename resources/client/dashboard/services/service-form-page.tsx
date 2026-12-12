@@ -463,7 +463,7 @@ function ServiceFormPage() {
         size="sm"
         className="max-lg:size-11 max-lg:px-0"
         disabled={saving || creationUncertain}
-        aria-label={trans({message: 'Publish service'})}
+        aria-label={trans({message: form.status === 'published' ? 'Save changes' : 'Publish service'})}
         onClick={() => void save('published')}
       >
         {saving ? (

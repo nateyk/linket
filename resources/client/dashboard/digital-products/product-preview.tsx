@@ -34,6 +34,18 @@ export function formatPreviewPrice(price: string): string {
     : 'ETB 0.00';
 }
 
+/** Convert editor HTML to display-only text. A detached template is inert;
+ * nothing from the description is inserted into the live DOM. */
+export function previewDescriptionText(html: string): string {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  template.content.querySelectorAll('script, style, template').forEach(node => node.remove());
+  template.content.querySelectorAll('br, p, div, li, h1, h2, h3, h4, h5, h6, blockquote').forEach(node => {
+    node.after(document.createTextNode(' '));
+  });
+  return (template.content.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 export type ProductFormCustomerPreviewProps = {
   title: string;
   /** Static <Trans> message for the empty-title placeholder. */
@@ -76,7 +88,7 @@ export function ProductFormCustomerPreview({
 }: ProductFormCustomerPreviewProps) {
   const {trans} = useTrans();
   const trimmedTitle = title.trim();
-  const descriptionText = description?.replace(/<[^>]*>/g, '').trim() ?? '';
+  const descriptionText = description ? previewDescriptionText(description) : '';
   const showFileMeta = fileCount !== undefined;
 
   return (

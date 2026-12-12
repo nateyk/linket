@@ -13,6 +13,9 @@ on:
       - 'tests/e2e/fixtures/seed-storefront-sf12.php'
       - 'resources/client/digital-products/shared/product-card.stories.tsx'
       - 'resources/client/digital-products/shared/product-card.tsx'
+      - 'resources/client/dashboard/stores/store-editor/live-preview.tsx'
+      - 'resources/client/dashboard/stores/store-editor/phone-preview.tsx'
+      - 'common/foundation/resources/client/shadcn/drawer/drawer.tsx'
       - '.github/workflows/storefront-sf12-browser-qa.yml'
 
 # Local-only test, disposable MySQL, no secrets and no deployment.

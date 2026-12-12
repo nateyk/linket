@@ -24,7 +24,7 @@ import {cn} from '@ui/utils/cn';
 import {prettyBytes} from '@ui/utils/files/pretty-bytes';
 import {UploadedFile} from '@ui/utils/files/uploaded-file';
 import {FileInputType} from '@ui/utils/files/file-input-config';
-import {MoreVerticalIcon, RotateCcwIcon, UploadIcon} from 'lucide-react';
+import {MoreVerticalIcon, RotateCcwIcon, Trash2Icon, UploadIcon} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState, type CSSProperties} from 'react';
 
 interface CroppedImageSelectorProps {
@@ -186,9 +186,9 @@ export function CroppedImageSelector({
       e.preventDefault();
       setIsDragging(false);
       const file = e.dataTransfer.files?.[0];
-      if (file && file.type.startsWith('image/')) handleFileSelect(file);
+      if (!isUploading && file && file.type.startsWith('image/')) handleFileSelect(file);
     },
-    [handleFileSelect],
+    [handleFileSelect, isUploading],
   );
 
   const previewCls =
@@ -260,20 +260,23 @@ export function CroppedImageSelector({
                     size="icon-xs"
                     variant="outline"
                     aria-label={label}
-                    className="size-8 rounded-full bg-card shadow-sm hover:bg-card"
+                    className="size-8 rounded-full bg-card shadow-sm hover:bg-card pointer-coarse:size-11"
                   />
                 }
               >
                 <MoreVerticalIcon className="size-3.5" />
               </Dropdown.Trigger>
               <Dropdown.Content align="end">
-                <Dropdown.Item onClick={openPicker}>
+                <Dropdown.Item disabled={isUploading} onClick={openPicker}>
+                  <UploadIcon aria-hidden="true" />
                   <Trans message="Replace" />
                 </Dropdown.Item>
                 <Dropdown.Item
                   variant="destructive"
+                  disabled={isUploading}
                   onClick={() => onChange('')}
                 >
+                  <Trash2Icon aria-hidden="true" />
                   <Trans message="Remove" />
                 </Dropdown.Item>
               </Dropdown.Content>
@@ -295,7 +298,7 @@ export function CroppedImageSelector({
           disabled={isUploading}
           style={aspectBoxStyle}
           className={cn(
-            'relative flex items-center justify-center overflow-hidden border border-dashed border-input transition-colors hover:bg-muted/40 disabled:opacity-50',
+            'relative flex items-center justify-center overflow-hidden border border-dashed border-input transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50',
             shape === 'circle'
               ? 'aspect-square size-32 rounded-full'
               : 'w-full rounded-input p-3',
@@ -321,7 +324,7 @@ export function CroppedImageSelector({
           onDrop={handleDrop}
           style={aspectBoxStyle}
           className={cn(
-            'relative flex flex-col items-center justify-center gap-1 border border-dashed border-input bg-muted/20 px-3 py-3 text-center transition-colors hover:bg-muted/40 disabled:opacity-50',
+            'relative flex min-w-0 flex-col items-center justify-center gap-1 border border-dashed border-input bg-muted/20 px-3 py-3 text-center transition-colors hover:bg-muted/40 disabled:opacity-50',
             shape === 'circle'
               ? 'aspect-square size-32 rounded-full'
               : 'w-full rounded-input',
@@ -344,12 +347,17 @@ export function CroppedImageSelector({
           ) : (
             <>
               <span className="text-sm font-medium text-foreground">
-                <Trans message="Select file to upload or drag-and-drop file" />
+                <Trans message="Choose image" />
               </span>
               {placeholderVariant === 'dropzone' && (
-                <span className="text-xs text-muted-foreground">
-                  <Trans message="Preferred region will be cropped" />
-                </span>
+                <>
+                  <span className="hidden text-xs text-muted-foreground pointer-fine:block">
+                    <Trans message="or drag and drop" />
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    <Trans message="You can crop the image before uploading." />
+                  </span>
+                </>
               )}
             </>
           )}
