@@ -49,7 +49,7 @@ final class DrainPendingFileDeletions
                         throw new LogicException('A pending deletion references a live file storage path.');
                     }
 
-                    $disk = $entry->getDisk();
+                    $disk = app(PendingDeletionBackend::class)->verifiedDisk($entry, $pending->backend_fingerprint);
                     $result = $entry->public
                         ? $disk->delete($entry->getStoragePath())
                         : $disk->deleteDirectory($entry->file_name);
