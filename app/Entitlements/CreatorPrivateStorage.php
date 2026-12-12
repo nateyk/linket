@@ -211,6 +211,7 @@ final class CreatorPrivateStorage
                 'creator_id' => $private?->owner_id,
                 'private_bytes' => $private ? max(0, (int) $entry->file_size) : 0,
                 'file_attributes' => json_encode($entry->getAttributes(), JSON_THROW_ON_ERROR),
+                'backend_fingerprint' => app(PendingDeletionBackend::class)->resolve($entry)['fingerprint'] ?? null,
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
