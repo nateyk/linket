@@ -58,7 +58,8 @@ final class ProductQuota
         $entitlements = app(Entitlements::class);
         $isCourse = ($attributes['type'] ?? $existing?->type ?? 'digital') === 'course';
 
-        if ($isCourse) {
+        // A plan change must not make previously created courses uneditable.
+        if ($isCourse && ($existing === null || !$existing->isCourse())) {
             abort_unless($entitlements->enabled($creator, 'course_creation_enabled'), 403, __('Course creation is not enabled for your plan.'));
         }
 
