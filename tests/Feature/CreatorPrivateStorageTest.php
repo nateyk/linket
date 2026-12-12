@@ -641,7 +641,7 @@ class CreatorPrivateStorageTest extends TestCase
 
     private function configureStorageBackend(string $type = 'local'): string
     {
-        $backendId = 'private-test';
+        $backendId = 'priv-test';
         $this->testStorageRoot = $type === 'local'
             ? storage_path('framework/testing/private-storage-'.Str::uuid())
             : null;
