@@ -15,13 +15,11 @@ use Common\Files\Uploads\Uploads;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\ActiveWorkspace;
 use Common\Workspaces\Models\Workspace;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use LogicException;
 use Mockery;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -48,14 +46,10 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
             'backend_id' => $backendId,
         ]);
 
-        try {
-            app(CreatorPrivateStorage::class)->cleanExpiredReservations();
-            $this->fail('A committed file must block abandoned-upload cleanup.');
-        } catch (LogicException $exception) {
-            $this->assertSame('An expired storage reservation references a committed file.', $exception->getMessage());
-        }
+        $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
 
-        $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
         $this->assertTrue($disk->exists("$storageKey/$storageKey"));
         $this->assertDatabaseHas('file_entries', ['file_name' => $storageKey, 'backend_id' => $backendId]);
     }
@@ -103,17 +97,16 @@ class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
         );
         Storage::shouldReceive('build')->twice()->andReturn($disk);
 
-        try {
-            app(CreatorPrivateStorage::class)->cleanExpiredReservations();
-            $this->fail('An upload still present after abort must retain the reservation.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame('The abandoned multipart upload is still present in storage.', $exception->getMessage());
-        }
-
-        $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
         $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
         $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
-        $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+        $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id]);
+
+        $drainer = app(\App\Entitlements\DrainPendingFileDeletions::class);
+        $this->assertSame(0, $drainer->run());
+        $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id]);
+        $this->assertSame(1, $drainer->run());
+        $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
+        $this->assertSame(0, $drainer->run());
     }
 
     public function testS3SimpleCleanupRemovesAndVerifiesTheUploadDirectory(): void

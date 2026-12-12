@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
@@ -134,7 +135,7 @@ class SecureUploadBoundaryTest extends TestCase
         [$owner] = $this->creator();
         [$other] = $this->creator();
 
-        $key = 'test-' . strtolower(uniqid());
+        $key = (string) Str::uuid();
         app(TusCache::class)->set($key, [
             'user_id' => $owner->id,
             'size' => 100,

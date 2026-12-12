@@ -15,7 +15,7 @@ use Common\Files\Uploads\Uploads;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\ActiveWorkspace;
 use Common\Workspaces\Models\Workspace;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -29,7 +29,7 @@ use Tests\TestCase;
 
 class PendingFileDeletionTest extends TestCase
 {
-    use DatabaseTransactions;
+    use DatabaseTruncation;
 
     private ?string $testStorageRoot = null;
     private ?string $testTusUploadKey = null;
