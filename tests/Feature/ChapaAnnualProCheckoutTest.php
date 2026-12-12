@@ -70,7 +70,7 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $this->travelBack();
     }
 
-    public function testSingleExistingAnnualPriceIsPublishedOnPlanSaveWithoutChangingItsAmount(): void
+    public function testSingleExistingAnnualPriceRequiresExplicitPublication(): void
     {
         $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
         $plan->update(['chapa_annual_price_id' => null]);
@@ -89,7 +89,7 @@ final class ChapaAnnualProCheckoutTest extends TestCase
         $action = app(CrupdateProduct::class);
         $this->assertNull(ProCheckoutPrices::annual($plan->fresh()));
         $action->execute($data, $plan, false);
-        $this->assertSame($historical->id, ProCheckoutPrices::annual($plan->fresh())->id);
+        $this->assertNull(ProCheckoutPrices::annual($plan->fresh()));
 
         $action->execute([...$data, 'publish_annual_price_id' => $historical->id], $plan->fresh(), false);
         $annual = ProCheckoutPrices::annual($plan->fresh());
@@ -184,14 +184,18 @@ final class ChapaAnnualProCheckoutTest extends TestCase
 
     private function configureAnnual(Product $plan, Price $monthly, Price $historical): Price
     {
+        $newAnnual = $plan->prices()->create([
+            'amount' => 5000, 'currency' => 'ETB', 'interval' => 'month', 'interval_count' => 12, 'default' => false,
+        ]);
         $data = [
             'name' => $plan->name,
             'free' => false,
             'active' => true,
+            'publish_annual_price_id' => $newAnnual->id,
             'prices' => [
                 ['id' => $monthly->id, 'amount' => $monthly->amount, 'currency' => 'ETB', 'interval' => 'month', 'interval_count' => 1],
                 ['id' => $historical->id, 'amount' => $historical->amount, 'currency' => 'ETB', 'interval' => 'year', 'interval_count' => 1],
-                ['amount' => 5000, 'currency' => 'ETB', 'interval' => 'month', 'interval_count' => 12],
+                ['id' => $newAnnual->id, 'amount' => 5000, 'currency' => 'ETB', 'interval' => 'month', 'interval_count' => 12],
             ],
         ];
         $updated = app(CrupdateProduct::class)->execute($data, $plan, false);
