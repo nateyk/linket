@@ -19,7 +19,7 @@ final class TusUploadLock
         abort_unless(Str::isUuid($uploadKey), 400, 'Invalid upload key.');
 
         $directory = storage_path('tus-locks');
-        File::ensureDirectoryExists($directory);
+        File::ensureDirectoryExists($directory, 0700);
         $stripe = substr(hash('sha256', $uploadKey), 0, 2);
         $handle = fopen($directory.'/'.$stripe.'.lock', 'c');
 
