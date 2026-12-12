@@ -188,7 +188,6 @@ final class CreatorPrivateStorage
 
         $reserved = (int) DB::table('creator_private_storage_reservations')
             ->where('creator_id', $creator->id)
-            ->where('expires_at', '>', now())
             ->sum('file_size');
 
         return $this->usedBytes($creator->id) + $reserved;
