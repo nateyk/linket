@@ -884,7 +884,7 @@ function CourseBuilder() {
             </Badge>
           )}
         </DashboardLayout.SectionTitle>
-        <div className="flex min-w-0 items-center gap-2 max-lg:w-full max-lg:basis-full max-lg:flex-wrap max-lg:justify-end lg:shrink-0">
+        <div className="flex min-w-0 items-center gap-2 max-lg:grid max-lg:w-full max-lg:basis-full max-lg:grid-cols-[auto_minmax(0,1fr)] max-lg:items-center lg:shrink-0">
           <div className="hidden items-center gap-2 lg:flex">
             <Button
               variant="outline"
@@ -919,7 +919,7 @@ function CourseBuilder() {
                   aria-label="Course actions"
                   size="icon-sm"
                   variant="outline"
-                  className="lg:hidden"
+                  className="size-11 lg:hidden"
                 >
                   <MoreHorizontalIcon />
                 </Button>
@@ -949,25 +949,26 @@ function CourseBuilder() {
               </Dropdown.Item>
             </Dropdown.Content>
           </Dropdown.Root>
-          <div className="flex min-w-0 flex-col items-end gap-1">
+          <div className="flex min-w-0 flex-col items-end gap-1 max-lg:contents">
             {!canSubmit && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2">
                 <Trans message="Edits will return this course to draft." />
               </p>
             )}
             {canSubmit && !hasChapters && (
-              <p className="max-w-64 text-right text-xs text-muted-foreground">
+              <p className="max-w-64 text-right text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2 max-lg:max-w-none max-lg:text-start">
                 <Trans message="Add a chapter and publish a lesson with content before submitting." />
               </p>
             )}
             {canSubmit && hasChapters && !hasPublishedLesson && (
-              <p className="max-w-64 text-right text-xs text-muted-foreground">
+              <p className="max-w-64 text-right text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2 max-lg:max-w-none max-lg:text-start">
                 <Trans message="Publish at least one lesson with content before submitting." />
               </p>
             )}
             <Button
               size="sm"
               aria-label="Submit for review"
+              className="max-lg:col-start-2 max-lg:row-start-1 max-lg:min-h-11 max-lg:justify-self-end max-lg:whitespace-normal"
               onClick={() => void submit()}
               disabled={publishing || savingSettings || !canSubmitForReview}
             >

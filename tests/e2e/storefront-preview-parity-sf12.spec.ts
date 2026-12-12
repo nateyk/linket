@@ -38,6 +38,11 @@ function expectSameColor(actual: string, expected: string) {
 async function publicTextColor(page: Page) {
   const root = page.locator(themeRootSelector).first();
   await expect(root).toBeVisible();
+  // Visible SSR/hydration markup can precede the computed theme token.
+  // Wait for the actual token; the exact expected color is still asserted.
+  await expect.poll(() => root.evaluate(element =>
+    getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
+  )).not.toBe('');
   return root.evaluate(element =>
     getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
   );
@@ -46,6 +51,11 @@ async function publicTextColor(page: Page) {
 async function previewTextColor(frame: FrameLocator) {
   const root = frame.locator(themeRootSelector).first();
   await expect(root).toBeVisible();
+  // Visible SSR/hydration markup can precede the computed theme token.
+  // Wait for the actual token; the exact expected color is still asserted.
+  await expect.poll(() => root.evaluate(element =>
+    getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
+  )).not.toBe('');
   return root.evaluate(element =>
     getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
   );

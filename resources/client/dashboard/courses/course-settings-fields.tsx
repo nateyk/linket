@@ -61,7 +61,7 @@ function CourseSettingsDescriptionEditor({
           <Divider />
           <ClearFormatButton />
         </div>
-        <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] px-3 py-2.5 text-foreground" />
+        <TiptapEditorContent className="prose prose-sm min-h-[180px] w-full min-w-0 max-w-[60ch] [overflow-wrap:anywhere] px-3 py-2.5 text-foreground" />
       </div>
     </TipTapEditorProvider>
   );
@@ -187,7 +187,7 @@ function OutcomesChipList({
         )}
       </div>
       {outcomes.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-wrap gap-2 [&>*]:max-w-full">
           {outcomes.map(item => (
             <SortableOutcomeItem
               key={item.id}
@@ -197,7 +197,7 @@ function OutcomesChipList({
               onSortEnd={handleReorder}
             >
               {dragHandleRef => (
-                <div className="flex items-center gap-1.5 rounded-card-sm border border-border bg-muted/30 px-2.5 py-1 text-sm">
+                <div className="flex min-w-0 items-center gap-1.5 rounded-card-sm border border-border bg-muted/30 px-2.5 py-1 text-sm">
                   <button
                     ref={dragHandleRef}
                     type="button"
@@ -206,7 +206,7 @@ function OutcomesChipList({
                   >
                     <GripVerticalIcon className="size-3.5" />
                   </button>
-                  <span>{item.text}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{item.text}</span>
                   <button
                     type="button"
                     onClick={() => removeOutcome(item.id)}

@@ -193,7 +193,7 @@ export function Component() {
         </Button>
       </div>
     </DashboardLayout.SectionHeader>
-    <DashboardLayout.SectionContent className="overflow-y-auto"><form id="course-create-form" onSubmit={createCourse} className="mx-auto w-full max-w-6xl py-4 sm:py-5">
+    <DashboardLayout.SectionContent className="overflow-y-auto"><form id="course-create-form" onSubmit={createCourse} className="mx-auto w-full min-w-0 max-w-6xl py-4 sm:py-5">
       {error && <Alert.Root role="alert" variant="destructive" fillStyle="subtleFill" className="mb-5"><TriangleAlertIcon /><Alert.Description>{error}</Alert.Description></Alert.Root>}
       <div className="flex min-w-0 flex-col gap-4">
         <ProductFormProgress
@@ -205,7 +205,7 @@ export function Component() {
           heading={<Trans message="Course setup" />}
           progressAriaLabel="Course setup progress"
         />
-        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2 lg:gap-5">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">
           <CreateCoursePanel
             title="Course details"
             description="Title, cover image, and pricing shown before learners enroll."
@@ -306,7 +306,8 @@ export function Component() {
           price={previewPrice}
           productType="course"
           coverUrl={coverUrl || undefined}
-          description={descriptionText || undefined}
+          description={description || undefined}
+          hideHeading
           imageFallback={
             <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
               <GraduationCapIcon className="size-8" aria-hidden="true" />

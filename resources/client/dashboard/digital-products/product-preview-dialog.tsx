@@ -22,7 +22,7 @@ export function ProductPreviewDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Content className="gap-3 p-4 sm:max-w-lg sm:gap-4 sm:p-5">
+        <Dialog.Content className="max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] gap-3 p-4 sm:max-w-lg sm:gap-4 sm:p-5">
           <Dialog.Header>
             <Dialog.Title>
               <Trans message="Customer preview" />
