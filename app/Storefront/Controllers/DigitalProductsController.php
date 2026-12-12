@@ -86,36 +86,27 @@ class DigitalProductsController extends Controller
     {
         $this->assertOwner($digitalProduct, $request);
         $data = $this->validated($request, $digitalProduct);
-        $creator = $request->user();
-        $entitlements = app(Entitlements::class);
-
-        $product = $this->mutations->update(
-            $digitalProduct,
-            $data,
-            $entitlements->limit($creator, 'max_upload_bytes'),
-            $creator,
-            $data['ai_copy_source_fingerprint'] ?? null,
-        );
-
-        return new DigitalProductResource($product);
+        return $this->updateProduct($request, $digitalProduct, $data);
     }
 
     public function saveDraft(Request $request, DigitalProduct $digitalProduct)
     {
         $this->assertOwner($digitalProduct, $request);
         $data = $this->validatedDraft($request, $digitalProduct);
-        $creator = $request->user();
-        $entitlements = app(Entitlements::class);
+        return $this->updateProduct($request, $digitalProduct, $data);
+    }
 
-        $product = $this->mutations->update(
-            $digitalProduct,
+    private function updateProduct(Request $request, DigitalProduct $product, array $data): DigitalProductResource
+    {
+        $creator = $request->user();
+
+        return new DigitalProductResource($this->mutations->update(
+            $product,
             $data,
-            $entitlements->limit($creator, 'max_upload_bytes'),
+            app(Entitlements::class)->limit($creator, 'max_upload_bytes'),
             $creator,
             $data['ai_copy_source_fingerprint'] ?? null,
-        );
-
-        return new DigitalProductResource($product);
+        ));
     }
 
     public function submit(Request $request, DigitalProduct $digitalProduct)
