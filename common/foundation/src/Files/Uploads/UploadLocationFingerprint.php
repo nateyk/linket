@@ -11,6 +11,7 @@ final class UploadLocationFingerprint
         'base_path',
         'bucket',
         'host',
+        'key',
         'path_style_endpoint',
         'port',
         'prefix',
@@ -18,6 +19,8 @@ final class UploadLocationFingerprint
         'root',
         'scheme',
         'use_path_style_endpoint',
+        'userName',
+        'username',
     ];
 
     public function for(UploadType|string $type, UploadBackend|string $backend): string
@@ -47,16 +50,16 @@ final class UploadLocationFingerprint
     private function locationOptions(UploadBackend $backend): array
     {
         $options = array_intersect_key($backend->config, array_flip(self::LOCATION_OPTIONS));
-        if (isset($backend->config['endpoint']) && is_string($backend->config['endpoint'])) {
-            $endpoint = parse_url($backend->config['endpoint']);
-            if (is_array($endpoint)) {
-                $options['endpoint'] = array_intersect_key(
-                    $endpoint,
-                    array_flip(['scheme', 'host', 'port', 'path']),
-                );
-            } else {
-                $options['endpoint'] = strtok($backend->config['endpoint'], '?');
+        foreach (['baseUri', 'endpoint', 'url'] as $urlOption) {
+            $url = $backend->config[$urlOption] ?? null;
+            if (!is_string($url) || $url === '') {
+                continue;
             }
+
+            $parts = parse_url($url);
+            $options[$urlOption] = is_array($parts)
+                ? array_intersect_key($parts, array_flip(['scheme', 'host', 'port', 'path']))
+                : ['invalid' => true];
         }
 
         ksort($options);
