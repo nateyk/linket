@@ -21,6 +21,7 @@ use Common\Permissions\Models\Permission;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class ChapaDemoProCheckoutTest extends TestCase
@@ -123,20 +124,21 @@ final class ChapaDemoProCheckoutTest extends TestCase
         $this->travelBack();
     }
 
-    public function testCallbackRejectsAnAmountThatDoesNotMatchTheServerVerifiedPayment(): void
+    #[DataProvider('invalidVerificationProvider')]
+    public function testCallbackRejectsInvalidVerifiedPayment(array $overrides, string $failureReason): void
     {
         $plan = $this->demoProPlan();
         $monthly = ProCheckoutPrices::monthly($plan);
         $this->assertNotNull($monthly);
         $this->configureProvider(fn ($request) => Http::response([
             'status' => 'success',
-            'data' => [
+            'data' => array_replace([
                 'merchant_reference' => basename($request->url()),
-                'amount' => 298,
+                'amount' => 299,
                 'currency' => 'ETB',
                 'status' => 'SUCCESS',
                 'chapa_reference' => 'sandbox-mismatch-fixture',
-            ],
+            ], $overrides),
         ]));
 
         $buyer = User::factory()->create();
@@ -148,75 +150,20 @@ final class ChapaDemoProCheckoutTest extends TestCase
         $payment = PaymentTransaction::query()->where('tx_ref', $reference)->sole();
         $subscription = Subscription::query()->where('user_id', $buyer->id)->sole();
         $this->assertSame('failed', $payment->status);
-        $this->assertSame('amount_mismatch', $payment->verification_data['failure_reason']);
+        $this->assertSame($failureReason, $payment->verification_data['failure_reason']);
         $this->assertSame('pending', $subscription->gateway_status);
         $this->assertSame(0, $subscription->invoices()->count());
         Notification::assertNothingSent();
         Http::assertSent(fn ($request): bool => $request->url() === 'https://api.chapa.co/v1/transaction/verify/'.$reference);
     }
 
-    public function testCallbackRejectsAProviderReferenceThatDoesNotMatchTheCheckout(): void
+    public static function invalidVerificationProvider(): array
     {
-        $plan = $this->demoProPlan();
-        $monthly = ProCheckoutPrices::monthly($plan);
-        $this->assertNotNull($monthly);
-        $this->configureProvider(fn () => Http::response([
-            'status' => 'success',
-            'data' => [
-                'merchant_reference' => 'another-sandbox-reference',
-                'amount' => 299,
-                'currency' => 'ETB',
-                'status' => 'SUCCESS',
-                'chapa_reference' => 'sandbox-reference-mismatch-fixture',
-            ],
-        ]));
-
-        $buyer = User::factory()->create();
-        $this->authenticate($buyer);
-        $reference = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
-
-        $this->get('/billing/chapa/callback/'.$reference)->assertNoContent();
-
-        $payment = PaymentTransaction::query()->where('tx_ref', $reference)->sole();
-        $subscription = Subscription::query()->where('user_id', $buyer->id)->sole();
-        $this->assertSame('failed', $payment->status);
-        $this->assertSame('transaction_reference_mismatch', $payment->verification_data['failure_reason']);
-        $this->assertSame('pending', $subscription->gateway_status);
-        $this->assertSame(0, $subscription->invoices()->count());
-        Notification::assertNothingSent();
-        Http::assertSent(fn ($request): bool => $request->url() === 'https://api.chapa.co/v1/transaction/verify/'.$reference);
-    }
-
-    public function testCallbackRejectsACurrencyThatDoesNotMatchTheCheckout(): void
-    {
-        $plan = $this->demoProPlan();
-        $monthly = ProCheckoutPrices::monthly($plan);
-        $this->assertNotNull($monthly);
-        $this->configureProvider(fn ($request) => Http::response([
-            'status' => 'success',
-            'data' => [
-                'merchant_reference' => basename($request->url()),
-                'amount' => 299,
-                'currency' => 'USD',
-                'status' => 'SUCCESS',
-                'chapa_reference' => 'sandbox-currency-mismatch-fixture',
-            ],
-        ]));
-
-        $buyer = User::factory()->create();
-        $this->authenticate($buyer);
-        $reference = $this->checkout($plan, $monthly)->assertOk()->json('tx_ref');
-
-        $this->get('/billing/chapa/callback/'.$reference)->assertNoContent();
-
-        $payment = PaymentTransaction::query()->where('tx_ref', $reference)->sole();
-        $subscription = Subscription::query()->where('user_id', $buyer->id)->sole();
-        $this->assertSame('failed', $payment->status);
-        $this->assertSame('currency_mismatch', $payment->verification_data['failure_reason']);
-        $this->assertSame('pending', $subscription->gateway_status);
-        $this->assertSame(0, $subscription->invoices()->count());
-        Notification::assertNothingSent();
-        Http::assertSent(fn ($request): bool => $request->url() === 'https://api.chapa.co/v1/transaction/verify/'.$reference);
+        return [
+            'amount mismatch' => [['amount' => 298], 'amount_mismatch'],
+            'reference mismatch' => [['merchant_reference' => 'another-sandbox-reference'], 'transaction_reference_mismatch'],
+            'currency mismatch' => [['currency' => 'USD'], 'currency_mismatch'],
+        ];
     }
 
     public function testCheckoutUsesTheActiveTestProfileAndNeverTheConfiguredLiveProfile(): void
