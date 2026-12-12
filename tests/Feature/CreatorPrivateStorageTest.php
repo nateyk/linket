@@ -371,6 +371,39 @@ class CreatorPrivateStorageTest extends TestCase
         $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
     }
 
+    public function testExpiredTusCleanupSkipsAnUploadWhileItsLockIsHeld(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $backendId = $this->configureStorageBackend();
+        $storageKey = (string) Str::uuid();
+        $uploadKey = (string) Str::uuid();
+        $storage = app(CreatorPrivateStorage::class);
+        $reservationId = $storage->reserve(
+            $creator->id,
+            $workspace->id,
+            'digitalProductFiles',
+            100,
+            $storageKey,
+            $backendId,
+            'tus',
+            expiresAt: now()->subMinute(),
+            tusUploadKey: $uploadKey,
+        );
+        $path = storage_path('tus/'.$uploadKey);
+        \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($path));
+        \Illuminate\Support\Facades\File::put($path, 'active upload');
+
+        app(\Common\Files\Tus\TusUploadLock::class)->run($uploadKey, function () use ($storage, $reservationId, $path): void {
+            $this->assertSame(0, $storage->cleanExpiredReservations());
+            $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
+            $this->assertFileExists($path);
+        });
+
+        $this->assertSame(1, $storage->cleanExpiredReservations());
+        $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertFileDoesNotExist($path);
+    }
+
     public function testExpiredCleanupNeverDeletesACommittedFile(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
