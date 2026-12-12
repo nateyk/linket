@@ -1113,6 +1113,7 @@ function DigitalProductForm() {
                 )}
                 {product && (
                   <Dropdown.Item
+                    variant="destructive"
                     disabled={saving}
                     onClick={() => setDeleteDialogOpen(true)}
                   >

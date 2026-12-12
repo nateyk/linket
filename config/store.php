@@ -6,6 +6,7 @@ return [
     'alias_compat' => true,
     'currency' => env('STOREFRONT_CURRENCY', 'etb'),
     'courses_require_approval' => env('COURSES_REQUIRE_APPROVAL', false),
+    'max_draft_products' => max(0, (int) env('STORE_MAX_DRAFT_PRODUCTS', 5)),
     'download_days' => 7,
     'download_limit' => 10,
     'payout_hold_days' => env('DIGITAL_PRODUCTS_PAYOUT_HOLD_DAYS', 0),

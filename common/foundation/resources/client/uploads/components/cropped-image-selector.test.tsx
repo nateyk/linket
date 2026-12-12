@@ -59,10 +59,12 @@ describe('cropped image selector', () => {
     );
   });
 
-  test('dropzone copy matches the shared image-selector phrasing', () => {
+  test('dropzone copy is touch-friendly and drag guidance is pointer-specific', () => {
     expect(selectorSource).toContain(
-      'Select file to upload or drag-and-drop file',
+      'Choose image',
     );
+    expect(selectorSource).toContain('pointer-fine:block');
+    expect(selectorSource).toContain('or drag and drop');
   });
 
   test('explains the size limit and that large images are compressed before upload', () => {

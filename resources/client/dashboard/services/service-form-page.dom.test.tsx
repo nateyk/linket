@@ -396,6 +396,14 @@ describe('the service form shell', () => {
     expect(publish.getAttribute('aria-label')).toBe('Publish service');
   });
 
+  test('published service action is named Save changes, matching its visible label', async () => {
+    api.get.mockImplementation((url: string) => Promise.resolve({data: {data: url.startsWith('/api/v1/services/') ? {...serverService, status: 'published'} : stores}}));
+    mountPage('/dashboard/services/3/edit');
+    await waitForForm();
+    expect(screen.getByRole('button', {name: 'Save changes'})).toBeTruthy();
+    expect(screen.queryByRole('button', {name: 'Publish service'})).toBeNull();
+  });
+
   test('delete is offered in edit mode, and never in create mode', async () => {
     mountPage('/dashboard/services/new');
     await waitForForm();

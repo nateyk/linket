@@ -102,7 +102,7 @@ test('bottom navbar is a labelled navigation landmark', async () => {
   expect(within(nav).queryByRole('link', {name: 'Legacy Store'})).toBeNull();
 });
 
-test('uses compact one-line labels without wrapping long menu titles', async () => {
+test('uses compact destination labels', async () => {
   renderNavbar('/dashboard');
   const nav = await screen.findByRole('navigation', {
     name: 'Mobile navigation',
@@ -148,6 +148,7 @@ test('remaining destinations share the bar with equal tabs and safe focus', asyn
     expect(item.className).toContain('min-w-0');
     expect(item.className).toContain('flex-1');
     expect(item.className).toContain('focus-visible:outline-2');
-    expect(item.querySelector('span')?.className).toContain('truncate');
+    expect(item.querySelector('span:not([aria-hidden])')?.className).toContain('break-words');
+    expect(item.className).toContain('min-h-11');
   }
 });

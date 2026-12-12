@@ -149,3 +149,43 @@ test('SF-12 authenticated Appearance builder renders real Amharic controls', asy
 
   await attach(page, info, 'amharic-authenticated-builder-mobile');
 });
+
+/** Real browser layout check; read-only against the existing isolated fixture. */
+test('mobile preview drawer fits the entire device and restores focus', async ({page}, info) => {
+  test.skip(!local, 'Requires isolated loopback + disposable belink_test DB');
+  test.setTimeout(90_000);
+  const data = fixture();
+  await page.setViewportSize({width: 375, height: 812});
+  await page.goto('/login');
+  await expect(page.getByRole('heading', {name: 'Login to your account'})).toBeVisible();
+  await page.getByRole('textbox', {name: 'Email Address'}).fill('e2e-buyer-creator@example.test');
+  await page.getByRole('textbox', {name: 'Password'}).fill('E2eBuyerCreator!23');
+  await page.getByRole('button', {name: 'Login', exact: true}).click();
+  await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
+  await page.goto(`/dashboard/stores/${data.store_id}/appearance`);
+  const opener = page.getByRole('button', {name: 'Preview', exact: true});
+  for (const [width, height] of [[320, 568], [360, 800], [375, 812], [430, 932], [768, 500]]) {
+    await page.setViewportSize({width, height});
+    await opener.click();
+    const dialog = page.getByRole('dialog', {name: 'Live preview'});
+    await expect(dialog).toBeVisible();
+    const controls = dialog.locator('[data-phone-preview-controls]');
+    await expect(controls).toBeAttached();
+    const frame = controls.locator('..');
+    await expect.poll(async () => {
+      const box = await frame.boundingBox();
+      const content = await dialog.boundingBox();
+      if (!box || !content || box.width <= 0 || box.height <= 0) return false;
+      return box.x >= content.x - 1 && box.x + box.width <= content.x + content.width + 1 &&
+        box.y >= content.y - 1 && box.y + box.height <= Math.min(height, content.y + content.height) + 1;
+    }).toBe(true);
+    const close = dialog.getByRole('button', {name: 'Close preview'});
+    const target = await close.boundingBox();
+    expect(target?.width).toBeGreaterThanOrEqual(44);
+    expect(target?.height).toBeGreaterThanOrEqual(44);
+    await attach(page, info, `mobile-preview-${width}x${height}`);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+});

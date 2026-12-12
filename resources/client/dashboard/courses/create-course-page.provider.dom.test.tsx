@@ -78,6 +78,6 @@ test('Course details renders the real cover field without a provider error', asy
   // Cover lives in Course details and is always open (no accordion).
   expect(await screen.findByText('Cover image')).toBeTruthy();
   expect(
-    await screen.findByText('Select file to upload or drag-and-drop file'),
+    await screen.findByText('Choose image'),
   ).toBeTruthy();
 });

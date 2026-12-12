@@ -46,6 +46,25 @@ class DigitalProductMutationServiceTest extends TestCase
         $this->assertSame([$file->id], $product->files()->pluck('file_entries.id')->all());
     }
 
+    public function testGenericMutationsCannotCreateOrPublishApprovedProductsDirectly(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
+        ActiveWorkspace::clearCache();
+        $this->actingAs($creator);
+
+        $service = app(DigitalProductMutationService::class);
+        $product = $service->create([
+            'title' => 'Draft only',
+            'price_cents' => 1000,
+            'status' => 'approved',
+        ], $creator, null);
+        $updated = $service->update($product, ['status' => 'approved'], null);
+
+        $this->assertSame($workspace->id, $updated->workspace_id);
+        $this->assertSame('draft', $updated->status);
+    }
+
     public function testRejectsFileFromAnotherWorkspace(): void
     {
         $creator = $this->createCreator();
