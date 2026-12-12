@@ -3,6 +3,7 @@
 namespace App\Entitlements;
 
 use App\Models\User;
+use Common\Files\FileEntry;
 use Common\Files\Tus\TusCache;
 use Common\Files\Tus\TusUploadLock;
 use Common\Files\Uploads\Uploads;
@@ -10,6 +11,7 @@ use Common\Workspaces\Models\Workspace;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -181,6 +183,44 @@ final class CreatorPrivateStorage
         }
     }
 
+    /**
+     * Record physical deletions in the same transaction as file metadata removal.
+     * Quota remains charged until the cleanup worker verifies disk deletion.
+     */
+    public function queueFileDeletions(Collection $entries): void
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Pending file deletions require a transaction.');
+        }
+
+        $privateFiles = $this->privateStorageFileEntriesQuery()
+            ->join('workspaces', 'workspaces.id', '=', 'file_entries.workspace_id')
+            ->whereIn('file_entries.id', $entries->pluck('id')->all())
+            ->select('file_entries.id', 'workspaces.owner_id')
+            ->get()
+            ->keyBy('id');
+
+        $rows = [];
+        foreach ($entries as $entry) {
+            if ($entry->type === 'folder') {
+                continue;
+            }
+
+            $private = $privateFiles->get($entry->id);
+            $rows[] = [
+                'creator_id' => $private?->owner_id,
+                'private_bytes' => $private ? max(0, (int) $entry->file_size) : 0,
+                'file_attributes' => json_encode($entry->getAttributes(), JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+
+        if ($rows !== []) {
+            DB::table('pending_file_deletions')->insert($rows);
+        }
+    }
+
     public function usageBytes(User $creator): int
     {
         if (DB::transactionLevel() === 0) {
@@ -299,7 +339,11 @@ final class CreatorPrivateStorage
 
     private function usedBytes(int $creatorId): int
     {
-        return (int) $this->privateStorageFileEntriesQuery()
+        $pendingBytes = (int) DB::table('pending_file_deletions')
+            ->where('creator_id', $creatorId)
+            ->sum('private_bytes');
+
+        return $pendingBytes + (int) $this->privateStorageFileEntriesQuery()
             ->whereExists(function (Builder $query) use ($creatorId): void {
                 $query->selectRaw('1')
                     ->from('workspaces')
