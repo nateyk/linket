@@ -304,13 +304,8 @@ class PublishedItemQuotaTest extends TestCase
         ]);
     }
 
-    public function testProCanPublishUnlimitedItemsButHasTheConfiguredDraftCap(): void
+    private function createPublishedProItems(User $creator, Workspace $workspace): void
     {
-        $creator = $this->createCreator();
-        $workspace = $creator->workspaces()->first();
-        $this->subscribeCreatorToUnlimitedPro($creator);
-        config(['store.max_draft_products' => 2]);
-
         foreach (range(1, 6) as $number) {
             $this->createQuotaProduct($creator, $workspace, [
                 'title' => "Pro digital {$number}",
@@ -330,6 +325,17 @@ class PublishedItemQuotaTest extends TestCase
                 'published_at' => now(),
             ]);
         }
+
+    }
+
+    public function testProCanPublishUnlimitedItemsButHasTheConfiguredDraftCap(): void
+    {
+        $creator = $this->createCreator();
+        $workspace = $creator->workspaces()->first();
+        $this->subscribeCreatorToUnlimitedPro($creator);
+        config(['store.max_draft_products' => 2]);
+
+        $this->createPublishedProItems($creator, $workspace);
 
         $this->actingAs($creator);
         \Common\Workspaces\ActiveWorkspace::clearCache();
