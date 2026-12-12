@@ -92,9 +92,8 @@ class PendingFileDeletionTest extends TestCase
         $disk = Uploads::disk('digitalProductFiles', $backendId);
         $disk->put("$storageKey/$storageKey", 'buyer file');
         $first = $this->createFile($creator, $workspace, 'digitalProductFiles', 50, false, $storageKey, $backendId);
-        $this->createFile($creator, $workspace, 'digitalProductFiles', 50, false, $storageKey, $backendId);
-
         app(\Common\Files\Actions\Deletion\PermanentlyDeleteEntries::class)->execute([$first->id]);
+        $this->createFile($creator, $workspace, 'digitalProductFiles', 50, false, $storageKey, $backendId);
 
         $this->assertSame(0, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
         $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id]);
