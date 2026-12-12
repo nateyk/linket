@@ -16,7 +16,7 @@ final class DrainPendingFileDeletions
      */
     public function run(int $limit = 100): int
     {
-        $rows = DB::table('pending_file_deletions')->orderBy('id')->limit($limit)->get();
+        $rows = DB::table('pending_file_deletions')->orderBy('updated_at')->orderBy('id')->limit($limit)->get();
         $cleaned = 0;
 
         foreach ($rows as $row) {
@@ -59,6 +59,7 @@ final class DrainPendingFileDeletions
                 }, 3);
                 $cleaned += (int) $didClean;
             } catch (Throwable $exception) {
+                DB::table('pending_file_deletions')->where('id', $row->id)->update(['updated_at' => now()]);
                 report($exception);
             }
         }
