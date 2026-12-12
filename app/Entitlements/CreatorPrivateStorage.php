@@ -3,18 +3,17 @@
 namespace App\Entitlements;
 
 use App\Models\User;
-use Common\Files\Tus\TusCache;
+use Common\Files\FileEntry;
+use Common\Files\Tus\TusUploadLock;
+use Common\Files\Uploads\UploadBackend;
+use Common\Files\Uploads\UploadLocationFingerprint;
+use Common\Files\Uploads\UploadType;
 use Common\Files\Uploads\Uploads;
 use Common\Workspaces\Models\Workspace;
-use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use LogicException;
-use RuntimeException;
-use Throwable;
 
 final class CreatorPrivateStorage
 {
@@ -24,60 +23,63 @@ final class CreatorPrivateStorage
         'courseResources',
     ];
 
-    public function reserve(
-        int $uploaderId,
-        ?int $workspaceId,
-        string $uploadType,
-        int $fileSize,
-        string $storageKey,
-        ?string $backendId,
-        string $strategy,
-        ?string $multipartUploadId = null,
-        ?\DateTimeInterface $expiresAt = null,
-        ?string $tusUploadKey = null,
-    ): ?string {
-        if (!in_array($uploadType, self::UPLOAD_TYPES, true)) {
+    public function reserve(PrivateStorageReservationData $data): ?string
+    {
+        if (!in_array($data->uploadType, self::UPLOAD_TYPES, true)) {
             return null;
         }
 
-        abort_unless($workspaceId !== null && $fileSize >= 0, 422, __('A workspace is required for private creator storage.'));
-
-        $workspace = Workspace::query()->findOrFail($workspaceId);
         abort_unless(
-            Workspace::query()->forUser($uploaderId)->whereKey($workspaceId)->exists(),
+            $data->workspaceId !== null && $data->fileSize >= 0,
+            422,
+            __('A workspace is required for private creator storage.'),
+        );
+
+        [$backend, $locationFingerprint, $storageKeyHash] = $this->resolveIdentity(
+            $data->uploadType,
+            $data->backendId,
+            $data->storageKey,
+        );
+        $workspace = Workspace::query()->findOrFail($data->workspaceId);
+        abort_unless(
+            Workspace::query()->forUser($data->uploaderId)->whereKey($data->workspaceId)->exists(),
             403,
         );
+
         $reservationId = (string) Str::uuid();
-        $expiresAt ??= now()->addHours(2);
+        $expiresAt = $data->expiresAt ?? now()->addHours(2);
 
         return DB::transaction(function () use (
+            $data,
             $workspace,
-            $uploaderId,
-            $uploadType,
-            $fileSize,
-            $storageKey,
-            $backendId,
-            $strategy,
-            $multipartUploadId,
+            $backend,
+            $locationFingerprint,
+            $storageKeyHash,
             $expiresAt,
-            $tusUploadKey,
             $reservationId,
         ): string {
             $creator = User::query()->lockForUpdate()->findOrFail($workspace->owner_id);
-            $this->cleanExpiredReservations($creator->id);
-            $this->assertWithinLimit($creator, $fileSize);
+            $this->assertStorageKeyAvailable(
+                $backend->id,
+                $locationFingerprint,
+                $data->storageKey,
+                $storageKeyHash,
+            );
+            $this->assertWithinLimit($creator, $data->fileSize);
 
             DB::table('creator_private_storage_reservations')->insert([
                 'id' => $reservationId,
                 'creator_id' => $creator->id,
                 'workspace_id' => $workspace->id,
-                'upload_type' => $uploadType,
-                'backend_id' => $backendId,
-                'storage_key' => $storageKey,
-                'upload_strategy' => $strategy,
-                'multipart_upload_id' => $multipartUploadId,
-                'tus_upload_key' => $tusUploadKey,
-                'file_size' => $fileSize,
+                'upload_type' => $data->uploadType,
+                'backend_id' => $backend->id,
+                'storage_key' => $data->storageKey,
+                'location_fingerprint' => $locationFingerprint,
+                'storage_key_hash' => $storageKeyHash,
+                'upload_strategy' => $data->strategy,
+                'multipart_upload_id' => $data->multipartUploadId,
+                'tus_upload_key' => $data->tusUploadKey,
+                'file_size' => $data->fileSize,
                 'expires_at' => $expiresAt,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -86,81 +88,84 @@ final class CreatorPrivateStorage
             return $reservationId;
         }, 3);
     }
-
     public function commit(
         ?string $reservationId,
-        int $uploaderId,
-        int $workspaceId,
-        string $uploadType,
-        int $fileSize,
+        PrivateStorageCommitData $data,
         callable $write,
     ): mixed {
-        if (!in_array($uploadType, self::UPLOAD_TYPES, true)) {
+        if (!in_array($data->uploadType, self::UPLOAD_TYPES, true)) {
             return $write();
         }
 
-        return DB::transaction(function () use (
-            $reservationId,
-            $uploaderId,
-            $workspaceId,
-            $uploadType,
-            $fileSize,
-            $write,
-        ): mixed {
-            $workspace = Workspace::query()->findOrFail($workspaceId);
+        abort_unless($reservationId !== null, 409, __('This private upload has no storage reservation.'));
+
+        return DB::transaction(function () use ($reservationId, $data, $write): FileEntry {
+            $workspace = Workspace::query()->findOrFail($data->workspaceId);
             abort_unless(
-                Workspace::query()->forUser($uploaderId)->whereKey($workspaceId)->exists(),
+                Workspace::query()->forUser($data->uploaderId)->whereKey($data->workspaceId)->exists(),
                 403,
             );
             $creator = User::query()->lockForUpdate()->findOrFail($workspace->owner_id);
-            $reservation = $reservationId === null
-                ? null
-                : DB::table('creator_private_storage_reservations')
-                    ->where('id', $reservationId)
-                    ->lockForUpdate()
-                    ->first();
+            $reservation = DB::table('creator_private_storage_reservations')
+                ->where('id', $reservationId)
+                ->lockForUpdate()
+                ->first();
 
-            if ($reservationId !== null) {
-                abort_unless($reservation !== null, 409, __('This upload reservation has expired or was already used.'));
-                $this->assertReservationMatches($reservation, $creator, $workspaceId, $uploadType, $fileSize);
-            }
+            abort_unless($reservation !== null, 409, __('This upload reservation has expired or was already used.'));
+            $this->assertReservationMatches($reservation, $creator, $data);
+            $this->assertReservationLocationCurrent($reservation);
 
-            if ($reservation === null || now()->greaterThanOrEqualTo($reservation->expires_at)) {
-                $this->cleanExpiredReservations($creator->id, $reservationId);
-                $this->assertWithinLimit($creator, $fileSize, $reservationId);
+            if (now()->greaterThanOrEqualTo($reservation->expires_at)) {
+                $this->assertWithinLimit($creator, $data->fileSize, $reservationId);
             }
 
             $result = $write();
+            abort_unless($result instanceof FileEntry, 500, 'A private storage commit must create a file entry.');
+            $this->assertCommittedEntryMatches($reservation, $result);
 
-            if ($reservation !== null) {
-                DB::table('creator_private_storage_reservations')
-                    ->where('id', $reservationId)
-                    ->delete();
-            }
+            DB::table('creator_private_storage_reservations')
+                ->where('id', $reservationId)
+                ->delete();
 
             return $result;
         }, 3);
     }
-
-    private function assertReservationMatches(object $reservation, User $creator, int $workspaceId, string $uploadType, int $fileSize): void
-    {
-        abort_unless(
-            (int) $reservation->creator_id === (int) $creator->id
-            && (int) $reservation->workspace_id === $workspaceId
-            && $reservation->upload_type === $uploadType
-            && (int) $reservation->file_size === $fileSize,
-            403,
-            __('This upload does not match its storage reservation.'),
-        );
-    }
-
     public function release(?string $reservationId): void
     {
-        if ($reservationId !== null) {
-            DB::table('creator_private_storage_reservations')
-                ->where('id', $reservationId)
-                ->delete();
+        if ($reservationId === null) {
+            return;
         }
+
+        DB::transaction(function () use ($reservationId): void {
+            $snapshot = DB::table('creator_private_storage_reservations')
+                ->where('id', $reservationId)
+                ->first();
+            if ($snapshot === null) {
+                return;
+            }
+
+            User::query()->whereKey($snapshot->creator_id)->lockForUpdate()->first();
+            $reservation = DB::table('creator_private_storage_reservations')
+                ->where('id', $reservationId)
+                ->lockForUpdate()
+                ->first();
+            if ($reservation === null) {
+                return;
+            }
+
+            if (!$reservation->backend_id || !$reservation->storage_key
+                || ($reservation->upload_strategy === 'tus'
+                    && (!is_string($reservation->tus_upload_key) || !Str::isUuid($reservation->tus_upload_key)))) {
+                return;
+            }
+            if ($this->hasCommittedFile($reservation)) {
+                DB::table('creator_private_storage_reservations')->where('id', $reservationId)->delete();
+                return;
+            }
+
+            app(PendingFileDeletionQueue::class)->enqueueReservation($reservation);
+            DB::table('creator_private_storage_reservations')->where('id', $reservationId)->delete();
+        }, 3);
     }
 
     public function lockForDeletion(array $fileEntryIds): void
@@ -185,6 +190,25 @@ final class CreatorPrivateStorage
         }
     }
 
+    public function queueFileDeletions(iterable $entries): void
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Private file deletion queues require a transaction.');
+        }
+
+        foreach ($entries as $entry) {
+            if (!$entry instanceof FileEntry || $entry->public || $entry->type === 'folder' || !$entry->upload_type || !$entry->backend_id || Uploads::type($entry->upload_type) === null) {
+                continue;
+            }
+
+            $trackedBytes = $this->privateStorageFileEntriesQuery()
+                ->where('file_entries.id', $entry->id)
+                ->exists() ? (int) $entry->file_size : 0;
+
+            app(PendingFileDeletionQueue::class)->enqueueFileEntry($entry, $trackedBytes);
+        }
+    }
+
     public function usageBytes(User $creator): int
     {
         if (DB::transactionLevel() === 0) {
@@ -194,8 +218,11 @@ final class CreatorPrivateStorage
         $reserved = (int) DB::table('creator_private_storage_reservations')
             ->where('creator_id', $creator->id)
             ->sum('file_size');
+        $pending = (int) DB::table('pending_file_deletions')
+            ->where('creator_id', $creator->id)
+            ->sum('private_bytes');
 
-        return $this->usedBytes($creator->id) + $reserved;
+        return $this->usedBytes($creator->id) + $reserved + $pending;
     }
 
     public function assertAttachmentWithinLimit(User $creator, int $usageBeforeMutation): void
@@ -223,7 +250,7 @@ final class CreatorPrivateStorage
     {
         $query = DB::table('creator_private_storage_reservations')
             ->where('expires_at', '<=', now())
-            ->orderBy('created_at');
+            ->orderBy('id');
 
         if ($creatorId !== null) {
             $query->where('creator_id', $creatorId);
@@ -233,21 +260,36 @@ final class CreatorPrivateStorage
         }
 
         $cleaned = 0;
+        $lastId = '';
         do {
-            $batchCleaned = 0;
-            foreach ((clone $query)->limit(100)->get() as $reservation) {
-                $batchCleaned += (int) $this->cleanExpiredReservation($reservation);
+            $batch = (clone $query)
+                ->where('id', '>', $lastId)
+                ->limit(100)
+                ->get();
+            if ($batch->isEmpty()) {
+                break;
             }
-            $cleaned += $batchCleaned;
-        } while ($batchCleaned === 100);
+
+            foreach ($batch as $reservation) {
+                $lastId = (string) $reservation->id;
+                $cleaned += (int) $this->cleanExpiredReservation($reservation);
+            }
+        } while ($batch->count() === 100);
 
         return $cleaned;
     }
 
     private function cleanExpiredReservation(object $reservation): bool
     {
-        return DB::transaction(function () use ($reservation): bool {
-            User::query()->lockForUpdate()->find($reservation->creator_id);
+        $clean = fn (): bool => DB::transaction(function () use ($reservation): bool {
+            $snapshot = DB::table('creator_private_storage_reservations')
+                ->where('id', $reservation->id)
+                ->first();
+            if ($snapshot === null) {
+                return false;
+            }
+
+            User::query()->whereKey($snapshot->creator_id)->lockForUpdate()->first();
             $locked = DB::table('creator_private_storage_reservations')
                 ->where('id', $reservation->id)
                 ->lockForUpdate()
@@ -257,15 +299,145 @@ final class CreatorPrivateStorage
                 return false;
             }
 
+            if (!$locked->backend_id || !$locked->storage_key
+                || ($locked->upload_strategy === 'tus'
+                    && (!is_string($locked->tus_upload_key) || !Str::isUuid($locked->tus_upload_key)))) {
+                return false;
+            }
             if ($this->hasCommittedFile($locked)) {
-                throw new LogicException('An expired storage reservation references a committed file.');
+                DB::table('creator_private_storage_reservations')->where('id', $locked->id)->delete();
+                return true;
             }
 
-            $this->deleteAbandonedUpload($locked);
+            app(PendingFileDeletionQueue::class)->enqueueReservation($locked);
             DB::table('creator_private_storage_reservations')->where('id', $locked->id)->delete();
 
             return true;
         }, 3);
+
+        if ($reservation->upload_strategy !== 'tus') {
+            return $clean();
+        }
+
+        $uploadKey = $reservation->tus_upload_key ?? null;
+        if (!is_string($uploadKey) || !Str::isUuid($uploadKey)) {
+            return false;
+        }
+
+        return app(TusUploadLock::class)->run($uploadKey, $clean, wait: false) === true;
+    }
+
+    private function assertReservationMatches(
+        object $reservation,
+        User $creator,
+        PrivateStorageCommitData $data,
+    ): void {
+        abort_unless(
+            (int) $reservation->creator_id === (int) $creator->id
+            && (int) $reservation->workspace_id === $data->workspaceId
+            && $reservation->upload_type === $data->uploadType
+            && (int) $reservation->file_size === $data->fileSize,
+            403,
+            __('This upload does not match its storage reservation.'),
+        );
+    }
+    private function assertReservationLocationCurrent(object $reservation): void
+    {
+        $fingerprint = app(UploadLocationFingerprint::class)->for(
+            (string) $reservation->upload_type,
+            (string) $reservation->backend_id,
+        );
+
+        abort_unless(
+            hash_equals((string) $reservation->location_fingerprint, $fingerprint),
+            409,
+            __('The private storage location changed during this upload.'),
+        );
+    }
+    private function assertCommittedEntryMatches(object $reservation, FileEntry $entry): void
+    {
+        abort_unless(
+            (string) $entry->backend_id === (string) $reservation->backend_id
+            && (string) $entry->file_name === (string) $reservation->storage_key
+            && (string) $entry->upload_type === (string) $reservation->upload_type
+            && (string) $entry->storage_fingerprint === (string) $reservation->location_fingerprint
+            && hash_equals((string) $reservation->storage_key_hash, hash('sha256', (string) $entry->file_name)),
+            409,
+            __('The stored file does not match its private storage reservation.'),
+        );
+    }
+
+    private function hasCommittedFile(object $reservation): bool
+    {
+        return DB::table('file_entries')
+            ->where('backend_id', $reservation->backend_id)
+            ->where('file_name', $reservation->storage_key)
+            ->where('public', false)
+            ->where('upload_type', $reservation->upload_type)
+            ->where(function (Builder $query) use ($reservation): void {
+                $query->where('storage_fingerprint', $reservation->location_fingerprint)
+                    ->orWhereNull('storage_fingerprint');
+            })
+            ->exists();
+    }
+
+    private function assertStorageKeyAvailable(
+        string $backendId,
+        string $locationFingerprint,
+        string $storageKey,
+        string $storageKeyHash,
+    ): void {
+        $reserved = DB::table('creator_private_storage_reservations')
+            ->where(function (Builder $query) use ($backendId, $locationFingerprint, $storageKey, $storageKeyHash): void {
+                $query->where(function (Builder $identity) use ($locationFingerprint, $storageKeyHash): void {
+                    $identity->where('location_fingerprint', $locationFingerprint)
+                        ->where('storage_key_hash', $storageKeyHash);
+                })->orWhere(function (Builder $legacy) use ($backendId, $storageKey): void {
+                    $legacy->where('backend_id', $backendId)
+                        ->where('storage_key', $storageKey);
+                });
+            })
+            ->exists();
+        abort_if($reserved, 409, __('This storage path is already reserved.'));
+
+        $pending = DB::table('pending_file_deletions')
+            ->where('location_fingerprint', $locationFingerprint)
+            ->where('storage_key_hash', $storageKeyHash)
+            ->exists();
+        abort_if($pending, 409, __('This storage path is still being cleaned up.'));
+
+        $fileExists = DB::table('file_entries')
+            ->where('file_name', $storageKey)
+            ->where(function (Builder $query) use ($backendId, $locationFingerprint): void {
+                $query->where('backend_id', $backendId)
+                    ->orWhere('storage_fingerprint', $locationFingerprint);
+            })
+            ->exists();
+        abort_if($fileExists, 409, __('This storage path is already assigned to a file.'));
+    }
+
+    private function resolveIdentity(string $uploadType, ?string $backendId, string $storageKey): array
+    {
+        abort_unless(
+            $backendId !== null
+            && $backendId !== ''
+            && $storageKey !== ''
+            && strlen($storageKey) <= 1024
+            && !str_contains($storageKey, '..')
+            && !str_contains($storageKey, '/')
+            && !str_contains($storageKey, '\\'),
+            422,
+            __('A valid backend and storage key are required for private creator storage.'),
+        );
+
+        $type = Uploads::type($uploadType);
+        $backend = Uploads::backend($backendId);
+        abort_unless($type instanceof UploadType && $backend instanceof UploadBackend, 422, __('The private storage backend is unavailable.'));
+        abort_unless(in_array($backendId, $type->backendIds, true), 422, __('The backend is not enabled for this upload type.'));
+
+        $fingerprint = app(UploadLocationFingerprint::class)->for($type, $backend);
+
+        return [$backend, $fingerprint, hash('sha256', $storageKey)];
     }
 
     private function assertWithinLimit(User $creator, int $fileSize, ?string $exceptReservationId = null): void
@@ -283,8 +455,11 @@ final class CreatorPrivateStorage
 
         $used = $this->usedBytes($creator->id);
         $reserved = (int) $query->sum('file_size');
+        $pending = (int) DB::table('pending_file_deletions')
+            ->where('creator_id', $creator->id)
+            ->sum('private_bytes');
         abort_if(
-            $used + $reserved + $fileSize > $limit,
+            $used + $reserved + $pending + $fileSize > $limit,
             422,
             __('Uploading this file would exceed your :size private storage allowance.', [
                 'size' => Entitlements::formatBytes($limit),
@@ -306,15 +481,12 @@ final class CreatorPrivateStorage
 
     private function privateStorageFileEntriesQuery(): Builder
     {
-        $digitalProductFiles = DB::table('digital_product_files')
-            ->select('file_entry_id');
-        $soldFiles = DB::table('download_entitlements')
-            ->select('file_entry_id');
+        $digitalProductFiles = DB::table('digital_product_files')->select('file_entry_id');
+        $soldFiles = DB::table('download_entitlements')->select('file_entry_id');
         $courseVideos = DB::table('course_lessons')
             ->whereNotNull('video_file_entry_id')
             ->select('video_file_entry_id');
-        $courseResources = DB::table('course_lesson_resources')
-            ->select('file_entry_id');
+        $courseResources = DB::table('course_lesson_resources')->select('file_entry_id');
 
         return DB::table('file_entries')
             ->where('file_entries.public', false)
@@ -325,123 +497,5 @@ final class CreatorPrivateStorage
                     ->orWhereIn('file_entries.id', $courseVideos)
                     ->orWhereIn('file_entries.id', $courseResources);
             });
-    }
-
-    private function deleteAbandonedUpload(object $reservation): void
-    {
-        abort_unless($reservation->backend_id && $reservation->storage_key, 500, 'Cannot reconcile an abandoned upload without its storage backend and key.');
-        $backend = Uploads::backend($reservation->backend_id);
-        abort_unless($backend !== null, 500, 'Cannot reconcile an abandoned upload with an unavailable storage backend.');
-        $disk = Uploads::disk($reservation->upload_type, $backend);
-        $storagePath = $reservation->storage_key.'/'.$reservation->storage_key;
-
-        if ($reservation->upload_strategy === 'tus') {
-            $this->deleteTusTemporaryFile($reservation);
-        } elseif ($reservation->upload_strategy === 's3-multipart') {
-            abort_unless($backend->isS3(), 500, 'A multipart upload reservation does not reference an S3 backend.');
-            abort_unless($reservation->multipart_upload_id, 500, 'Cannot reconcile an abandoned multipart upload without its upload ID.');
-            abort_unless($backend->bucket(), 500, 'Cannot reconcile an abandoned multipart upload without its bucket.');
-            abort_unless($disk instanceof FilesystemAdapter, 500, 'Cannot verify an abandoned multipart upload on this storage backend.');
-            $this->abortAndVerifyMultipartUpload(
-                $disk,
-                (string) $backend->bucket(),
-                $disk->path($storagePath),
-                $reservation->multipart_upload_id,
-            );
-        } elseif (!in_array($reservation->upload_strategy, ['local', 's3-simple'], true)) {
-            throw new RuntimeException('Cannot reconcile an abandoned upload with an unsupported strategy.');
-        } elseif ($reservation->upload_strategy === 's3-simple') {
-            abort_unless($backend->isS3(), 500, 'A direct S3 upload reservation does not reference an S3 backend.');
-        }
-
-        $this->deleteAndVerifyBackendDirectory($disk, $reservation->storage_key, $storagePath);
-    }
-
-    private function hasCommittedFile(object $reservation): bool
-    {
-        return DB::table('file_entries')
-            ->where('backend_id', $reservation->backend_id)
-            ->where('file_name', $reservation->storage_key)
-            ->exists();
-    }
-
-    private function deleteTusTemporaryFile(object $reservation): void
-    {
-        abort_unless(
-            is_string($reservation->tus_upload_key) && Str::isUuid($reservation->tus_upload_key),
-            500,
-            'Cannot reconcile an abandoned TUS upload without its upload key.',
-        );
-
-        $uploadKey = $reservation->tus_upload_key;
-        $path = storage_path('tus/'.$uploadKey);
-
-        if (File::exists($path) && !File::delete($path)) {
-            throw new RuntimeException('The abandoned TUS upload could not be removed.');
-        }
-        abort_if(
-            File::exists($path),
-            500,
-            'The abandoned TUS upload could not be verified as removed.',
-        );
-
-        $cache = new TusCache();
-        if ($cache->get($uploadKey) !== null && !$cache->delete($uploadKey)) {
-            throw new RuntimeException('The abandoned TUS upload cache could not be removed.');
-        }
-    }
-
-    private function abortAndVerifyMultipartUpload(
-        FilesystemAdapter $disk,
-        string $bucket,
-        string $key,
-        string $uploadId,
-    ): void {
-        $client = $disk->getClient();
-        $multipartUpload = [
-            'Bucket' => $bucket,
-            'Key' => $key,
-            'UploadId' => $uploadId,
-        ];
-
-        try {
-            $client->abortMultipartUpload($multipartUpload);
-        } catch (Throwable $exception) {
-            if (!$this->isNoSuchUpload($exception)) {
-                throw $exception;
-            }
-        }
-
-        try {
-            $client->listParts($multipartUpload);
-        } catch (Throwable $exception) {
-            if ($this->isNoSuchUpload($exception)) {
-                return;
-            }
-            throw $exception;
-        }
-
-        throw new RuntimeException('The abandoned multipart upload is still present in storage.');
-    }
-
-    private function isNoSuchUpload(Throwable $exception): bool
-    {
-        return method_exists($exception, 'getAwsErrorCode')
-            && $exception->getAwsErrorCode() === 'NoSuchUpload';
-    }
-
-    private function deleteAndVerifyBackendDirectory(Filesystem $disk, string $directory, string $filePath): void
-    {
-        if ($disk->deleteDirectory($directory) === false) {
-            throw new RuntimeException('Abandoned upload data could not be removed from storage.');
-        }
-
-        abort_if(
-            $disk->exists($filePath)
-            || $disk->directoryExists($directory)
-            || $disk->allFiles($directory) !== [],
-            500,
-            'Abandoned upload data could not be verified as removed from storage.',
-        );
     }
 }

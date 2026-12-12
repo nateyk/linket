@@ -25,8 +25,28 @@ try {
 
     Http::preventStrayRequests();
     DB::statement('SET SESSION innodb_lock_wait_timeout = 10');
+    $backendId = 'private-storage-race-test';
+    $backend = [[
+        'id' => $backendId,
+        'name' => 'Private storage concurrency test',
+        'type' => 'local',
+        'root' => storage_path('app/uploads/private-storage-concurrency-test'),
+        'config' => [],
+    ]];
+    $types = [
+        'digitalProductFiles' => ['backends' => [$backendId]],
+        'courseVideos' => ['backends' => [$backendId]],
+        'courseResources' => ['backends' => [$backendId]],
+    ];
     $settings = Mockery::mock(Settings::class);
-    $settings->shouldReceive('get')->andReturnUsing(static fn ($key, $default = null) => $key === 'billing.enable' ? false : $default);
+    $settings->shouldReceive('get')->andReturnUsing(static function ($key, $default = null) use ($backend, $types) {
+        return match ($key) {
+            'billing.enable' => false,
+            'uploading.backends' => $backend,
+            'uploading.types' => $types,
+            default => $default,
+        };
+    });
     app()->instance(Settings::class, $settings);
     config([
         'store.default_benefits' => array_merge(config('store.default_benefits'), [
@@ -64,13 +84,15 @@ try {
             $result = ['outcome' => 'attached'];
         } else {
             app(CreatorPrivateStorage::class)->reserve(
-                $creator->id,
-                (int) $input['workspace_id'],
-                'digitalProductFiles',
-                (int) $input['size'],
-                (string) Illuminate\Support\Str::uuid(),
-                null,
-                'test',
+                new \App\Entitlements\PrivateStorageReservationData(
+                    uploaderId: $creator->id,
+                    workspaceId: (int) $input['workspace_id'],
+                    uploadType: 'digitalProductFiles',
+                    fileSize: (int) $input['size'],
+                    storageKey: (string) Illuminate\Support\Str::uuid(),
+                    backendId: $backendId,
+                    strategy: 'test',
+                ),
             );
             $result = ['outcome' => 'reserved'];
         }

@@ -32,7 +32,7 @@ class CreatorPrivateStorageTest extends CreatorPrivateStorageTestCase
     public function testFreeCreatorSharesOneGigabyteAcrossDigitalAndCourseFiles(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(1073741824);
-        $this->createFile($creator, $workspace, 'linkImages', 3221225472, true);
+        $this->createFile($creator, $workspace, 'linkImages', 3221225472, ['public' => true]);
 
         $digitalFile = $this->commitFile($creator, $workspace, 'digitalProductFiles', 536870912);
         $courseResource = $this->commitFile($creator, $workspace, 'courseResources', 536870912);
@@ -66,7 +66,7 @@ class CreatorPrivateStorageTest extends CreatorPrivateStorageTestCase
         $this->createFile($creator, $workspace, 'digitalProductFiles', 60);
         $this->createFile($creator, $workspace, 'courseVideos', 30);
         $this->createFile($creator, $workspace, 'courseResources', 20);
-        $this->createFile($creator, $workspace, 'linkImages', 5000, true);
+        $this->createFile($creator, $workspace, 'linkImages', 5000, ['public' => true]);
         $this->actingAs($creator);
         ActiveWorkspace::clearCache();
 

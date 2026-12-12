@@ -65,7 +65,7 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
         $this->assertNull($lesson->fresh()->video_file_entry_id);
     }
 
-    public function testExpiredAbandonedUploadReservationStopsConsumingStorage(): void
+    public function testExpiredAbandonedUploadReservationStaysChargedUntilVerifiedCleanup(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
         $backendId = $this->configureStorageBackend();
@@ -81,20 +81,30 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
         $cache->set($tusUploadKey, ['upload' => true], now()->addDay());
 
         $reservationId = app(CreatorPrivateStorage::class)->reserve(
-            $creator->id,
-            $workspace->id,
-            'digitalProductFiles',
-            100,
-            $storageKey,
-            $backendId,
-            'tus',
-            expiresAt: now()->addHour(),
-            tusUploadKey: $tusUploadKey,
+            new \App\Entitlements\PrivateStorageReservationData(
+                uploaderId: $creator->id,
+                workspaceId: $workspace->id,
+                uploadType: 'digitalProductFiles',
+                fileSize: 100,
+                storageKey: $storageKey,
+                backendId: $backendId,
+                strategy: 'tus',
+                expiresAt: now()->addHour(),
+                tusUploadKey: $tusUploadKey,
+            ),
         );
 
         $this->travel(2)->hours();
         $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
         $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
+        $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id, 'private_bytes' => 100]);
+        $this->assertTrue($disk->exists("$storageKey/$storageKey"));
+        $this->assertTrue(is_file($tusPath));
+        $this->assertNotNull($cache->get($tusUploadKey));
+        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+
+        $this->assertSame(1, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
+        $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
         $this->assertFalse($disk->exists("$storageKey/$storageKey"));
         $this->assertFalse(is_file($tusPath));
         $this->assertNull($cache->get($tusUploadKey));
@@ -103,39 +113,32 @@ class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
         $this->assertReservationAllowed($creator, $workspace, 'courseResources', 100);
     }
 
-    public function testFailedLocalCleanupRetainsReservationForRetry(): void
+    public function testFailedLocalCleanupRetainsPendingBytesForRetry(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
         $backendId = $this->configureStorageBackend();
         $storageKey = (string) Str::uuid();
-        $reservationId = $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 'local');
+        $this->reserveExpiredUpload($creator, $workspace, $backendId, $storageKey, 'local');
+        $storage = app(CreatorPrivateStorage::class);
+        $this->assertSame(1, $storage->cleanExpiredReservations());
+        $this->assertDatabaseMissing('creator_private_storage_reservations', ['creator_id' => $creator->id]);
+        $this->assertStorageRejected($creator, $workspace, 'courseResources', 1);
+
         $disk = Mockery::mock(FilesystemAdapter::class);
         $disk->shouldReceive('deleteDirectory')->times(3)->with($storageKey)->andReturn(false, true, true);
-        $disk->shouldReceive('exists')->twice()->with("$storageKey/$storageKey")->andReturn(false, false);
-        $disk->shouldReceive('directoryExists')->twice()->with($storageKey)->andReturn(false, false);
-        $disk->shouldReceive('allFiles')->twice()->with($storageKey)->andReturn(['still-present'], []);
+        $disk->shouldReceive('exists')->twice()->with("$storageKey/$storageKey")->andReturn(true, false);
+        $disk->shouldReceive('directoryExists')->once()->with($storageKey)->andReturn(false);
+        $disk->shouldReceive('allFiles')->once()->with($storageKey)->andReturn([]);
         Storage::shouldReceive('build')->times(3)->andReturn($disk);
 
-        try {
-            app(CreatorPrivateStorage::class)->cleanExpiredReservations();
-            $this->fail('A failed backend deletion must retain the reservation.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame('Abandoned upload data could not be removed from storage.', $exception->getMessage());
-        }
-
-        $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
-
-        try {
-            app(CreatorPrivateStorage::class)->cleanExpiredReservations();
-            $this->fail('Unverifiable backend deletion must retain the reservation.');
-        } catch (HttpExceptionInterface $exception) {
-            $this->assertSame(500, $exception->getStatusCode());
-        }
-
-        $this->assertDatabaseHas('creator_private_storage_reservations', ['id' => $reservationId]);
-        $this->assertSame(1, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
-        $this->assertDatabaseMissing('creator_private_storage_reservations', ['id' => $reservationId]);
-        $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
+        $drainer = app(\App\Entitlements\DrainPendingFileDeletions::class);
+        $this->assertSame(0, $drainer->run());
+        $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id, 'private_bytes' => 100]);
+        $this->assertSame(0, $drainer->run());
+        $this->assertDatabaseHas('pending_file_deletions', ['creator_id' => $creator->id, 'private_bytes' => 100]);
+        $this->assertSame(1, $drainer->run());
+        $this->assertDatabaseMissing('pending_file_deletions', ['creator_id' => $creator->id]);
+        $this->assertReservationAllowed($creator, $workspace, 'courseResources', 100);
     }
 
 }

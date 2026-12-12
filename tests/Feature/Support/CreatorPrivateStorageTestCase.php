@@ -12,6 +12,7 @@ use App\Storefront\DigitalProductMutationService;
 use Common\Files\FileEntry;
 use Common\Files\Tus\TusCache;
 use Common\Files\Uploads\Uploads;
+use Common\Files\Uploads\UploadLocationFingerprint;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\ActiveWorkspace;
 use Common\Workspaces\Models\Workspace;
@@ -32,6 +33,7 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
     use DatabaseTransactions;
 
     protected ?string $testStorageRoot = null;
+    protected ?string $testBackendId = null;
     protected ?string $testTusUploadKey = null;
 
     protected function tearDown(): void
@@ -51,6 +53,7 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
 
     protected function creatorWithLimit(int $limit): array
     {
+        $this->configureStorageBackend();
         settings()->set('billing.enable', false);
         config([
             'store.default_benefits' => array_merge(config('store.default_benefits'), [
@@ -68,35 +71,48 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
     protected function commitFile(User $creator, Workspace $workspace, string $uploadType, int $fileSize): FileEntry
     {
         $storage = app(CreatorPrivateStorage::class);
+        $backendId = $this->testBackendId ?? $this->configureStorageBackend();
+        $storageKey = (string) Str::uuid();
         $reservationId = $storage->reserve(
-            $creator->id,
-            $workspace->id,
-            $uploadType,
-            $fileSize,
-            (string) Str::uuid(),
-            null,
-            'tus',
+            new \App\Entitlements\PrivateStorageReservationData(
+                uploaderId: $creator->id,
+                workspaceId: $workspace->id,
+                uploadType: $uploadType,
+                fileSize: $fileSize,
+                storageKey: $storageKey,
+                backendId: $backendId,
+                strategy: 'tus',
+            ),
         );
 
         return $storage->commit(
             $reservationId,
-            $creator->id,
-            $workspace->id,
-            $uploadType,
-            $fileSize,
-            fn (): FileEntry => $this->createFile($creator, $workspace, $uploadType, $fileSize),
+            new \App\Entitlements\PrivateStorageCommitData(
+                uploaderId: $creator->id,
+                workspaceId: $workspace->id,
+                uploadType: $uploadType,
+                fileSize: $fileSize,
+            ),
+            fn (): FileEntry => $this->createFile(
+                $creator,
+                $workspace,
+                $uploadType,
+                $fileSize,
+                ['file_name' => $storageKey, 'backend_id' => $backendId],
+            ),
         );
     }
-
     protected function createFile(
         User $creator,
         Workspace $workspace,
         string $uploadType,
         int $fileSize,
-        bool $public = false,
-        ?string $fileName = null,
-        ?string $backendId = null,
+        array $options = [],
     ): FileEntry {
+        $public = $options['public'] ?? false;
+        $fileName = $options['file_name'] ?? null;
+        $backendId = $options['backend_id'] ?? null;
+
         return FileEntry::query()->create([
             'name' => Str::random(12).'.pdf',
             'file_name' => $fileName ?? (string) Str::uuid(),
@@ -107,6 +123,9 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
             'public' => $public,
             'upload_type' => $uploadType,
             'backend_id' => $backendId,
+            'storage_fingerprint' => !$public && $backendId
+                ? app(UploadLocationFingerprint::class)->for($uploadType, $backendId)
+                : null,
             'workspace_id' => $workspace->id,
             'owner_id' => $creator->id,
         ]);
@@ -115,6 +134,7 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
     protected function configureStorageBackend(string $type = 'local'): string
     {
         $backendId = 'priv-test';
+        $this->testBackendId = $backendId;
         $this->testStorageRoot = $type === 'local'
             ? storage_path('framework/testing/private-storage-'.Str::uuid())
             : null;
@@ -143,15 +163,17 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
         ?string $multipartUploadId = null,
     ): string {
         return app(CreatorPrivateStorage::class)->reserve(
-            $creator->id,
-            $workspace->id,
-            'digitalProductFiles',
-            100,
-            $storageKey,
-            $backendId,
-            $strategy,
-            multipartUploadId: $multipartUploadId,
-            expiresAt: now()->subMinute(),
+            new \App\Entitlements\PrivateStorageReservationData(
+                uploaderId: $creator->id,
+                workspaceId: $workspace->id,
+                uploadType: 'digitalProductFiles',
+                fileSize: 100,
+                storageKey: $storageKey,
+                backendId: $backendId,
+                strategy: $strategy,
+                multipartUploadId: $multipartUploadId,
+                expiresAt: now()->subMinute(),
+            ),
         );
     }
 
@@ -214,14 +236,17 @@ abstract class CreatorPrivateStorageTestCase extends TestCase
         string $uploadType,
         int $fileSize,
     ): void {
+        $backendId = $this->testBackendId ?? $this->configureStorageBackend();
         $reservationId = app(CreatorPrivateStorage::class)->reserve(
-            $creator->id,
-            $workspace->id,
-            $uploadType,
-            $fileSize,
-            (string) Str::uuid(),
-            null,
-            'tus',
+            new \App\Entitlements\PrivateStorageReservationData(
+                uploaderId: $creator->id,
+                workspaceId: $workspace->id,
+                uploadType: $uploadType,
+                fileSize: $fileSize,
+                storageKey: (string) Str::uuid(),
+                backendId: $backendId,
+                strategy: 'tus',
+            ),
         );
 
         $this->assertIsString($reservationId);

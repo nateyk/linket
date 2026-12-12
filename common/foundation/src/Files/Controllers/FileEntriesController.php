@@ -191,13 +191,15 @@ class FileEntriesController extends Controller
 
         $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
         $reservationId = $storage->reserve(
-            (int) $request->user()->id,
-            $payload->workspaceId,
-            $payload->uploadType->name,
-            $payload->size,
-            $payload->filename,
-            $payload->backend->id,
-            'local',
+            new \App\Entitlements\PrivateStorageReservationData(
+                uploaderId: (int) $request->user()->id,
+                workspaceId: $payload->workspaceId,
+                uploadType: $payload->uploadType->name,
+                fileSize: $payload->size,
+                storageKey: $payload->filename,
+                backendId: $payload->backend->id,
+                strategy: 'local',
+            ),
         );
         $committed = false;
 
@@ -207,10 +209,12 @@ class FileEntriesController extends Controller
 
             $fileEntry = $storage->commit(
                 $reservationId,
-                (int) $request->user()->id,
-                (int) $payload->workspaceId,
-                $payload->uploadType->name,
-                $payload->size,
+                new \App\Entitlements\PrivateStorageCommitData(
+                    uploaderId: (int) $request->user()->id,
+                    workspaceId: (int) $payload->workspaceId,
+                    uploadType: $payload->uploadType->name,
+                    fileSize: $payload->size,
+                ),
                 function () use ($payload, $request): FileEntry {
                     $fileEntry = (new CreateFileEntry())->execute($payload);
                     $fileEntry = $payload->uploadType->runHandler($fileEntry, $request->all());

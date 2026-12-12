@@ -36,14 +36,16 @@ class PrivateStorageAttachmentTest extends CreatorPrivateStorageTestCase
         ActiveWorkspace::clearCache();
         $privateFile = $this->createFile($creator, $workspace, 'legacyPrivateFiles', 60);
         app(CreatorPrivateStorage::class)->reserve(
-            $creator->id,
-            $workspace->id,
-            'digitalProductFiles',
-            50,
-            (string) Str::uuid(),
-            null,
-            'tus',
-            expiresAt: now()->subMinute(),
+            new \App\Entitlements\PrivateStorageReservationData(
+                uploaderId: $creator->id,
+                workspaceId: $workspace->id,
+                uploadType: 'digitalProductFiles',
+                fileSize: 50,
+                storageKey: (string) Str::uuid(),
+                backendId: $this->testBackendId,
+                strategy: 'tus',
+                expiresAt: now()->subMinute(),
+            ),
         );
 
         try {

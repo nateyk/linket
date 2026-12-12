@@ -31,6 +31,8 @@ class TusFileEntryController extends Controller
             'uploadKey' => 'required|string',
         ]);
 
+        return app(TusUploadLock::class)->run($data['uploadKey'], function () use ($request, $data) {
+
         $tusData = (new TusCache())->get($data['uploadKey']);
         if (!$tusData) {
             return abort(404);
@@ -89,10 +91,12 @@ class TusFileEntryController extends Controller
 
             $fileEntry = $storage->commit(
                 $reservationId,
-                (int) $request->user()->id,
-                (int) $payload->workspaceId,
-                $payload->uploadType->name,
-                $payload->size,
+                new \App\Entitlements\PrivateStorageCommitData(
+                    uploaderId: (int) $request->user()->id,
+                    workspaceId: (int) $payload->workspaceId,
+                    uploadType: $payload->uploadType->name,
+                    fileSize: $payload->size,
+                ),
                 function () use ($payload, $metadata): FileEntry {
                     $fileEntry = (new CreateFileEntry())->execute($payload);
                     $fileEntry = $payload->uploadType->runHandler($fileEntry, $metadata);
@@ -123,5 +127,6 @@ class TusFileEntryController extends Controller
         (new TusCache())->delete($data['uploadKey']);
 
         return response()->json(['fileEntry' => $fileEntry]);
+        });
     }
 }

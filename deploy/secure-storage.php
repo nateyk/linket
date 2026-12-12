@@ -172,6 +172,7 @@ try {
         'storage/app/editable-views/seo-tags' => 0700,
         'storage/app/tokens' => 0700,
         'storage/tus' => 0700,
+        'storage/tus-locks' => 0700,
         'storage/logs' => 0700,
         'storage/framework' => 0700,
         'storage/framework/cache' => 0700,

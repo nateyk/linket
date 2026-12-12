@@ -64,13 +64,19 @@ class TusServer
             ]);
         }
 
-        return match (strtoupper($requestMethod)) {
+        $dispatch = fn (): Response => match (strtoupper($requestMethod)) {
             'OPTIONS' => $this->handleOptions(),
             'HEAD' => $this->handleHead(),
             'POST' => $this->handlePost(),
             'PATCH' => $this->handlePatch(),
             'DELETE' => $this->handleDelete(),
         };
+
+        if (in_array($requestMethod, [Request::METHOD_HEAD, Request::METHOD_PATCH, Request::METHOD_DELETE], true)) {
+            return app(TusUploadLock::class)->run($this->getUploadKeyFromUrl(), $dispatch);
+        }
+
+        return $dispatch();
     }
 
     protected function handleOptions(): Response
@@ -172,15 +178,17 @@ class TusServer
         $expiresAt = now()->addDay();
         $formattedExpiresAt = $expiresAt->format('D, d M Y H:i:s \G\M\T');
         $reservationId = app(\App\Entitlements\CreatorPrivateStorage::class)->reserve(
-            (int) request()->user()->id,
-            $secured['payload']->workspaceId,
-            $secured['payload']->uploadType->name,
-            $secured['payload']->size,
-            $secured['payload']->filename,
-            $secured['payload']->backend->id,
-            'tus',
-            expiresAt: $expiresAt,
-            tusUploadKey: $uploadKey,
+            new \App\Entitlements\PrivateStorageReservationData(
+                uploaderId: (int) request()->user()->id,
+                workspaceId: $secured['payload']->workspaceId,
+                uploadType: $secured['payload']->uploadType->name,
+                fileSize: $secured['payload']->size,
+                storageKey: $secured['payload']->filename,
+                backendId: $secured['payload']->backend->id,
+                strategy: 'tus',
+                expiresAt: $expiresAt,
+                tusUploadKey: $uploadKey,
+            ),
         );
         $stored = $this->cache->set(
             $uploadKey,

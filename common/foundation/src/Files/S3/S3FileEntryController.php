@@ -54,10 +54,12 @@ class S3FileEntryController extends Controller
 
             $fileEntry = $storage->commit(
                 $reservationId,
-                (int) $request->user()->id,
-                (int) $payload->workspaceId,
-                $payload->uploadType->name,
-                $payload->size,
+                new \App\Entitlements\PrivateStorageCommitData(
+                    uploaderId: (int) $request->user()->id,
+                    workspaceId: (int) $payload->workspaceId,
+                    uploadType: $payload->uploadType->name,
+                    fileSize: $payload->size,
+                ),
                 function () use ($payload, $validatedData): FileEntry {
                     $fileEntry = (new CreateFileEntry())->execute($payload);
                     $fileEntry = $payload->uploadType->runHandler($fileEntry, $validatedData);
