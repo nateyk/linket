@@ -418,25 +418,7 @@ class AdminDigitalProductsController extends Controller
                 return null;
             }
 
-            $snapshot = $product->pending_review_snapshot;
-            $restoringSnapshot = !$approve && $isUpdate && is_array($snapshot);
-            $targetStatus = $approve || $restoringSnapshot ? 'approved' : 'rejected';
-            $targetType = $restoringSnapshot
-                ? ($snapshot['type'] ?? $product->type ?? 'digital')
-                : ($product->type ?? 'digital');
-            $targetPriceCents = $restoringSnapshot
-                ? (int) ($snapshot['price_cents'] ?? $product->price_cents)
-                : (int) $product->price_cents;
-            $quota->assertTransitionAllowed(
-                $creator,
-                $product,
-                $targetStatus,
-                $targetType,
-                $targetPriceCents,
-                $targetType === 'course'
-                    ? $product->course()->whereNotNull('published_at')->exists()
-                    : null,
-            );
+            $this->assertDecisionQuota($quota, $creator, $product, $approve, $isUpdate);
 
             $review = $this->recordDecision($product, $isUpdate, $approve, $reason, $actor);
             app(ProductReviewHistory::class)->resolveAdminReview($product);
@@ -446,6 +428,35 @@ class AdminDigitalProductsController extends Controller
 
             return ['product' => $product, 'review' => $review];
         });
+    }
+
+    private function assertDecisionQuota(
+        ProductQuota $quota,
+        User $creator,
+        DigitalProduct $product,
+        bool $approve,
+        bool $isUpdate,
+    ): void {
+        $snapshot = $product->pending_review_snapshot;
+        $restoringSnapshot = !$approve && $isUpdate && is_array($snapshot);
+        $targetStatus = $approve || $restoringSnapshot ? 'approved' : 'rejected';
+        $targetType = $restoringSnapshot
+            ? ($snapshot['type'] ?? $product->type ?? 'digital')
+            : ($product->type ?? 'digital');
+        $targetPriceCents = $restoringSnapshot
+            ? (int) ($snapshot['price_cents'] ?? $product->price_cents)
+            : (int) $product->price_cents;
+        $quota->assertTransitionAllowed(
+            $creator,
+            $product,
+            $targetStatus,
+            $targetType,
+            $targetPriceCents,
+            $targetType === 'course'
+                ? $product->course()->whereNotNull('published_at')->exists()
+                : null,
+        );
+
     }
 
     private function recordDecision(

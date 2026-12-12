@@ -115,24 +115,25 @@ final class ProductQuota
         }
 
         if ($wasPublished && $wasDigital === $willBeDigital) {
-            if ($wasDigital) {
-                $wasFree = (int) $product->price_cents <= 0;
-                $willBeFree = $targetPriceCents <= 0;
-
-                if ($wasFree !== $willBeFree) {
-                    $this->assertDigitalProductTierQuota(
-                        $creator,
-                        $product->workspace_id,
-                        $targetPriceCents,
-                        $product->id,
-                    );
-                }
-            }
+            $this->assertPriceTierChangeAllowed($creator, $product, $wasDigital, $targetPriceCents);
 
             return;
         }
 
         $this->assertPublishedQuota($creator, $product->workspace_id, $targetType, $targetPriceCents, $product->id);
+    }
+
+    private function assertPriceTierChangeAllowed(
+        User $creator,
+        DigitalProduct $product,
+        bool $isDigital,
+        int $targetPriceCents,
+    ): void {
+        if (!$isDigital || ((int) $product->price_cents <= 0) === ($targetPriceCents <= 0)) {
+            return;
+        }
+
+        $this->assertDigitalProductTierQuota($creator, $product->workspace_id, $targetPriceCents, $product->id);
     }
 
     private function isPublished(

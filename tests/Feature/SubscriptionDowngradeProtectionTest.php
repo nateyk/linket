@@ -85,33 +85,7 @@ class SubscriptionDowngradeProtectionTest extends TestCase
             'expires_at' => now()->addDays(3),
         ]);
 
-        $courseProduct = $this->createProduct($creator, $workspace, 'Purchased course', 'course');
-        $course = Course::query()->create([
-            'digital_product_id' => $courseProduct->id,
-            'published_at' => now(),
-        ]);
-        $courseOrder = $this->createPaidOrder($courseProduct, $creator, $buyer);
-        $enrollment = Enrollment::query()->create([
-            'course_id' => $course->id,
-            'user_id' => $buyer->id,
-            'storefront_order_id' => $courseOrder->id,
-            'status' => 'active',
-            'enrolled_at' => now(),
-        ]);
-        $chapter = Chapter::query()->create([
-            'course_id' => $course->id,
-            'title' => 'Chapter 1',
-            'sort_order' => 0,
-        ]);
-        $lesson = Lesson::query()->create([
-            'chapter_id' => $chapter->id,
-            'course_id' => $course->id,
-            'title' => 'Purchased lesson',
-            'status' => 'published',
-            'content_type' => 'readable',
-            'content' => '<p>Paid course content</p>',
-            'sort_order' => 0,
-        ]);
+        [$course, $enrollment, $lesson] = $this->createPurchasedCourse($creator, $workspace, $buyer);
 
         $this->travel(2)->days();
         $creator->refresh();
@@ -140,6 +114,40 @@ class SubscriptionDowngradeProtectionTest extends TestCase
         $this->assertSame(1, $download->fresh()->download_count);
         $this->assertNull($download->fresh()->revoked_at);
         $this->assertSame('active', $enrollment->fresh()->status);
+    }
+
+    /** @return array{Course, Enrollment, Lesson} */
+    private function createPurchasedCourse(User $creator, Workspace $workspace, User $buyer): array
+    {
+        $courseProduct = $this->createProduct($creator, $workspace, 'Purchased course', 'course');
+        $course = Course::query()->create([
+            'digital_product_id' => $courseProduct->id,
+            'published_at' => now(),
+        ]);
+        $courseOrder = $this->createPaidOrder($courseProduct, $creator, $buyer);
+        $enrollment = Enrollment::query()->create([
+            'course_id' => $course->id,
+            'user_id' => $buyer->id,
+            'storefront_order_id' => $courseOrder->id,
+            'status' => 'active',
+            'enrolled_at' => now(),
+        ]);
+        $chapter = Chapter::query()->create([
+            'course_id' => $course->id,
+            'title' => 'Chapter 1',
+            'sort_order' => 0,
+        ]);
+        $lesson = Lesson::query()->create([
+            'chapter_id' => $chapter->id,
+            'course_id' => $course->id,
+            'title' => 'Purchased lesson',
+            'status' => 'published',
+            'content_type' => 'readable',
+            'content' => '<p>Paid course content</p>',
+            'sort_order' => 0,
+        ]);
+
+        return [$course, $enrollment, $lesson];
     }
 
     public function test_downgraded_creator_can_manage_existing_content_but_new_and_restored_publications_obey_free_quotas(): void
