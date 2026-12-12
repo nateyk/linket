@@ -4,6 +4,7 @@ namespace App\Entitlements;
 
 use App\Models\User;
 use Common\Files\Tus\TusCache;
+use Common\Files\Tus\TusUploadLock;
 use Common\Files\Uploads\Uploads;
 use Common\Workspaces\Models\Workspace;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -242,15 +243,28 @@ final class CreatorPrivateStorage
                         return;
                     }
 
-                    if ($this->hasCommittedFile($locked)) {
-                        throw new LogicException('An expired storage reservation references a committed file.');
-                    }
+                    $cleanup = function () use ($locked): bool {
+                        if ($this->hasCommittedFile($locked)) {
+                            throw new LogicException('An expired storage reservation references a committed file.');
+                        }
 
-                    $this->deleteAbandonedUpload($locked);
-                    DB::table('creator_private_storage_reservations')
-                        ->where('id', $locked->id)
-                        ->delete();
-                    $batchCleaned++;
+                        $this->deleteAbandonedUpload($locked);
+                        DB::table('creator_private_storage_reservations')
+                            ->where('id', $locked->id)
+                            ->delete();
+
+                        return true;
+                    };
+
+                    // Never wait while holding the creator lock: finalization takes
+                    // the upload lock first and then the creator lock.
+                    $cleaned = $locked->upload_strategy === 'tus'
+                        ? app(TusUploadLock::class)->run((string) $locked->tus_upload_key, $cleanup, false)
+                        : $cleanup();
+
+                    if ($cleaned) {
+                        $batchCleaned++;
+                    }
                 }, 3);
             }
             $cleaned += $batchCleaned;
