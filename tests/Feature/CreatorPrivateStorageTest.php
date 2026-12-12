@@ -371,6 +371,19 @@ class CreatorPrivateStorageTest extends TestCase
         $this->assertSame(0, app(CreatorPrivateStorage::class)->cleanExpiredReservations());
     }
 
+    public function testTusCacheMergeDoesNotRecreateAnExpiredUpload(): void
+    {
+        $cache = new \Common\Files\Tus\TusCache();
+        $uploadKey = (string) Str::uuid();
+        $cache->set($uploadKey, [
+            'offset' => 0,
+            'expires_at' => now()->subMinute()->toRfc7231String(),
+        ], now()->subMinute());
+
+        $this->assertFalse($cache->merge($uploadKey, ['offset' => 1]));
+        $this->assertNull($cache->get($uploadKey));
+    }
+
     public function testExpiredTusCleanupSkipsAnUploadWhileItsLockIsHeld(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
