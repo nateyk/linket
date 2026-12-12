@@ -27,6 +27,11 @@ use Tests\Feature\Support\CreatorPrivateStorageTestCase;
 
 class PrivateStorageRecoveryTest extends CreatorPrivateStorageTestCase
 {
+    protected function shouldRunOutsideDatabaseTransaction(): bool
+    {
+        return $this->getName() === 'testS3MultipartCleanupVerifiesAbsenceAndRetriesFailures';
+    }
+
     public function testExpiredCleanupNeverDeletesACommittedFile(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);

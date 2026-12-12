@@ -15,7 +15,7 @@ use Common\Files\Uploads\Uploads;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Common\Workspaces\ActiveWorkspace;
 use Common\Workspaces\Models\Workspace;
-use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -29,13 +29,41 @@ use Tests\TestCase;
 
 class PendingFileDeletionTest extends TestCase
 {
-    use DatabaseTruncation;
+    use DatabaseTransactions {
+        beginDatabaseTransaction as beginDatabaseTransactionWithTrait;
+    }
 
     private ?string $testStorageRoot = null;
     private ?string $testTusUploadKey = null;
+    private ?int $testCreatorId = null;
+
+    public function beginDatabaseTransaction(): void
+    {
+        if (in_array($this->getName(), [
+            'testPendingDeletionRetainsBytesUntilVerifiedAndSurvivesRollback',
+            'testPendingDeletionDoesNotRemoveAReusedLiveStoragePath',
+            'testPendingDeletionFailsClosedWhenBackendRootChanges',
+        ], true)) {
+            return;
+        }
+
+        $this->beginDatabaseTransactionWithTrait();
+    }
 
     protected function tearDown(): void
     {
+        if (DB::transactionLevel() === 0 && $this->testCreatorId !== null) {
+            $workspaceIds = DB::table('workspaces')
+                ->where('owner_id', $this->testCreatorId)
+                ->pluck('id');
+            DB::table('creator_private_storage_reservations')->where('creator_id', $this->testCreatorId)->delete();
+            DB::table('pending_file_deletions')->where('creator_id', $this->testCreatorId)->delete();
+            DB::table('file_entries')->where('owner_id', $this->testCreatorId)->delete();
+            DB::table('workspace_user')->whereIn('workspace_id', $workspaceIds)->delete();
+            DB::table('workspaces')->where('owner_id', $this->testCreatorId)->delete();
+            DB::table('users')->where('id', $this->testCreatorId)->delete();
+        }
+
         if ($this->testStorageRoot !== null && File::isDirectory($this->testStorageRoot)) {
             File::deleteDirectory($this->testStorageRoot);
         }
@@ -178,6 +206,7 @@ class PendingFileDeletionTest extends TestCase
         ]);
 
         $creator = User::factory()->create(['email_verified_at' => now()]);
+        $this->testCreatorId = (int) $creator->id;
         $workspace = $creator->workspaces()->where('is_personal', true)->first()
             ?? (new CreateWorkspace())->createPersonalWorkspace($creator);
 

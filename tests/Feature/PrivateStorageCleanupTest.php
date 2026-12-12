@@ -29,6 +29,14 @@ use Tests\Feature\Support\CreatorPrivateStorageTestCase;
 
 class PrivateStorageCleanupTest extends CreatorPrivateStorageTestCase
 {
+    protected function shouldRunOutsideDatabaseTransaction(): bool
+    {
+        return in_array($this->getName(), [
+            'testExpiredAbandonedUploadReservationStaysChargedUntilVerifiedCleanup',
+            'testFailedLocalCleanupRetainsPendingBytesForRetry',
+        ], true);
+    }
+
     public function testAttachingExistingPrivateFilesToCourseResourcesChecksAggregateQuota(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(100);
