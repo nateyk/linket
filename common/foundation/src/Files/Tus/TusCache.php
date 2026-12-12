@@ -33,6 +33,10 @@ class TusCache
     public function merge(string $uploadKey, array $partialValue): bool
     {
         $value = $this->get($uploadKey);
+        if ($value === null) {
+            return false;
+        }
+
         return cache()->set(
             "tus:$uploadKey",
             array_merge($value, $partialValue),
