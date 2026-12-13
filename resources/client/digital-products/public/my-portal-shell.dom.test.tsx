@@ -126,15 +126,14 @@ test('shell pages render the portal bottom nav on compact widths', async () => {
   });
   // Six tabs: the five library destinations plus Account.
   expect(nav.querySelectorAll('button')).toHaveLength(6);
-  expect(screen.getByRole('button', {name: 'My Portal'})).toBeTruthy();
-  // The tab's accessible name is the full label; its visible text is the
-  // compact "Audio".
-  expect(screen.getByRole('button', {name: 'Audio library'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Portal'})).toBeTruthy();
+  // The accessible name matches the localized compact label.
+  expect(screen.getByRole('button', {name: 'Audio'})).toBeTruthy();
   expect(screen.getByText('Audio')).toBeTruthy();
   expect(screen.queryByRole('button', {name: 'Tickets'})).toBeNull();
   // A lesson page belongs to My courses, and the logo still goes home.
   expect(
-    screen.getByRole('button', {name: 'My courses'}).getAttribute('aria-current'),
+    screen.getByRole('button', {name: 'Courses'}).getAttribute('aria-current'),
   ).toBe('page');
   expect(screen.getByRole('link', {name: 'Linket'}).getAttribute('href')).toBe(
     '/myportal',

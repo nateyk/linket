@@ -58,6 +58,7 @@ vi.mock('@common/auth/requests/use-logout', () => ({
 }));
 
 import {
+  completePortalLesson,
   fetchPortalCourseLearn,
   fetchPortalLesson,
 } from '@app/digital-products/public/my-portal-api';
@@ -234,6 +235,19 @@ describe('lesson player loading gate', () => {
     expect(
       body.compareDocumentPosition(complete) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  test('keeps the reading and completion button after a failed save', async () => {
+    vi.mocked(completePortalLesson).mockRejectedValueOnce(new Error('offline'));
+    renderPlayer('38');
+    await screen.findByText('Reading body.');
+    const complete = screen.getByRole('button', {name: 'Mark complete'});
+    fireEvent.click(complete);
+    await screen.findByText('Unable to update lesson progress.');
+    expect(screen.getByText('Reading body.')).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Mark complete'})).toBe(complete);
+    expect(complete.hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText('Lesson unavailable')).toBeNull();
   });
 
   test('omits the overview-only tab list', async () => {

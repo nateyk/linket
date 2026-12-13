@@ -66,7 +66,7 @@ export function PortalBottomNavbar({
   return (
     <nav
       aria-label={trans(message('Portal navigation'))}
-      className="sticky bottom-0 z-20 flex shrink-0 items-stretch justify-between gap-0.5 border-t border-border bg-background px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      className="sticky bottom-0 z-20 flex shrink-0 items-stretch justify-between gap-0 border-t border-border bg-background px-0.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       {items.map(item => {
         const Icon = item.icon;
@@ -75,19 +75,18 @@ export function PortalBottomNavbar({
           <button
             key={item.section}
             type="button"
-            aria-label={item.label}
-            title={item.label}
+            title={trans(message(item.label))}
             aria-current={isActive ? 'page' : undefined}
             onClick={() => onSectionChange(item.section)}
             className={cn(
-              'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-muted-foreground',
+              'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-muted-foreground',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
               '[&_svg]:size-5',
               isActive && 'font-semibold text-foreground',
             )}
           >
             <Icon aria-hidden />
-            <span className="w-full truncate text-center text-xs leading-tight">
+            <span className="w-full text-center text-xs leading-tight [overflow-wrap:anywhere]">
               <Trans message={item.shortLabel} />
             </span>
           </button>
@@ -123,9 +122,8 @@ function PortalAccountTab({
   return (
     <Dropdown.Root>
       <Dropdown.Trigger
-        aria-label="Account"
         className={cn(
-          'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-button px-0.5 py-1.5 text-muted-foreground',
+          'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-button py-1.5 text-muted-foreground',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
           '[&_svg]:size-5',
         )}
@@ -136,7 +134,7 @@ function PortalAccountTab({
             {user?.unread_notifications_count}
           </Badge>
         ) : null}
-        <span className="w-full truncate text-center text-xs leading-tight">
+        <span className="w-full text-center text-xs leading-tight [overflow-wrap:anywhere]">
           <Trans message="Account" />
         </span>
       </Dropdown.Trigger>

@@ -308,7 +308,7 @@ export function Component() {
             'Pass the quiz before completing this lesson.',
         );
       } else {
-        setError('Unable to update lesson progress.');
+        setProgressError('Unable to update lesson progress.');
       }
     } finally {
       setCompleting(false);
@@ -753,7 +753,7 @@ export function Component() {
       </Card.Root>
       {progressError ? (
         <Alert.Root variant="warning" fillStyle="subtleFill">
-          <Alert.Description>{progressError}</Alert.Description>
+          <Alert.Description><Trans message={progressError} /></Alert.Description>
         </Alert.Root>
       ) : null}
     </>
