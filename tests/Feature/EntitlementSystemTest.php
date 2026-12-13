@@ -529,8 +529,9 @@ class EntitlementSystemTest extends TestCase
         $data = $resource->toArray(request());
 
         $this->assertIsArray($data['pricing_features']);
-        $this->assertContains('5 free products', $data['pricing_features']);
-        $this->assertContains('5 paid products', $data['pricing_features']);
+        $this->assertContains('Up to 5 published digital products, free or paid.', $data['pricing_features']);
+        $this->assertNotContains('5 free products', $data['pricing_features']);
+        $this->assertNotContains('5 paid products', $data['pricing_features']);
         $this->assertContains('1 GB storage', $data['pricing_features']);
         $this->assertNotContains('No commission on new sales', $data['pricing_features']);
         $this->assertNotContains('10 lifetime verified sales', $data['pricing_features']);
