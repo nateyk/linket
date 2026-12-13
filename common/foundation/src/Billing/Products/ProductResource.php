@@ -95,17 +95,22 @@ class ProductResource extends JsonResource
             ->benefitsFor($this->resource);
         $features = [];
 
-        $free = $benefits['max_free_products'] ?? null;
-        $paid = $benefits['max_paid_products'] ?? null;
-        if ($free === null && $paid === null) {
-            $features[] = 'Unlimited products';
+        $maxProducts = $benefits['max_products'] ?? null;
+        if ($maxProducts !== null) {
+            $features[] = "Up to {$maxProducts} published digital products, free or paid.";
         } else {
-            $features[] = $free === null
-                ? 'Unlimited free products'
-                : "$free free products";
-            $features[] = $paid === null
-                ? 'Unlimited paid products'
-                : "$paid paid products";
+            $free = $benefits['max_free_products'] ?? null;
+            $paid = $benefits['max_paid_products'] ?? null;
+            if ($free === null && $paid === null) {
+                $features[] = 'Unlimited products';
+            } else {
+                $features[] = $free === null
+                    ? 'Unlimited free products'
+                    : "$free free products";
+                $features[] = $paid === null
+                    ? 'Unlimited paid products'
+                    : "$paid paid products";
+            }
         }
 
         $bytes = $benefits['max_private_storage_bytes'] ?? null;
