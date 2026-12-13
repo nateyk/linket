@@ -62,8 +62,8 @@ class PermanentlyDeleteEntries extends SoftDeleteEntries
             ->each(function (FileEntry $entry) {
                 if (!$entry->public && $entry->upload_type && $entry->backend_id && Uploads::type($entry->upload_type) !== null) {
                     return;
-                $disk = $entry->getDisk();
                 }
+                $disk = $entry->getDisk();
                 if ($entry->public) {
                     $disk->delete($entry->getStoragePath());
                 } else {

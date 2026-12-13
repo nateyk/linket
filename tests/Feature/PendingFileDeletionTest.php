@@ -112,6 +112,24 @@ class PendingFileDeletionTest extends TestCase
         $this->assertSame(0, app(\App\Entitlements\DrainPendingFileDeletions::class)->run());
     }
 
+    public function testLegacyPrivateFilesStillDeleteFromTheirResolvedDisk(): void
+    {
+        [$creator, $workspace] = $this->creatorWithLimit(100);
+        $storageKey = (string) Str::uuid();
+        $entry = $this->createFile($creator, $workspace, [
+            'file_name' => $storageKey,
+            'file_size' => 10,
+            'upload_type' => null,
+        ]);
+        $disk = $entry->getDisk();
+        $disk->put("{$storageKey}/{$storageKey}", 'legacy private file');
+
+        app(\Common\Files\Actions\Deletion\PermanentlyDeleteEntries::class)->execute([$entry->id]);
+
+        $this->assertDatabaseMissing('file_entries', ['id' => $entry->id]);
+        $this->assertFalse($disk->exists("{$storageKey}/{$storageKey}"));
+    }
+
     public function testPendingDeletionDoesNotRemoveAReusedLiveStoragePath(): void
     {
         [$creator, $workspace] = $this->creatorWithLimit(200);

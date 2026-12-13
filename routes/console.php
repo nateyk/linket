@@ -6,6 +6,7 @@ use App\Links\Console\ArchiveExpiredLinkeables;
 use App\Demo\Console\ResetDemoSite;
 use App\Console\Commands\DrainNotificationOutbox;
 use App\Console\Commands\MonitorAdminNotificationIncidents;
+use App\Console\QueueRuntimePolicy;
 use Illuminate\Support\Facades\Schedule;
 use App\Storefront\Commands\ReconcileMarketplaceFinancesCommand;
 
@@ -21,7 +22,7 @@ if (config('app.demo')) {
   Schedule::command(ResetDemoSite::class)->daily();
 }
 
-if (config('queue.default') !== 'sync') {
+if (QueueRuntimePolicy::usesHorizon((string) config('queue.default'))) {
   Schedule::command('horizon:snapshot')->everyFiveMinutes();
 }
 
