@@ -10,6 +10,7 @@ use Common\Files\Uploads\SecureUpload;
 use Common\Files\Uploads\UploadGrant;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Throwable;
 
 /**
  * @tags Files
@@ -67,7 +68,16 @@ class S3MultipartUploadController extends Controller
             'ACL' => $uploadType->getS3ACL(),
         ]);
 
-        $grant = app(UploadGrant::class)->issue($request, $secured['metadata'], $result['Key'], 'multipart', $result['UploadId']);
+        try {
+            $grant = app(UploadGrant::class)->issue($request, $secured['metadata'], $result['Key'], 'multipart', $result['UploadId']);
+        } catch (Throwable $exception) {
+            $this->getClient()->abortMultipartUpload([
+                'Bucket' => $this->getBucket(),
+                'Key' => $result['Key'],
+                'UploadId' => $result['UploadId'],
+            ]);
+            throw $exception;
+        }
 
         return response()->json([
             'uploadGrant' => $grant,
@@ -152,22 +162,27 @@ class S3MultipartUploadController extends Controller
      */
     public function abort(Request $request)
     {
-        $this->authorizeMultipart($request);
+        $grant = $this->authorizeMultipart($request);
         $this->getClient()->abortMultipartUpload([
             'Bucket' => $this->getBucket(),
             'Key' => request()->input('key'),
             'UploadId' => request()->input('uploadId'),
         ]);
+        app(UploadGrant::class)->resolve($request, (string) $request->input('uploadGrant'), 'multipart', true);
+        app(\App\Entitlements\CreatorPrivateStorage::class)
+            ->release($grant['privateStorageReservationId'] ?? null);
 
         return response()->noContent();
     }
 
-    private function authorizeMultipart(Request $request): void
+    private function authorizeMultipart(Request $request): array
     {
         $resolved = app(UploadGrant::class)->resolve($request, (string) $request->input('uploadGrant'), 'multipart');
         $grant = $resolved['grant'];
         abort_unless(hash_equals((string) $grant['key'], (string) $request->input('key')) && hash_equals((string) $grant['uploadId'], (string) $request->input('uploadId')), 403, 'Upload key or identifier does not belong to grant.');
         $request->merge(['backendId' => $grant['metadata']['backendId'], 'uploadType' => $grant['metadata']['uploadType']]);
+
+        return $grant;
     }
 
     /**

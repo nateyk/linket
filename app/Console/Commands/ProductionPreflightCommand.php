@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\QueueRuntimePolicy;
 use Common\Logging\Schedule\ScheduleHealthCommand;
 use Common\Logging\Schedule\ScheduleLogItem;
 use Illuminate\Console\Command;
@@ -178,6 +179,18 @@ class ProductionPreflightCommand extends Command
             $strict,
         );
 
+        $redisRequired = QueueRuntimePolicy::requiresRedis(
+            $queue,
+            (string) config('cache.default'),
+            (string) config('session.driver'),
+        );
+
+        if (! $redisRequired) {
+            $add('redis_connect', true, 'not required by the selected queue, cache, or session drivers', false);
+
+            return;
+        }
+
         try {
             $pong = Redis::connection()->ping();
             $ok = $pong === true || $pong === 1 || str_contains(strtoupper((string) $pong), 'PONG');
@@ -192,8 +205,15 @@ class ProductionPreflightCommand extends Command
      */
     private function checkHorizon(callable $add, bool $strict): void
     {
-        if (config('queue.default') === 'sync') {
-            $add('horizon_workers', ! $strict, 'queue is sync; Horizon not required', ! $strict);
+        $queue = (string) config('queue.default');
+
+        if (! QueueRuntimePolicy::usesHorizon($queue)) {
+            $detail = match ($queue) {
+                'sync' => 'queue is sync; Horizon not required',
+                'database' => 'database queue; Horizon not required; queue:work must be supervised separately',
+                default => "QUEUE_CONNECTION={$queue}; Horizon is not used",
+            };
+            $add('horizon_workers', true, $detail, false);
 
             return;
         }

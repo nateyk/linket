@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Payments\Chapa\ProCheckoutPrices;
 use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
@@ -63,6 +64,96 @@ class AdminPlanManagementTest extends TestCase
         $this->stateful()->actingAs($this->createAdmin())
             ->deleteJson("/api/v1/billing/products/{$free->id}")
             ->assertUnprocessable();
+    }
+
+    public function testAdminCanUpdatePlanLimitsWithoutChangingConfiguredRates(): void
+    {
+        $admin = $this->createAdmin();
+        $pro = $this->proPlan();
+        $pro->update(['storefront_benefits' => [
+            'commission_bps' => 275,
+            'platform_fee_percent' => 2.75,
+            'max_products' => 3,
+            'max_courses' => 1,
+            'max_upload_bytes' => 500,
+            'max_private_storage_bytes' => 1000,
+            'course_creation_enabled' => false,
+        ]]);
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$pro->id}", [
+            'name' => $pro->name,
+            'storefront_benefits' => [
+                'max_products' => 9,
+                'max_courses' => 4,
+                'max_private_storage_bytes' => 0,
+                'course_creation_enabled' => true,
+            ],
+        ])->assertOk()
+            ->assertJsonPath('data.storefront_benefits.max_products', 9)
+            ->assertJsonPath('data.storefront_benefits.max_courses', 4)
+            ->assertJsonPath('data.storefront_benefits.max_private_storage_bytes', 0)
+            ->assertJsonPath('data.storefront_benefits.commission_bps', 275)
+            ->assertJsonPath('data.storefront_benefits.platform_fee_percent', 2.75);
+
+        $benefits = $pro->fresh()->storefront_benefits;
+        $this->assertSame(275, $benefits['commission_bps']);
+        $this->assertSame(2.75, $benefits['platform_fee_percent']);
+        $this->assertSame(500, $benefits['max_upload_bytes']);
+        $this->assertSame(0, $benefits['max_private_storage_bytes']);
+    }
+
+    public function testAdminCanSetCombinedPrivateStorageToUnlimited(): void
+    {
+        $admin = $this->createAdmin();
+        $pro = $this->proPlan();
+        $pro->update(['storefront_benefits' => [
+            'max_upload_bytes' => 500,
+            'max_private_storage_bytes' => 1000,
+        ]]);
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$pro->id}", [
+            'name' => $pro->name,
+            'storefront_benefits' => ['max_private_storage_bytes' => null],
+        ])->assertOk()
+            ->assertJsonPath('data.storefront_benefits.max_private_storage_bytes', null);
+
+        $benefits = $pro->fresh()->storefront_benefits;
+        $this->assertNull($benefits['max_private_storage_bytes']);
+        $this->assertSame(500, $benefits['max_upload_bytes']);
+    }
+
+    public function testAdminCannotSaveNegativePlanLimitsOrPrices(): void
+    {
+        $admin = $this->createAdmin();
+        $pro = $this->proPlan();
+        $price = $pro->prices()->where('interval', 'month')->firstOrFail();
+        $originalBenefits = $pro->storefront_benefits;
+        $originalAmount = (float) $price->amount;
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$pro->id}", [
+            'name' => $pro->name,
+            'storefront_benefits' => [
+                'max_products' => -1,
+                'max_courses' => -1,
+                'max_private_storage_bytes' => -1,
+            ],
+            'prices' => [[
+                'id' => $price->id,
+                'amount' => 0,
+                'currency' => 'ETB',
+                'interval' => 'month',
+                'interval_count' => 1,
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'storefront_benefits.max_products',
+                'storefront_benefits.max_courses',
+                'storefront_benefits.max_private_storage_bytes',
+                'prices.0.amount',
+            ]);
+
+        $this->assertSame($originalBenefits, $pro->fresh()->storefront_benefits);
+        $this->assertSame($originalAmount, (float) $price->fresh()->amount);
     }
 
     public function testPendingProPaymentSnapshotsItsPriceAndNewCheckoutUsesTheUpdatedPrice(): void
@@ -136,6 +227,59 @@ class AdminPlanManagementTest extends TestCase
         \Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request['amount'] === '700.00');
         $this->assertSame(500.0, (float) $pendingPayment->fresh()->amount);
         $this->assertSame('pending', $pendingPayment->fresh()->status);
+    }
+
+    public function testAddingMonthlyPriceMakesItCurrentAndPreservesExistingSubscribers(): void
+    {
+        $admin = $this->createAdmin();
+        $creator = User::factory()->create();
+        $pro = $this->proPlan();
+        $oldPrice = $pro->prices()->where('currency', 'ETB')->where('interval', 'month')
+            ->where('interval_count', 1)->reorder('default', 'desc')->orderByDesc('id')->firstOrFail();
+        $oldPrice->update(['amount' => 500, 'default' => true]);
+        $subscription = Subscription::query()->create([
+            'user_id' => $creator->id,
+            'product_id' => $pro->id,
+            'price_id' => $oldPrice->id,
+            'gateway_name' => 'chapa',
+            'gateway_status' => 'active',
+            'renews_at' => now()->addMonth(),
+        ]);
+        $prices = $pro->prices()->get()->map(fn (Price $price): array => [
+            'id' => $price->id,
+            'amount' => $price->amount,
+            'currency' => $price->currency,
+            'interval' => $price->interval,
+            'interval_count' => $price->interval_count,
+        ])->all();
+        $prices[] = [
+            'amount' => 299,
+            'currency' => 'ETB',
+            'interval' => 'month',
+            'interval_count' => 1,
+        ];
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$pro->id}", [
+            'name' => $pro->name,
+            'free' => false,
+            'active' => true,
+            'recommended' => true,
+            'hidden' => false,
+            'is_default' => false,
+            'position' => $pro->position,
+            'trial_period_days' => 0,
+            'feature_list' => $pro->feature_list,
+            'storefront_benefits' => $pro->storefront_benefits,
+            'prices' => $prices,
+        ])->assertOk();
+
+        $newPrice = $pro->prices()->where('amount', 299)->where('currency', 'ETB')
+            ->where('interval', 'month')->where('interval_count', 1)->firstOrFail();
+        $this->assertSame($newPrice->id, ProCheckoutPrices::monthly($pro->fresh())?->id);
+        $this->assertTrue((bool) $newPrice->fresh()->default);
+        $this->assertSame(500.0, (float) $oldPrice->fresh()->amount);
+        $this->assertFalse((bool) $oldPrice->fresh()->default);
+        $this->assertSame($oldPrice->id, $subscription->fresh()->price_id);
     }
 
     private function freePlan(): Product

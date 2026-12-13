@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Analytics\Actions\GetMonthlyClicks;
 use App\Biolinks\Models\Biolink;
+use App\Entitlements\CreatorPrivateStorage;
 use App\Folders\Models\Folder;
 use App\Links\Models\Link;
 use App\LinkOverlays\Models\LinkOverlay;
@@ -66,10 +67,9 @@ class UsageController extends Controller
         $freeProductsUsed = $digitalProducts->where('price_cents', '<=', 0)->count();
         $paidProductsUsed = $digitalProducts->where('price_cents', '>', 0)->count();
 
-        $storageUsed = (int) DB::table('digital_product_files')
-            ->join('file_entries', 'file_entries.id', '=', 'digital_product_files.file_entry_id')
-            ->where('file_entries.workspace_id', $workspaceId)
-            ->sum('file_entries.file_size');
+        $storageUsed = DB::transaction(
+            fn (): int => app(CreatorPrivateStorage::class)->usageBytes($owner),
+        );
 
         $storesUsed = Store::query()
             ->where('workspace_id', $workspaceId)
@@ -133,7 +133,7 @@ class UsageController extends Controller
                 'storage' => [
                     'used' => $storageUsed,
                     /** @var int|null */
-                    'total' => $benefits['max_upload_bytes'] ?? null,
+                    'total' => $benefits['max_private_storage_bytes'] ?? null,
                 ],
                 'storefronts' => [
                     'used' => $storefrontsUsed,

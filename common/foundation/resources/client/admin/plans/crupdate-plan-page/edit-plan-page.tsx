@@ -127,7 +127,6 @@ function PlanManagementDetails({
   const monthly = findPlanPrice('monthly', product);
   const annual = findPlanPrice('yearly', product);
   const annualCandidates = prices.filter(isOneYearPrice);
-  const publishesOnSave = product.system_key === 'pro' && !annual && annualCandidates.length === 1;
   const previewPrices = product.system_key === 'pro'
     ? [...(monthly ? [monthly] : []), ...annualCandidates]
     : prices;
@@ -161,9 +160,9 @@ function PlanManagementDetails({
                     {isAnnual && (
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline">
-                          <Trans message={isSelected ? 'Selected for publishing' : isPublished ? 'Published' : publishesOnSave ? 'Publishes on update' : 'Not published'} />
+                          <Trans message={isSelected ? 'Selected for publishing' : isPublished ? 'Published' : 'Not published'} />
                         </Badge>
-                        {!isPublished && !publishesOnSave && (
+                        {!isPublished && (
                           <Button
                             type="button"
                             size="sm"
@@ -178,7 +177,7 @@ function PlanManagementDetails({
                   </div>
                 );
               })}
-              {(annualSelection !== undefined || publishesOnSave) && (
+              {annualSelection !== undefined && (
                 <p className="text-sm text-muted-foreground">
                   <Trans message="Select Update plan to publish the annual price." />
                 </p>
