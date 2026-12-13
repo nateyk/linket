@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use Common\\Billing\\Models\\Product;
-use Common\\Billing\\Products\\ProductResource;
-use Tests\\TestCase;
+use Common\Billing\Models\Product;
+use Common\Billing\Products\ProductResource;
+use Tests\TestCase;
 
 class ProductResourcePricingFeaturesTest extends TestCase
 {
