@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Payments\Chapa\ProCheckoutPrices;
 use App\Payments\Models\PaymentTransaction;
 use Common\Billing\Models\Price;
 use Common\Billing\Models\Product;
@@ -226,6 +227,59 @@ class AdminPlanManagementTest extends TestCase
         \Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request['amount'] === '700.00');
         $this->assertSame(500.0, (float) $pendingPayment->fresh()->amount);
         $this->assertSame('pending', $pendingPayment->fresh()->status);
+    }
+
+    public function testAddingMonthlyPriceMakesItCurrentAndPreservesExistingSubscribers(): void
+    {
+        $admin = $this->createAdmin();
+        $creator = User::factory()->create();
+        $pro = $this->proPlan();
+        $oldPrice = $pro->prices()->where('currency', 'ETB')->where('interval', 'month')
+            ->where('interval_count', 1)->reorder('default', 'desc')->orderByDesc('id')->firstOrFail();
+        $oldPrice->update(['amount' => 500, 'default' => true]);
+        $subscription = Subscription::query()->create([
+            'user_id' => $creator->id,
+            'product_id' => $pro->id,
+            'price_id' => $oldPrice->id,
+            'gateway_name' => 'chapa',
+            'gateway_status' => 'active',
+            'renews_at' => now()->addMonth(),
+        ]);
+        $prices = $pro->prices()->get()->map(fn (Price $price): array => [
+            'id' => $price->id,
+            'amount' => $price->amount,
+            'currency' => $price->currency,
+            'interval' => $price->interval,
+            'interval_count' => $price->interval_count,
+        ])->all();
+        $prices[] = [
+            'amount' => 299,
+            'currency' => 'ETB',
+            'interval' => 'month',
+            'interval_count' => 1,
+        ];
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$pro->id}", [
+            'name' => $pro->name,
+            'free' => false,
+            'active' => true,
+            'recommended' => true,
+            'hidden' => false,
+            'is_default' => false,
+            'position' => $pro->position,
+            'trial_period_days' => 0,
+            'feature_list' => $pro->feature_list,
+            'storefront_benefits' => $pro->storefront_benefits,
+            'prices' => $prices,
+        ])->assertOk();
+
+        $newPrice = $pro->prices()->where('amount', 299)->where('currency', 'ETB')
+            ->where('interval', 'month')->where('interval_count', 1)->firstOrFail();
+        $this->assertSame($newPrice->id, ProCheckoutPrices::monthly($pro->fresh())?->id);
+        $this->assertTrue((bool) $newPrice->fresh()->default);
+        $this->assertSame(500.0, (float) $oldPrice->fresh()->amount);
+        $this->assertFalse((bool) $oldPrice->fresh()->default);
+        $this->assertSame($oldPrice->id, $subscription->fresh()->price_id);
     }
 
     private function freePlan(): Product

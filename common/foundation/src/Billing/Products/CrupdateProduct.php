@@ -150,7 +150,11 @@ class CrupdateProduct
                 abort_unless(ProCheckoutPrices::isAnnual($price), 422, __('Select a valid annual ETB price.'));
                 $selectedAnnualId = $price->id;
             }
-            if ($versioned && $this->isMonthlyEtb($price)) {
+            // A replacement ETB monthly price added in the admin editor must
+            // become current just like a versioned in-use price. Otherwise the
+            // existing default remains published and checkout keeps charging
+            // the old amount.
+            if (($versioned || !isset($payload['id'])) && $this->isMonthlyEtb($price)) {
                 $versionedProPriceId = $price->id;
             }
         }
