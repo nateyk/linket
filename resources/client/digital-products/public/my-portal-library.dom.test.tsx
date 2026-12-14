@@ -150,9 +150,9 @@ test('keeps secondary purchase actions in the order menu', async () => {
   const menu = await screen.findByRole('button', {
     name: 'Order actions for Free demo course',
   });
-  expect(screen.queryByRole('menuitem', {name: 'Receipt'})).toBeNull();
+  expect(screen.queryByRole('menuitem', {name: 'Resend receipt'})).toBeNull();
   fireEvent.keyDown(menu, {key: 'ArrowDown'});
-  for (const name of ['Review', 'Receipt', 'Report', 'Copy order reference']) {
+  for (const name of ['Review', 'Resend receipt', 'Report', 'Copy order reference']) {
     expect(await screen.findByRole('menuitem', {name})).toBeTruthy();
   }
 });

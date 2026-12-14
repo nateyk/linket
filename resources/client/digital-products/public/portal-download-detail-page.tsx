@@ -40,6 +40,7 @@ function fileIcon(name: string | null) {
 export function Component() {
   const {orderId} = useParams<{orderId: string}>();
   const [order, setOrder] = useState<PackDetailOrder | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<string>();
@@ -72,6 +73,7 @@ export function Component() {
         setOrder(found);
       })
       .catch(reason => {
+        if (controller.signal.aborted) return;
         if (reason instanceof DOMException && reason.name === 'AbortError') {
           return;
         }
@@ -82,10 +84,12 @@ export function Component() {
         }
         setError('Unable to load this download.');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
     return () => controller.abort();
-  }, [orderId]);
+  }, [orderId, attempt]);
 
   const onDownload = async (download: PackDetailDownload) => {
     if (!order) {
@@ -144,10 +148,16 @@ export function Component() {
             <Trans message="Download unavailable" />
           </Alert.Title>
           <Alert.Description>
-            {error ?? <Trans message="Purchase not found." />}
+            <Trans message={error ?? "Purchase not found."} />
           </Alert.Description>
         </Alert.Root>
+        {orderId && (
+          <Button className="mt-4 w-fit" onClick={() => setAttempt(value => value + 1)}>
+            <Trans message="Try again" />
+          </Button>
+        )}
         <Button
+          variant="outline"
           className="mt-4 w-fit"
           render={<Link to="/myportal?section=downloads" />}
         >
@@ -175,7 +185,7 @@ export function Component() {
             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               <Trans message="Digital assets" />
             </p>
-            <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="text-balance text-2xl font-semibold tracking-tight">
               {order.product_title || <Trans message="Digital product" />}
             </h1>
           </div>
@@ -278,7 +288,10 @@ export function Component() {
                 </ul>
               ) : (
                 <p className="px-4 py-5 text-sm text-muted-foreground">
-                  <Trans message="No downloadable files are available for this purchase right now." />
+                  <Trans message="No downloadable files are available for this purchase right now." />{' '}
+                  <Link className="underline" to="/myportal?section=orders">
+                    <Trans message="View order history" />
+                  </Link>
                 </p>
               )}
             </section>

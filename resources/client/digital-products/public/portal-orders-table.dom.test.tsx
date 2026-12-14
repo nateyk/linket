@@ -103,7 +103,7 @@ test('renders order types, links a course, and routes review, receipt and report
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
   fireEvent.click(
-    (await openMenu('Audio lesson')).getByRole('menuitem', {name: 'Receipt'}),
+    (await openMenu('Audio lesson')).getByRole('menuitem', {name: 'Resend receipt'}),
   );
   expect(onResend).toHaveBeenCalledWith(audio);
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
@@ -136,8 +136,23 @@ test('renders order types, links a course, and routes review, receipt and report
   const busyMenu = await openMenu('Audio lesson');
   expect(
     busyMenu
-      .getByRole('menuitem', {name: 'Receipt'})
+      .getByRole('menuitem', {name: 'Resend receipt'})
       .getAttribute('aria-disabled'),
   ).toBe('true');
   expect(busyMenu.queryByRole('menuitem', {name: /review/i})).toBeNull();
+});
+
+test('distinguishes repeated products by order reference', () => {
+  render(
+    <MemoryRouter>
+      <PortalOrdersTable
+        orders={[{...audio, id: 'order-11111111'}, {...audio, id: 'order-22222222'}]}
+        onResend={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  for (const ref of ['11111111', '22222222']) {
+    expect(screen.getByText(`#${ref}`)).toBeTruthy();
+    expect(screen.getByRole('button', {name: `Order actions for Audio lesson #${ref}`})).toBeTruthy();
+  }
 });

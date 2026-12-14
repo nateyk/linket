@@ -333,7 +333,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
               hasCourses={activeSection === 'courses' && courses.length > 0}
             />
           ) : null}
-          {usingDemoLibrary && activeSection !== 'overview' ? (
+          {usingDemoLibrary && (activeSection === 'courses' || activeSection === 'downloads' || activeSection === 'audio') ? (
             <Alert fillStyle="subtleFill">
               <PackageOpenIcon />
               <Alert.Title>
