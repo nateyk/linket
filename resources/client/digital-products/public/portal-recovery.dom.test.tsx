@@ -71,6 +71,7 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
     expect(await screen.findByText('Check your inbox')).toBeTruthy();
     const slots = screen.getAllByTestId('purchase-otp-slot');
     expect(slots).toHaveLength(6);
+    expect(document.activeElement).toBe(screen.getByLabelText('Sign-in code'));
 
     const codeInput = screen.getByLabelText('Sign-in code') as HTMLInputElement;
     expect(screen.getByRole('button', {name: 'Verify code'})).toHaveProperty(
@@ -123,9 +124,12 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
       await screen.findByText('That sign-in code is invalid or has expired.'),
     ).toBeTruthy();
     expect(codeInput.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(codeInput);
+    expect(document.getElementById(codeInput.getAttribute('aria-describedby')!)?.textContent)
+      .toContain('That sign-in code is invalid or has expired.');
 
     fireEvent.click(screen.getByRole('button', {name: 'Change'}));
-    expect(screen.getByLabelText('Email address')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('Email address'));
   });
 
   test('keeps the email form available when a code request is throttled', async () => {

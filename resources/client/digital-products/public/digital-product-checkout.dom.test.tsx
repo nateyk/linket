@@ -204,6 +204,42 @@ function orderSuccessPage(order: Partial<DigitalProductOrder> = {}, isCourse = f
 }
 
 describe('product payment return', () => {
+  it('accepts a slow paid result across a poll and repeated manual refreshes', async () => {
+    vi.useFakeTimers();
+    try {
+      get.mockImplementationOnce(async () => {
+        await new Promise(resolve => setTimeout(resolve, 6000));
+        return {data: {order: {status: 'paid'}}};
+      });
+      orderSuccessPage();
+      const refresh = screen.getByRole('button', {name: 'Refresh status'});
+      fireEvent.click(refresh);
+      fireEvent.click(refresh);
+      await act(() => vi.advanceTimersByTimeAsync(6000));
+      expect(screen.getByRole('heading', {name: 'Payment successful!'})).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(10000));
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(post).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a late status response after cancellation', async () => {
+    let finish!: () => void;
+    get.mockReturnValueOnce(new Promise(resolve => {
+      finish = () => resolve({data: {order: {status: 'pending_payment'}}});
+    }));
+    post.mockResolvedValueOnce({data: {data: {status: 'cancelled'}}});
+    orderSuccessPage();
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh status'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Cancel checkout'}));
+    await screen.findByRole('heading', {name: 'Checkout cancelled'});
+    await act(async () => finish());
+    expect(screen.getByRole('heading', {name: 'Checkout cancelled'})).toBeTruthy();
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it('resumes the existing hosted checkout and offers a fresh attempt after confirmed cancellation', async () => {
     orderSuccessPage();
     expect(screen.getByRole('heading', {name: 'Awaiting payment confirmation'})).toBeTruthy();
