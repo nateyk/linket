@@ -16,6 +16,24 @@ test('MIME-only policies still match MIME and reject unrelated types', function 
     expect($validator->validate(1024, 'pdf', 'application/pdf'))->not->toBeNull();
 });
 
+test('supported product upload MIME aliases pass server validation', function (): void {
+    $validator = new FileUploadValidator(accept: ProductFileFormats::uploadMimes());
+
+    foreach ([
+        ['zip', 'application/x-zip-compressed'],
+        ['zip', 'application/x-zip'],
+        ['mp3', 'audio/mp3'],
+        ['m4a', 'audio/x-m4a'],
+        ['wav', 'audio/wave'],
+        ['wav', 'audio/vnd.wave'],
+        ['epub', 'application/x-epub+zip'],
+    ] as [$extension, $mime]) {
+        expect($validator->validate(1024, $extension, $mime))->toBeNull();
+    }
+
+    expect($validator->validate(1024, 'zip', 'application/x-msdownload'))->not->toBeNull();
+});
+
 test('extension-only policies preserve extension matching', function (): void {
     $validator = new FileUploadValidator(accept: ['pdf']);
     expect($validator->validate(1024, 'pdf', 'application/pdf'))->toBeNull();
