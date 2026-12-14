@@ -56,7 +56,7 @@ Install `deploy/supervisor/linket-horizon.conf.example` as a Supervisor program 
 For cPanel hosts without a persistent process manager, use the documented bounded fallback: set `QUEUE_WORKER_MODE=bounded-cron` and install this single cron entry for the application user. Replace `<cpanel-user>` with the account name and use the verified `flock` path. The project preflight accepts this mode, but the mode setting alone does not install the cron entry; verify the entry and its sanitized run status separately.
 
 ```cron
-* * * * * /usr/bin/flock -n /home/<cpanel-user>/linket/shared/storage/framework/queue-worker.lock /opt/alt/php84/usr/bin/php /home/<cpanel-user>/linket/current/artisan queue:work --queue=default,mail --stop-when-empty --max-jobs=100 --max-time=55 --sleep=3 >> /dev/null 2>&1
+* * * * * /bin/flock -n /home/<cpanel-user>/linket/shared/storage/framework/queue-worker.lock /opt/alt/php84/usr/bin/php /home/<cpanel-user>/linket/current/artisan queue:work --queue=default,mail --stop-when-empty --max-jobs=100 --max-time=55 --sleep=3 >> /dev/null 2>&1
 ```
 
 The worker drains `default` first and then `mail`; the host-local lock prevents overlapping runs. Laravel checks the time limit between jobs. Monitor `failed_jobs` and queue age when using this fallback.
