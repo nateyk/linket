@@ -8,10 +8,12 @@ use App\Payments\ChapaGateway;
 use Common\Billing\Subscription;
 use Common\Core\Bootstrap\BaseBootstrapData;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AppBootstrapDataTest extends TestCase
 {
+    use RefreshDatabase;
     public function testCheckoutReadinessMatchesTheGatewayWithoutExposingCredentials(): void
     {
         foreach ([true, false] as $available) {
@@ -35,6 +37,39 @@ class AppBootstrapDataTest extends TestCase
         };
 
         $this->assertSame('/dashboard', $bootstrapData->authRedirectUri());
+    }
+
+    public function testBootstrapLoadsCurrentSubscriptionWhenRelationWasNotPreloaded(): void
+    {
+        $user = User::factory()->create();
+        $subscription = Subscription::create([
+            'plan_id' => 'pro',
+            'price_id' => 3,
+            'product_id' => 2,
+            'user_id' => $user->id,
+            'gateway_name' => 'none',
+            'gateway_status' => 'active',
+            'renews_at' => now()->addMonth(),
+        ]);
+
+        $this->assertFalse($user->relationLoaded('subscriptions'));
+
+        $bootstrapData = new BaseBootstrapData();
+        $bootstrapData->set('user', $user);
+
+        $payload = json_decode(
+            $bootstrapData->getEncoded(),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+
+        $this->assertSame($subscription->id, $payload['user']['subscription']['id']);
+        $this->assertTrue($payload['user']['subscription']['valid']);
+        $this->assertSame(
+            $subscription->renews_at->toISOString(),
+            $payload['user']['subscription']['renews_at'],
+        );
     }
 
     public function testBootstrapSerializesTheCurrentValidSubscriptionForClientAuthState(): void
