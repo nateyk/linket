@@ -44,6 +44,7 @@ class ProductionPreflightCommand extends Command
         $this->checkDatabase($add);
         $this->checkRequiredMigrations($add);
         $this->checkRedisAndQueue($add, $strict);
+        $this->checkQueueWorkerMode($add, $strict);
         $this->checkHorizon($add, $strict);
         $this->checkScheduler($add, $strict);
         $this->checkStorage($add);
@@ -203,14 +204,39 @@ class ProductionPreflightCommand extends Command
     /**
      * @param  callable(string, bool, string=, bool=): void  $add
      */
-    private function checkHorizon(callable $add, bool $strict): void
+    private function checkQueueWorkerMode(callable $add, bool $strict): void
     {
         $queue = (string) config('queue.default');
 
-        if (! QueueRuntimePolicy::usesHorizon($queue)) {
-            $detail = match ($queue) {
-                'sync' => 'queue is sync; Horizon not required',
-                'database' => 'database queue; Horizon not required; queue:work must be supervised separately',
+        if ($queue !== 'redis') {
+            $add('queue_worker_mode', true, "not required for QUEUE_CONNECTION={$queue}", false);
+
+            return;
+        }
+
+        $workerMode = (string) config('app.queue_worker_mode', QueueRuntimePolicy::WORKER_MODE_HORIZON);
+        $supported = QueueRuntimePolicy::supportsWorkerMode($workerMode);
+        $detail = $supported
+            ? "{$workerMode}; verify its Horizon service or locked cron entry on the host"
+            : 'unsupported mode (expected horizon or bounded-cron)';
+
+        $add('queue_worker_mode', $supported, $detail, $strict);
+    }
+
+    /**
+     * @param  callable(string, bool, string=, bool=): void  $add
+     */
+    private function checkHorizon(callable $add, bool $strict): void
+    {
+        $queue = (string) config('queue.default');
+        $workerMode = (string) config('app.queue_worker_mode', QueueRuntimePolicy::WORKER_MODE_HORIZON);
+
+        if (! QueueRuntimePolicy::usesHorizon($queue, $workerMode)) {
+            $detail = match (true) {
+                $queue === 'redis' && $workerMode === QueueRuntimePolicy::WORKER_MODE_BOUNDED_CRON
+                    => 'Redis queue uses the bounded cron worker; Horizon is not used',
+                $queue === 'sync' => 'queue is sync; Horizon not required',
+                $queue === 'database' => 'database queue; Horizon not required; queue:work must be supervised separately',
                 default => "QUEUE_CONNECTION={$queue}; Horizon is not used",
             };
             $add('horizon_workers', true, $detail, false);
