@@ -58,7 +58,7 @@ export function CancelledPlanPanel() {
             color="primary"
             size="lg"
             className="w-full"
-            to="/billing/renew"
+            to="/account-settings/billing/renew"
           >
             <Trans message="Renew plan" />
           </LinkButton>
