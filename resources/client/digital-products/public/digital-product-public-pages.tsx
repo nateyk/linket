@@ -537,6 +537,7 @@ export function PublicDigitalProductOrderSuccessPage({
   const [cancelling, setCancelling] = useState(false);
   const cancelInFlight = useRef(false);
   const requestVersion = useRef(0);
+  const refreshing = useRef(false);
   const [confirmationOpen, setConfirmationOpen] = useState(true);
   const confirmationButtonRef = useRef<HTMLButtonElement>(null);
   const paid = ['paid', 'fulfilled', 'completed'].includes(order.status);
@@ -544,8 +545,8 @@ export function PublicDigitalProductOrderSuccessPage({
   const buttonAppearance = resolveBiolinkButtonAppearance(data.appearance);
 
   const refreshOrder = useCallback(async () => {
-    if (cancelInFlight.current) return;
-    const version = ++requestVersion.current;
+    // A slow response must survive the next polling tick or manual refresh.
+    if (cancelInFlight.current || refreshing.current) return;
     setRefreshError(false);
 
     if (!data.status_endpoint) {
@@ -553,6 +554,8 @@ export function PublicDigitalProductOrderSuccessPage({
       return;
     }
 
+    refreshing.current = true;
+    const version = ++requestVersion.current;
     try {
       const {data: payload} = await apiClient.get(data.status_endpoint);
       const nextOrder = payload?.data?.order ?? payload?.order ?? payload?.data;
@@ -562,6 +565,8 @@ export function PublicDigitalProductOrderSuccessPage({
       }
     } catch {
       if (version === requestVersion.current) setRefreshError(true);
+    } finally {
+      if (version === requestVersion.current) refreshing.current = false;
     }
   }, [data.status_endpoint]);
 
@@ -572,6 +577,7 @@ export function PublicDigitalProductOrderSuccessPage({
 
     cancelInFlight.current = true;
     requestVersion.current++;
+    refreshing.current = false;
     setCancelling(true);
     setCancelError(false);
     try {
