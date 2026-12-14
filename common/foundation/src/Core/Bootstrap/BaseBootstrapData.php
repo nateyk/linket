@@ -26,21 +26,32 @@ class BaseBootstrapData implements BootstrapData
 
     public function getEncoded(): string
     {
-        if ($user = $this->data['user']) {
-            $subscriptions = $user->relationLoaded('subscriptions')
-                ? $user->subscriptions
-                : $user->subscriptions()->with('price')->get();
+        $this->resolveCurrentSubscription();
 
-            $subscription = $subscriptions->first(
-                fn (Subscription $subscription): bool => $subscription->valid(),
-            );
-            $subscription?->loadMissing('price');
-
-            $user->setRelation('subscription', $subscription);
+        if (($user = $this->data['user'] ?? null) instanceof User) {
             $this->data['user'] = $user->toArray();
         }
 
         return json_encode($this->data);
+    }
+
+    protected function resolveCurrentSubscription(): void
+    {
+        $user = $this->data['user'] ?? null;
+        if (!($user instanceof User) || $user->relationLoaded('subscription')) {
+            return;
+        }
+
+        $subscriptions = $user->relationLoaded('subscriptions')
+            ? $user->subscriptions
+            : $user->subscriptions()->with('price')->get();
+
+        $subscription = $subscriptions->first(
+            fn (Subscription $subscription): bool => $subscription->valid(),
+        );
+        $subscription?->loadMissing('price');
+
+        $user->setRelation('subscription', $subscription);
     }
 
     public function set(string $key, mixed $value): static
@@ -51,6 +62,8 @@ class BaseBootstrapData implements BootstrapData
 
     public function get($key = null)
     {
+        $this->resolveCurrentSubscription();
+
         return $key ? Arr::get($this->data, $key) : $this->data;
     }
 
