@@ -4,8 +4,10 @@ import {ShortUrlField} from '@app/dashboard/links/forms/short-url-field';
 import {useDatatableRouteType} from '@app/dashboard/use-datatable-route-type';
 import {CrupdateBiolinkBody} from '@app/gen/schemas/crupdate-biolink-body';
 import {onFormQueryError} from '@common/http/errors/on-form-query-error';
+import {parseApiError} from '@common/http/errors/parsed-api-error';
 import {useNavigate} from '@common/ui/navigation/use-navigate';
 import {useBootstrapDataStore} from '@ui/bootstrap-data/bootstrap-data-store';
+import {useLinkFeatureStatus} from '@app/dashboard/upgrade/use-feature-status';
 import {useControlledState} from '@react-stately/utils';
 import {Button} from '@shadcn/button/button';
 import {Dialog} from '@shadcn/dialog/dialog';
@@ -47,18 +49,19 @@ export function CreateBiolinkDialog({
   );
 }
 
-function defaultStorefrontSlug(
+export function defaultStorefrontSlug(
   user: {name: string | null; email: string} | null,
   selectedStoreId: number | null,
   minimumLength: number,
   maximumLength: number,
+  forceRandom = false,
 ): string {
   const maxLength = Math.max(1, Math.floor(maximumLength));
   const minLength = Math.min(maxLength, Math.max(1, Math.floor(minimumLength)));
   const randomLength = Math.max(minLength, Math.min(6, maxLength));
-  const randomSlug = () => nanoid(randomLength);
+  const randomSlug = () => nanoid(randomLength).replace(/_/g, '-');
 
-  if (selectedStoreId !== null) return randomSlug();
+  if (forceRandom || selectedStoreId !== null) return randomSlug();
 
   const candidates = [user?.name, user?.email?.split('@')[0]];
   for (const candidate of candidates) {
@@ -79,6 +82,7 @@ function defaultStorefrontSlug(
 
 function DialogContent({onClose}: {onClose: () => void}) {
   const {custom_domains, links} = useSettings();
+  const {disabled: backHalfDisabled} = useLinkFeatureStatus('back_half');
   const minimumSlugLength = links?.back_half_min ?? 5;
   const maximumSlugLength = links?.back_half_max ?? 10;
   const user = useBootstrapDataStore(s => s.data?.user ?? null);
@@ -124,7 +128,33 @@ function DialogContent({onClose}: {onClose: () => void}) {
         navigate(`/${routeType}/stores/${response.data.id}`);
         onClose();
       },
-      onError: err => onFormQueryError(err, form),
+      onError: err => {
+        const parsedError = parseApiError(err);
+        if (
+          backHalfDisabled &&
+          parsedError.status === 422 &&
+          parsedError.errors.back_half
+        ) {
+          form.setValue(
+            'back_half',
+            defaultStorefrontSlug(
+              user,
+              selectedBiolinkId,
+              minimumSlugLength,
+              maximumSlugLength,
+              true,
+            ),
+            {shouldDirty: false},
+          );
+          form.clearErrors('back_half');
+          toast.error(
+            <Trans message="That storefront URL could not be used. A new URL is ready; submit again." />,
+          );
+          return;
+        }
+
+        onFormQueryError(err, form);
+      },
     });
   };
 

@@ -5,11 +5,15 @@ import {HookForm} from '@shadcn/forms/form/hook-form';
 import type {ReactNode} from 'react';
 import {useForm} from 'react-hook-form';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {CreateBiolinkDialog} from './create-biolink-dialog';
+import {CreateBiolinkDialog, defaultStorefrontSlug} from './create-biolink-dialog';
 
 const mocks = vi.hoisted(() => ({
   locked: false,
   backHalfMax: 50,
+  selectedStoreId: null as number | null,
+  nanoid: vi.fn((size: number) => 'r'.repeat(size)),
+  formQueryError: vi.fn(),
+  toastError: vi.fn(),
   user: {name: 'Test User', email: 'test@example.com'} as
     | {name: string | null; email: string}
     | null,
@@ -19,11 +23,15 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   routeType: 'dashboard',
 }));
+vi.mock('nanoid', () => ({nanoid: mocks.nanoid}));
 vi.mock('@app/dashboard/upgrade/use-feature-status', () => ({
   useLinkFeatureStatus: () => ({disabled: mocks.locked}),
 }));
 vi.mock('@ui/settings/use-settings', () => ({
-  useSettings: () => ({links: {back_half_min: 3, back_half_max: mocks.backHalfMax}, custom_domains: {allow_all_option: false}}),
+  useSettings: () => ({
+    links: {back_half_min: 3, back_half_max: mocks.backHalfMax},
+    custom_domains: {allow_all_option: false},
+  }),
 }));
 vi.mock('@ui/bootstrap-data/bootstrap-data-store', () => ({
   useBootstrapDataStore: (
@@ -51,21 +59,23 @@ vi.mock('@common/billing/upgrade/no-permission-button', () => ({
 }));
 vi.mock('@app/dashboard/stores/stores-queries', () => ({createStoreOptions: () => ({})}));
 vi.mock('@app/dashboard/stores/use-selected-store-id', () => ({
-  useSelectedStoreId: () => [null, mocks.select],
+  useSelectedStoreId: () => [mocks.selectedStoreId, mocks.select],
 }));
 vi.mock('@app/dashboard/use-datatable-route-type', () => ({
   useDatatableRouteType: () => ({routeType: mocks.routeType}),
 }));
 vi.mock('@common/ui/navigation/use-navigate', () => ({useNavigate: () => mocks.navigate}));
-vi.mock('@common/http/errors/on-form-query-error', () => ({onFormQueryError: vi.fn()}));
+vi.mock('@common/http/errors/on-form-query-error', () => ({onFormQueryError: mocks.formQueryError}));
 vi.mock('@tanstack/react-query', () => ({
   useMutation: () => ({mutate: mocks.mutate, isPending: false}),
 }));
-vi.mock('@shadcn/toast/toast', () => ({toast: {success: mocks.toast}}));
+vi.mock('@shadcn/toast/toast', () => ({toast: {success: mocks.toast, error: mocks.toastError}}));
 
 beforeEach(() => {
   mocks.locked = false;
   mocks.backHalfMax = 50;
+  mocks.selectedStoreId = null;
+  mocks.nanoid.mockImplementation((size: number) => 'r'.repeat(size));
   mocks.user = {name: 'Test User', email: 'test@example.com'};
   mocks.routeType = 'dashboard';
   vi.clearAllMocks();
@@ -80,6 +90,117 @@ function UrlForm({storefront, disabled}: {storefront?: boolean; disabled?: boole
     </HookForm.Root>
   );
 }
+
+describe('defaultStorefrontSlug', () => {
+  it('uses the email fallback when the creator name is shorter than the minimum', () => {
+    expect(
+      defaultStorefrontSlug(
+        {name: 'Jo', email: 'freecreator@example.test'},
+        null,
+        5,
+        10,
+      ),
+    ).toBe('freecreato');
+  });
+
+  it('uses an email when the creator has no name', () => {
+    expect(
+      defaultStorefrontSlug(
+        {name: null, email: 'creator@example.test'},
+        null,
+        5,
+        10,
+      ),
+    ).toBe('creator');
+  });
+
+  it('normalizes accented names and strips leading and trailing separators', () => {
+    expect(
+      defaultStorefrontSlug(
+        {name: 'Élodie', email: 'e@example.test'},
+        null,
+        5,
+        10,
+      ),
+    ).toBe('elodie');
+    expect(
+      defaultStorefrontSlug(
+        {name: '---Mela Market---', email: 'm@example.test'},
+        null,
+        3,
+        10,
+      ),
+    ).toBe('mela-marke');
+  });
+
+  it('trims a trailing separator introduced by the configured maximum', () => {
+    expect(defaultStorefrontSlug({name: 'mela-market', email: 'm@example.test'}, null, 4, 5)).toBe('mela');
+  });
+
+  it('respects a configured minimum and maximum', () => {
+    const slug = defaultStorefrontSlug(
+      {name: 'Jane', email: 'longcreator@example.test'},
+      null,
+      8,
+      8,
+    );
+    expect(slug).toBe('longcrea');
+    expect(slug).toHaveLength(8);
+  });
+
+  it('uses a bounded random fallback when the user or normalized name is missing', () => {
+    mocks.nanoid.mockReturnValueOnce('rnd_m1');
+    expect(defaultStorefrontSlug(null, null, 5, 10)).toBe('rnd-m1');
+    expect(mocks.nanoid).toHaveBeenLastCalledWith(6);
+
+    mocks.nanoid.mockReturnValueOnce('amhrc1');
+    expect(
+      defaultStorefrontSlug(
+        {name: 'አማርኛ', email: ''},
+        null,
+        5,
+        10,
+      ),
+    ).toBe('amhrc1');
+    expect(mocks.nanoid).toHaveBeenLastCalledWith(6);
+  });
+
+  it('keeps random fallback length within configured minimum and maximum', () => {
+    expect(defaultStorefrontSlug(null, null, 8, 12)).toBe('r'.repeat(8));
+    expect(mocks.nanoid).toHaveBeenLastCalledWith(8);
+
+    expect(defaultStorefrontSlug(null, null, 3, 4)).toBe('rrrr');
+    expect(mocks.nanoid).toHaveBeenLastCalledWith(4);
+
+    expect(defaultStorefrontSlug(null, null, 9, 5)).toBe('rrrrr');
+    expect(mocks.nanoid).toHaveBeenLastCalledWith(5);
+  });
+
+  it('uses a random URL for an existing selected storefront', () => {
+    expect(
+      defaultStorefrontSlug(
+        {name: 'Friendly Creator', email: 'friendly@example.test'},
+        42,
+        5,
+        10,
+      ),
+    ).toBe('rrrrrr');
+    expect(mocks.nanoid).toHaveBeenLastCalledWith(6);
+  });
+
+  it('can regenerate a random URL after a locked slug is rejected', () => {
+    expect(
+      defaultStorefrontSlug(
+        {name: 'chatgpt-tester', email: 'chatgpt-tester@example.test'},
+        null,
+        5,
+        10,
+        true,
+      ),
+    ).toBe('rrrrrr');
+    expect(mocks.nanoid).toHaveBeenLastCalledWith(6);
+  });
+});
 
 describe('storefront URL field', () => {
   it('renders the responsive storefront variant and retains the editable slug validation', () => {
@@ -116,6 +237,82 @@ describe('storefront URL field', () => {
 });
 
 describe('create storefront', () => {
+  it('regenerates a locked Free URL after a server validation rejection so the creator can retry', async () => {
+    mocks.locked = true;
+    mocks.backHalfMax = 10;
+    mocks.user = {name: 'chatgpt-tester', email: 'chatgpt-tester@example.com'};
+    let latestOnError: ((error: unknown) => void) | undefined;
+    let submittedSlug = '';
+
+    mocks.mutate.mockImplementation((values, callbacks) => {
+      submittedSlug = values.back_half;
+      latestOnError = callbacks.onError;
+    });
+
+    render(<CreateBiolinkDialog open />);
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByRole('textbox', {name: 'Storefront name'});
+    const slug = within(dialog).getByPlaceholderText('Storefront URL slug') as HTMLInputElement;
+    fireEvent.change(name, {target: {value: 'QA collision recovery'}});
+    fireEvent.submit(name.closest('form')!);
+
+    await waitFor(() => expect(mocks.mutate).toHaveBeenCalledOnce());
+    expect(submittedSlug).toBe('chatgpt-te');
+    latestOnError?.({
+      isAxiosError: true,
+      response: {
+        status: 422,
+        data: {
+          message: 'The given data was invalid.',
+          errors: {back_half: ['The back half has already been taken.']},
+        },
+      },
+    });
+
+    await waitFor(() => expect(slug.value).toBe('rrrrrr'));
+    expect(slug.disabled).toBe(true);
+    expect(mocks.toastError).toHaveBeenCalledOnce();
+    expect(mocks.formQueryError).not.toHaveBeenCalled();
+    expect(mocks.mutate).toHaveBeenCalledOnce();
+
+    fireEvent.submit(name.closest('form')!);
+    await waitFor(() => expect(mocks.mutate).toHaveBeenCalledTimes(2));
+    expect(submittedSlug).toBe('rrrrrr');
+  });
+
+  it('keeps editable Pro URL errors on the form', async () => {
+    mocks.locked = false;
+    let latestOnError: ((error: unknown) => void) | undefined;
+    mocks.mutate.mockImplementation((_values, callbacks) => {
+      latestOnError = callbacks.onError;
+    });
+
+    render(<CreateBiolinkDialog open />);
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByRole('textbox', {name: 'Storefront name'});
+    fireEvent.change(name, {target: {value: 'QA Pro URL'}});
+    fireEvent.submit(name.closest('form')!);
+    await waitFor(() => expect(mocks.mutate).toHaveBeenCalledOnce());
+
+    const error = {
+      isAxiosError: true,
+      response: {
+        status: 422,
+        data: {
+          message: 'The given data was invalid.',
+          errors: {back_half: ['The back half has already been taken.']},
+        },
+      },
+    };
+    latestOnError?.(error);
+
+    expect(mocks.formQueryError).toHaveBeenCalledWith(
+      error,
+      expect.anything(),
+    );
+    expect(mocks.toastError).not.toHaveBeenCalled();
+  });
+
   it('keeps the locked Free creator default within the configured slug limit', async () => {
     mocks.locked = true;
     mocks.backHalfMax = 10;
