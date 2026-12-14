@@ -1,8 +1,10 @@
 import {UpgradeButton} from '@app/dashboard/layout/sidenav/upgrade-button';
-import {UsageDialogContent} from '@app/dashboard/layout/sidenav/usage-dialog';
+import {
+  SubscriptionSchedule,
+  UsageDialogContent,
+} from '@app/dashboard/layout/sidenav/usage-dialog';
 import {useUsage} from '@app/dashboard/use-usage';
 import {GetUsage200} from '@app/gen/schemas/get-usage200';
-import {useAuth} from '@common/auth/use-auth';
 import {Sidebar} from '@common/ui/dashboard/sidebar';
 import {
   Meter,
@@ -12,7 +14,6 @@ import {
   MeterValue,
 } from '@shadcn/meter/meter';
 import {Popover} from '@shadcn/popover/popover';
-import {FormattedDate} from '@ui/i18n/formatted-date';
 import {FormattedNumber} from '@ui/i18n/formatted-number';
 import {Trans} from '@ui/i18n/trans';
 import {SvgIconProps} from '@ui/icons/svg-icon';
@@ -23,10 +24,7 @@ import {ReactElement} from 'react';
 
 export function UsageMeter() {
   const {data} = useUsage();
-  const {user} = useAuth();
   const {billing} = useSettings();
-  const subscription = user?.subscription;
-  const renewalDate = subscription?.renews_at;
 
   if (!data) {
     return null;
@@ -65,14 +63,7 @@ export function UsageMeter() {
                 label={<Trans message="Storefronts" />}
                 usageKey="storefronts"
               />
-              {renewalDate && (
-                <p className="text-xs text-muted-foreground">
-                  <Trans
-                    message="Usage will reset :date"
-                    values={{date: <FormattedDate date={renewalDate} />}}
-                  />
-                </p>
-              )}
+              <SubscriptionSchedule />
               {billing?.enable && <UpgradeButton size="sm" className="w-max" />}
             </div>
           </Sidebar.Item>

@@ -44,6 +44,11 @@ export type CrupdateProductBodyStorefrontBenefits = {
    * @minimum 0
    * @nullable
    */
+  max_private_storage_bytes?: number | null;
+  /**
+   * @minimum 0
+   * @nullable
+   */
   max_storefronts?: number | null;
   /**
    * @minimum 0

@@ -527,6 +527,7 @@ class CommonServiceProvider extends ServiceProvider
         // register commands
         $commands = [
             DeleteUploadArtifacts::class,
+            \App\Console\Commands\CleanPendingFileDeletions::class,
             SeedCommand::class,
             DeleteExpiredCsvExports::class,
             GenerateChecksums::class,

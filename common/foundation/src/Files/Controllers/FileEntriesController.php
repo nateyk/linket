@@ -11,6 +11,7 @@ use Common\Files\Events\FileUploaded;
 use Common\Files\FileEntry;
 use Common\Files\FileEntryPayload;
 use Common\Files\Uploads\SecureUpload;
+use Common\Files\Uploads\Uploads;
 use Common\Files\Actions\FileUploadValidator;
 use Common\Files\QueryBuilder\FileEntriesQueryBuilder;
 use Common\Files\Resources\FileEntryResource;
@@ -182,26 +183,55 @@ class FileEntriesController extends Controller
             ]);
         }
 
-        if (
-            $payload->uploadType->name === 'digitalProductFiles' &&
-            $payload->workspaceId
-        ) {
+        if ($payload->uploadType->name === 'digitalProductFiles') {
             $payload->clientMime = $detectedMime;
-            app(\App\Entitlements\AssertDigitalProductUploadAllowed::class)
-                ->execute($payload->size, $payload->workspaceId);
             app(\App\Storefront\ProductSettings::class)
                 ->enforceFileSizePolicy($payload->size);
         }
 
-        (new StoreFile())->execute($payload, ['file' => $file]);
-
-        $fileEntry = (new CreateFileEntry())->execute($payload);
-        $fileEntry = $payload->uploadType->runHandler(
-            $fileEntry,
-            $request->all(),
+        $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+        $reservationId = $storage->reserve(
+            new \App\Entitlements\PrivateStorageReservationData(
+                new \App\Entitlements\PrivateStorageReservationOwner((int) $request->user()->id, $payload->workspaceId),
+                new \App\Entitlements\PrivateStorageFileData($payload->uploadType->name, $payload->size, $payload->filename),
+                new \App\Entitlements\PrivateStorageUploadData($payload->backend->id, 'local'),
+            ),
         );
+        $committed = false;
 
-        event(new FileUploaded($fileEntry));
+        try {
+            $storedPath = (new StoreFile())->execute($payload, ['file' => $file]);
+            abort_unless($storedPath !== false, 500, __('The uploaded file could not be stored.'));
+
+            $fileEntry = $storage->commit(
+                $reservationId,
+                new \App\Entitlements\PrivateStorageCommitData(
+                    uploaderId: (int) $request->user()->id,
+                    workspaceId: (int) $payload->workspaceId,
+                    uploadType: $payload->uploadType->name,
+                    fileSize: $payload->size,
+                ),
+                function () use ($payload, $request): FileEntry {
+                    $fileEntry = (new CreateFileEntry())->execute($payload);
+                    $fileEntry = $payload->uploadType->runHandler($fileEntry, $request->all());
+                    event(new FileUploaded($fileEntry));
+
+                    return $fileEntry;
+                },
+            );
+            $committed = true;
+        } finally {
+            if (!$committed) {
+                $disk = Uploads::disk($payload->uploadType, $payload->backend);
+                $disk->deleteDirectory($payload->filename);
+                abort_if(
+                    $disk->exists($payload->filename.'/'.$payload->filename),
+                    500,
+                    __('The failed upload could not be removed from storage.'),
+                );
+                $storage->release($reservationId);
+            }
+        }
 
         return response()->json([
             'fileEntry' => new FileEntryResource(

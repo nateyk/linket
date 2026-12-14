@@ -478,11 +478,13 @@ If the host **does not** allow Supervisor (common on cheap cPanel):
 
 Horizon is a **persistent process** and must not be spawned from cron every minute — that creates overlapping workers and memory leaks. **Require a real process manager** (Supervisor, systemd, or cPanel's Application Manager / Node.js-style persistent process feature). If no process manager is available, **do not run Horizon**; instead run a **locked, bounded** queue worker under cron:
 
+Set `QUEUE_WORKER_MODE=bounded-cron` and use a lock file in the shared private storage directory:
+
 ```cron
-* * * * * /usr/bin/flock -n /tmp/linket-queue.lock /opt/alt/php84/usr/bin/php /home/<user>/linket/current/artisan queue:work --queue=default,mail --stop-when-empty --max-jobs=100 --max-time=55 --sleep=3 >> /dev/null 2>&1
+* * * * * /bin/flock -n /home/<user>/linket/shared/storage/framework/queue-worker.lock /opt/alt/php84/usr/bin/php /home/<user>/linket/current/artisan queue:work --queue=default,mail --stop-when-empty --max-jobs=100 --max-time=55 --sleep=3 >> /dev/null 2>&1
 ```
 
-The worker processes the `default` queue first, including My Portal sign-in codes, and also processes transactional messages on `mail`. The `flock -n` lock prevents overlapping runs, and Laravel checks the time limit between jobs. Monitor `failed_jobs` when using this fallback.
+The worker processes the `default` queue first, including My Portal sign-in codes, and also processes transactional messages on `mail`. The `flock -n` lock prevents overlapping runs, and Laravel checks the time limit between jobs. The mode setting does not install the cron entry; verify that entry separately. Monitor queue age and `failed_jobs` when using this fallback.
 
 Detection: `which supervisord; supervisorctl status | grep horizon; ps aux | grep horizon`.
 

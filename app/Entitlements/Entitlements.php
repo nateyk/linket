@@ -102,6 +102,9 @@ final class Entitlements
             'max_courses' => array_key_exists('max_courses', $raw) ? $raw['max_courses'] : ($raw['max_products'] ?? null),
             'max_upload_bytes' => $raw['max_upload_bytes'] ?? null,
             'max_course_storage_bytes' => $raw['max_course_storage_bytes'] ?? $raw['max_upload_bytes'] ?? null,
+            'max_private_storage_bytes' => array_key_exists('max_private_storage_bytes', $raw)
+                ? $raw['max_private_storage_bytes']
+                : ($raw['max_upload_bytes'] ?? null),
             'max_storefronts' => $maxStorefronts,
             'max_stores' => $maxStores,
             'max_workspaces' => $raw['max_workspaces'] ?? null,
