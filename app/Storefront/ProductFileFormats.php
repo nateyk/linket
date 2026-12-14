@@ -29,18 +29,21 @@ final class ProductFileFormats
     /**
      * Canonical format table, keyed by lowercase extension.
      *
+     * MIME aliases are included because PHP fileinfo and browsers can report
+     * different standard MIME labels for the same supported extension.
+     *
      * @return array<string, array{label: string, mime: string[], kinds: string[]}>
      */
     public static function all(): array
     {
         return [
             'pdf' => ['label' => 'PDF', 'mime' => ['application/pdf'], 'kinds' => ['digital', 'ebook']],
-            'epub' => ['label' => 'EPUB', 'mime' => ['application/epub+zip'], 'kinds' => ['digital', 'ebook']],
-            'zip' => ['label' => 'ZIP', 'mime' => ['application/zip'], 'kinds' => ['digital']],
+            'epub' => ['label' => 'EPUB', 'mime' => ['application/epub+zip', 'application/x-epub+zip'], 'kinds' => ['digital', 'ebook']],
+            'zip' => ['label' => 'ZIP', 'mime' => ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'application/zip-compressed'], 'kinds' => ['digital']],
             'txt' => ['label' => 'TXT', 'mime' => ['text/plain'], 'kinds' => ['digital']],
-            'mp3' => ['label' => 'MP3', 'mime' => ['audio/mpeg'], 'kinds' => ['audio']],
-            'm4a' => ['label' => 'M4A', 'mime' => ['audio/mp4'], 'kinds' => ['audio']],
-            'wav' => ['label' => 'WAV', 'mime' => ['audio/wav', 'audio/x-wav'], 'kinds' => ['audio']],
+            'mp3' => ['label' => 'MP3', 'mime' => ['audio/mpeg', 'audio/mp3', 'audio/x-mp3'], 'kinds' => ['audio']],
+            'm4a' => ['label' => 'M4A', 'mime' => ['audio/mp4', 'audio/m4a', 'audio/x-m4a'], 'kinds' => ['audio']],
+            'wav' => ['label' => 'WAV', 'mime' => ['audio/wav', 'audio/x-wav', 'audio/wave', 'audio/vnd.wave', 'audio/x-pn-wav'], 'kinds' => ['audio']],
         ];
     }
 
