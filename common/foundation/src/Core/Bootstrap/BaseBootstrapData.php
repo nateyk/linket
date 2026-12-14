@@ -3,6 +3,7 @@
 namespace Common\Core\Bootstrap;
 
 use App\Models\User;
+use Common\Billing\Subscription;
 use Common\Billing\Gateways\Stripe\FormatsMoney;
 use Common\Core\AppUrl;
 use Common\Files\Uploads\Uploads;
@@ -25,8 +26,16 @@ class BaseBootstrapData implements BootstrapData
 
     public function getEncoded(): string
     {
-        if ($this->data['user']) {
-            $this->data['user'] = $this->data['user']->toArray();
+        if ($user = $this->data['user']) {
+            if ($user->relationLoaded('subscriptions')) {
+                $subscription = $user->subscriptions->first(
+                    fn (Subscription $subscription): bool => $subscription->valid(),
+                );
+
+                $user->setRelation('subscription', $subscription);
+            }
+
+            $this->data['user'] = $user->toArray();
         }
 
         return json_encode($this->data);
