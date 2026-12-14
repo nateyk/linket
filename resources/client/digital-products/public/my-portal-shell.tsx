@@ -33,8 +33,8 @@ export function MyPortalShell({
     ? branding.logo_light || branding.logo_dark
     : branding.logo_dark || branding.logo_light;
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background">
+    <div className="flex min-h-screen flex-col bg-background max-[1025px]:h-dvh max-[1025px]:min-h-0">
+      <header className="sticky top-0 z-10 shrink-0 border-b border-border bg-background">
         <div className="mx-auto flex w-full max-w-7xl items-center px-4 py-3 sm:px-6 lg:px-8">
           {logo ? (
             <Link
@@ -56,30 +56,33 @@ export function MyPortalShell({
         </div>
       </header>
 
-      <div
-        className={cn(
-          'mx-auto w-full flex-1 px-4 pb-8 sm:px-6 lg:px-8',
-          wide ? 'max-w-7xl' : 'max-w-2xl',
-        )}
-      >
-        {children}
-      </div>
-
-      <footer className="mx-auto flex w-full max-w-7xl shrink-0 items-center justify-between gap-4 px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-        <span>
-          © {new Date().getFullYear()}, {branding.site_name}.
-        </span>
-        <span className="hidden sm:inline">
-          <Trans message="Purchases stay tied to your verified email." />
-        </span>
-        <Link
-          to="/myportal/tickets"
-          className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      {/* Keep compact scrolling between the header and navigation so Tab cannot land behind either. */}
+      <div className="contents max-[1025px]:flex max-[1025px]:min-h-0 max-[1025px]:flex-1 max-[1025px]:scroll-py-3 max-[1025px]:flex-col max-[1025px]:overflow-y-auto">
+        <div
+          className={cn(
+            'mx-auto w-full flex-1 px-4 pb-8 sm:px-6 lg:px-8',
+            wide ? 'max-w-7xl' : 'max-w-2xl',
+          )}
         >
-          <LifeBuoyIcon className="size-4" aria-hidden="true" />
-          <Trans message="Support" />
-        </Link>
-      </footer>
+          {children}
+        </div>
+
+        <footer className="mx-auto flex w-full max-w-7xl shrink-0 items-center justify-between gap-4 px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
+          <span>
+            © {new Date().getFullYear()}, {branding.site_name}.
+          </span>
+          <span className="hidden sm:inline">
+            <Trans message="Purchases stay tied to your verified email." />
+          </span>
+          <Link
+            to="/myportal/tickets"
+            className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <LifeBuoyIcon className="size-4" aria-hidden="true" />
+            <Trans message="Support" />
+          </Link>
+        </footer>
+      </div>
 
       <PortalBottomNavbar
         mode={auth.isLoggedIn ? 'auth' : 'guest'}
