@@ -49,7 +49,6 @@ it('does not require Redis or Horizon for database queues with file cache and se
         ->toContain('queue:work must be supervised separately');
 });
 
-
 it('does not require Horizon when Redis queues use the bounded cron worker mode', function () {
     $redisConnection = Mockery::mock();
     $redisConnection->shouldReceive('ping')->once()->andReturn('PONG');
@@ -62,12 +61,14 @@ it('does not require Horizon when Redis queues use the bounded cron worker mode'
         'app.queue_worker_mode' => 'bounded-cron',
     ]);
 
-    Artisan::call('linket:production-preflight', ['--json' => true]);
+    Artisan::call('linket:production-preflight', ['--json' => true, '--strict' => true]);
     $payload = json_decode(Artisan::output(), true);
     $checks = collect($payload['checks'] ?? [])->keyBy('check');
 
-    expect($checks->get('queue_worker_mode'))
-        ->toMatchArray(['status' => 'PASS'])
+    expect($checks->get('queue_driver'))
+        ->toMatchArray(['status' => 'PASS', 'required' => true])
+        ->and($checks->get('queue_worker_mode'))
+        ->toMatchArray(['status' => 'PASS', 'required' => true])
         ->and($checks->get('horizon_workers'))
         ->toMatchArray(['status' => 'PASS', 'required' => false])
         ->and($checks->get('horizon_workers')['detail'])
