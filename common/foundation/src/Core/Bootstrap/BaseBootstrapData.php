@@ -27,14 +27,16 @@ class BaseBootstrapData implements BootstrapData
     public function getEncoded(): string
     {
         if ($user = $this->data['user']) {
-            if ($user->relationLoaded('subscriptions')) {
-                $subscription = $user->subscriptions->first(
-                    fn (Subscription $subscription): bool => $subscription->valid(),
-                );
+            $subscriptions = $user->relationLoaded('subscriptions')
+                ? $user->subscriptions
+                : $user->subscriptions()->with('price')->get();
 
-                $user->setRelation('subscription', $subscription);
-            }
+            $subscription = $subscriptions->first(
+                fn (Subscription $subscription): bool => $subscription->valid(),
+            );
+            $subscription?->loadMissing('price');
 
+            $user->setRelation('subscription', $subscription);
             $this->data['user'] = $user->toArray();
         }
 
