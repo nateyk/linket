@@ -48,7 +48,14 @@ export const customerTicketsIndexLoader: RouteObject['loader'] = async ({
   ]);
 };
 
-export const customerNewTicketLoader: RouteObject['loader'] = async () => {
+export const customerNewTicketLoader: RouteObject['loader'] = async ({request}) => {
+  if (
+    auth.isLoggedIn &&
+    !auth.hasPermission('conversations.create') &&
+    new URL(request.url).pathname.startsWith('/myportal/tickets/')
+  ) {
+    return replace('/myportal/tickets');
+  }
   if (
     (!auth.isLoggedIn && !getBootstrapData().settings.tickets?.guest_tickets) ||
     !auth.hasPermission('conversations.create')

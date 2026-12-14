@@ -4,6 +4,7 @@ import {Card} from '@shadcn/card/card';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {apiClient} from '@common/http/query-client';
 import {FormattedDate} from '@ui/i18n/formatted-date';
+import {useTrans} from '@ui/i18n/use-trans';
 import {Trans} from '@ui/i18n/trans';
 import {
   ArrowLeftIcon,
@@ -32,10 +33,20 @@ import {
   type PackDetailOrder,
 } from './portal-pack-order';
 
+function playbackTime(seconds: number) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
 export function Component() {
+  const {trans} = useTrans();
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [playbackFailed, setPlaybackFailed] = useState(false);
   const {orderId} = useParams<{orderId: string}>();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [order, setOrder] = useState<PackDetailOrder | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<string>();
@@ -50,6 +61,7 @@ export function Component() {
       return;
     }
     const controller = new AbortController();
+    setCurrent(0);
     setLoading(true);
     setError(undefined);
     setOrder(null);
@@ -71,6 +83,7 @@ export function Component() {
         setOrder(found);
       })
       .catch(reason => {
+        if (controller.signal.aborted) return;
         if (reason instanceof DOMException && reason.name === 'AbortError') {
           return;
         }
@@ -81,16 +94,21 @@ export function Component() {
         }
         setError('Unable to load this audio pack.');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
     return () => controller.abort();
-  }, [orderId]);
+  }, [orderId, attempt]);
 
   const tracks = order?.downloads.filter(d => d.available) ?? [];
   const track = tracks[current] as PackDetailDownload | undefined;
   const streamable = isStreamableAudioName(track?.name);
 
   useEffect(() => {
+    setElapsed(0);
+    setDuration(0);
+    setPlaybackFailed(false);
     setStreamUrl(null);
     setPlaying(false);
     if (audioRef.current) {
@@ -132,29 +150,21 @@ export function Component() {
       }
       return;
     }
-    const url = await ensureStream();
-    if (!url || !audioRef.current) {
-      return;
-    }
-    if (audioRef.current.src !== url) {
-      audioRef.current.src = url;
-    }
+    const player = audioRef.current;
+    if (!player || busy) return;
     if (playing) {
-      audioRef.current.pause();
-      setPlaying(false);
+      player.pause();
       return;
     }
+    setPlaybackFailed(false);
     try {
-      await audioRef.current.play();
-      setPlaying(true);
+      const url = await ensureStream();
+      if (!url || audioRef.current !== player) return;
+      if (player.getAttribute('src') !== url) player.src = url;
+      await player.play();
     } catch {
-      setPlaying(false);
-      setBusy(`download-${track.id}`);
-      try {
-        await downloadPackFile(order, track);
-      } finally {
-        setBusy(undefined);
-      }
+      // A failed play must not silently request another protected download.
+      if (audioRef.current === player) setPlaybackFailed(true);
     }
   };
 
@@ -208,10 +218,16 @@ export function Component() {
             <Trans message="Audio pack unavailable" />
           </Alert.Title>
           <Alert.Description>
-            {error ?? <Trans message="Purchase not found." />}
+            <Trans message={error ?? "Purchase not found."} />
           </Alert.Description>
         </Alert.Root>
+        {orderId && (
+          <Button className="mt-4 w-fit" onClick={() => setAttempt(value => value + 1)}>
+            <Trans message="Try again" />
+          </Button>
+        )}
         <Button
+          variant="outline"
           className="mt-4 w-fit"
           render={<Link to="/myportal?section=audio" />}
         >
@@ -226,7 +242,17 @@ export function Component() {
   return (
     <MyPortalShell wide>
       <audio
+        key={track?.id}
         ref={audioRef}
+        onTimeUpdate={event => setElapsed(event.currentTarget.currentTime)}
+        onDurationChange={event => {
+          const seconds = event.currentTarget.duration;
+          setDuration(Number.isFinite(seconds) ? seconds : 0);
+        }}
+        onError={() => {
+          setPlaying(false);
+          setPlaybackFailed(true);
+        }}
         className="hidden"
         onEnded={() => {
           if (current < tracks.length - 1) {
@@ -252,7 +278,7 @@ export function Component() {
             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               <Trans message="Beat pack" />
             </p>
-            <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="text-balance text-2xl font-semibold tracking-tight">
               {order.product_title || <Trans message="Audio pack" />}
             </h1>
           </div>
@@ -261,7 +287,7 @@ export function Component() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
           <div className="flex min-w-0 flex-col gap-6">
             <section
-              aria-label="Player"
+              aria-label={trans({message: 'Player'})}
               className="overflow-hidden rounded-card border border-border bg-card"
             >
               <div className="relative aspect-video bg-secondary">
@@ -298,12 +324,41 @@ export function Component() {
                 </div>
               </div>
 
+              {streamable && !order.is_demo && (
+                <div className="px-4 pt-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration}
+                    step={1}
+                    value={Math.min(elapsed, duration)}
+                    disabled={!duration}
+                    aria-label={trans({message: 'Playback position'})}
+                    aria-valuetext={`${playbackTime(elapsed)} / ${playbackTime(duration)}`}
+                    className="h-8 w-full accent-primary focus-visible:outline-2 focus-visible:outline-primary"
+                    onChange={event => {
+                      const seconds = event.currentTarget.valueAsNumber;
+                      if (audioRef.current) audioRef.current.currentTime = seconds;
+                      setElapsed(seconds);
+                    }}
+                  />
+                  <div className="flex justify-between text-xs tabular-nums text-muted-foreground" aria-hidden="true">
+                    <span>{playbackTime(elapsed)}</span>
+                    <span>{duration ? playbackTime(duration) : '–:––'}</span>
+                  </div>
+                </div>
+              )}
+              {playbackFailed && (
+                <p role="alert" className="px-4 pt-2 text-sm text-destructive">
+                  <Trans message="Playback failed. Try again or download the track." />
+                </p>
+              )}
               <div className="flex items-center justify-center gap-3 p-4">
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Previous track"
-                  disabled={current === 0 || !tracks.length}
+                  aria-label={trans({message: 'Previous track'})}
+                  disabled={!!busy || current === 0 || !tracks.length}
                   onClick={() => current > 0 && selectTrack(current - 1)}
                 >
                   <SkipBackIcon />
@@ -316,8 +371,8 @@ export function Component() {
                     !streamable || order.is_demo
                       ? `Download ${track?.name ?? 'track'}`
                       : playing
-                        ? 'Pause'
-                        : 'Play'
+                        ? trans({message: 'Pause'})
+                        : trans({message: 'Play'})
                   }
                   onClick={() => void playPause()}
                 >
@@ -334,8 +389,8 @@ export function Component() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Next track"
-                  disabled={current >= tracks.length - 1 || !tracks.length}
+                  aria-label={trans({message: 'Next track'})}
+                  disabled={!!busy || current >= tracks.length - 1 || !tracks.length}
                   onClick={() =>
                     current < tracks.length - 1 && selectTrack(current + 1)
                   }
@@ -363,7 +418,9 @@ export function Component() {
                     >
                       <button
                         type="button"
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left aria-current:font-semibold"
+                        aria-current={i === current ? 'true' : undefined}
+                        disabled={!!busy}
                         onClick={() => selectTrack(i)}
                       >
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-button bg-secondary text-xs tabular-nums text-muted-foreground">

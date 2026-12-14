@@ -12,6 +12,7 @@ import {
 import {DataTablePaginationFooter} from '@common/datatable/data-table-pagination-footer';
 import {useDatatableSearchParams} from '@common/datatable/filters/utils/use-datatable-search-params';
 import {DataTableEmptyStateMessage} from '@common/datatable/page/data-table-emty-state-message';
+import {useAuth} from '@common/auth/use-auth';
 import {Navbar} from '@common/ui/navigation/navbar/navbar';
 import {useNavigate} from '@common/ui/navigation/use-navigate';
 import {Table} from '@common/ui/tables/table';
@@ -89,9 +90,15 @@ function TicketTable() {
 
   const isFiltering = !!searchParams.query || !!searchParams.statusId;
 
-  const newTicketLink = (
+  const {hasPermission} = useAuth();
+  const canCreate = hasPermission('conversations.create');
+  const newTicketLink = canCreate ? (
     <PortalButton size="sm" to={paths.newTicket}>
       <Trans message="New ticket" />
+    </PortalButton>
+  ) : (
+    <PortalButton size="sm" to="/myportal?section=orders">
+      <Trans message="View order history" />
     </PortalButton>
   );
 
@@ -109,7 +116,11 @@ function TicketTable() {
               <Trans message="You have not created any tickets yet" />
             </Empty.Title>
             <Empty.Description>
-              <Trans message="Create a ticket if you need help with a purchase." />
+              {canCreate ? (
+                <Trans message="Create a ticket if you need help with a purchase." />
+              ) : (
+                <Trans message="This account cannot create tickets. For payment issues, choose Report in your order history." />
+              )}
             </Empty.Description>
           </Empty.Header>
           <Empty.Content>{newTicketLink}</Empty.Content>

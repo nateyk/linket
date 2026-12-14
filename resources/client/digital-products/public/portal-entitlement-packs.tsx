@@ -92,11 +92,13 @@ export function PortalEntitlementPack({
                 values={{count: downloads.length}}
               />
             ) : (
-              <Trans message="No files available" />
+              <>
+                <Trans message="No files available" /> · #{order.id.slice(-8)}
+              </>
             )}
           </p>
         </div>
-        {downloads.length ? (
+        {downloads.length || !order.is_demo ? (
           <Button
             size="sm"
             variant="outline"
@@ -110,7 +112,7 @@ export function PortalEntitlementPack({
               />
             }
           >
-            <Trans message="Open" />
+            {downloads.length ? <Trans message="Open" /> : <Trans message="Details" />}
           </Button>
         ) : null}
       </div>

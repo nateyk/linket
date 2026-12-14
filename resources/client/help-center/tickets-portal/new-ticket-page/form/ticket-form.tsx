@@ -126,7 +126,7 @@ export function TicketForm({data}: Props) {
         if (attribute.key === 'description') {
           return (
             <div key={attribute.id} className="mb-6">
-              <div className={inputFieldClassNames.label}>
+              <div id="ticket-description-label" className={inputFieldClassNames.label}>
                 <Trans message={attribute.name} />
               </div>
               <DescriptionField

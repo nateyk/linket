@@ -24,7 +24,7 @@ const sidebar = fs.readFileSync(
 describe('portal orders + settings', () => {
   test('orders table uses history columns and receipt actions', () => {
     expect(ordersTable).toContain('Order history');
-    expect(ordersTable).toContain('<Trans message="Receipt" />');
+    expect(ordersTable).toContain('<Trans message="Resend receipt" />');
     expect(ordersTable).toContain('<Trans message="Paid" />');
     expect(ordersTable).not.toContain('@app/account-settings');
   });
