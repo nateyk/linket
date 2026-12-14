@@ -1742,6 +1742,7 @@ function LessonEditor({
   onBackToCurriculum: () => void;
   dirtyCheckRef?: RefObject<(() => boolean) | null>;
 }) {
+  const workspaceId = useWorkspaceStore(s => s.activeWorkspace?.id);
   const [title, setTitle] = useState(lesson.title);
   const [status, setStatus] = useState(lesson.status);
   const [videoUrl, setVideoUrl] = useState(lesson.video_url ?? '');
@@ -2273,6 +2274,7 @@ function LessonEditor({
           <div className="flex flex-col gap-4">
             <SharedFileUploader
               uploadType="courseVideos"
+              workspaceId={workspaceId}
               onUploaded={attachVideoEntry}
               accept="video/*"
               maxFiles={1}
@@ -2428,6 +2430,7 @@ function LessonEditor({
               <Card.Content className="flex flex-col gap-4 p-4 pt-0">
                 <SharedFileUploader
                   uploadType="courseResources"
+                  workspaceId={workspaceId}
                   onUploaded={attachResourceEntry}
                   accept=".pdf,.doc,.docx,.txt,.csv,.png,.jpg,.jpeg,.webp,.zip"
                   bare
