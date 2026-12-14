@@ -159,6 +159,7 @@ function acceptAttr(
 }
 
 interface SharedFileUploaderProps {
+  workspaceId?: number;
   uploadType: keyof typeof UploadType;
   onUploaded: (entry: FileEntry) => void;
   accept?: string;
@@ -184,6 +185,7 @@ interface SharedFileUploaderProps {
 }
 
 export function SharedFileUploader({
+  workspaceId,
   uploadType,
   onUploaded,
   accept,
@@ -293,6 +295,7 @@ export function SharedFileUploader({
         if (item.status === 'error') continue;
         try {
           const uploadId = uploadStore.getState().uploadSingle(file, {
+            metadata: workspaceId ? {workspaceId: String(workspaceId)} : undefined,
             uploadType,
             showToastOnRestrictionFail: true,
             showToastOnBackendError: true,
@@ -328,6 +331,7 @@ export function SharedFileUploader({
       maxFiles,
       maxSize,
       uploadStore,
+      workspaceId,
       uploadType,
     ],
   );
