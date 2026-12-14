@@ -9,6 +9,10 @@ import {CreateBiolinkDialog} from './create-biolink-dialog';
 
 const mocks = vi.hoisted(() => ({
   locked: false,
+  backHalfMax: 50,
+  user: {name: 'Test User', email: 'test@example.com'} as
+    | {name: string | null; email: string}
+    | null,
   mutate: vi.fn(),
   select: vi.fn(),
   navigate: vi.fn(),
@@ -19,7 +23,14 @@ vi.mock('@app/dashboard/upgrade/use-feature-status', () => ({
   useLinkFeatureStatus: () => ({disabled: mocks.locked}),
 }));
 vi.mock('@ui/settings/use-settings', () => ({
-  useSettings: () => ({links: {back_half_min: 3, back_half_max: 50}, custom_domains: {allow_all_option: false}}),
+  useSettings: () => ({links: {back_half_min: 3, back_half_max: mocks.backHalfMax}, custom_domains: {allow_all_option: false}}),
+}));
+vi.mock('@ui/bootstrap-data/bootstrap-data-store', () => ({
+  useBootstrapDataStore: (
+    selector: (state: {
+      data?: {user?: {name: string | null; email: string} | null};
+    }) => unknown,
+  ) => selector({data: {user: mocks.user}}),
 }));
 vi.mock('@ui/i18n/trans', () => ({
   Trans: ({message}: {message: string}) => <>{message}</>,
@@ -54,6 +65,8 @@ vi.mock('@shadcn/toast/toast', () => ({toast: {success: mocks.toast}}));
 
 beforeEach(() => {
   mocks.locked = false;
+  mocks.backHalfMax = 50;
+  mocks.user = {name: 'Test User', email: 'test@example.com'};
   mocks.routeType = 'dashboard';
   vi.clearAllMocks();
 });
@@ -103,6 +116,20 @@ describe('storefront URL field', () => {
 });
 
 describe('create storefront', () => {
+  it('keeps the locked Free creator default within the configured slug limit', async () => {
+    mocks.locked = true;
+    mocks.backHalfMax = 10;
+    mocks.user = {name: 'chatgpt-tester', email: 'chatgpt-tester@example.com'};
+
+    render(<CreateBiolinkDialog open />);
+    const slug = await screen.findByPlaceholderText('Storefront URL slug') as HTMLInputElement;
+
+    expect(slug.value).toBe('chatgpt-te');
+    expect(slug.value.length).toBeLessThanOrEqual(10);
+    expect(slug.maxLength).toBe(10);
+    expect(slug.disabled).toBe(true);
+  });
+
   it.each(['dashboard', 'admin'])('submits existing API fields and navigates after success in %s', async routeType => {
     mocks.routeType = routeType;
     const onOpenChange = vi.fn();

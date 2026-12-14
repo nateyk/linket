@@ -50,8 +50,15 @@ export function CreateBiolinkDialog({
 function defaultStorefrontSlug(
   user: {name: string | null; email: string} | null,
   selectedStoreId: number | null,
+  minimumLength: number,
+  maximumLength: number,
 ): string {
-  if (selectedStoreId !== null) return nanoid(6);
+  const maxLength = Math.max(1, Math.floor(maximumLength));
+  const minLength = Math.min(maxLength, Math.max(1, Math.floor(minimumLength)));
+  const randomLength = Math.max(minLength, Math.min(6, maxLength));
+  const randomSlug = () => nanoid(randomLength);
+
+  if (selectedStoreId !== null) return randomSlug();
 
   const candidates = [user?.name, user?.email?.split('@')[0]];
   for (const candidate of candidates) {
@@ -62,16 +69,18 @@ function defaultStorefrontSlug(
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 50)
+      .slice(0, maxLength)
       .replace(/-+$/g, '');
-    if (slug.length >= 3) return slug;
+    if (slug.length >= minLength) return slug;
   }
 
-  return nanoid(6);
+  return randomSlug();
 }
 
 function DialogContent({onClose}: {onClose: () => void}) {
-  const {custom_domains} = useSettings();
+  const {custom_domains, links} = useSettings();
+  const minimumSlugLength = links?.back_half_min ?? 5;
+  const maximumSlugLength = links?.back_half_max ?? 10;
   const user = useBootstrapDataStore(s => s.data?.user ?? null);
   const navigate = useNavigate();
   const {routeType} = useDatatableRouteType();
@@ -79,7 +88,12 @@ function DialogContent({onClose}: {onClose: () => void}) {
   const form = useForm<CrupdateBiolinkBody>({
     defaultValues: {
       name: '',
-      back_half: defaultStorefrontSlug(user, selectedBiolinkId),
+      back_half: defaultStorefrontSlug(
+        user,
+        selectedBiolinkId,
+        minimumSlugLength,
+        maximumSlugLength,
+      ),
       domain_id: custom_domains?.allow_all_option ? undefined : 0,
     },
   });
@@ -89,11 +103,16 @@ function DialogContent({onClose}: {onClose: () => void}) {
     if (!form.getFieldState('back_half').isDirty) {
       form.setValue(
         'back_half',
-        defaultStorefrontSlug(user, selectedBiolinkId),
+        defaultStorefrontSlug(
+          user,
+          selectedBiolinkId,
+          minimumSlugLength,
+          maximumSlugLength,
+        ),
         {shouldDirty: false},
       );
     }
-  }, [form, selectedBiolinkId, user]);
+  }, [form, selectedBiolinkId, user, minimumSlugLength, maximumSlugLength]);
 
   const handleSubmit = (values: CrupdateBiolinkBody) => {
     createBiolink.mutate(values, {
