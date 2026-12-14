@@ -180,7 +180,7 @@ function ReplyComposer() {
         submitReply.mutate();
       }}
     >
-      <div className="mb-1.5 text-sm font-semibold">
+      <div id="ticket-reply-label" className="mb-1.5 text-sm font-semibold">
         <Trans message="Add to conversation" />
       </div>
       <ReplyComposerDropTargetMask
@@ -188,6 +188,7 @@ function ReplyComposer() {
         onUpload={onUpload}
       >
         <ReplyComposerContainer
+          contentAttributes={{role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': 'ticket-reply-label'}}
           onChange={setBody}
           submitToClosestForm
           autoFocus={false}

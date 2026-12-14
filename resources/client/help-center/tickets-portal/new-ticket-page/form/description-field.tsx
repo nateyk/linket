@@ -36,6 +36,7 @@ export function DescriptionField({attachments, errorMessage}: Props) {
         onUpload={handleUpload}
       >
         <ReplyComposerContainer
+          contentAttributes={{role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': 'ticket-description-label'}}
           submitToClosestForm
           autoFocus={false}
           onChange={value =>

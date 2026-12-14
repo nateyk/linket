@@ -61,6 +61,14 @@ export function PortalOrdersTable({
 }) {
   const [disputeOrder, setDisputeOrder] = useState<PortalOrdersTableOrder>();
 
+  const titles = new Set<string>();
+  const repeated = new Set<string>();
+  for (const {product_title: title} of orders) {
+    if (!title) continue;
+    if (titles.has(title)) repeated.add(title);
+    titles.add(title);
+  }
+
   if (!orders.length) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -120,6 +128,9 @@ export function PortalOrdersTable({
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <ProductTypeLabel type={order.product_type} />
+                  {order.product_title && repeated.has(order.product_title) && (
+                    <span className="font-mono">#{order.id.slice(-8)}</span>
+                  )}
                   {order.paid_at ? (
                     <span className="md:hidden">
                       <FormattedDate date={order.paid_at} />
@@ -145,6 +156,7 @@ export function PortalOrdersTable({
               <td className="py-1 text-center">
                 <OrderActions
                   order={order}
+                  distinguish={!!order.product_title && repeated.has(order.product_title)}
                   busy={busy === `receipt-${order.id}`}
                   onResend={() => void onResend(order)}
                   onReview={onReview ? () => onReview(order) : undefined}
@@ -170,12 +182,14 @@ export function PortalOrdersTable({
 }
 
 function OrderActions({
+  distinguish,
   order,
   busy,
   onResend,
   onReview,
   onReport,
 }: {
+  distinguish: boolean;
   order: PortalOrdersTableOrder;
   busy: boolean;
   onResend: () => void;
@@ -191,7 +205,7 @@ function OrderActions({
         render={<Button variant="ghost" size="icon" className="size-11" />}
         aria-label={trans({
           message: 'Order actions for :product',
-          values: {product: order.product_title || order.id},
+          values: {product: distinguish ? `${order.product_title} #${order.id.slice(-8)}` : order.product_title || order.id},
         })}
       >
         {busy ? (
@@ -215,7 +229,7 @@ function OrderActions({
         ) : null}
         <Dropdown.Item disabled={busy} onClick={onResend}>
           <MailIcon />
-          <Trans message="Receipt" />
+          <Trans message="Resend receipt" />
         </Dropdown.Item>
         {!order.is_demo ? (
           <Dropdown.Item onClick={onReport}>
