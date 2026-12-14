@@ -1970,6 +1970,7 @@ function FilesPanel({
   accept?: string;
   hint?: string;
 }) {
+  const workspaceId = useWorkspaceStore(s => s.activeWorkspace?.id);
   return (
     <div
       className="flex flex-col gap-3"
@@ -1979,6 +1980,7 @@ function FilesPanel({
     >
       <SharedFileUploader
         uploadType="digitalProductFiles"
+        workspaceId={workspaceId}
         bare
         dense={dense}
         title={dense ? <Trans message="Add files" /> : undefined}

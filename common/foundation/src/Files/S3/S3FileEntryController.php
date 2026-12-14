@@ -7,6 +7,7 @@ use Common\Files\Events\FileUploaded;
 use Common\Files\FileEntry;
 use Common\Files\FileEntryPayload;
 use Common\Files\Uploads\UploadGrant;
+use Common\Files\Uploads\Uploads;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
@@ -36,14 +37,54 @@ class S3FileEntryController extends Controller
         $payload = $resolved['payload'];
         $validatedData = $resolved['grant']['metadata'];
 
-        $fileEntry = (new CreateFileEntry())->execute($payload);
+        $reservationId = $resolved['grant']['privateStorageReservationId'] ?? null;
+        $storage = app(\App\Entitlements\CreatorPrivateStorage::class);
+        $disk = Uploads::disk($payload->uploadType, $payload->backend);
+        $objectPath = trim(($payload->diskPrefix ?? '').'/'.$payload->filename, '/');
+        $committed = false;
 
-        $fileEntry = $payload->uploadType->runHandler(
-            $fileEntry,
-            $validatedData,
-        );
+        try {
+            $actualFileSize = $disk->size($objectPath);
+            abort_unless(
+                $actualFileSize === $payload->size,
+                422,
+                __('The uploaded file size does not match its reservation.'),
+            );
+            $payload->size = $actualFileSize;
 
-        event(new FileUploaded($fileEntry));
+            $fileEntry = $storage->commit(
+                $reservationId,
+                new \App\Entitlements\PrivateStorageCommitData(
+                    uploaderId: (int) $request->user()->id,
+                    workspaceId: (int) $payload->workspaceId,
+                    uploadType: $payload->uploadType->name,
+                    fileSize: $payload->size,
+                ),
+                function () use ($payload, $validatedData): FileEntry {
+                    $fileEntry = (new CreateFileEntry())->execute($payload);
+                    $fileEntry = $payload->uploadType->runHandler($fileEntry, $validatedData);
+                    event(new FileUploaded($fileEntry));
+
+                    return $fileEntry;
+                },
+            );
+            $committed = true;
+        } finally {
+            if (!$committed) {
+                $fileEntryExists = FileEntry::query()
+                    ->where('file_name', $payload->filename)
+                    ->exists();
+                if (!$fileEntryExists) {
+                    $disk->delete($objectPath);
+                    abort_if(
+                        $disk->exists($objectPath),
+                        500,
+                        __('The failed upload could not be removed from storage.'),
+                    );
+                }
+                $storage->release($reservationId);
+            }
+        }
 
         return response()->json(['fileEntry' => $fileEntry]);
     }

@@ -42272,6 +42272,13 @@
                                 ],
                                 "minimum": 0
                             },
+                            "max_private_storage_bytes": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "minimum": 0
+                            },
                             "max_storefronts": {
                                 "type": [
                                     "integer",
@@ -45506,6 +45513,12 @@
                                 ]
                             },
                             "max_upload_bytes": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            },
+                            "max_private_storage_bytes": {
                                 "type": [
                                     "integer",
                                     "null"

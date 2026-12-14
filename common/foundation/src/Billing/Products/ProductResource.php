@@ -45,6 +45,7 @@ class ProductResource extends JsonResource
              *     max_free_products?: int|null,
              *     max_paid_products?: int|null,
              *     max_upload_bytes?: int|null,
+             *     max_private_storage_bytes?: int|null,
              *     max_storefronts?: int|null,
              *     max_workspaces?: int|null,
              *     tracking_pixels_enabled?: bool|null,
@@ -94,20 +95,25 @@ class ProductResource extends JsonResource
             ->benefitsFor($this->resource);
         $features = [];
 
-        $free = $benefits['max_free_products'] ?? null;
-        $paid = $benefits['max_paid_products'] ?? null;
-        if ($free === null && $paid === null) {
-            $features[] = 'Unlimited products';
+        $maxProducts = $benefits['max_products'] ?? null;
+        if ($maxProducts !== null) {
+            $features[] = "Up to {$maxProducts} published digital products, free or paid.";
         } else {
-            $features[] = $free === null
-                ? 'Unlimited free products'
-                : "$free free products";
-            $features[] = $paid === null
-                ? 'Unlimited paid products'
-                : "$paid paid products";
+            $free = $benefits['max_free_products'] ?? null;
+            $paid = $benefits['max_paid_products'] ?? null;
+            if ($free === null && $paid === null) {
+                $features[] = 'Unlimited products';
+            } else {
+                $features[] = $free === null
+                    ? 'Unlimited free products'
+                    : "$free free products";
+                $features[] = $paid === null
+                    ? 'Unlimited paid products'
+                    : "$paid paid products";
+            }
         }
 
-        $bytes = $benefits['max_upload_bytes'] ?? null;
+        $bytes = $benefits['max_private_storage_bytes'] ?? null;
         $features[] = $bytes === null
             ? 'Unlimited storage'
             : \App\Entitlements\Entitlements::formatBytes($bytes) . ' storage';
