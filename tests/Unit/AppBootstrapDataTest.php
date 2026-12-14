@@ -75,7 +75,7 @@ class AppBootstrapDataTest extends TestCase
         $bootstrapData->set('user', $user);
 
         $payload = json_decode(
-            $bootstrapData->getEncoded(),
+            json_encode($bootstrapData->get(), JSON_THROW_ON_ERROR),
             true,
             512,
             JSON_THROW_ON_ERROR,
