@@ -38,7 +38,7 @@ class BaseBootstrapData implements BootstrapData
     protected function resolveCurrentSubscription(): void
     {
         $user = $this->data['user'] ?? null;
-        if (!$user instanceof User || $user->relationLoaded('subscription')) {
+        if (!($user instanceof User) || $user->relationLoaded('subscription')) {
             return;
         }
 
