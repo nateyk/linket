@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import {apiClient} from '@common/http/query-client';
 import {parseApiError} from '@common/http/errors/parsed-api-error';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useLocation, useNavigate} from 'react-router';
 import {PORTAL_EMAIL_KEY} from './portal-order-types';
 import {AuthLayoutV2} from '@common/auth/ui/auth-layout/auth-layout-v2';
@@ -31,6 +31,8 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const focusAfterRequest = useRef(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<RecoveryError>();
 
@@ -39,6 +41,14 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
     const timer = window.setTimeout(() => setSeconds(value => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timer);
   }, [seconds, sent]);
+
+  useEffect(() => {
+    if (submitting || !focusAfterRequest.current) return;
+    focusAfterRequest.current = false;
+    const input = fieldRef.current;
+    input?.focus();
+    if (error === 'expired' && input) input.select();
+  }, [sent, submitting, error]);
 
   const requestCode = async () => {
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
@@ -53,6 +63,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
         email: email.trim(),
       });
       setCode('');
+      focusAfterRequest.current = true;
       setSent(true);
       setSeconds(RESEND_SECONDS);
     } catch (reason) {
@@ -87,6 +98,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
       }
     } catch (reason) {
       const {status} = parseApiError(reason);
+      focusAfterRequest.current = status === 422;
       setError(status === 422 ? 'expired' : status === 429 ? 'throttled' : 'verify');
     } finally {
       setSubmitting(false);
@@ -94,6 +106,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
   };
 
   const changeEmail = () => {
+    focusAfterRequest.current = true;
     setSent(false);
     setCode('');
     setSeconds(0);
@@ -157,6 +170,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
                     <Trans message="Sign-in code" />
                   </Field.Label>
                   <PurchaseCodeInput
+                    inputRef={fieldRef}
                     code={code}
                     disabled={submitting}
                     invalid={error === 'code' || error === 'expired'}
@@ -169,7 +183,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
                     label={trans({message: 'Sign-in code'})}
                   />
                   {error === 'code' && (
-                    <Field.Error>
+                    <Field.Error id="purchase-code-error">
                       <Trans message="Enter the 6-digit code from your email." />
                     </Field.Error>
                   )}
@@ -224,6 +238,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
                   <Trans message="Email address" />
                 </Field.Label>
                 <Input
+                  ref={fieldRef}
                   id="purchase-recovery-email"
                   type="email"
                   autoComplete="email"
@@ -259,12 +274,14 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
 }
 
 function PurchaseCodeInput({
+  inputRef,
   code,
   disabled,
   invalid,
   label,
   onChange,
 }: {
+  inputRef: React.Ref<HTMLInputElement>;
   code: string;
   disabled: boolean;
   invalid: boolean;
@@ -276,6 +293,7 @@ function PurchaseCodeInput({
   return (
     <div className="group relative w-full">
       <input
+        ref={inputRef}
         id="purchase-code"
         type="text"
         inputMode="numeric"
@@ -288,6 +306,7 @@ function PurchaseCodeInput({
         disabled={disabled}
         aria-label={label}
         aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? 'purchase-code-error' : undefined}
         className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0 outline-none disabled:cursor-not-allowed"
       />
       <div className="flex gap-2" aria-hidden="true">
@@ -338,7 +357,9 @@ function RecoveryProblem({error}: {error?: RecoveryError}) {
           <Trans message="We could not submit your request. Please try again." />
         )}
         {error === 'expired' && (
-          <Trans message="That sign-in code is invalid or has expired." />
+          <span id="purchase-code-error">
+            <Trans message="That sign-in code is invalid or has expired." />
+          </span>
         )}
         {error === 'verify' && (
           <Trans message="We could not verify your code. Please try again." />

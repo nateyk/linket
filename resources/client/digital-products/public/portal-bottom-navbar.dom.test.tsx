@@ -118,7 +118,8 @@ test('bottom navbar is a labelled navigation landmark with six tabs', async () =
     expect(tab.className).toContain('min-w-0');
     expect(tab.className).toContain('flex-1');
     expect(tab.className).toContain('focus-visible:outline-2');
-    expect(tab.querySelector('span')?.className).toContain('truncate');
+    expect(tab.querySelector('span')?.className).not.toContain('truncate');
+    expect(tab.hasAttribute('aria-label')).toBe(false);
   }
 });
 
@@ -129,12 +130,12 @@ test('active state follows the active section', async () => {
   });
   const current = within(nav).getAllByRole('button', {current: 'page'});
   expect(current).toHaveLength(1);
-  expect(current[0].getAttribute('aria-label')).toBe('My courses');
+  expect(current[0].textContent).toBe('Courses');
 });
 
 test('section tabs call onSectionChange instead of navigating', async () => {
   const {onSectionChange} = renderNav({activeSection: 'overview'});
-  fireEvent.click(screen.getByRole('button', {name: 'Downloads'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Files'}));
   expect(onSectionChange).toHaveBeenCalledWith('downloads');
   expect(state.navigateFn).not.toHaveBeenCalled();
 });
