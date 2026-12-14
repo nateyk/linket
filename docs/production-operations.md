@@ -40,6 +40,7 @@ Use Redis for queues and cache in production:
 APP_ENV=production
 APP_DEBUG=false
 QUEUE_CONNECTION=redis
+QUEUE_WORKER_MODE=horizon
 CACHE_STORE=redis
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
@@ -48,9 +49,19 @@ REDIS_CACHE_DB=1
 HORIZON_PREFIX=linket_horizon:
 ```
 
-Install `deploy/supervisor/linket-horizon.conf.example` as a Supervisor program after replacing the application path and Unix user. Reload Supervisor, then verify `php artisan horizon:status` reports an active process. Horizon handles both the `mail` and `default` queues; receipt emails, Chapa renewal reminders, and payment-dispute notifications use those queues (`mail` for email channel, `default` for database channel). Dispute notification jobs must never refund, release files, or mark payments verified.
+On cPanel, use the socket path supplied by the host instead of assuming TCP. Laravel supports a Unix socket with `REDIS_HOST=/home/<cpanel-user>/tmp/redis.sock` and `REDIS_PORT=0`; verify that exact connection with the application CLI before selecting Redis for queues.
 
-During deployment, run migrations (including `storefront_payment_disputes` lifecycle/events) and rebuild application caches, then run `php artisan horizon:terminate`. Supervisor starts Horizon again with the new code.
+Install `deploy/supervisor/linket-horizon.conf.example` as a Supervisor program after replacing the application path and Unix user. Keep `QUEUE_WORKER_MODE=horizon`, reload Supervisor, then verify `php artisan horizon:status` reports an active process. Horizon handles both the `mail` and `default` queues; receipt emails, Chapa renewal reminders, and payment-dispute notifications use those queues (`mail` for email channel, `default` for database channel). Dispute notification jobs must never refund, release files, or mark payments verified.
+
+For cPanel hosts without a persistent process manager, use the documented bounded fallback: set `QUEUE_WORKER_MODE=bounded-cron` and install this single cron entry for the application user. Replace `<cpanel-user>` with the account name and use the verified `flock` path. The project preflight accepts this mode, but the mode setting alone does not install the cron entry; verify the entry and its sanitized run status separately.
+
+```cron
+* * * * * /bin/flock -n /home/<cpanel-user>/linket/shared/storage/framework/queue-worker.lock /opt/alt/php84/usr/bin/php /home/<cpanel-user>/linket/current/artisan queue:work --queue=default,mail --stop-when-empty --max-jobs=100 --max-time=55 --sleep=3 >> /dev/null 2>&1
+```
+
+The worker drains `default` first and then `mail`; the host-local lock prevents overlapping runs. Laravel checks the time limit between jobs. Monitor `failed_jobs` and queue age when using this fallback.
+
+During deployment, run migrations (including `storefront_payment_disputes` lifecycle/events) and rebuild application caches. Horizon installations use `php artisan horizon:terminate`; bounded cron workers exit after the current bounded run and use the `current` symlink on their next invocation.
 
 Safe local (DDEV) mirror — do not apply these host values to production:
 
