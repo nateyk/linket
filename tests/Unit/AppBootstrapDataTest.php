@@ -42,10 +42,24 @@ class AppBootstrapDataTest extends TestCase
     public function testBootstrapLoadsCurrentSubscriptionWhenRelationWasNotPreloaded(): void
     {
         $user = User::factory()->create();
+        $product = Product::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'name' => 'Test Pro',
+            'free' => false,
+            'active' => true,
+            'storefront_benefits' => [],
+        ]);
+        $price = Price::query()->create([
+            'product_id' => $product->id,
+            'amount' => 299,
+            'currency' => 'ETB',
+            'interval' => 'month',
+            'interval_count' => 1,
+            'default' => true,
+        ]);
         $subscription = Subscription::create([
-            'plan_id' => 'pro',
-            'price_id' => 3,
-            'product_id' => 2,
+            'product_id' => $product->id,
+            'price_id' => $price->id,
             'user_id' => $user->id,
             'gateway_name' => 'none',
             'gateway_status' => 'active',
