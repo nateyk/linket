@@ -100,7 +100,7 @@ function CurriculumLessonRow({
       <span
         className={cn(
           'min-w-0 flex-1 break-words',
-          isActive ? 'font-medium text-primary' : 'text-foreground',
+          isActive ? 'font-semibold text-foreground' : 'text-foreground',
           completed && !isActive ? 'text-muted-foreground' : null,
         )}
       >
@@ -139,7 +139,7 @@ function CurriculumLessonRow({
       onClick={onLessonNavigate}
       className={cn(
         'flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-start text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
-        isActive ? 'bg-primary/10 font-medium text-primary' : 'hover:bg-accent',
+        isActive ? 'bg-primary/10 font-medium text-foreground' : 'hover:bg-accent',
       )}
     >
       {content}

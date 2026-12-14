@@ -31,7 +31,7 @@ describe('course curriculum list', () => {
     // Fix #2 (D1): the sticky action bar is the one next action, so
     // the drawer row no longer carries an "Up next" badge.
     expect(source).toContain("aria-current={isActive ? 'page' : undefined}");
-    expect(source).toContain('bg-primary/10 font-medium text-primary');
+    expect(source).toContain('bg-primary/10 font-medium text-foreground');
     expect(source).not.toContain('Up next');
     expect(source).not.toContain('nextUpId');
   });
