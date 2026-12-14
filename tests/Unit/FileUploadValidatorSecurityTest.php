@@ -1,5 +1,6 @@
 <?php
 
+use App\Storefront\ProductFileFormats;
 use Common\Files\Actions\FileUploadValidator;
 
 test('uploaded extension and MIME must both match when policy declares both', function (): void {
