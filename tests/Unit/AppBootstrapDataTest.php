@@ -5,10 +5,13 @@ namespace Tests\Unit;
 use App\Actions\AppBootstrapData;
 use App\Models\User;
 use App\Payments\ChapaGateway;
+use Common\Billing\Models\Price;
+use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
 use Common\Core\Bootstrap\BaseBootstrapData;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AppBootstrapDataTest extends TestCase
