@@ -286,4 +286,3 @@ const updateTotals = (state: Draft<FileUploadState>) => {
     u => u.status === 'inProgress' || u.status === 'pending',
   ).length;
 };
-
