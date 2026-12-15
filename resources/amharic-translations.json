@@ -550,5 +550,19 @@
   "No storefronts have been created yet": "እስካሁን የመደብር ገጾች አልተፈጠሩም",
   "Get started by creating your first storefront.": "የመጀመሪያ መደብር ገጽዎን በመፍጠር ይጀምሩ።",
   "Storefront URL slug": "የመደብር ገጽ አገናኝ ስም",
-  "Your current plan does not include URL customization.": "የአሁኑ እቅድዎ አገናኝ ማበጀትን አያካትትም።"
+  "Your current plan does not include URL customization.": "የአሁኑ እቅድዎ አገናኝ ማበጀትን አያካትትም።",
+  "Back to editor": "ወደ አርትዖት ተመለስ",
+  "SEO": "የፍለጋ ማመቻቸት (SEO)",
+  "Leave these fields blank to use your public profile.": "ይፋዊ መገለጫዎን ለመጠቀም እነዚህን መስኮች ባዶ ይተዉ።",
+  "Search title": "የፍለጋ ርዕስ",
+  "Search description": "የፍለጋ መግለጫ",
+  "Sharing image": "የማጋሪያ ምስል",
+  "Profile type for search engines": "ለፍለጋ ሞተሮች የመገለጫ ዓይነት",
+  "Unspecified": "አልተገለጸም",
+  "Individual": "ግለሰብ",
+  "Organization": "ድርጅት",
+  "Hide storefront from search engines": "መደብሩን ከፍለጋ ሞተሮች ደብቅ",
+  "Visitors can still open your storefront. Product and service pages keep their own search settings.": "ጎብኚዎች አሁንም የመደብር ገጽዎን መክፈት ይችላሉ። የምርትና የአገልግሎት ገጾች የራሳቸውን የፍለጋ ቅንብሮች ይጠቀማሉ።",
+  "Sharing preview": "የማጋሪያ ቅድመ እይታ",
+  "Withdraw": "ገንዘብ አውጣ"
 }

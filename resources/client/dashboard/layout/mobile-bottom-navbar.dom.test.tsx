@@ -112,7 +112,7 @@ test('uses compact destination labels', async () => {
   expect(within(nav).getByText('Items')).toBeTruthy();
   expect(within(nav).getByText('Services')).toBeTruthy();
   expect(within(nav).getByText('Orders')).toBeTruthy();
-  expect(within(nav).getByText('Withdrawals')).toBeTruthy();
+  expect(within(nav).getByRole('link', {name: 'Withdrawals'}).textContent).toBe('Withdraw');
   expect(within(nav).queryByText('Home')).toBeNull();
   expect(within(nav).queryByText('Payouts')).toBeNull();
   expect(within(nav).queryByText('Orders & Sales')).toBeNull();
@@ -148,7 +148,7 @@ test('remaining destinations share the bar with equal tabs and safe focus', asyn
     expect(item.className).toContain('min-w-0');
     expect(item.className).toContain('flex-1');
     expect(item.className).toContain('focus-visible:outline-2');
-    expect(item.querySelector('span:not([aria-hidden])')?.className).toContain('break-words');
+    expect(item.querySelector('span:not([aria-hidden])')?.className).toContain('truncate');
     expect(item.className).toContain('min-h-11');
   }
 });

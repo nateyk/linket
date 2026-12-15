@@ -104,7 +104,7 @@ function PreviewProbe() {
 }
 
 function renderProfileEditor(
-  tab?: 'content' | 'about',
+  tab?: 'content' | 'about' | 'seo',
   biolink: any = BIOLINK,
 ) {
   const queryClient = new QueryClient({
@@ -522,13 +522,9 @@ test('About tab drops the redundant About content field label (heading labels it
 });
 
 test('search title updates the sharing preview and clears back to the public name', () => {
-  renderProfileEditor();
-  fireEvent.click(triggerByName('Profile'));
-  const title = document.querySelector<HTMLInputElement>(
-    '[data-field-name="seo_title"] input',
-  )!;
-  const panel = title.closest('details')!;
-  fireEvent.click(panel.querySelector('summary')!);
+  renderProfileEditor('seo');
+  const title = screen.getByRole<HTMLInputElement>('textbox', {name: 'Search title'});
+  const panel = title.closest('section')!;
   fireEvent.change(title, {target: {value: 'My course library'}});
   expect(panel.textContent).toContain('My course library');
   fireEvent.change(title, {target: {value: ''}});

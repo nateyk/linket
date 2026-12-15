@@ -163,9 +163,15 @@ test('mobile preview drawer fits the entire device and restores focus', async ({
   await page.getByRole('button', {name: 'Login', exact: true}).click();
   await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
   await page.goto(`/dashboard/stores/${data.store_id}/appearance`);
-  const opener = page.getByRole('button', {name: 'Preview', exact: true});
+  const header = page.locator('[data-slot="section-header"]');
+  const opener = header.getByRole('button', {name: 'Preview', exact: true});
+  const withdrawals = page.getByRole('navigation', {name: 'Mobile navigation'})
+    .getByRole('link', {name: 'Withdrawals'});
   for (const [width, height] of [[320, 568], [360, 800], [375, 812], [430, 932], [768, 500]]) {
     await page.setViewportSize({width, height});
+    await expect(withdrawals).toBeVisible();
+    await expect(withdrawals.getByText('Withdraw', {exact: true})).toHaveCSS('white-space', 'nowrap');
+    await expect(header.getByRole('button', {name: /^(Save|Save changes)$/})).toBeInViewport();
     await opener.click();
     const dialog = page.getByRole('dialog', {name: 'Live preview'});
     await expect(dialog).toBeVisible();
@@ -175,7 +181,7 @@ test('mobile preview drawer fits the entire device and restores focus', async ({
     await expect.poll(async () => {
       const box = await frame.boundingBox();
       const content = await dialog.boundingBox();
-      if (!box || !content || box.width <= 0 || box.height <= 0) return false;
+      if (!box || !content || box.width <= 0 || box.height <= 0 || content.height > height * 0.8) return false;
       return box.x >= content.x - 1 && box.x + box.width <= content.x + content.width + 1 &&
         box.y >= content.y - 1 && box.y + box.height <= Math.min(height, content.y + content.height) + 1;
     }).toBe(true);

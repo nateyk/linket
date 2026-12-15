@@ -37,8 +37,8 @@ const PREVIEW_READY_MESSAGE = 'linket:store-preview-ready';
 const SYNC_DEBOUNCE_MS = 80;
 
 /**
- * The phone frame and its postMessage protocol. The stacked panel and the
- * sheet below lg each render their own instance; every instance streams the
+ * The phone frame and its postMessage protocol. The desktop panel and the
+ * mobile drawer each render their own instance; every instance streams the
  * same store snapshot into its own frame, so two frames never disagree.
  */
 function PreviewDevice() {
@@ -50,18 +50,18 @@ function PreviewDevice() {
   const openSection = useBiolinkEditorStore(s => s.openSection);
 
   const {pathname} = useLocation();
-  const isInsightsTab = pathname.split('/').pop() === 'insights';
+  const hidePreview = isNonPreviewPath(pathname);
 
   // Which editor tab is mounted: the base path is Content, then /about and
   // /appearance. Insights has no preview mapping and posts nothing, so the
   // frame keeps whatever section it showed (A-06).
   const editorTab: StorePreviewEditorTab | null = useMemo(() => {
-    if (isInsightsTab) return null;
+    if (hidePreview) return null;
     const last = pathname.split('/').pop() ?? '';
     if (last === 'about') return 'about';
     if (last === 'appearance') return 'appearance';
     return 'content';
-  }, [pathname, isInsightsTab]);
+  }, [pathname, hidePreview]);
 
   // Content = the preview's Profile section (unless the Products accordion
   // is open), About = About, Appearance = Profile.
@@ -211,28 +211,15 @@ function PreviewDevice() {
 }
 
 export function LivePreview() {
-  const {trans} = useTrans();
   const {pathname} = useLocation();
-  const isInsightsTab = pathname.split('/').pop() === 'insights';
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  // Keep the mobile preview frame mounted after its first opening so
-  // reopening the drawer preserves scroll position and draft state.
-  const [drawerVisited, setDrawerVisited] = useState(false);
-
-  // Insights has no preview: close its drawer before the trigger disappears.
-  useEffect(() => {
-    if (isInsightsTab) setDrawerOpen(false);
-  }, [isInsightsTab]);
 
   return (
     <Activity>
-      {/* Desktop uses a single persistent preview. With no redundant toolbar,
-          the phone can take the full height of the sidebar. */}
       <div
         className={cn(
           'flex h-full w-full min-w-0 shrink-0 flex-col overflow-hidden border-t bg-muted/35 px-2 py-3 lg:h-full lg:w-[min(36vw,28rem)] lg:min-w-88 lg:border-t-0 lg:border-l lg:border-border/60 lg:px-3 lg:py-4',
           'max-lg:hidden',
-          isInsightsTab && 'hidden',
+          isNonPreviewPath(pathname) && 'hidden',
         )}
       >
         <h2 className="sr-only">
@@ -240,66 +227,78 @@ export function LivePreview() {
         </h2>
         <PreviewDevice />
       </div>
+    </Activity>
+  );
+}
 
-      {!isInsightsTab && (
-        <Drawer.Root
-          modal
-          position="bottom"
-          open={drawerOpen}
-          onOpenChange={open => {
-            setDrawerOpen(open);
-            if (open) setDrawerVisited(true);
-          }}
+function isNonPreviewPath(pathname: string) {
+  return /\/(insights|seo)\/?$/.test(pathname);
+}
+
+export function MobileLivePreview() {
+  const {pathname} = useLocation();
+  return isNonPreviewPath(pathname) ? null : <MobilePreviewDrawer />;
+}
+
+function MobilePreviewDrawer() {
+  const {trans} = useTrans();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Preserve the iframe's scroll position across drawer openings.
+  const [drawerVisited, setDrawerVisited] = useState(false);
+
+  return (
+    <Drawer.Root
+      modal
+      position="bottom"
+      open={drawerOpen}
+      onOpenChange={open => {
+        setDrawerOpen(open);
+        if (open) setDrawerVisited(true);
+      }}
+    >
+      <Drawer.Trigger
+        render={
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-11 lg:hidden"
+            aria-label={trans({message: 'Preview'})}
+          />
+        }
+      >
+        <SmartphoneIcon aria-hidden="true" />
+      </Drawer.Trigger>
+
+      <Drawer.Portal keepMounted={drawerVisited}>
+        <Drawer.Backdrop />
+        <Drawer.Content
+          popupClassName="mt-0 flex h-[min(78dvh,44rem)] min-h-0 max-h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col p-0 [&>div:first-child]:mt-2 [&>div:first-child]:mb-0 [&>div:first-child]:h-1 [&>div:first-child]:w-9"
+          className="h-auto min-h-0 flex-1 gap-0 overflow-hidden"
         >
-          {/* Keep the trigger in the editor flow above mobile navigation. */}
-          <div className="sticky bottom-0 z-20 border-t bg-background px-4 py-2.5 lg:hidden">
-            <Drawer.Trigger
+          <Drawer.Header className="flex shrink-0 flex-row items-center justify-between gap-2 border-b px-4 text-start">
+            <Drawer.Title>
+              <Trans message="Live preview" />
+            </Drawer.Title>
+            <Drawer.Close
               render={
                 <Button
                   type="button"
-                  size="sm"
-                  variant="outline"
-                  className="min-h-11 w-full bg-background motion-reduce:transition-none"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-11"
+                  aria-label={trans({message: 'Close preview'})}
                 />
               }
             >
-              <SmartphoneIcon />
-              <Trans message="Preview" />
-            </Drawer.Trigger>
+              <XIcon aria-hidden="true" />
+            </Drawer.Close>
+          </Drawer.Header>
+          <div className="flex min-h-0 flex-1 flex-col px-3 pt-2 pb-[calc(.5rem+env(safe-area-inset-bottom,0px))]">
+            <PreviewDevice />
           </div>
-
-          <Drawer.Portal keepMounted={drawerVisited}>
-            <Drawer.Backdrop />
-            <Drawer.Content
-              popupClassName="mt-0 flex h-[min(94dvh,56rem)] min-h-0 max-h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col p-0"
-              className="h-auto min-h-0 flex-1 gap-0 overflow-hidden"
-            >
-              <Drawer.Header className="flex shrink-0 flex-row items-center justify-between gap-2 border-b px-4 py-3 text-start">
-                <Drawer.Title>
-                  <Trans message="Live preview" />
-                </Drawer.Title>
-                <Drawer.Close
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="size-11"
-                      aria-label={trans({message: 'Close preview'})}
-                    />
-                  }
-                >
-                  <XIcon aria-hidden="true" />
-                </Drawer.Close>
-              </Drawer.Header>
-              <div className="flex min-h-0 flex-1 flex-col px-3 pt-2 pb-[calc(.75rem+env(safe-area-inset-bottom,0px))]">
-                <PreviewDevice />
-              </div>
-            </Drawer.Content>
-          </Drawer.Portal>
-        </Drawer.Root>
-      )}
-
-    </Activity>
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }

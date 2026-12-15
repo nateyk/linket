@@ -10,9 +10,16 @@ import {WidgetList} from '@app/dashboard/stores/store-editor/content/widgets/wid
 import {SelectWidgetDialog} from '@app/dashboard/stores/store-editor/content/widgets/widget-selector/select-widget-dialog';
 import {CreateBiolinkDialog} from '@app/dashboard/stores/store-editor/create-biolink-dialog';
 import {DeleteBiolinkDialog} from '@app/dashboard/stores/store-editor/delete-biolink-dialog';
-import {CreatorProfileEditor} from '@app/dashboard/stores/store-editor/creator-profile-editor';
+import {
+  CreatorProfileEditor,
+  creatorProfileProductsOptions,
+  getFeaturedProductIds,
+} from '@app/dashboard/stores/store-editor/creator-profile-editor';
 import {isCreatorProfileBiolink} from '@app/dashboard/stores/store-editor/creator-profile-types';
-import {LivePreview} from '@app/dashboard/stores/store-editor/live-preview';
+import {
+  LivePreview,
+  MobileLivePreview,
+} from '@app/dashboard/stores/store-editor/live-preview';
 import {
   listCurrentUserStoresOptions,
   retrieveStoreOptions,
@@ -47,6 +54,7 @@ import {useMutation, useSuspenseQuery} from '@tanstack/react-query';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {
+  ArrowLeftIcon,
   ChevronDownIcon,
   EllipsisVerticalIcon,
   ExternalLinkIcon,
@@ -56,12 +64,13 @@ import {
   LoaderCircleIcon,
   PlusIcon,
   SaveIcon,
+  SearchIcon,
   SettingsIcon,
   TrashIcon,
   UserRoundPenIcon,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
-import {Outlet, useLocation, useNavigate} from 'react-router';
+import {Link, Outlet, useLocation, useNavigate} from 'react-router';
 import {
   isWithinStoreEditorPath,
   UnsavedChangesGuard,
@@ -85,6 +94,7 @@ export function Component() {
         ? 'about'
         : 'content';
   const isInsightsTab = selectedTab === 'insights';
+  const isSeoPage = /\/seo\/?$/.test(pathname);
 
   // Arrow/Home/End/Space activation must switch tabs without stacking
   // history entries, so the router move replaces instead of pushes (A-11).
@@ -105,9 +115,9 @@ export function Component() {
         <StaticPageTitle>{biolink.name}</StaticPageTitle>
         <h1 className="sr-only">{biolink.name}</h1>
         <EditorHeaderWithGuard baseUrl={baseUrl} />
-        <section className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain bg-card lg:flex-row lg:overflow-hidden">
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card lg:flex-row">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-card lg:overflow-hidden lg:border-r lg:border-border/60">
-            {!isInsightsTab && (
+            {!isInsightsTab && !isSeoPage && (
               <Tabs.Root
                 value={selectedTab}
                 className="shrink-0 border-b border-border"
@@ -121,7 +131,7 @@ export function Component() {
                 <div className="w-full px-4 sm:px-6 lg:px-8">
                   <Tabs.List
                     variant="line"
-                    className="w-full justify-start gap-2"
+                    className="w-full justify-start gap-0 sm:gap-2 max-sm:[&_[data-slot=tabs-trigger]]:gap-1 max-sm:[&_[data-slot=tabs-trigger]]:px-1.5"
                     activateOnFocus
                   >
                     <Tabs.LinkTab value="content" to={baseUrl} replace>
@@ -144,7 +154,10 @@ export function Component() {
                 </div>
               </Tabs.Root>
             )}
-            <div className="compact-scrollbar min-w-0 overflow-x-hidden lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-y-contain">
+            <div
+              key={isSeoPage ? 'seo' : selectedTab}
+              className="compact-scrollbar min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain"
+            >
               <div
                 className={
                   isInsightsTab
@@ -153,6 +166,18 @@ export function Component() {
                 }
               >
                 <AdHost slot="dashboard" className="mb-6" />
+                {isSeoPage && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mb-3 -ms-2"
+                    nativeButton={false}
+                    render={<Link to={baseUrl} />}
+                  >
+                    <ArrowLeftIcon data-icon="inline-start" />
+                    <Trans message="Back to editor" />
+                  </Button>
+                )}
                 {!isInsightsTab && (
                   <SaveErrorSummary
                     activeTab={
@@ -195,6 +220,7 @@ function BiolinkEditorHeader({save}: {save: StoreEditorSave}) {
       </span>
       <DashboardLayout.SidebarToggle />
       {routeType === 'admin' ? <AdminBreadcrumb /> : <BiolinkSelector />}
+      <MobileLivePreview />
       <MoreActionsButton />
       <ShareLinkButton
         type="text"
@@ -292,8 +318,20 @@ function useStoreEditorSave() {
     },
   });
   const saveProfile = useMutation({
-    mutationFn: (payload: Parameters<typeof updateStoreCreatorProfile>[1]) =>
-      updateStoreCreatorProfile(String(biolink.id), payload),
+    mutationFn: async (state: ReturnType<typeof getState>) => {
+      // SEO can be opened directly, before the product picker has loaded.
+      const featuredProductIds = state.featuredProductIds ??
+        getFeaturedProductIds(
+          await queryClient.ensureQueryData(creatorProfileProductsOptions),
+          biolink.id,
+        );
+
+      return updateStoreCreatorProfile(String(biolink.id), {
+        ...state.profileConfig,
+        skills: state.profileConfig.skills.slice(0, 8),
+        featured_product_ids: featuredProductIds,
+      } as Parameters<typeof updateStoreCreatorProfile>[1]);
+    },
     onMutate: () => {
       setSaveError(null);
       setSaveStatus(null);
@@ -316,15 +354,6 @@ function useStoreEditorSave() {
     },
   });
 
-  const saveProfilePayload = () => {
-    const state = getState();
-    return {
-      ...state.profileConfig,
-      skills: state.profileConfig.skills.slice(0, 8),
-      featured_product_ids: state.featuredProductIds.slice(0, 6),
-    } as Parameters<typeof updateStoreCreatorProfile>[1];
-  };
-
   const saveAppearancePayload = () => {
     const state = getState();
     // A reviewed suggestion must be saved with the exact source revision:
@@ -343,7 +372,7 @@ function useStoreEditorSave() {
     if (isAppearanceTab && state.appearanceIsDirty) {
       saveAppearance.mutate(saveAppearancePayload());
     } else if (isProfileTab && state.profileIsDirty) {
-      saveProfile.mutate(saveProfilePayload());
+      saveProfile.mutate(state);
     }
   };
 
@@ -356,7 +385,7 @@ function useStoreEditorSave() {
       );
     }
     if (state.profileIsDirty) {
-      pending.push(saveProfile.mutateAsync(saveProfilePayload()));
+      pending.push(saveProfile.mutateAsync(state));
     }
     await Promise.all(pending);
   };
@@ -519,7 +548,7 @@ function MoreActionsButton() {
               size="icon-sm"
               variant="outline"
               aria-label={trans({message: 'More actions'})}
-              className="ms-auto"
+              className="lg:ms-auto"
             />
           }
         >
@@ -530,6 +559,12 @@ function MoreActionsButton() {
             <SettingsIcon />
             <Trans message="Settings" />
           </Dropdown.Item>
+          {isCreatorProfileBiolink(biolink as any) && (
+            <Dropdown.Item onClick={() => navigate(`${baseUrl}/seo`)}>
+              <SearchIcon />
+              <Trans message="SEO" />
+            </Dropdown.Item>
+          )}
           <Dropdown.Item
             onClick={() => window.open(biolink.short_url, '_blank')}
           >
@@ -629,6 +664,13 @@ export function BiolinkAboutTab() {
       <CreatorProfileUpgrade />
     </div>
   );
+}
+
+export function StoreSeoPage() {
+  const biolink = useBiolinkEditorStore(s => s.biolink);
+  return isCreatorProfileBiolink(biolink as any)
+    ? <CreatorProfileEditor tab="seo" />
+    : <CreatorProfileUpgrade />;
 }
 
 function CreatorProfileUpgrade() {

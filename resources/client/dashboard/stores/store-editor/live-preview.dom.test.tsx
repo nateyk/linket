@@ -44,7 +44,16 @@ vi.mock('@ui/i18n/use-trans', () => ({
   }),
 }));
 
-const {LivePreview} = await import('./live-preview');
+const {LivePreview, MobileLivePreview} = await import('./live-preview');
+
+function EditorPreviews() {
+  return (
+    <>
+      <header><MobileLivePreview /></header>
+      <LivePreview />
+    </>
+  );
+}
 
 /** The panel is the outermost div LivePreview renders. */
 function panelOf(container: HTMLElement): HTMLElement {
@@ -342,30 +351,22 @@ describe('preview bottom drawer below lg (A-19)', () => {
     store.profileConfig = null;
   });
 
-  test('the stacked panel hides below lg and a footer Preview action takes over', () => {
-    const {container} = render(<LivePreview />);
+  test('a compact header action opens the mobile preview', () => {
+    render(<EditorPreviews />);
 
-    // The panel stays mounted (so its frame keeps its state) but is hidden
-    // below lg. The trigger belongs to a reserved footer row instead of
-    // floating over editor content or the app navigation.
-    expect(panelOf(container).className).toContain('max-lg:hidden');
     const trigger = screen.getByRole('button', {name: 'Preview'});
-    const footer = trigger.parentElement as HTMLElement;
-    expect(footer.className).toContain('sticky');
-    expect(footer.className).toContain('bottom-0');
-    expect(footer.className).toContain('border-t');
-    expect(footer.className).toContain('lg:hidden');
-    expect(trigger.className).toContain('w-full');
-    expect(trigger.className).not.toContain('fixed');
+    expect(trigger.closest('header')).toBeTruthy();
+    expect(trigger.className).toContain('size-11');
+    expect(trigger.className).toContain('lg:hidden');
   });
 
-  test('the mobile preview uses the shared bottom drawer and a spacious phone area', async () => {
-    render(<LivePreview />);
+  test('the mobile preview fits in a compact bottom drawer', async () => {
+    render(<EditorPreviews />);
     fireEvent.click(screen.getByRole('button', {name: 'Preview'}));
     const popup = document.querySelector<HTMLElement>('[data-slot="drawer-popup"]');
     await waitFor(() => expect(popup).toBeTruthy());
     expect(popup?.getAttribute('data-position')).toBe('bottom');
-    expect(popup?.className).toContain('94dvh');
+    expect(popup?.className).toContain('78dvh');
     expect(popup?.className).toContain('flex-col');
     expect(popup?.className).toContain('safe-area-inset-top');
     const content = document.querySelector<HTMLElement>('[data-slot="drawer-content"]');
@@ -378,7 +379,7 @@ describe('preview bottom drawer below lg (A-19)', () => {
   });
 
   test('the drawer is a titled modal that lazily mounts its own frame', async () => {
-    render(<LivePreview />);
+    render(<EditorPreviews />);
 
     // One frame — the panel's — until the drawer has actually been opened.
     expect(document.querySelectorAll('iframe').length).toBe(1);
@@ -396,7 +397,7 @@ describe('preview bottom drawer below lg (A-19)', () => {
   });
 
   test('Esc closes the drawer and returns focus to the Preview button', async () => {
-    render(<LivePreview />);
+    render(<EditorPreviews />);
     const trigger = screen.getByRole('button', {name: 'Preview'});
     // A pointer click focuses the button in a real browser; jsdom does not.
     trigger.focus();
@@ -414,7 +415,7 @@ describe('preview bottom drawer below lg (A-19)', () => {
   });
 
   test('after close the popup stays mounted but hidden, frame included', async () => {
-    render(<LivePreview />);
+    render(<EditorPreviews />);
     fireEvent.click(screen.getByRole('button', {name: 'Preview'}));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
@@ -433,7 +434,7 @@ describe('preview bottom drawer below lg (A-19)', () => {
   });
 
   test('the drawer frame receives debounced edits and the A-06 tab message', async () => {
-    const {rerender} = render(<LivePreview />);
+    const {rerender} = render(<EditorPreviews />);
     fireEvent.click(screen.getByRole('button', {name: 'Preview'}));
     await screen.findByRole('dialog');
 
@@ -450,7 +451,7 @@ describe('preview bottom drawer below lg (A-19)', () => {
     // An edit streams into the drawer's frame after the debounce, carrying the
     // edited snapshot (the mount snapshot carried the old one).
     store.profileConfig = {bio: 'typed'};
-    rerender(<LivePreview />);
+    rerender(<EditorPreviews />);
     await waitFor(() => {
       const snapshot = messages().find(m => m.type === 'linket:store-preview');
       expect(snapshot).toBeTruthy();
@@ -459,7 +460,7 @@ describe('preview bottom drawer below lg (A-19)', () => {
 
     // Switching editor tabs re-posts the section to the drawer's frame too.
     location.pathname = '/dashboard/stores/demo/about';
-    rerender(<LivePreview />);
+    rerender(<EditorPreviews />);
     await waitFor(() =>
       expect(messages().at(-1)).toEqual({
         type: 'linket:store-preview-tab',
@@ -470,29 +471,28 @@ describe('preview bottom drawer below lg (A-19)', () => {
   });
 
   test('the drawer cannot outlive a switch to the insights tab', async () => {
-    const {rerender} = render(<LivePreview />);
+    const {rerender} = render(<EditorPreviews />);
     fireEvent.click(screen.getByRole('button', {name: 'Preview'}));
     await screen.findByRole('dialog');
 
     location.pathname = '/dashboard/stores/demo/insights';
-    rerender(<LivePreview />);
+    rerender(<EditorPreviews />);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', {name: 'Preview'})).toBeNull();
 
     // Coming back must not resurrect the drawer: its trigger was unmounted,
     // so a reopened modal would have nowhere to return focus.
     location.pathname = '/dashboard/stores/demo';
-    rerender(<LivePreview />);
+    rerender(<EditorPreviews />);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 
 test('mobile preview is a secondary action with dialog semantics', () => {
   location.pathname = '/dashboard/stores/demo';
-  const {unmount} = render(<LivePreview />);
+  const {unmount} = render(<EditorPreviews />);
   const button = screen.getByRole('button', {name: 'Preview'});
   expect(button.getAttribute('aria-haspopup')).toBe('dialog');
   expect(button.getAttribute('aria-expanded')).toBe('false');
-  expect(button.className).toContain('bg-background');
   unmount();
 });

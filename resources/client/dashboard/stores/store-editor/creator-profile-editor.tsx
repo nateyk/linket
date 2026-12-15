@@ -83,6 +83,23 @@ type CreatorProduct = {
   biolink_ids?: number[];
 };
 
+export const creatorProfileProductsOptions = {
+  queryKey: ['digital-products', 'creator-profile-picker', {per_page: 100}],
+  queryFn: async () => {
+    const response = await digitalProductsIndex({params: {per_page: 100}});
+    return (response.data || []) as CreatorProduct[];
+  },
+};
+
+export function getFeaturedProductIds(products: CreatorProduct[], storeId: number) {
+  return products
+    .filter(product => (product.biolink_ids || []).map(Number).includes(storeId))
+    .map(product => product.id)
+    .slice(0, 6);
+}
+
+const noFeaturedProducts: number[] = [];
+
 type ProfessionOption = {
   value: string;
   label: ReturnType<typeof message>;
@@ -148,7 +165,7 @@ const primarySocials: SocialsType[] = [
 export function CreatorProfileEditor({
   tab = 'content',
 }: {
-  tab?: 'about' | 'content';
+  tab?: 'about' | 'content' | 'seo';
 }) {
   const {trans} = useTrans();
   const {user} = useAuth();
@@ -164,7 +181,6 @@ export function CreatorProfileEditor({
   const rebaseSavedAboutHtml = useBiolinkEditorStore(
     s => s.rebaseSavedAboutHtml,
   );
-  const initialSelectedProductIds = useRef<number[] | null>(null);
   const updateProfileConfig = useBiolinkEditorStore(s => s.updateProfileConfig);
   const setProfileIsDirty = useBiolinkEditorStore(s => s.setProfileIsDirty);
   const setFeaturedProductIds = useBiolinkEditorStore(
@@ -176,7 +192,10 @@ export function CreatorProfileEditor({
   const openSection = useBiolinkEditorStore(s => s.openSection);
   const setOpenSection = useBiolinkEditorStore(s => s.setOpenSection);
   const [showAllSocials, setShowAllSocials] = useState(false);
-  const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
+  const featuredProductIds = useBiolinkEditorStore(s => s.featuredProductIds);
+  const savedFeaturedProductIds = useBiolinkEditorStore(s => s.savedFeaturedProductIds);
+  const initializeFeaturedProducts = useBiolinkEditorStore(s => s.initializeFeaturedProducts);
+  const selectedProductIds = featuredProductIds ?? noFeaturedProducts;
   const visibleSocials = useMemo(
     () =>
       showAllSocials
@@ -251,13 +270,8 @@ export function CreatorProfileEditor({
     });
   };
   const productsQuery = useQuery({
-    queryKey: ['digital-products', 'creator-profile-picker', {per_page: 100}],
-    queryFn: async () => {
-      const response = await digitalProductsIndex({
-        params: {per_page: 100},
-      });
-      return (response.data || []) as CreatorProduct[];
-    },
+    ...creatorProfileProductsOptions,
+    enabled: tab === 'content',
   });
   const approvedProducts = useMemo(
     () =>
@@ -294,32 +308,14 @@ export function CreatorProfileEditor({
     professionItems.find(option => option.value === values.profile_title) ||
     null;
   const productsAreDirty =
-    initialSelectedProductIds.current !== null &&
-    !sameProductSelection(
-      initialSelectedProductIds.current,
-      selectedProductIds,
-    );
+    savedFeaturedProductIds !== null &&
+    !sameProductSelection(savedFeaturedProductIds, selectedProductIds);
 
   useEffect(() => {
-    if (!productsQuery.data || initialSelectedProductIds.current !== null) {
-      return;
+    if (productsQuery.data) {
+      initializeFeaturedProducts(getFeaturedProductIds(productsQuery.data, biolink.id));
     }
-
-    const attachedProductIds = productsQuery.data
-      .filter(product =>
-        (product.biolink_ids || []).map(Number).includes(biolink.id),
-      )
-      .map(product => product.id)
-      .slice(0, 6);
-
-    initialSelectedProductIds.current = attachedProductIds;
-    setSelectedProductIds(attachedProductIds);
-    setFeaturedProductIds(attachedProductIds);
-  }, [biolink.id, productsQuery.data, setFeaturedProductIds]);
-
-  useEffect(() => {
-    setFeaturedProductIds(selectedProductIds);
-  }, [selectedProductIds, setFeaturedProductIds]);
+  }, [biolink.id, productsQuery.data, initializeFeaturedProducts]);
 
   useEffect(() => {
     // Push on every change, including when the form returns to clean: an
@@ -392,6 +388,8 @@ export function CreatorProfileEditor({
                 </Field.Description>
               </Field.Root>
             </section>
+          ) : tab === 'seo' ? (
+            <CreatorSearchSettings form={form} />
           ) : (
             <div className="flex w-full flex-col gap-3">
               <BuilderCollapsible
@@ -545,7 +543,6 @@ export function CreatorProfileEditor({
                       </Field.Description>
                       <Field.Error />
                     </HookForm.Field>
-                    <CreatorSearchSettings form={form} />
 
                     <HookForm.Field name="skills">
                       <Field.Label>
@@ -746,7 +743,7 @@ export function CreatorProfileEditor({
                         <ProductPickerDialog
                           products={approvedProducts}
                           selectedProductIds={selectedProductIds}
-                          onSelectionChange={setSelectedProductIds}
+                          onSelectionChange={setFeaturedProductIds}
                         />
                       )}
                     </div>
@@ -792,7 +789,7 @@ export function CreatorProfileEditor({
                             key={product.id}
                             product={product}
                             onRemove={() =>
-                              setSelectedProductIds(
+                              setFeaturedProductIds(
                                 selectedProductIds.filter(
                                   id => id !== product.id,
                                 ),
