@@ -250,6 +250,15 @@ export const createFileUploadStore = ({settings, options}: StoreProps) =>
           if (activeUploads.length < concurrency) {
             const next = uploads.find(u => u.status === 'pending');
             if (next) {
+              // Claim the queue item before awaiting strategy creation. Multiple
+              // callers can enter runQueue while that async setup is pending.
+              set(state => {
+                const queuedUpload = state.fileUploads.get(next.file.id);
+                if (queuedUpload?.status === 'pending') {
+                  queuedUpload.status = 'inProgress';
+                  updateTotals(state);
+                }
+              });
               await startUploading(next, get());
             } else {
               set(state => {
@@ -277,3 +286,4 @@ const updateTotals = (state: Draft<FileUploadState>) => {
     u => u.status === 'inProgress' || u.status === 'pending',
   ).length;
 };
+
