@@ -297,6 +297,10 @@ export function SharedFileUploader({
           const uploadId = uploadStore.getState().uploadSingle(file, {
             metadata: workspaceId ? {workspaceId: String(workspaceId)} : undefined,
             uploadType,
+            // Use the same accept policy for the uploader's own preflight and
+            // the shared upload store. Product formats are extension-based;
+            // the server still validates the detected content MIME.
+            restrictions,
             showToastOnRestrictionFail: true,
             showToastOnBackendError: true,
             onProgress: ({bytesUploaded, bytesTotal}) => {

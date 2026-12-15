@@ -29,3 +29,34 @@ test.each(['digitalProductFiles', 'courseVideos', 'courseResources'] as const)(
     }));
   },
 );
+
+test('passes the visible extension policy to the shared upload validator', () => {
+  const uploadSingle = vi.fn().mockReturnValue('upload-1');
+  const store = {getState: () => ({uploadSingle})} as unknown as ComponentProps<typeof FileUploadContext.Provider>['value'];
+  const {container} = render(
+    <FileUploadContext.Provider value={store}>
+      <SharedFileUploader
+        uploadType="digitalProductFiles"
+        accept=".pdf,.epub,.zip,.txt"
+        onUploaded={vi.fn()}
+      />
+    </FileUploadContext.Provider>,
+  );
+  const file = new File(['valid epub'], 'chapter.epub', {
+    type: 'application/octet-stream',
+  });
+
+  fireEvent.change(container.querySelector('input[type=file]')!, {
+    target: {files: [file]},
+  });
+
+  expect(uploadSingle).toHaveBeenCalledWith(
+    file,
+    expect.objectContaining({
+      uploadType: 'digitalProductFiles',
+      restrictions: expect.objectContaining({
+        allowedFileTypes: ['.pdf', '.epub', '.zip', '.txt'],
+      }),
+    }),
+  );
+});
