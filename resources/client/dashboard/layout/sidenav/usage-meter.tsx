@@ -25,6 +25,7 @@ import {ReactElement} from 'react';
 export function UsageMeter() {
   const {data} = useUsage();
   const {billing} = useSettings();
+  const proCheckoutAvailable = billing?.chapa?.checkout_available;
 
   if (!data) {
     return null;
@@ -64,7 +65,9 @@ export function UsageMeter() {
                 usageKey="storefronts"
               />
               <SubscriptionSchedule />
-              {billing?.enable && <UpgradeButton size="sm" className="w-max" />}
+              {proCheckoutAvailable && (
+                <UpgradeButton size="sm" className="w-max" />
+              )}
             </div>
           </Sidebar.Item>
         </Sidebar.GroupContent>

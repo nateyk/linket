@@ -70,6 +70,7 @@ export function Component() {
 
 function AppNavbar() {
   const {billing} = useSettings();
+  const proCheckoutAvailable = billing?.chapa?.checkout_available;
   const {leftSidebar} = use(DashboardLayoutContext);
 
   return (
@@ -87,7 +88,7 @@ function AppNavbar() {
         {leftSidebar.status === 'collapsed' && <WorkspaceSelector />}
       </Navbar.Content>
       <Navbar.Content className="ml-auto">
-        {leftSidebar.status === 'collapsed' && billing?.enable && (
+        {leftSidebar.status === 'collapsed' && proCheckoutAvailable && (
           <UpgradeButton variant="outline" color="primary" />
         )}
         <Navbar.Menu position="dashboard-navbar" />
