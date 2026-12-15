@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Common\Settings\Models\Setting;
+use Common\Database\Seeders\UploadBackendsSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +82,45 @@ class UploadBackendsBackfillTest extends TestCase
         $migration->up();
 
         $this->assertNull(Cache::get('settings.public'));
+    }
+
+    public function testUploadBackendsSeederEncryptsPlaintextOnceAndRemainsIdempotent(): void
+    {
+        $plainValue = json_encode(['backends' => [], 'types' => []]);
+
+        DB::table('settings')->updateOrInsert(
+            ['name' => 'uploading'],
+            [
+                'value' => $plainValue,
+                'private' => false,
+                'updated_at' => now(),
+                'created_at' => now(),
+            ],
+        );
+
+        $seeder = new UploadBackendsSeeder();
+        $seeder->run();
+
+        $encryptedValue = DB::table('settings')
+            ->where('name', 'uploading')
+            ->value('value');
+        $decryptedValue = decrypt($encryptedValue);
+
+        $this->assertIsArray(
+            json_decode($decryptedValue, true),
+            'Seeder must leave a single encrypted JSON value.',
+        );
+
+        $seeder->run();
+
+        $this->assertSame(
+            $encryptedValue,
+            DB::table('settings')->where('name', 'uploading')->value('value'),
+            'Running the seeder again must not re-encrypt an already encrypted setting.',
+        );
+        $this->assertIsArray(
+            Setting::query()->where('name', 'uploading')->firstOrFail()->value,
+        );
     }
 
     /**
