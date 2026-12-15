@@ -87,6 +87,7 @@ vi.mock('@common/auth/use-auth', async importOriginal => ({
 
 vi.mock('@app/dashboard/stores/store-editor/live-preview', () => ({
   LivePreview: () => null,
+  MobileLivePreview: () => null,
 }));
 
 import {updateStoreCreatorProfile} from '@app/gen/stores';
@@ -95,7 +96,7 @@ import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 
 import {useBiolinkEditorStore} from './biolink-editor-store';
 import {CreatorProfileEditor} from './creator-profile-editor';
-import {Component} from './store-editor-page';
+import {Component, StoreSeoPage} from './store-editor-page';
 
 /**
  * Outlet content inside the editor store: lets a test flip the profile dirty
@@ -131,7 +132,7 @@ function PreviewProbe() {
 
 const previewText = () => screen.getByTestId('preview').textContent;
 
-function renderEditor(opts: {form?: boolean} = {}) {
+function renderEditor(opts: {form?: boolean; startAtSeo?: boolean} = {}) {
   const queryClient = new QueryClient({
     defaultOptions: {queries: {retry: false}},
   });
@@ -160,12 +161,13 @@ function renderEditor(opts: {form?: boolean} = {}) {
               <ProfileProbe />
             ),
           },
+          {path: 'seo', element: <StoreSeoPage />},
           {path: 'about', element: <div>about panel</div>},
           {path: 'appearance', element: <AppearanceSuggestionProbe />},
         ],
       },
     ],
-    {initialEntries: ['/dashboard/stores/5']},
+    {initialEntries: [opts.startAtSeo ? '/dashboard/stores/5/seo' : '/dashboard/stores/5']},
   );
 
   const utils = render(
@@ -178,7 +180,7 @@ function renderEditor(opts: {form?: boolean} = {}) {
   return {...utils, router};
 }
 
-async function renderLoadedEditor(opts: {form?: boolean} = {}) {
+async function renderLoadedEditor(opts: {form?: boolean; startAtSeo?: boolean} = {}) {
   const utils = renderEditor(opts);
   await screen.findByRole('heading', {level: 1});
   return utils;
@@ -189,8 +191,51 @@ function markDirty() {
 }
 
 beforeEach(() => {
+  if (!HTMLElement.prototype.getAnimations) {
+    HTMLElement.prototype.getAnimations = () => [];
+  }
   vi.clearAllMocks();
   vi.mocked(updateStoreCreatorProfile).mockResolvedValue({data: {}} as any);
+});
+
+test('SEO opens from More actions and keeps its draft when returning to Content', async () => {
+  const {router} = await renderLoadedEditor({form: true});
+  expect(screen.queryByText('Search and sharing')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', {name: 'More actions'}));
+  fireEvent.click(await screen.findByRole('menuitem', {name: 'SEO'}));
+  const title = await screen.findByRole('textbox', {name: 'Search title'});
+  expect(router.state.location.pathname).toBe('/dashboard/stores/5/seo');
+  fireEvent.change(title, {target: {value: 'Search headline'}});
+
+  fireEvent.click(screen.getByRole('link', {name: 'Back to editor'}));
+  await screen.findByRole('tab', {name: 'Content'});
+  expect(screen.queryByRole('textbox', {name: 'Search title'})).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', {name: 'More actions'}));
+  fireEvent.click(await screen.findByRole('menuitem', {name: 'SEO'}));
+  expect((await screen.findByRole('textbox', {name: 'Search title'}) as HTMLInputElement).value)
+    .toBe('Search headline');
+});
+
+test('saving from a direct SEO visit retains featured products', async () => {
+  PRODUCTS.push({id: 10, status: 'approved', biolink_ids: [5]});
+  try {
+    await renderLoadedEditor({startAtSeo: true});
+    const title = await screen.findByRole('textbox', {name: 'Search title'});
+    fireEvent.change(title, {target: {value: 'Search headline'}});
+    const save = screen.getByRole('button', {name: /Save changes/});
+    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(updateStoreCreatorProfile).toHaveBeenCalledWith('5', expect.objectContaining({
+        seo_title: 'Search headline',
+        featured_product_ids: [10],
+      })),
+    );
+  } finally {
+    PRODUCTS.length = 0;
+  }
 });
 
 test('saving a creator-reviewed preset sends the source fingerprint through the normal appearance endpoint', async () => {

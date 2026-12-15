@@ -45,7 +45,8 @@ interface BiolinkEditorState {
    */
   savedProfileConfig: CreatorProfileConfig;
   profileIsDirty: boolean;
-  featuredProductIds: number[];
+  featuredProductIds: number[] | null;
+  savedFeaturedProductIds: number[] | null;
   /** Open accordion section of the Content tab; drives the preview (A-06). */
   openSection: CreatorProfileSection | null;
   /** Last save failure, cleared when a new save starts (A-07). */
@@ -65,6 +66,7 @@ interface BiolinkEditorState {
    * absorption as an edit.
    */
   rebaseSavedAboutHtml: (aboutHtml: string) => void;
+  initializeFeaturedProducts: (ids: number[]) => void;
   setFeaturedProductIds: (ids: number[]) => void;
   setOpenSection: (section: CreatorProfileSection | null) => void;
   setSaveError: (error: StoreSaveError) => void;
@@ -108,7 +110,8 @@ const createBiolinkEditorStore = (biolink: StoreBiolink) => {
     profileConfig: getCreatorProfileConfig(biolink as any),
     savedProfileConfig: getCreatorProfileConfig(biolink as any),
     profileIsDirty: false,
-    featuredProductIds: [],
+    featuredProductIds: null,
+    savedFeaturedProductIds: null,
     // Single-open, all closed on load — the shared section-accordion
     // contract with the Appearance tab (the preview maps anything but
     // products to its profile section, so null stays preview-safe).
@@ -157,7 +160,8 @@ const createBiolinkEditorStore = (biolink: StoreBiolink) => {
       );
     },
     markProfileSaved: (config: CreatorProfileConfig) => {
-      set(() => ({
+      set(state => ({
+        savedFeaturedProductIds: state.featuredProductIds,
         savedProfileConfig: config,
         // The live config is now the saved baseline — both sides, or the
         // mount re-seed would compare values against a stale draft.
@@ -174,9 +178,16 @@ const createBiolinkEditorStore = (biolink: StoreBiolink) => {
         profileConfig: {...state.profileConfig, about_html: aboutHtml},
       }));
     },
+    initializeFeaturedProducts: (ids: number[]) => {
+      set(state =>
+        state.featuredProductIds === null
+          ? {featuredProductIds: ids, savedFeaturedProductIds: ids}
+          : state,
+      );
+    },
     setFeaturedProductIds: (ids: number[]) => {
       set(state =>
-        sameNumberArrays(state.featuredProductIds, ids)
+        state.featuredProductIds && sameNumberArrays(state.featuredProductIds, ids)
           ? state
           : {featuredProductIds: ids},
       );

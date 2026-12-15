@@ -74,7 +74,7 @@ function worstCasePanelRatio(foreground: string, background: string): number {
 async function readSavedTokens(page: Page) {
   const root = page.locator('[style*="--biolink-text"]').first();
   await expect(root).toBeVisible({timeout: 30000});
-  return root.evaluate(node => {
+  const read = () => root.evaluate(node => {
     const css = getComputedStyle(node);
     return {
       foreground: css.getPropertyValue('--biolink-text').trim(),
@@ -84,6 +84,12 @@ async function readSavedTokens(page: Page) {
       ),
     };
   });
+  let tokens = await read();
+  await expect.poll(async () => {
+    tokens = await read();
+    return tokens.foreground;
+  }).not.toBe('');
+  return tokens;
 }
 
 function assertSavedTokens(

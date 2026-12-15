@@ -22,6 +22,11 @@ const FIELD_LABELS: Record<string, ReturnType<typeof message>> = {
   contact_url: message('Custom message link'),
   available_for_work: message('Available for work'),
   featured_product_ids: message('Featured products'),
+  seo_title: message('Search title'),
+  seo_description: message('Search description'),
+  seo_image: message('Sharing image'),
+  seo_entity: message('Profile type for search engines'),
+  seo_noindex: message('Hide storefront from search engines'),
 };
 
 const CONTROL_SELECTOR =

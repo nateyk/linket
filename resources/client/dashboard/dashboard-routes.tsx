@@ -138,6 +138,14 @@ export const sharedDashboardRoutes = (routeType: DatatableRouteType) => {
         },
       },
       {
+        path: 'seo',
+        lazy: async () => {
+          const {StoreSeoPage} =
+            await import('@app/dashboard/stores/store-editor/store-editor-page');
+          return {Component: StoreSeoPage};
+        },
+      },
+      {
         path: 'appearance',
         lazy: () =>
           import('@app/dashboard/stores/store-editor/appearance/biolink-appearance-tab'),
