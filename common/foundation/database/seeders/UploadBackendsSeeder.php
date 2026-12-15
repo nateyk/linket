@@ -3,7 +3,6 @@
 namespace Common\Database\Seeders;
 
 use Common\Settings\Models\Setting;
-use Exception;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
@@ -110,15 +109,27 @@ class UploadBackendsSeeder extends Seeder
             return;
         }
 
-        // if it's a valid json, it's not encrypted
-        $isEncrypted = !json_decode($setting->value, true);
-
-        if (!$isEncrypted) {
+        $plainValue = $setting->value;
+        $plainJson = json_decode($plainValue, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($plainJson)) {
             DB::table('settings')
                 ->where('name', 'uploading')
                 ->update([
-                    'value' => encrypt($setting->value),
+                    'value' => encrypt($plainValue),
                 ]);
+
+            return;
+        }
+
+        try {
+            $decryptedValue = decrypt($plainValue);
+        } catch (DecryptException) {
+            return;
+        }
+
+        $decryptedJson = json_decode($decryptedValue, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decryptedJson)) {
+            return;
         }
     }
 }
