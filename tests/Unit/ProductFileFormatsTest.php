@@ -40,18 +40,29 @@ class ProductFileFormatsTest extends TestCase
         $this->assertSame('.mp3,.m4a,.wav', ProductFileFormats::acceptAttribute('audio'));
     }
 
-    public function testUploadMimesExcludeAac(): void
+    public function testUploadMimesIncludeCommonAliasesAndExcludeAac(): void
     {
         $this->assertSame(
             [
                 'application/pdf',
                 'application/epub+zip',
+                'application/x-epub+zip',
                 'application/zip',
+                'application/x-zip-compressed',
+                'application/x-zip',
+                'application/zip-compressed',
                 'text/plain',
                 'audio/mpeg',
+                'audio/mp3',
+                'audio/x-mp3',
                 'audio/mp4',
+                'audio/m4a',
+                'audio/x-m4a',
                 'audio/wav',
                 'audio/x-wav',
+                'audio/wave',
+                'audio/vnd.wave',
+                'audio/x-pn-wav',
             ],
             ProductFileFormats::uploadMimes(),
         );

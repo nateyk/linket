@@ -10,6 +10,7 @@ import {
   type UploadItem,
 } from '@common/ui/file-uploader';
 import {Attachment} from '@shadcn/attachment/attachment';
+import {getFileMime} from '@ui/utils/files/get-file-mime';
 
 vi.mock('@ui/i18n/trans', () => ({
   Trans: ({message, children}: any) => (
@@ -30,6 +31,28 @@ describe('formatUploadSize', () => {
     expect(formatUploadSize(512)).toContain('B');
     expect(formatUploadSize(2048)).toContain('KB');
     expect(formatUploadSize(5 * 1024 * 1024)).toContain('MB');
+  });
+});
+
+describe('getFileMime', () => {
+  test.each([
+    ['archive.zip', 'application/x-zip-compressed', 'application/zip'],
+    ['archive.zip', 'application/x-zip', 'application/zip'],
+    ['track.mp3', 'audio/mp3', 'audio/mpeg'],
+    ['track.wav', 'audio/wave', 'audio/wav'],
+    ['track.wav', 'audio/x-wav', 'audio/wav'],
+    ['chapter.epub', 'application/x-epub+zip', 'application/epub+zip'],
+  ])('normalizes %s reported as %s', (name, type, expected) => {
+    expect(getFileMime({name, type} as unknown as File)).toBe(expected);
+  });
+
+  test.each([
+    ['archive.zip', 'application/zip'],
+    ['track.mp3', 'audio/mpeg'],
+    ['track.m4a', 'audio/mp4'],
+    ['track.wav', 'audio/wav'],
+  ])('uses the canonical MIME for %s when the browser omits it', (name, expected) => {
+    expect(getFileMime({name, type: ''} as unknown as File)).toBe(expected);
   });
 });
 

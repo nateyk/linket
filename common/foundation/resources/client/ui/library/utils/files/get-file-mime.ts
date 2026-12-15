@@ -1,28 +1,53 @@
 import {extensionFromFilename} from './extension-from-filename';
 
+const extensionsToMime: Record<string, string> = {
+  md: 'text/markdown',
+  markdown: 'text/markdown',
+  pdf: 'application/pdf',
+  epub: 'application/epub+zip',
+  zip: 'application/zip',
+  txt: 'text/plain',
+  mp4: 'video/mp4',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  wav: 'audio/wav',
+  svg: 'image/svg+xml',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  yaml: 'text/yaml',
+  yml: 'text/yaml',
+  log: 'text/plain',
+};
+
+const mimeAliasesToCanonical: Record<string, string> = {
+  'application/x-epub+zip': 'application/epub+zip',
+  'application/x-zip': 'application/zip',
+  'application/x-zip-compressed': 'application/zip',
+  'application/zip-compressed': 'application/zip',
+  'audio/mp3': 'audio/mpeg',
+  'audio/x-mp3': 'audio/mpeg',
+  'audio/m4a': 'audio/mp4',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/x-wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/vnd.wave': 'audio/wav',
+  'audio/x-pn-wav': 'audio/wav',
+};
+
 export function getFileMime(file: File): string {
-  const extensionsToMime: Record<string, string> = {
-    md: 'text/markdown',
-    markdown: 'text/markdown',
-    mp4: 'video/mp4',
-    mp3: 'audio/mp3',
-    svg: 'image/svg+xml',
-    jpg: 'image/jpeg',
-    png: 'image/png',
-    gif: 'image/gif',
-    yaml: 'text/yaml',
-    yml: 'text/yaml',
-    log: 'text/plain',
-  };
-
   const fileExtension = file.name ? extensionFromFilename(file.name) : null;
+  const reportedMime = file.type
+    ?.split(';', 1)[0]
+    ?.trim()
+    .toLowerCase();
 
-  // check if mime type is set in the file object
-  if (file.type) {
-    return file.type;
+  // Browser and platform MIME databases use several labels for the same
+  // formats. Normalize supported aliases before upload-policy validation.
+  if (reportedMime) {
+    return mimeAliasesToCanonical[reportedMime] ?? reportedMime;
   }
 
-  // see if we can map extension to a mime type
   if (fileExtension && fileExtension in extensionsToMime) {
     return extensionsToMime[fileExtension];
   }
