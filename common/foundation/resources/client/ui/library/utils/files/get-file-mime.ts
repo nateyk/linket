@@ -44,7 +44,13 @@ export function getFileMime(file: File): string {
 
   // Browser and platform MIME databases use several labels for the same
   // formats. Normalize supported aliases before upload-policy validation.
-  if (reportedMime) {
+  // Some platforms report a generic binary MIME for known file extensions.
+  // Use the extension mapping in that case; server-side validation still uses
+  // the detected content MIME before accepting the upload.
+  const isGenericMime =
+    reportedMime === 'application/octet-stream' ||
+    reportedMime === 'binary/octet-stream';
+  if (reportedMime && !isGenericMime) {
     return mimeAliasesToCanonical[reportedMime] ?? reportedMime;
   }
 
@@ -52,5 +58,5 @@ export function getFileMime(file: File): string {
     return extensionsToMime[fileExtension];
   }
 
-  return 'application/octet-stream';
+  return reportedMime || 'application/octet-stream';
 }
