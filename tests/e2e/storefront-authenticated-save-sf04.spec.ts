@@ -29,9 +29,14 @@ function fixture(): Fixture {
 async function readTextColor(page: Page) {
   const root = page.locator(themeRootSelector).first();
   await expect(root).toBeVisible();
-  return root.evaluate(element =>
-    getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
-  );
+  let color = '';
+  await expect.poll(async () => {
+    color = await root.evaluate(element =>
+      getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
+    );
+    return color;
+  }).not.toBe('');
+  return color;
 }
 
 function channels(cssColor: string) {
@@ -39,6 +44,7 @@ function channels(cssColor: string) {
 }
 
 function isSameColor(a: string, b: string) {
+  if (!a || !b) return false;
   return Math.max(...channels(a).map((value, i) =>
     Math.abs(value - channels(b)[i]),
   )) < 0.02;
