@@ -3,6 +3,7 @@ import {getFileMime} from './get-file-mime';
 
 test.each([
   ['zip', 'application/zip'],
+  ['ZIP', 'application/zip'],
   ['pdf', 'application/pdf'],
   ['epub', 'application/epub+zip'],
   ['m4a', 'audio/mp4'],
