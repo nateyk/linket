@@ -119,11 +119,7 @@ export function SubscriptionSchedule() {
   }
 
   if (!subscription) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        <Trans message="No scheduled renewal or expiry" />
-      </p>
-    );
+    return null;
   }
 
   if (subscription.ends_at) {
