@@ -36,7 +36,9 @@ const mimeAliasesToCanonical: Record<string, string> = {
 };
 
 export function getFileMime(file: File): string {
-  const fileExtension = file.name ? extensionFromFilename(file.name) : null;
+  const fileExtension = file.name
+    ? extensionFromFilename(file.name).toLowerCase()
+    : null;
   const reportedMime = file.type
     ?.split(';', 1)[0]
     ?.trim()
