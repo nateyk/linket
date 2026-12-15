@@ -42,7 +42,7 @@ import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {useRequiredParams} from '@common/ui/navigation/use-required-params';
 import {Breadcrumb} from '@shadcn/breadcrumb/breadcrumb';
-import {Button} from '@shadcn/button/button';
+import {Button, LinkButton} from '@shadcn/button/button';
 import {Dialog} from '@shadcn/dialog/dialog';
 import {Dropdown} from '@shadcn/dropdown/dropdown';
 import {Empty} from '@shadcn/empty/empty';
@@ -70,7 +70,7 @@ import {
   UserRoundPenIcon,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
-import {Link, Outlet, useLocation, useNavigate} from 'react-router';
+import {Outlet, useLocation, useNavigate} from 'react-router';
 import {
   isWithinStoreEditorPath,
   UnsavedChangesGuard,
@@ -167,16 +167,15 @@ export function Component() {
               >
                 <AdHost slot="dashboard" className="mb-6" />
                 {isSeoPage && (
-                  <Button
+                  <LinkButton
                     variant="ghost"
                     size="sm"
                     className="mb-3 -ms-2"
-                    nativeButton={false}
-                    render={<Link to={baseUrl} />}
+                    to={baseUrl}
                   >
                     <ArrowLeftIcon data-icon="inline-start" />
                     <Trans message="Back to editor" />
-                  </Button>
+                  </LinkButton>
                 )}
                 {!isInsightsTab && (
                   <SaveErrorSummary
