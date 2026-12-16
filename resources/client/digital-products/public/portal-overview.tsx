@@ -77,12 +77,23 @@ export function PortalOverview({
               </span>
               <ArrowRightIcon className="text-muted-foreground" aria-hidden="true" />
             </span>
-            <span className="text-sm text-muted-foreground"><Trans message={label} /></span>
-            <span className="text-2xl font-semibold tabular-nums">
-              {count ?? <><span aria-hidden="true">—</span><span className="sr-only"><Trans message="Unavailable" /></span></>}
+            <span className="sr-only">
+              <Trans message={label} />
+              {' '}
+              {count ?? <Trans message="Unavailable" />}
+              {id === 'courses' && count !== null && purchasesProblem ? (
+                <>
+                  {' '}
+                  <Trans message="Account courses" />
+                </>
+              ) : null}
+            </span>
+            <span aria-hidden="true" className="text-sm text-muted-foreground"><Trans message={label} /></span>
+            <span aria-hidden="true" className="text-2xl font-semibold tabular-nums">
+              {count ?? <span>—</span>}
             </span>
             {id === 'courses' && count !== null && purchasesProblem ? (
-              <span className="text-xs text-muted-foreground"><Trans message="Account courses" /></span>
+              <span aria-hidden="true" className="text-xs text-muted-foreground"><Trans message="Account courses" /></span>
             ) : null}
           </Button>
         ))}
