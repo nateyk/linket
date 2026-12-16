@@ -143,11 +143,11 @@ describe('course builder mobile navigation', () => {
       ),
       'utf8',
     );
-    const menuStart = source.indexOf('aria-label="Course actions"');
+    const menuStart = source.indexOf("aria-label={trans({message: 'Course actions'})}");
     const menuEnd = source.indexOf('</Dropdown.Content>', menuStart);
     const menu = source.slice(menuStart, menuEnd);
 
-    expect(menu).toContain('aria-label="Course actions"');
+    expect(menu).toContain("aria-label={trans({message: 'Course actions'})}");
     expect(menu).toMatch(
       /<Dropdown\.Item\s+onClick=\{\(\) =>\s*window\.open\([\s\S]*?<Trans message="Preview" \/>/,
     );
@@ -647,7 +647,7 @@ describe('builder rhythm and loading conventions', () => {
   test('labels icon-only buttons and flags button icons', () => {
     expect(source).toContain('aria-label="Delete chapter"');
     expect(source).toContain('<EyeIcon data-icon="inline-start" />');
-    expect(source).toContain('aria-label="Course actions"');
+    expect(source).toContain("aria-label={trans({message: 'Course actions'})}");
   });
 
   test('saves show spinner state instead of label swapping', () => {
