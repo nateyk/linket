@@ -6,11 +6,14 @@ import {StaticPageTitle} from '@common/seo/static-page-title';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
+import {Dropdown} from '@shadcn/dropdown/dropdown';
 import {Switch} from '@shadcn/forms/switch/switch';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {FormattedDate} from '@ui/i18n/formatted-date';
 import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
 import {
+  EllipsisIcon,
   ExternalLinkIcon,
   RefreshCwIcon,
   SendIcon,
@@ -53,11 +56,16 @@ type TelegramState = {
   preferences: Partial<Record<PreferenceKey, boolean>>;
 };
 
-const preferenceRows: {key: PreferenceKey; label: string; description: string}[] = [
+const preferenceRows: {
+  key: PreferenceKey;
+  label: string;
+  description: string;
+}[] = [
   {
     key: 'verified_sales',
     label: 'Verified sales',
-    description: 'Receive a Telegram notification after Linket verifies and completes a sale.',
+    description:
+      'Receive a Telegram notification after Linket verifies and completes a sale.',
   },
   {
     key: 'service_inquiries',
@@ -77,27 +85,72 @@ const preferenceRows: {key: PreferenceKey; label: string; description: string}[]
   {
     key: 'pro_billing',
     label: 'Pro billing reminders',
-    description: 'Receive Pro activation, renewal, past-due and expiry updates.',
+    description:
+      'Receive Pro activation, renewal, past-due and expiry updates.',
   },
-  {key: 'identity_verification', label: 'Identity verification', description: 'Receive updates on your identity review.'},
-  {key: 'payout_accounts', label: 'Payout accounts', description: 'Receive updates when your payout account is reviewed.'},
-  {key: 'withdrawals', label: 'Withdrawals', description: 'Follow withdrawal requests and verified settlement.'},
-  {key: 'support_updates', label: 'Support updates', description: 'Know when support replies to your ticket.'},
-  {key: 'admin_product_reviews', label: 'Product reviews', description: 'See products and courses submitted for review.'},
-  {key: 'admin_kyc_reviews', label: 'Identity reviews', description: 'See new identity verification requests.'},
-  {key: 'admin_payout_reviews', label: 'Payout account reviews', description: 'See payout accounts awaiting review.'},
-  {key: 'admin_finance_incidents', label: 'Finance alerts', description: 'Receive actionable withdrawal, payment and dispute alerts.'},
-  {key: 'admin_support', label: 'Platform support', description: 'Receive new platform ticket alerts for your support subscriptions.'},
-  {key: 'admin_operations', label: 'Operations alerts', description: 'Receive incident and recovery alerts.'},
+  {
+    key: 'identity_verification',
+    label: 'Identity verification',
+    description: 'Receive updates on your identity review.',
+  },
+  {
+    key: 'payout_accounts',
+    label: 'Payout accounts',
+    description: 'Receive updates when your payout account is reviewed.',
+  },
+  {
+    key: 'withdrawals',
+    label: 'Withdrawals',
+    description: 'Follow withdrawal requests and verified settlement.',
+  },
+  {
+    key: 'support_updates',
+    label: 'Support updates',
+    description: 'Know when support replies to your ticket.',
+  },
+  {
+    key: 'admin_product_reviews',
+    label: 'Product reviews',
+    description: 'See products and courses submitted for review.',
+  },
+  {
+    key: 'admin_kyc_reviews',
+    label: 'Identity reviews',
+    description: 'See new identity verification requests.',
+  },
+  {
+    key: 'admin_payout_reviews',
+    label: 'Payout account reviews',
+    description: 'See payout accounts awaiting review.',
+  },
+  {
+    key: 'admin_finance_incidents',
+    label: 'Finance alerts',
+    description: 'Receive actionable withdrawal, payment and dispute alerts.',
+  },
+  {
+    key: 'admin_support',
+    label: 'Platform support',
+    description:
+      'Receive new platform ticket alerts for your support subscriptions.',
+  },
+  {
+    key: 'admin_operations',
+    label: 'Operations alerts',
+    description: 'Receive incident and recovery alerts.',
+  },
 ];
 
 export function Component() {
+  const {trans} = useTrans();
   const [telegram, setTelegram] = useState<TelegramState | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [testResult, setTestResult] = useState<'sent' | 'failed' | 'refresh_failed' | null>(null);
+  const [testResult, setTestResult] = useState<
+    'sent' | 'failed' | 'refresh_failed' | null
+  >(null);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
 
   const load = useCallback(async (silent = false): Promise<boolean> => {
@@ -144,7 +197,8 @@ export function Component() {
     setBusy(true);
     setTelegram({
       ...telegram,
-      notifications_enabled: patch.notifications_enabled ?? telegram.notifications_enabled,
+      notifications_enabled:
+        patch.notifications_enabled ?? telegram.notifications_enabled,
       preferences: {...telegram.preferences, ...patch.preferences},
     });
     setSaved(false);
@@ -152,7 +206,10 @@ export function Component() {
     setError(false);
 
     try {
-      const response = await apiClient.patch('/api/v1/integrations/telegram', patch);
+      const response = await apiClient.patch(
+        '/api/v1/integrations/telegram',
+        patch,
+      );
       setTelegram(response.data.telegram);
       setSaved(true);
     } catch {
@@ -200,264 +257,295 @@ export function Component() {
         <Trans message="Integrations" />
       </StaticPageTitle>
       <AccountSettingsPageLayout title={<Trans message="Integrations" />}>
-      <ChatGptIntegrationPanel />
-      <AccountSettingsPanel
-        id="telegram"
-        title={
-          <IntegrationHeading
-            icon={TelegramIcon}
-            title="Telegram"
-            description="Linket notifications in a private chat."
-          />
-        }
-        titleSuffix={
-          telegram ? (
-            <Badge
-              variant={
-                telegram.enabled && telegram.connected ? 'positive' : 'outline'
-              }
-            >
-              {telegram.enabled && telegram.connected ? (
-                <Trans message="Connected" />
-              ) : telegram.enabled ? (
-                <Trans message="Not connected" />
-              ) : (
-                <Trans message="Unavailable" />
-              )}
-            </Badge>
-          ) : null
-        }
-        actions={
-          telegram?.enabled && telegram.connected ? (
-            <Button
-              variant="outline"
-              color="danger"
-              disabled={busy}
-              onClick={() => setDisconnectOpen(true)}
-            >
-              <UnplugIcon />
-              <Trans message="Disconnect Telegram" />
-            </Button>
-          ) : null
-        }
-      >
-        {loading ? (
-          <div className="flex min-h-28 items-center justify-center">
-            <Spinner />
-          </div>
-        ) : error && !telegram ? (
-          <div className="flex flex-col gap-3">
-            <p role="alert" className="text-sm text-destructive">
-              <Trans message="Unable to load Telegram settings. Try again." />
-            </p>
-            <Button variant="outline" onClick={() => void load()}>
-              <RefreshCwIcon />
-              <Trans message="Try again" />
-            </Button>
-          </div>
-        ) : telegram ? (
-          <div className="flex flex-col gap-5">
-            {!telegram.enabled ? (
-              <p className="text-sm text-muted-foreground">
-                <Trans message="Telegram notifications are not available right now." />
-              </p>
-            ) : telegram.connected ? (
-              <>
-                <div className="flex flex-col gap-4 rounded-card-sm border p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <p className="text-sm font-semibold">
-                      {telegram.username
-                        ? `@${telegram.username}`
-                        : <Trans message="Telegram account connected" />}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      <Trans message="Linket can send notifications to this private Telegram chat." />
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void load()}
-                    >
-                      <RefreshCwIcon />
-                      <Trans message="Refresh" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void sendTest()}
-                    >
-                      <SendIcon />
-                      <Trans message="Send test" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void connect()}
-                    >
-                      <ExternalLinkIcon />
-                      <Trans message="Reconnect" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-3 rounded-card-sm border p-4">
-                  <div className="flex flex-col gap-1">
-                  <p className="text-sm font-medium"><Trans message="Delivery status" /></p>
-                  <p className="text-sm">
-                    {telegram.delivery_status === 'healthy' ? (
-                      <Trans message="Last recorded delivery succeeded" />
-                    ) : telegram.delivery_status === 'attention_required' ? (
-                      <Trans message="Delivery needs attention" />
-                    ) : (
-                      <Trans message="No delivery recorded yet" />
-                    )}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {telegram.delivery_status === 'healthy' ? (
-                      <Trans message="The most recent recorded Telegram delivery succeeded." />
-                    ) : telegram.delivery_status === 'attention_required' ? (
-                      <Trans message="Open your bot chat, unblock the bot if needed, and send a test." />
-                    ) : (
-                      <Trans message="Send a test to check that Telegram can receive messages." />
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    <Trans message="Delivery history applies to the current connection." />
-                  </p>
-                  </div>
-                  {(telegram.last_delivery_at || telegram.last_failed_at) ? (
-                    <dl className="flex flex-col gap-2 border-t pt-3 text-sm">
-                      {telegram.last_delivery_at ? (
-                        <div className="flex flex-wrap justify-between gap-2">
-                          <dt className="text-muted-foreground"><Trans message="Last successful delivery" /></dt>
-                          <dd><FormattedDate date={telegram.last_delivery_at} preset="timestamp" /></dd>
-                        </div>
-                      ) : null}
-                      {telegram.last_failed_at ? (
-                        <div className="flex flex-wrap justify-between gap-2">
-                          <dt className="text-muted-foreground"><Trans message="Last failed delivery" /></dt>
-                          <dd><FormattedDate date={telegram.last_failed_at} preset="timestamp" /></dd>
-                        </div>
-                      ) : null}
-                    </dl>
-                  ) : null}
-                </div>
-
-                <div className="divide-y rounded-card-sm border">
-                  <PreferenceRow
-                    label="Telegram notifications"
-                    description="Pause or resume Telegram notifications without disconnecting your account."
-                    checked={telegram.notifications_enabled}
-                    disabled={busy}
-                    onChange={checked =>
-                      void savePreferences({notifications_enabled: checked})
-                    }
-                  />
-                  {[false, true].map(admin => {
-                    const rows = preferenceRows.filter(row =>
-                      row.key.startsWith('admin_') === admin && row.key in telegram.preferences,
-                    );
-                    return rows.length ? (
-                      <div className="divide-y" key={String(admin)}>
-                        <p className="px-4 py-3 text-sm font-medium">
-                          {admin ? <Trans message="Admin alerts" /> : <Trans message="Creator updates" />}
-                        </p>
-                        {rows.map(row => (
-                          <PreferenceRow
-                            key={row.key}
-                            label={row.label}
-                            description={row.description}
-                            checked={telegram.preferences[row.key] ?? false}
-                            disabled={busy || !telegram.notifications_enabled}
-                            onChange={checked => void savePreferences({preferences: {[row.key]: checked}})}
-                          />
-                        ))}
-                      </div>
-                    ) : null;
-                  })}
-                </div>
-
-                {saved ? (
-                  <p role="status" className="text-sm text-positive">
-                    <Trans message="Telegram notification preferences updated." />
-                  </p>
-                ) : null}
-                {testResult === 'sent' ? (
-                  <p role="status" className="text-sm text-positive">
-                    <Trans message="Test notification sent." />
-                  </p>
-                ) : testResult === 'failed' ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    <Trans message="Could not confirm the test was sent. Refresh to update delivery status." />
-                  </p>
-                ) : testResult === 'refresh_failed' ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    <Trans message="Test sent, but delivery status could not be refreshed." />
-                  </p>
-                ) : null}
-                {error ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    <Trans message="Unable to update Telegram. Try again." />
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {error ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    <Trans message="Unable to open Telegram right now. Try again." />
-                  </p>
-                ) : null}
-                <div className="flex flex-col gap-4 rounded-card-sm border p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <p className="text-sm font-semibold">
-                      <Trans message="Connect your Telegram account" />
-                    </p>
-                    <p className="max-w-2xl text-sm text-muted-foreground">
-                      <Trans message="Link your private Telegram chat to receive verified sale, inquiry, moderation, dispute and Pro billing notifications." />
-                    </p>
-                  </div>
-                  <Button disabled={busy} onClick={() => void connect()}>
-                    <TelegramIcon />
-                    <Trans message="Connect Telegram" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : null}
-      </AccountSettingsPanel>
-
-      <AlertDialog.Root open={disconnectOpen} onOpenChange={setDisconnectOpen}>
-        <AlertDialog.Portal>
-          <AlertDialog.Backdrop />
-          <AlertDialog.Content>
-            <AlertDialog.Header>
-              <AlertDialog.Title>
-                <Trans message="Disconnect Telegram?" />
-              </AlertDialog.Title>
-              <AlertDialog.Description>
-                <Trans message="Linket will stop sending Telegram notifications until you connect Telegram again." />
-              </AlertDialog.Description>
-            </AlertDialog.Header>
-            <AlertDialog.Footer>
-              <AlertDialog.Cancel disabled={busy}>
-                <Trans message="Cancel" />
-              </AlertDialog.Cancel>
-              <AlertDialog.Action
-                color="danger"
-                disabled={busy}
-                onClick={() => void disconnect()}
+        <AccountSettingsPanel
+          id="telegram"
+          title={
+            <IntegrationHeading
+              icon={TelegramIcon}
+              title="Telegram"
+              description="Linket notifications in a private chat."
+            />
+          }
+          titleSuffix={
+            telegram ? (
+              <Badge
+                variant={
+                  telegram.enabled && telegram.connected
+                    ? 'positive'
+                    : 'outline'
+                }
               >
-                <Trans message="Disconnect Telegram" />
-              </AlertDialog.Action>
-            </AlertDialog.Footer>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
-    </AccountSettingsPageLayout>
+                {telegram.enabled && telegram.connected ? (
+                  <Trans message="Connected" />
+                ) : telegram.enabled ? (
+                  <Trans message="Not connected" />
+                ) : (
+                  <Trans message="Unavailable" />
+                )}
+              </Badge>
+            ) : null
+          }
+        >
+          {loading ? (
+            <div className="flex min-h-28 items-center justify-center">
+              <Spinner />
+            </div>
+          ) : error && !telegram ? (
+            <div className="flex flex-col gap-3">
+              <p role="alert" className="text-sm text-destructive">
+                <Trans message="Unable to load Telegram settings. Try again." />
+              </p>
+              <Button variant="outline" onClick={() => void load()}>
+                <RefreshCwIcon />
+                <Trans message="Try again" />
+              </Button>
+            </div>
+          ) : telegram ? (
+            <div className="flex flex-col gap-5">
+              {!telegram.enabled ? (
+                <p className="text-sm text-muted-foreground">
+                  <Trans message="Telegram notifications are not available right now." />
+                </p>
+              ) : telegram.connected ? (
+                <>
+                  <div className="divide-y rounded-card-sm border">
+                    <PreferenceRow
+                      label="Telegram notifications"
+                      description={
+                        telegram.username ? (
+                          <>
+                            <Trans message="Private chat" />{' '}
+                            <span className="wrap-anywhere">@{telegram.username}</span>
+                          </>
+                        ) : (
+                          <Trans message="Connected private chat" />
+                        )
+                      }
+                      checked={telegram.notifications_enabled}
+                      disabled={busy}
+                      onChange={checked =>
+                        void savePreferences({notifications_enabled: checked})
+                      }
+                    />
+                    <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void sendTest()}
+                      >
+                        <SendIcon data-icon="inline-start" />
+                        <Trans message="Send test" />
+                      </Button>
+                      <Dropdown.Root>
+                        <Dropdown.Trigger
+                          render={<Button variant="ghost" size="icon" />}
+                          aria-label={trans({
+                            message: 'Telegram connection actions',
+                          })}
+                          disabled={busy}
+                        >
+                          <EllipsisIcon />
+                        </Dropdown.Trigger>
+                        <Dropdown.Content align="end">
+                          <Dropdown.Item onClick={() => void load()}>
+                            <RefreshCwIcon />
+                            <Trans message="Refresh" />
+                          </Dropdown.Item>
+                          <Dropdown.Item onClick={() => void connect()}>
+                            <ExternalLinkIcon />
+                            <Trans message="Reconnect" />
+                          </Dropdown.Item>
+                          <Dropdown.Separator />
+                          <Dropdown.Item
+                            variant="destructive"
+                            onClick={() => setDisconnectOpen(true)}
+                          >
+                            <UnplugIcon />
+                            <Trans message="Disconnect Telegram" />
+                          </Dropdown.Item>
+                        </Dropdown.Content>
+                      </Dropdown.Root>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2 px-1">
+                    <div className="flex flex-col gap-1">
+                      <p className="text-sm font-medium">
+                        <Trans message="Delivery status" />
+                      </p>
+                      <p className="text-sm">
+                        {telegram.delivery_status === 'healthy' ? (
+                          <Trans message="Last recorded delivery succeeded" />
+                        ) : telegram.delivery_status ===
+                          'attention_required' ? (
+                          <Trans message="Delivery needs attention" />
+                        ) : (
+                          <Trans message="No delivery recorded yet" />
+                        )}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {telegram.delivery_status === 'attention_required' ? (
+                          <Trans message="Open your bot chat, unblock the bot if needed, and send a test." />
+                        ) : telegram.delivery_status !== 'healthy' ? (
+                          <Trans message="Send a test to check that Telegram can receive messages." />
+                        ) : null}
+                      </p>
+                    </div>
+                    {telegram.last_delivery_at || telegram.last_failed_at ? (
+                      <dl className="flex flex-col gap-2 border-t pt-3 text-sm">
+                        {telegram.last_delivery_at ? (
+                          <div className="flex flex-wrap justify-between gap-2">
+                            <dt className="text-muted-foreground">
+                              <Trans message="Last successful delivery" />
+                            </dt>
+                            <dd>
+                              <FormattedDate
+                                date={telegram.last_delivery_at}
+                                preset="timestamp"
+                              />
+                            </dd>
+                          </div>
+                        ) : null}
+                        {telegram.last_failed_at ? (
+                          <div className="flex flex-wrap justify-between gap-2">
+                            <dt className="text-muted-foreground">
+                              <Trans message="Last failed delivery" />
+                            </dt>
+                            <dd>
+                              <FormattedDate
+                                date={telegram.last_failed_at}
+                                preset="timestamp"
+                              />
+                            </dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                    ) : null}
+                  </div>
+
+                  {telegram.notifications_enabled && (
+                    <div className="divide-y rounded-card-sm border">
+                      {[false, true].map(admin => {
+                        const rows = preferenceRows.filter(
+                          row =>
+                            row.key.startsWith('admin_') === admin &&
+                            row.key in telegram.preferences,
+                        );
+                        return rows.length ? (
+                          <div className="divide-y" key={String(admin)}>
+                            <p className="px-4 py-3 text-sm font-medium">
+                              {admin ? (
+                                <Trans message="Admin alerts" />
+                              ) : (
+                                <Trans message="Creator updates" />
+                              )}
+                            </p>
+                            {rows.map(row => (
+                              <PreferenceRow
+                                key={row.key}
+                                label={row.label}
+                                description={row.description}
+                                checked={telegram.preferences[row.key] ?? false}
+                                disabled={
+                                  busy || !telegram.notifications_enabled
+                                }
+                                onChange={checked =>
+                                  void savePreferences({
+                                    preferences: {[row.key]: checked},
+                                  })
+                                }
+                              />
+                            ))}
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
+                  )}
+
+                  {saved ? (
+                    <p role="status" className="text-sm text-positive">
+                      <Trans message="Telegram notification preferences updated." />
+                    </p>
+                  ) : null}
+                  {testResult === 'sent' ? (
+                    <p role="status" className="text-sm text-positive">
+                      <Trans message="Test notification sent." />
+                    </p>
+                  ) : testResult === 'failed' ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      <Trans message="Could not confirm the test was sent. Refresh to update delivery status." />
+                    </p>
+                  ) : testResult === 'refresh_failed' ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      <Trans message="Test sent, but delivery status could not be refreshed." />
+                    </p>
+                  ) : null}
+                  {error ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      <Trans message="Unable to update Telegram. Try again." />
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {error ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      <Trans message="Unable to open Telegram right now. Try again." />
+                    </p>
+                  ) : null}
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <p className="text-sm font-semibold">
+                        <Trans message="Connect your Telegram account" />
+                      </p>
+                      <p className="max-w-2xl text-sm text-muted-foreground">
+                        <Trans message="Choose which Linket updates reach your private chat." />
+                      </p>
+                    </div>
+                    <Button disabled={busy} onClick={() => void connect()}>
+                      <TelegramIcon />
+                      <Trans message="Connect Telegram" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </AccountSettingsPanel>
+        <ChatGptIntegrationPanel />
+
+        <AlertDialog.Root
+          open={disconnectOpen}
+          onOpenChange={setDisconnectOpen}
+        >
+          <AlertDialog.Portal>
+            <AlertDialog.Backdrop />
+            <AlertDialog.Content>
+              <AlertDialog.Header>
+                <AlertDialog.Title>
+                  <Trans message="Disconnect Telegram?" />
+                </AlertDialog.Title>
+                <AlertDialog.Description>
+                  <Trans message="Linket will stop sending Telegram notifications until you connect Telegram again." />
+                </AlertDialog.Description>
+              </AlertDialog.Header>
+              <AlertDialog.Footer>
+                <AlertDialog.Cancel disabled={busy}>
+                  <Trans message="Cancel" />
+                </AlertDialog.Cancel>
+                <AlertDialog.Action
+                  color="danger"
+                  disabled={busy}
+                  onClick={() => void disconnect()}
+                >
+                  <Trans message="Disconnect Telegram" />
+                </AlertDialog.Action>
+              </AlertDialog.Footer>
+            </AlertDialog.Content>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
+      </AccountSettingsPageLayout>
     </>
   );
 }
@@ -470,19 +558,23 @@ function PreferenceRow({
   onChange,
 }: {
   label: string;
-  description: string;
+  description: React.ReactNode;
   checked: boolean;
   disabled: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-5 p-4">
+    <div className="flex items-center justify-between gap-4 px-3 py-3">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-sm font-medium">
           <Trans message={label} />
         </p>
         <p className="text-sm leading-5 text-muted-foreground">
-          <Trans message={description} />
+          {typeof description === 'string' ? (
+            <Trans message={description} />
+          ) : (
+            description
+          )}
         </p>
       </div>
       <Switch

@@ -9,8 +9,10 @@ use App\HelpCenter\Controllers\LegacyHelpRedirectController;
 use App\HelpCenter\Controllers\SearchTermController;
 use App\Links\Controllers\FallbackRouteController;
 use App\Links\Controllers\LinkImageController;
+use App\Payments\Controllers\ChapaBillingHistoryController;
 use App\QrCodes\Controllers\QrCodesController;
 use App\Registry\Controllers\RegistryController;
+use App\Storefront\Controllers\CustomerOrderPortalController;
 use App\Storefront\Controllers\PublicDigitalProductPageController;
 use Common\Blog\Http\Controllers\BlogController;
 use Common\Core\Controllers\HomeController;
@@ -47,6 +49,14 @@ Route::get('qr/{hashOrAlias}', [QrCodesController::class, 'redirectToDestination
 Route::get('contact', [HomeController::class, 'render']);
 Route::get('pages/{slugOrId}', [CustomPageController::class, 'show'])->name('public.custom-page');
 Route::get('forgot-password', [HomeController::class, 'render']);
+Route::get('myportal/orders/{order}/receipt', [CustomerOrderPortalController::class, 'receipt'])
+    ->whereUuid('order')
+    ->middleware('throttle:20,1')
+    ->name('myportal.purchase.receipt');
+Route::get('billing/chapa/receipts/{payment}', [ChapaBillingHistoryController::class, 'receipt'])
+    ->whereUuid('payment')
+    ->middleware(['auth', 'throttle:20,1'])
+    ->name('billing.chapa.receipt');
 Route::get('myportal', [HomeController::class, 'render'])->name('myportal');
 Route::get('myportal/purchases', [HomeController::class, 'render']);
 Route::get('myportal/courses/{courseId}', [HomeController::class, 'render'])->whereNumber('courseId');

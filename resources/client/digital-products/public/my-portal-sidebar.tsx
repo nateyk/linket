@@ -7,6 +7,9 @@ import {Avatar} from '@shadcn/avatar/avatar';
 import {Button} from '@shadcn/button/button';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
+import {useIsDarkMode} from '@ui/themes/use-is-dark-mode';
+import darkMark from '../../../../brand/symbol/linket-mark-dark.svg';
+import lightMark from '../../../../brand/symbol/linket-mark-light.svg';
 import {
   ArrowLeftIcon,
   LifeBuoyIcon,
@@ -43,6 +46,7 @@ export function PortalSidebar({
 }) {
   const {isMobileMode, leftSidebar} = use(DashboardLayoutContext);
   const {trans} = useTrans();
+  const isDarkMode = useIsDarkMode();
   const {pathname} = useLocation();
   const ticketsActive = pathname.startsWith('/myportal/tickets');
   const logout = useLogout();
@@ -68,14 +72,16 @@ export function PortalSidebar({
           {isMobileMode || leftSidebar.status !== 'collapsed' ? (
             <Logo
               color="auto"
-              className="h-6 max-w-32 object-contain"
+              logoType="wide"
+              className="h-8 max-w-32 object-contain"
               url="/myportal"
             />
           ) : (
             <Logo
               color="auto"
               logoType="compact"
-              className="size-6 object-contain"
+              compactFallback={isDarkMode ? lightMark : darkMark}
+              className="size-8 object-contain"
               url="/myportal"
             />
           )}

@@ -1727,6 +1727,7 @@ function LessonEditor({
   onBackToCurriculum: () => void;
   dirtyCheckRef?: RefObject<(() => boolean) | null>;
 }) {
+  const {trans} = useTrans();
   const workspaceId = useWorkspaceStore(s => s.activeWorkspace?.id);
   const [title, setTitle] = useState(lesson.title);
   const [status, setStatus] = useState(lesson.status);
@@ -1735,7 +1736,7 @@ function LessonEditor({
   const [videoFileEntryId, setVideoFileEntryId] = useState<number | null>(lesson.video_file_entry_id ?? null);
   const [content, setContent] = useState(lesson.content ?? '');
   const [contentType, setContentType] = useState<Lesson['content_type']>(lesson.content_type ?? 'video');
-  const [activeTab, setActiveTab] = useState<'summary' | 'content' | 'attachments' | 'quiz'>('summary');
+  const [activeTab, setActiveTab] = useState<'lesson-content' | 'attachments' | 'quiz'>('lesson-content');
   const [saving, setSaving] = useState(false);
   // P1-C: publish-blocking errors, shown on the field that needs fixing.
   const [publishErrors, setPublishErrors] = useState<{
@@ -1904,10 +1905,10 @@ function LessonEditor({
             video: 'Add a video or a summary before publishing.',
             content: 'Add a video or a summary before publishing.',
           });
-          setActiveTab('summary');
+          setActiveTab('lesson-content');
         } else {
           setPublishErrors({content: 'Add lesson content before publishing.'});
-          setActiveTab('content');
+          setActiveTab('lesson-content');
         }
         return;
       }
@@ -2300,27 +2301,35 @@ function LessonEditor({
         </div>
       )}
 
-      <Tabs.Root value={activeTab} onValueChange={setActiveTab} defaultValue={contentType === 'video' ? 'summary' : 'content'} className="w-full">
-        <Tabs.List variant="line" className="w-full">
-          {contentType === 'video' ? (
-            <Tabs.Tab value="summary">
+      <Tabs.Root
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="w-full gap-4"
+      >
+        <Tabs.List
+          aria-label={trans({message: 'Lesson sections'})}
+          className="w-full max-w-sm justify-start"
+        >
+          <Tabs.Tab
+            value="lesson-content"
+            className="min-w-0 px-2"
+          >
+            {contentType === 'video' ? (
               <Trans message="Summary" />
-            </Tabs.Tab>
-          ) : (
-            <Tabs.Tab value="content">
+            ) : (
               <Trans message="Content" />
-            </Tabs.Tab>
-          )}
-          <Tabs.Tab value="attachments">
+            )}
+          </Tabs.Tab>
+          <Tabs.Tab value="attachments" className="min-w-0 px-2">
             <Trans message="Attachments" />
           </Tabs.Tab>
-          <Tabs.Tab value="quiz">
+          <Tabs.Tab value="quiz" className="min-w-0 px-2">
             <Trans message="Quiz" />
           </Tabs.Tab>
         </Tabs.List>
 
         {contentType === 'video' && (
-          <Tabs.Panel value="summary">
+          <Tabs.Panel value="lesson-content">
             <Field.Root invalid={!!publishErrors.content}>
               <Field.Label
                 id={`${summaryEditorId}-label`}
@@ -2336,8 +2345,8 @@ function LessonEditor({
                 contentAttributes={summaryContentAttributes}
               >
                 <EditorContentSync content={content} />
-                <div>
-                  <div className="flex flex-wrap items-center gap-0.5 border-b bg-muted/30 p-2">
+                <div className="rounded-input border bg-background focus-within:border-ring">
+                  <div className="flex flex-wrap items-center gap-0.5 border-b p-1.5">
                     <FormatDropdown />
                     <Divider />
                     <FontStyleButtons />
@@ -2359,7 +2368,7 @@ function LessonEditor({
         )}
 
         {contentType === 'readable' && (
-          <Tabs.Panel value="content">
+          <Tabs.Panel value="lesson-content">
             <Field.Root invalid={!!publishErrors.content}>
               <Field.Label
                 id={`${contentEditorId}-label`}
@@ -2375,8 +2384,8 @@ function LessonEditor({
                 contentAttributes={contentContentAttributes}
               >
                 <EditorContentSync content={content} />
-                <div>
-                  <div className="flex flex-wrap items-center gap-0.5 border-b bg-muted/30 p-2">
+                <div className="rounded-input border bg-background focus-within:border-ring">
+                  <div className="flex flex-wrap items-center gap-0.5 border-b p-1.5">
                     <FormatDropdown />
                     <Divider />
                     <FontStyleButtons />

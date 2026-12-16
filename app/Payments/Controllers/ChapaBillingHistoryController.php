@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Payments\Controllers;
 
+use App\Payments\Documents\BillingDocument;
 use App\Payments\Models\PaymentTransaction;
 use App\Payments\Chapa\ProCheckoutPrices;
 use App\Storefront\Support\EtbMajorAmount;
@@ -12,6 +13,7 @@ use Common\Billing\Models\Product;
 use Common\Billing\Subscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use RuntimeException;
 
@@ -66,7 +68,9 @@ final class ChapaBillingHistoryController extends Controller
                 'provider' => 'chapa',
                 'paid_at' => $transaction->verified_at?->toIso8601String(),
                 'created_at' => $transaction->created_at?->toIso8601String(),
-                'receipt_url' => null,
+                'receipt_url' => $transaction->status === 'paid'
+                    ? route('billing.chapa.receipt', ['payment' => $transaction->uuid], absolute: false)
+                    : null,
             ];
         })->values();
 
@@ -97,4 +101,43 @@ final class ChapaBillingHistoryController extends Controller
             ],
         ])->header('Cache-Control', 'no-store, private');
     }
+    public function receipt(Request $request, string $payment): Response
+    {
+        $buyer = $request->user();
+
+        $transaction = PaymentTransaction::query()
+            ->where('uuid', $payment)
+            ->where('gateway', 'chapa')
+            ->where('status', 'paid')
+            ->whereIn('purpose', ['subscription_initial', 'subscription_renewal'])
+            ->where('payable_type', Subscription::class)
+            ->whereIn('payable_id', Subscription::query()
+                ->select('id')
+                ->where('user_id', $buyer->id)
+                ->where('gateway_name', 'chapa')
+                ->whereHas('product', fn ($product) => $product->where('system_key', 'pro')))
+            ->firstOrFail();
+
+        $amount = EtbMajorAmount::cents((string) $transaction->amount);
+        if ($amount === null) {
+            throw new RuntimeException('Invalid subscription payment amount in Chapa ledger.');
+        }
+
+        return BillingDocument::pdf([
+            'title' => __('Pro subscription receipt'),
+            'reference' => $transaction->uuid,
+            'date' => $transaction->verified_at?->timezone('Africa/Addis_Ababa')->format('Y-m-d H:i T'),
+            'buyerName' => $buyer->name,
+            'buyerEmail' => $buyer->email,
+            'sellerName' => 'Linket',
+            'paymentReference' => $transaction->tx_ref,
+            'paymentMethod' => 'Chapa',
+            'items' => [['description' => __('Linket Pro subscription'), 'quantity' => 1, 'unitAmount' => $amount]],
+            'total' => $amount,
+            'totalLabel' => __('Amount paid'),
+            'currency' => strtoupper($transaction->currency),
+            'note' => __('This receipt confirms the subscription payment. It is not a tax invoice.'),
+        ], "linket-pro-{$transaction->uuid}.pdf");
+    }
+
 }

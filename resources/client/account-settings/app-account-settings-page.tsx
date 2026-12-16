@@ -9,7 +9,6 @@ import {SessionsPanel} from '@common/auth/ui/account-settings/sessions-panel';
 import {SocialLoginPanel} from '@common/auth/ui/account-settings/social-login-panel';
 import {TwoFactorPanel} from '@common/auth/ui/account-settings/two-factor-panel';
 import {ConfirmPasswordDialogProvider} from '@common/auth/ui/confirm-password/confirm-password-dialog';
-import {useAuth} from '@common/auth/use-auth';
 import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {DashboardLayoutContext} from '@common/ui/dashboard/dashboard-layout-context';
@@ -23,14 +22,12 @@ import {useMediaQuery} from '@ui/utils/hooks/use-media-query';
 import {
   BadgeCheckIcon,
   ChevronLeftIcon,
-  KeyIcon,
   LockIcon,
   PlugIcon,
   SettingsIcon,
   StoreIcon,
   UsersIcon,
   WalletCardsIcon,
-  WebhookIcon,
 } from 'lucide-react';
 import {use} from 'react';
 import {Link, NavLink, Outlet} from 'react-router';
@@ -104,7 +101,6 @@ export function SecuritySettingsPanel() {
 
 function AccountSettingsSidebar() {
   const {isMobileMode} = use(DashboardLayoutContext);
-  const {hasPermission} = useAuth();
   const {billing} = useSettings();
 
   return (
@@ -190,34 +186,6 @@ function AccountSettingsSidebar() {
                   </Sidebar.MenuButton>
                 </Sidebar.MenuItem>
               )}
-            </Sidebar.Menu>
-          </Sidebar.GroupContent>
-        </Sidebar.Group>
-
-        <Sidebar.Group>
-          <Sidebar.GroupLabel>
-            <Trans message="Developer" />
-          </Sidebar.GroupLabel>
-          <Sidebar.GroupContent>
-            <Sidebar.Menu>
-              {hasPermission('api.access') && (
-                <Sidebar.MenuItem>
-                  <Sidebar.MenuButton
-                    render={<NavLink to="/account-settings/api-keys" />}
-                    icon={<KeyIcon />}
-                  >
-                    <Trans message="API keys" />
-                  </Sidebar.MenuButton>
-                </Sidebar.MenuItem>
-              )}
-              <Sidebar.MenuItem>
-                <Sidebar.MenuButton
-                  render={<NavLink to="/account-settings/webhooks" />}
-                  icon={<WebhookIcon />}
-                >
-                  <Trans message="Webhooks" />
-                </Sidebar.MenuButton>
-              </Sidebar.MenuItem>
             </Sidebar.Menu>
           </Sidebar.GroupContent>
         </Sidebar.Group>

@@ -2,60 +2,45 @@
 
 namespace Common\Billing\Invoices;
 
-use Common\Billing\Invoices\Invoice;
+use App\Payments\Documents\BillingDocument;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
-use LaravelDaily\Invoices\Classes\Buyer;
-use LaravelDaily\Invoices\Classes\InvoiceItem;
-use LaravelDaily\Invoices\Classes\Seller;
-use LaravelDaily\Invoices\Invoice as InvoicePDF;
 
 class InvoiceController extends Controller
 {
-    public function show(string $uuid)
+    public function show(string $uuid): Response
     {
         $invoice = Invoice::query()
             ->where('uuid', $uuid)
-            ->with(
-                'subscription.product',
-                'subscription.user',
-                'subscription.price',
-            )
+            ->with('subscription.product', 'subscription.user', 'subscription.price')
             ->firstOrFail();
 
         Gate::authorize('show', $invoice);
 
-        $buyer = new Buyer([
-            'name' => $invoice->subscription->user->name,
-            'custom_fields' => [
-                'email' => $invoice->subscription->user->email,
-            ],
-        ]);
+        $subscription = $invoice->subscription;
+        $isPaid = $invoice->status === Invoice::STATUS_PAID;
+        $amount = $isPaid && $invoice->amount_paid !== null
+            ? $invoice->amount_paid
+            : (int) round($subscription->price->amount * 100);
 
-        $seller = new Seller();
-        $seller->name = config('app.name');
-        $seller->address = settings('billing.invoice.address');
-        $seller->phone = null;
-        $seller->custom_fields = [];
-        $seller->code = null;
-        $seller->vat = null;
-
-        $item = InvoiceItem::make(
-            __(':name subscription dues', [
-                'name' => $invoice->subscription->product->name,
-            ]),
-        )->pricePerUnit($invoice->subscription->price->amount);
-
-        $invoice = InvoicePDF::make()
-            ->serialNumberFormat('{SERIES}')
-            ->series($invoice->id)
-            ->buyer($buyer)
-            ->seller($seller)
-            ->addItem($item)
-            ->notes(settings('billing.invoice.notes') ?? '')
-            ->date($invoice->created_at)
-            ->payUntilDays(0);
-
-        return $invoice->stream();
+        return BillingDocument::pdf([
+            'title' => __('Subscription invoice'),
+            'reference' => (string) $invoice->id,
+            'date' => $invoice->created_at->toDateString(),
+            'buyerName' => $subscription->user->name,
+            'buyerEmail' => $subscription->user->email,
+            'sellerName' => config('app.name'),
+            'sellerAddress' => settings('billing.invoice.address'),
+            'items' => [[
+                'description' => __(':name subscription dues', ['name' => $subscription->product->name]),
+                'quantity' => 1,
+                'unitAmount' => $amount,
+            ]],
+            'total' => $amount,
+            'totalLabel' => $isPaid ? __('Amount paid') : __('Invoice total'),
+            'currency' => strtoupper($invoice->currency ?: $subscription->price->currency),
+            'note' => settings('billing.invoice.notes'),
+        ], "linket-invoice-{$invoice->id}.pdf", inline: true);
     }
 }
