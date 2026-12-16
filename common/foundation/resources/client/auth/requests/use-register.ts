@@ -11,6 +11,7 @@ export interface RegisterPayload {
   email: string;
   password: string;
   password_confirmation: string;
+  terms_accepted: boolean;
   invite_id?: string;
   invite_type?: string;
   captcha_token: string | null;

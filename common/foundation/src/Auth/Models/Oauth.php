@@ -6,6 +6,7 @@ use App\Auth\Listeners\SendWelcomeEmail;
 use App\Models\User;
 use Carbon\Carbon;
 use Common\Auth\Actions\CreateUser;
+use Common\Auth\Actions\CurrentTermsVersion;
 use Common\Auth\Events\SocialConnected;
 use Common\Auth\Events\SocialLogin;
 use Common\Core\Bootstrap\BootstrapData;
@@ -130,10 +131,25 @@ class Oauth
         //create a new user if one does not exist with specified email
         $created = false;
         if (!$user) {
+            $termsVersion = $data['terms_version'] ?? null;
+            $termsAcceptedAt = $data['terms_accepted_at'] ?? null;
+
+            if (
+                !is_string($termsVersion) ||
+                !hash_equals(CurrentTermsVersion::resolve(), $termsVersion) ||
+                !$termsAcceptedAt
+            ) {
+                return $this->getErrorResponse(
+                    __('Return to sign up, accept the current Terms of Service, and try again.'),
+                );
+            }
+
             $user = (new CreateUser())->execute([
                 'email' => $profile->email,
                 'image' => $this->normalizeImageUrl($profile->avatar),
                 'email_verified_at' => now(),
+                'terms_accepted_at' => $termsAcceptedAt,
+                'terms_version' => $termsVersion,
             ]);
             $created = true;
         }

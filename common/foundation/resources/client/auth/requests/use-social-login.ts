@@ -60,9 +60,13 @@ export function useSocialLogin() {
   return {
     requestingPassword,
     setIsRequestingPassword,
-    loginWithSocial: async (serviceName: SocialService) => {
+    loginWithSocial: async (
+      serviceName: SocialService,
+      acceptTerms = false,
+    ) => {
+      const acceptanceQuery = acceptTerms ? '?accept_terms=1' : '';
       const event = await openNewSocialAuthWindow(
-        `auth/social/${serviceName}/login`,
+        `auth/social/${serviceName}/login${acceptanceQuery}`,
       );
       return handleSocialLoginCallback(event);
     },

@@ -3,6 +3,7 @@
 namespace Common\Auth\Controllers;
 
 use App\Models\User;
+use Common\Auth\Actions\CurrentTermsVersion;
 use Common\Auth\Models\Oauth;
 use Common\API\ExcludeRoutesFromPublicDocs;
 use Exception;
@@ -92,6 +93,14 @@ class SocialAuthController extends Controller
             abort(403);
         }
 
+        Session::forget(CurrentTermsVersion::SOCIAL_ACCEPTANCE_SESSION_KEY);
+        if (request()->boolean('accept_terms')) {
+            Session::put(CurrentTermsVersion::SOCIAL_ACCEPTANCE_SESSION_KEY, [
+                'accepted_at' => now()->toISOString(),
+                'version' => CurrentTermsVersion::resolve(),
+            ]);
+        }
+
         return $this->oauth->loginWith($provider);
     }
 
@@ -123,6 +132,10 @@ class SocialAuthController extends Controller
             Session::forget(Oauth::RETRIEVE_PROFILE_ONLY_KEY);
             return $this->oauth->returnProfileData($externalProfile);
         }
+
+        $termsAcceptance = Session::pull(
+            CurrentTermsVersion::SOCIAL_ACCEPTANCE_SESSION_KEY,
+        );
 
         $existingProfile = $this->oauth->getExistingProfile($externalProfile);
 
@@ -167,6 +180,20 @@ class SocialAuthController extends Controller
 
         // need to request password from user in order to connect accounts
         $user = User::query()->where('email', $externalProfile->email)->first();
+
+        if (!$user) {
+            $termsVersion = $termsAcceptance['version'] ?? null;
+            if (
+                !is_string($termsVersion) ||
+                !hash_equals(CurrentTermsVersion::resolve(), $termsVersion) ||
+                empty($termsAcceptance['accepted_at'])
+            ) {
+                return $this->oauth->getErrorResponse(
+                    __('Return to sign up, accept the current Terms of Service, and try again.'),
+                );
+            }
+        }
+
         if ($user?->password) {
             $this->oauth->persistSocialProfileData([
                 'service' => $provider,
@@ -180,6 +207,8 @@ class SocialAuthController extends Controller
         return $this->oauth->createUserFromOAuthData([
             'profile' => $externalProfile,
             'service' => $provider,
+            'terms_accepted_at' => $termsAcceptance['accepted_at'] ?? null,
+            'terms_version' => $termsAcceptance['version'] ?? null,
         ]);
     }
 }

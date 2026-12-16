@@ -37,6 +37,7 @@ test('a new creator can register, customize their storefront and open it as a gu
         'email' => 'journey-creator@example.test',
         'password' => 'JourneyPassword123!',
         'password_confirmation' => 'JourneyPassword123!',
+        'terms_accepted' => true,
     ])->assertOk();
 
     $creator = User::where('email', 'journey-creator@example.test')->firstOrFail();
@@ -198,6 +199,7 @@ test('creator uploads a product for approval and a buyer receives the approved d
         'email' => 'full-journey-creator@example.test',
         'password' => 'JourneyPassword123!',
         'password_confirmation' => 'JourneyPassword123!',
+        'terms_accepted' => true,
     ])->assertOk();
     $creator = User::query()->where('email', 'full-journey-creator@example.test')->firstOrFail();
     $this->assertAuthenticatedAs($creator);
