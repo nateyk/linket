@@ -49,6 +49,8 @@ describe('my-portal protected actions', () => {
     expect(recovery).toContain('Enter the 6-digit code from your email.');
     expect(recovery).not.toContain('focus-within:outline-foreground');
     expect(recovery).toContain('group-has-[:focus-visible]:outline-primary');
+    expect(recovery).not.toContain('group-focus-within:ring-2');
+    expect(recovery).toContain('group-focus-within:outline-offset-[-1px]');
     expect(recovery).not.toContain('fill-amber-400');
     expect(recovery).not.toContain('certificate');
     expect(recovery).not.toContain('-mt-2');
@@ -96,7 +98,8 @@ describe('my-portal library home', () => {
     expect(library).not.toContain('@app/account-settings');
     expect(entry).not.toContain('@app/account-settings');
     expect(libraryUi).toContain('Continue learning');
-    expect(libraryUi).toContain('ToggleGroup');
+    expect(libraryUi).toContain('Tabs.List variant="line"');
+    expect(libraryUi).toContain('<Tabs.Panel');
     expect(libraryUi).toContain('value="all"');
     expect(libraryUi).toContain('value="in_progress"');
     expect(libraryUi).toContain('value="completed"');
