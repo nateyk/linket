@@ -61,12 +61,15 @@ test('hero uses real WebGL starfield canvas with a nonblocking fallback, not SVG
   expect(STARFIELD_SCENE).toContain('halo + arms');
 });
 
-test('portal uses buyer-specific messaging with the same shader', () => {
+test('portal uses a focused buyer layout without decorative animation', () => {
   const {container} = renderAuth('portal');
-  expect(screen.getByRole('heading', {name: 'Your purchases, all in one place.'})).toBeTruthy();
-  expect(screen.getByText('Your purchases are protected by email verification.')).toBeTruthy();
+  expect(screen.getByText('My Portal')).toBeTruthy();
+  expect(screen.getByRole('form', {name: 'Auth form'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Choose language'})).toBeTruthy();
+  expect(container.querySelector('[data-slot="portal-auth"]')).toBeTruthy();
+  expect(container.querySelector('aside')).toBeNull();
+  expect(container.querySelector('[data-slot="starfield"]')).toBeNull();
   expect(screen.queryByText('A simpler way to sell what you create.')).toBeNull();
-  expect(container.querySelector('[data-slot="starfield"] canvas')).toBeTruthy();
 });
 
 test('optional action is accessible and never inserts duplicate branding', () => {
