@@ -355,13 +355,14 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
               courses={usingDemoLibrary ? [] : displayCourses}
               orders={usingDemoLibrary ? [] : orders}
               purchasesProblem={purchasesProblem}
+              courseFailed={courseFailed}
               onNavigate={setActiveSection}
             />
           ) : null}
 
           {activeSection === 'courses' ? (
             <section className="flex flex-col gap-4">
-              <PortalCourseFilters value={filter} onChange={setFilter} />
+              <PortalCourseFilters value={filter} onChange={setFilter}>
               {courseFailed && !courses.length ? (
                 <Alert variant="warning" fillStyle="subtleFill">
                   <GraduationCapIcon />
@@ -370,21 +371,32 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
                   </Alert.Title>
                   <Alert.Description>
                     <Trans message="Unable to load your courses." />
+                    <Button className="mt-3" size="sm" variant="outline" onClick={() => void load()}>
+                      <Trans message="Try again" />
+                    </Button>
                   </Alert.Description>
                 </Alert>
               ) : filteredCourses.length ? (
                 <PortalCourseGrid courses={filteredCourses} />
-              ) : (
-                <Alert fillStyle="subtleFill">
-                  <GraduationCapIcon />
-                  <Alert.Title>
-                    <Trans message="No courses in this filter" />
-                  </Alert.Title>
-                  <Alert.Description>
-                    <Trans message="Try another filter to see more of your courses." />
-                  </Alert.Description>
-                </Alert>
+              ) : purchasesProblem && !courses.length ? null : (
+                <Empty.Root className="border border-border px-4 py-8">
+                  <Empty.Header>
+                    <Empty.Media variant="icon"><GraduationCapIcon /></Empty.Media>
+                    <Empty.Title>
+                      {displayCourses.length ? <Trans message="No courses in this filter" /> : <Trans message="No courses yet" />}
+                    </Empty.Title>
+                    <Empty.Description>
+                      {displayCourses.length ? <Trans message="Try another filter to see more of your courses." /> : <Trans message="Your enrolled courses will show up here." />}
+                    </Empty.Description>
+                  </Empty.Header>
+                  {displayCourses.length && filter !== 'all' ? (
+                    <Empty.Content>
+                      <Button variant="outline" onClick={() => setFilter('all')}><Trans message="View all courses" /></Button>
+                    </Empty.Content>
+                  ) : null}
+                </Empty.Root>
               )}
+              </PortalCourseFilters>
               {mode === 'guest' && courses.length ? (
                 <p className="text-xs text-muted-foreground">
                   <Trans message="Optional: create an account with this email to keep progress on all devices." />{' '}
@@ -411,18 +423,19 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  <Trans message="File downloads from your purchases will show up here." />
-                </p>
+                <Empty.Root className="border border-border px-4 py-8">
+                  <Empty.Header>
+                    <Empty.Media variant="icon"><PackageOpenIcon /></Empty.Media>
+                    <Empty.Title><Trans message="No downloads yet" /></Empty.Title>
+                    <Empty.Description><Trans message="File downloads from your purchases will show up here." /></Empty.Description>
+                  </Empty.Header>
+                </Empty.Root>
               )}
             </section>
           ) : null}
 
           {activeSection === 'audio' && !purchasesProblem ? (
             <section className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">
-                <Trans message="Preview packs and tracks you purchased." />
-              </p>
               {audioOrders.length ? (
                 <div className="flex flex-col gap-4">
                   {audioOrders.map(order => (
@@ -436,7 +449,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
                   ))}
                 </div>
               ) : (
-                <Empty.Root>
+                <Empty.Root className="border border-border px-4 py-8">
                   <Empty.Header>
                     <Empty.Media variant="icon">
                       <HeadphonesIcon />

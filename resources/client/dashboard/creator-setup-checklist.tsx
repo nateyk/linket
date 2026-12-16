@@ -211,8 +211,8 @@ export function CreatorSetupChecklist() {
           </Card.Header>
           <Card.Content className="flex flex-col gap-3">
             <Skeleton className="h-2 w-full" />
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {[0, 1, 2, 3].map(index => <Skeleton key={index} className="h-24 w-full" />)}
+            <div className="flex flex-col gap-2">
+              {[0, 1, 2, 3].map(index => <Skeleton key={index} className="h-14 w-full" />)}
             </div>
           </Card.Content>
         </Card>
@@ -293,7 +293,7 @@ export function CreatorSetupChecklist() {
             <Trans message="Complete the steps to start selling." />
           </Card.Description>
         </Card.Header>
-        <Card.Content className="flex min-w-0 flex-col gap-5">
+        <Card.Content className="flex min-w-0 flex-col gap-4">
           <Progress.Root value={percent} aria-valuetext={trans(progressLabel)}>
             <Progress.Label className="text-sm text-muted-foreground" aria-live="polite">
               <Trans {...progressLabel} />
@@ -304,7 +304,7 @@ export function CreatorSetupChecklist() {
             </Progress.Track>
           </Progress.Root>
 
-          <ol className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={trans(message('Setup steps'))}>
+          <ol className="flex min-w-0 flex-col divide-y divide-border overflow-hidden rounded-card-sm border border-border" aria-label={trans(message('Setup steps'))}>
             {steps.map((step, index) => (
               <SetupTile key={step.label.message} step={step} active={index === nextIndex} />
             ))}
@@ -322,40 +322,57 @@ function SetupTile({step, active}: {step: SetupStep; active: boolean}) {
     <li
       aria-current={active ? 'step' : undefined}
       className={cn(
-        'flex min-w-0 flex-col gap-3 rounded-card-sm border p-4',
-        active ? 'border-primary bg-primary/5' : 'border-border',
+        'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:px-4',
+        active && 'bg-primary/5',
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <Icon aria-hidden="true" className={cn('size-5 shrink-0', active ? 'text-primary' : 'text-muted-foreground')} />
+      <span className={cn(
+        'flex size-9 shrink-0 items-center justify-center rounded-card-xs',
+        active ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+      )}>
+        <Icon aria-hidden="true" className="size-5" />
+      </span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h3 className="text-sm font-semibold leading-5">
+            <Trans {...step.label} />
+          </h3>
+          {active ? (
+            <span className="text-xs font-medium text-primary">
+              <Trans message="Next step" />
+            </span>
+          ) : null}
+        </div>
+        {!step.done ? (
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+            <Trans {...step.hint} />
+          </p>
+        ) : null}
+      </div>
+      <div className="col-start-2 min-w-0 sm:col-start-3 sm:row-start-1 sm:justify-self-end">
         {step.done ? (
-          <span className="flex items-center gap-1 text-xs font-medium text-positive">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-positive">
             <CheckIcon aria-hidden="true" className="size-4" />
             <Trans message="Complete" />
           </span>
-        ) : active ? (
-          <span className="text-xs font-medium text-primary"><Trans message="Next step" /></span>
-        ) : null}
+        ) : step.to ? (
+          <LinkButton
+            to={step.to}
+            state={step.state}
+            variant={active ? 'default' : 'ghost'}
+            color={active ? 'primary' : 'default'}
+            size="sm"
+            className="h-auto min-h-11 max-w-full justify-start py-2 text-start whitespace-normal sm:min-h-9"
+          >
+            <Trans {...step.action} />
+            <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+          </LinkButton>
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            <Trans message="Waiting" />
+          </span>
+        )}
       </div>
-      <div className="min-w-0 flex-1">
-        <h3 className="text-sm font-semibold leading-5"><Trans {...step.label} /></h3>
-        <p className="mt-1 text-sm leading-5 text-muted-foreground"><Trans {...step.hint} /></p>
-      </div>
-      {!step.done && (step.to ? (
-        <LinkButton
-          to={step.to}
-          state={step.state}
-          variant={active ? 'default' : 'outline'}
-          color={active ? 'primary' : 'default'}
-          size="sm"
-          className="h-auto min-h-11 w-full py-2 whitespace-normal text-center sm:min-h-9"
-        >
-          <Trans {...step.action} />
-          <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-        </LinkButton>
-      ) : (
-        <span className="text-xs text-muted-foreground"><Trans message="Waiting" /></span>
-      ))}
     </li>
   );
 }

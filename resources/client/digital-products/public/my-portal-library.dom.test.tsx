@@ -109,13 +109,13 @@ test('shows verified purchases beside account courses without replacing account 
       .getAttribute('href'),
   ).toBe('/myportal/courses/2/lessons/21');
 
-  const inProgress = screen.getByRole('button', {name: 'In progress'});
+  const inProgress = screen.getByRole('tab', {name: 'In progress'});
   fireEvent.click(inProgress);
-  expect(inProgress.getAttribute('aria-pressed')).toBe('true');
+  expect(inProgress.getAttribute('aria-selected')).toBe('true');
   expect(screen.getAllByRole('article')).toHaveLength(1);
   expect(screen.queryByText(purchasedCourse.title)).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', {name: 'All'}));
+  fireEvent.click(screen.getByRole('tab', {name: 'All'}));
   expect(screen.getAllByRole('article')).toHaveLength(2);
 });
 
