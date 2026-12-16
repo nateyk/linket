@@ -519,7 +519,18 @@ test('the Content tab keeps an accessible heading without repeating its introduc
 test('an empty catalog links to My Items without offering an empty picker', async () => {
   vi.mocked(digitalProductsIndex).mockResolvedValueOnce({
     data: [],
-  } as Awaited<ReturnType<typeof digitalProductsIndex>>);
+    links: {first: null, last: null, prev: null, next: null},
+    meta: {
+      current_page: 1,
+      from: null,
+      last_page: 1,
+      links: [],
+      path: null,
+      per_page: 100,
+      to: null,
+      total: 0,
+    },
+  });
   const queryClient = new QueryClient();
   render(
     <MemoryRouter>
