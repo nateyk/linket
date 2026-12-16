@@ -110,7 +110,9 @@ final class ChapaBillingHistoryController extends Controller
             ->where('gateway', 'chapa')
             ->where('status', 'paid')
             ->whereIn('purpose', ['subscription_initial', 'subscription_renewal'])
-            ->whereHasMorph('payable', [Subscription::class], fn ($query) => $query
+            ->where('payable_type', Subscription::class)
+            ->whereIn('payable_id', Subscription::query()
+                ->select('id')
                 ->where('user_id', $buyer->id)
                 ->where('gateway_name', 'chapa')
                 ->whereHas('product', fn ($product) => $product->where('system_key', 'pro')))

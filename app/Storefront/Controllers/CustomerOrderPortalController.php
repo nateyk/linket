@@ -18,6 +18,7 @@ use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\OrderRecoveryService;
 use App\Storefront\Jobs\SendStorefrontReviewNotification;
 use App\Storefront\Jobs\SendStorefrontReceipt;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
@@ -234,9 +235,14 @@ class CustomerOrderPortalController extends Controller
         ];
     }
 
-    public function receipt(Request $request, string $order): Response
+    public function receipt(Request $request, string $order): Response|RedirectResponse
     {
-        $purchase = app(OrderRecoveryService::class)->paidOrders($this->recovery($request))
+        $recovery = app(OrderRecoveryService::class)->current($request);
+        if (!$recovery) {
+            return redirect()->route('myportal')->header('Cache-Control', 'no-store, private');
+        }
+
+        $purchase = app(OrderRecoveryService::class)->paidOrders($recovery)
             ->with(['items', 'creator'])
             ->where('uuid', $order)
             ->firstOrFail();

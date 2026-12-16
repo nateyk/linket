@@ -225,7 +225,7 @@ class CustomerOrderPortalTest extends TestCase
         $otherOrder = $this->createPaidOrder('other-receipt-buyer@example.test');
         $url = route('myportal.purchase.receipt', ['order' => $order->uuid], absolute: false);
 
-        $this->get($url)->assertForbidden();
+        $this->get($url)->assertRedirect(route('myportal'));
         $session = $this->portalSessionFor($email);
         $this->withUnencryptedCookie(OrderRecoveryService::COOKIE, $session['cookie'])
             ->get(route('myportal.purchase.receipt', ['order' => $otherOrder->uuid], absolute: false))
