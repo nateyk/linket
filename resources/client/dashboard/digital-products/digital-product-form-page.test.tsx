@@ -194,8 +194,8 @@ describe('optional Storefront placement UX-21', () => {
       'utf8',
     );
     expect(source).toContain('checked={selectedIds.includes(page.id)}');
-    expect(source).toContain('selectedIds.filter(id => id !== page.id)');
-    expect(source).toContain('selectedIds.includes(page.id) ? selectedIds : [...selectedIds, page.id]');
+    expect(source).toContain('selectedIds.filter(selectedId => selectedId !== id)');
+    expect(source).toContain('selectedIds.includes(id) === checked');
     expect(source).toContain('<Dropdown.CheckboxItem');
     expect(source).toContain('Choose Storefronts');
     expect(source).not.toContain('className="divide-y" role="group"');

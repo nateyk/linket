@@ -297,11 +297,14 @@ test('Storefront outage remains recoverable and does not discard existing placem
   h.storefrontFail = false;
   h.storefrontRecords = [{id: 42, name: 'My Existing Storefront', short_url: 'my-store'}];
   await user.click(screen.getByRole('button', {name: 'Retry Storefront loading'}));
-  expect(await screen.findByRole('button', {name: 'Choose Storefronts'})).toBeTruthy();
+  const placement = await screen.findByRole('checkbox', {name: 'My Existing Storefront'});
   expect(screen.queryByText(/Unable to load Storefronts/)).toBeNull();
-  expect(screen.queryByRole('checkbox', {name: /My Existing Storefront/})).toBeNull();
-  await user.click(screen.getByRole('button', {name: 'Choose Storefronts'}));
-  expect((await screen.findByRole('menuitemcheckbox', {name: /My Existing Storefront/})).getAttribute('aria-checked')).toBe('true');
+  expect(screen.queryByRole('button', {name: 'Choose Storefronts'})).toBeNull();
+  expect(placement.getAttribute('aria-checked')).toBe('true');
+  await user.click(placement);
+  expect(placement.getAttribute('aria-checked')).toBe('false');
+  await user.click(placement);
+  expect(placement.getAttribute('aria-checked')).toBe('true');
   expect(h.itemGetCount).toBe(1); // A retry must not rehydrate the product or lose edits.
   expect(h.storefrontGetCount).toBe(2);
 });

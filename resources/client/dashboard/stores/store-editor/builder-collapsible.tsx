@@ -36,7 +36,7 @@ export function BuilderCollapsibleContent({
       className="motion-reduce:transition-none"
       {...props}
     >
-      <div className={cn('border-t border-border px-4 py-4', className)}>
+      <div className={cn('border-t border-border p-3 sm:p-4', className)}>
         {children}
       </div>
     </CollapsibleContent>

@@ -153,10 +153,10 @@ describe('CreatorWithdrawalsPage', () => {
       </DashboardLayoutContextProvider>,
     );
 
-  it('renders metric cards with correct monetary values and labels', async () => {
+  it('renders the balance summary with the correct monetary values and labels', async () => {
     renderPage();
 
-    expect(await screen.findByText('Available Balance')).toBeTruthy();
+    expect(await screen.findByText('Available balance')).toBeTruthy();
     expect(screen.getByText('500.00 ETB')).toBeTruthy();
 
     expect(screen.getByText('Held earnings')).toBeTruthy();
@@ -220,12 +220,15 @@ describe('CreatorWithdrawalsPage', () => {
     renderPage();
     expect(await screen.findByText('Held earnings')).toBeTruthy();
     expect(screen.getByText('900.00 ETB')).toBeTruthy();
-    expect(screen.getByText(/Your verified earnings are currently held/)).toBeTruthy();
-    expect(screen.getByRole('link', {name: 'Review Orders & Sales'}).getAttribute('href'))
-      .toBe('/dashboard/orders');
+    const heldMessage = 'Held earnings become available after the payout hold and reconciliation.';
+    expect(screen.queryByText(heldMessage)).toBeNull();
+    expect(screen.queryByText('Review Orders & Sales')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', {name: /Request withdrawal/i}));
     expect(await screen.findByText('No withdrawable balance')).toBeTruthy();
+    expect(screen.getByText(heldMessage)).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Review Orders & Sales'}).getAttribute('href'))
+      .toBe('/dashboard/orders');
     expect(screen.getByRole('button', {name: /Confirm withdrawal/i})).toHaveProperty('disabled', true);
     expect(mockApiClient.post).not.toHaveBeenCalled();
   });
@@ -249,9 +252,12 @@ describe('CreatorWithdrawalsPage', () => {
     });
 
     renderPage();
-    expect(await screen.findByText(/Default does not mean approved/)).toBeTruthy();
+    const approvalMessage = 'Your payout account must be approved by an administrator and its provider enabled.';
+    expect(await screen.findByText('No withdrawals yet')).toBeTruthy();
+    expect(screen.queryByText(approvalMessage)).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: /Request withdrawal/i}));
     expect(await screen.findByText('No approved payout account')).toBeTruthy();
+    expect(screen.getByText(approvalMessage)).toBeTruthy();
     expect(screen.queryByRole('button', {name: /Confirm withdrawal/i})).toBeNull();
     expect(mockApiClient.post).not.toHaveBeenCalled();
   });
@@ -264,8 +270,11 @@ describe('CreatorWithdrawalsPage', () => {
       return Promise.reject(new Error('Unexpected endpoint'));
     });
     renderPage();
-    expect(await screen.findByText(/below the platform minimum withdrawal/)).toBeTruthy();
+    const minimumMessage = 'The available balance is below the required minimum withdrawal.';
+    expect(await screen.findByText('No withdrawals yet')).toBeTruthy();
+    expect(screen.queryByText(minimumMessage)).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: /Request withdrawal/i}));
+    expect(await screen.findByText(minimumMessage)).toBeTruthy();
     expect((screen.getByLabelText(/Withdrawal amount/i) as HTMLInputElement).min).toBe('50');
     expect(screen.getByRole('button', {name: /Confirm withdrawal/i})).toHaveProperty('disabled', true);
   });
@@ -392,8 +401,9 @@ describe('CreatorWithdrawalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('You do not have any withdrawals')).toBeTruthy();
-    expect(screen.getByText('When you have withdrawal requests, you will be able to see them here.')).toBeTruthy();
+    expect(await screen.findByText('No withdrawals yet')).toBeTruthy();
+    expect(screen.queryByRole('textbox', {name: 'Search withdrawals'})).toBeNull();
+    expect(screen.queryByText(/receiving account|Review payout accounts/i)).toBeNull();
 
     const requestBtn = await screen.findByRole('button', {name: /Request withdrawal/i});
     fireEvent.click(requestBtn);

@@ -100,11 +100,7 @@ export function ProductSampleFields({
           dense
           title={kind === 'audio' ? <Trans message="Add preview clips" /> : <Trans message="Add sample PDF" />}
           accept={kind === 'audio' ? '.mp3,.m4a,.wav' : '.pdf'}
-          hint={
-            kind === 'audio'
-              ? trans(message('MP3, M4A, or WAV'))
-              : trans(message('PDF'))
-          }
+          hint={kind === 'audio' ? trans(message('MP3, M4A, or WAV')) : undefined}
           onUploaded={entry =>
             addSample({
               id: entry.id,

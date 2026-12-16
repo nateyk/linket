@@ -21,11 +21,13 @@ type BillingModeOption = {
 interface BillingModePickerProps {
   value: BillingMode | null;
   onValueChange: (value: BillingMode | null) => void;
+  compact?: boolean;
 }
 
 export function BillingModePicker({
   value,
   onValueChange,
+  compact = false,
 }: BillingModePickerProps) {
   const {trans} = useTrans();
   // Free access is a platform policy, not a free choice: when the server
@@ -69,6 +71,7 @@ export function BillingModePicker({
           key={option.id}
           className={cn(
             'flex w-full shrink-0 cursor-pointer items-center justify-start gap-3 rounded-card-sm border px-3 py-2.5 text-start whitespace-normal outline-none transition-[border-color,background-color] has-[:focus-visible]:border-transparent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-ring',
+            compact && 'min-h-11 gap-2.5 py-1.5',
             disabled && 'cursor-not-allowed opacity-50',
             value === option.id
               ? 'border-primary/60 bg-primary/5'
@@ -80,6 +83,7 @@ export function BillingModePicker({
             title={option.title}
             description={option.description}
             checked={value === option.id}
+            compact={compact}
           />
           {/* The real radio is the row's single visible indicator (no drawn
               twin). Its own focus ring is suppressed — the card outline is

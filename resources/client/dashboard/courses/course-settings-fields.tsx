@@ -15,8 +15,9 @@ import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {useSortable} from '@ui/interactions/dnd/sortable/use-sortable';
+import {cn} from '@ui/utils/cn';
 import {GripVerticalIcon, XIcon} from 'lucide-react';
-import {useMemo, useRef, useState} from 'react';
+import {useId, useMemo, useRef, useState} from 'react';
 
 function CourseSettingsDescriptionEditor({
   id,
@@ -24,23 +25,25 @@ function CourseSettingsDescriptionEditor({
   descriptionId,
   value,
   onChange,
+  compact,
 }: {
   id: string;
   labelId: string;
-  descriptionId: string;
+  descriptionId?: string;
   value: string;
   onChange: (value: string) => void;
+  compact: boolean;
 }) {
-  const contentAttributes = useMemo(
-    () => ({
+  const contentAttributes = useMemo(() => {
+    const attributes: Record<string, string> = {
       id,
       role: 'textbox',
       'aria-labelledby': labelId,
       'aria-multiline': 'true',
-      'aria-describedby': descriptionId,
-    }),
-    [id, labelId, descriptionId],
-  );
+    };
+    if (descriptionId) attributes['aria-describedby'] = descriptionId;
+    return attributes;
+  }, [id, labelId, descriptionId]);
 
   return (
     <TipTapEditorProvider
@@ -50,7 +53,10 @@ function CourseSettingsDescriptionEditor({
       contentAttributes={contentAttributes}
     >
       <div className="flex min-w-0 flex-col overflow-hidden rounded-input border border-input bg-background transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring">
-        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-0.5 border-b border-border bg-muted/20 px-1.5 py-1 text-muted-foreground [&>button]:shrink-0">
+        <div className={cn(
+          'flex min-w-0 shrink-0 flex-wrap items-center gap-0.5 border-b border-border bg-muted/20 px-1.5 py-1 text-muted-foreground [&>button]:shrink-0',
+          compact && 'max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain',
+        )}>
           <FormatDropdown />
           <Divider />
           <FontStyleButtons />
@@ -61,7 +67,10 @@ function CourseSettingsDescriptionEditor({
           <Divider />
           <ClearFormatButton />
         </div>
-        <TiptapEditorContent className="prose prose-sm min-h-[180px] w-full min-w-0 max-w-[60ch] [overflow-wrap:anywhere] px-3 py-2.5 text-foreground" />
+        <TiptapEditorContent className={cn(
+          'prose prose-sm min-h-[180px] w-full min-w-0 max-w-[60ch] [overflow-wrap:anywhere] px-3 py-2.5 text-foreground',
+          compact && 'min-h-28 sm:min-h-36',
+        )} />
       </div>
     </TipTapEditorProvider>
   );
@@ -71,10 +80,12 @@ export function CourseSettingsDescriptionField({
   inputId,
   value,
   onChange,
+  compact = false,
 }: {
   inputId: string;
   value: string;
   onChange: (value: string) => void;
+  compact?: boolean;
 }) {
   const editorId = `${inputId}-description`;
   const labelId = `${inputId}-description-label`;
@@ -88,13 +99,16 @@ export function CourseSettingsDescriptionField({
       <CourseSettingsDescriptionEditor
         id={editorId}
         labelId={labelId}
-        descriptionId={descriptionId}
+        descriptionId={compact ? undefined : descriptionId}
         value={value}
         onChange={onChange}
+        compact={compact}
       />
-      <Field.Description id={descriptionId}>
-        <Trans message="Summarize who the course is for and what learners will walk away with." />
-      </Field.Description>
+      {!compact && (
+        <Field.Description id={descriptionId}>
+          <Trans message="Summarize who the course is for and what learners will walk away with." />
+        </Field.Description>
+      )}
     </Field.Root>
   );
 }
@@ -130,12 +144,17 @@ function SortableOutcomeItem({
 }
 
 function OutcomesChipList({
+  inputId,
   outcomes,
   onChange,
+  compact,
 }: {
+  inputId: string;
   outcomes: {id: string; text: string}[];
   onChange: (outcomes: {id: string; text: string}[]) => void;
+  compact: boolean;
 }) {
+  const {trans} = useTrans();
   const [newOutcome, setNewOutcome] = useState('');
   const MAX_OUTCOMES = 8;
 
@@ -161,6 +180,7 @@ function OutcomesChipList({
     <div className="flex flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Input
+          id={inputId}
           className="min-w-0 flex-1"
           value={newOutcome}
           onChange={e => setNewOutcome(e.target.value)}
@@ -170,7 +190,11 @@ function OutcomesChipList({
               addOutcome();
             }
           }}
-          placeholder="e.g. Build and launch your first course"
+          placeholder={
+            compact
+              ? trans(message('e.g. Build a portfolio'))
+              : trans(message('e.g. Build and launch your first course'))
+          }
           disabled={outcomes.length >= MAX_OUTCOMES}
         />
         <Button
@@ -228,19 +252,24 @@ function OutcomesChipList({
 export function CourseSettingsOutcomesField({
   outcomes,
   onChange,
+  compact = false,
 }: {
   outcomes: {id: string; text: string}[];
   onChange: (outcomes: {id: string; text: string}[]) => void;
+  compact?: boolean;
 }) {
+  const inputId = useId();
   return (
     <Field.Root className="min-w-0 gap-2">
-      <Field.Label className="text-sm font-medium leading-5">
+      <Field.Label htmlFor={inputId} className="text-sm font-medium leading-5">
         <Trans message="What you'll learn" />
       </Field.Label>
-      <OutcomesChipList outcomes={outcomes} onChange={onChange} />
-      <Field.Description>
-        <Trans message="Add concise outcomes learners achieve by completing this course." />
-      </Field.Description>
+      <OutcomesChipList inputId={inputId} outcomes={outcomes} onChange={onChange} compact={compact} />
+      {!compact && (
+        <Field.Description>
+          <Trans message="Add concise outcomes learners achieve by completing this course." />
+        </Field.Description>
+      )}
     </Field.Root>
   );
 }
@@ -248,9 +277,11 @@ export function CourseSettingsOutcomesField({
 export function CourseSettingsCoverField({
   value,
   onChange,
+  compact = false,
 }: {
   value: string;
   onChange: (url: string, fileId: number | null) => void;
+  compact?: boolean;
 }) {
   const {trans} = useTrans();
   return (
@@ -265,11 +296,15 @@ export function CourseSettingsCoverField({
         }}
         uploadType="linkImages"
         aspect={16 / 9}
+        className={compact ? 'max-sm:[&:is(button)]:h-24' : undefined}
+        placeholderVariant={compact ? 'text' : 'dropzone'}
         label={trans(message('Cover image'))}
       />
-      <Field.Description>
-        <Trans message="Shown on your course listing and Storefronts (16:9 recommended)." />
-      </Field.Description>
+      {!compact && (
+        <Field.Description>
+          <Trans message="Shown on your course listing and Storefronts (16:9 recommended)." />
+        </Field.Description>
+      )}
     </Field.Root>
   );
 }

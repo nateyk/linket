@@ -372,7 +372,7 @@ describe('course approval submission', () => {
     expect(source).toContain('const hasPublishedLesson =');
     expect(source).toContain("'Submitting...' : savingSettings ? 'Saving settings…' : 'Submit for review'");
     expect(source).not.toContain("message={publishing ? 'Submitting...' : 'Submit'}");
-    expect(source).toContain('aria-label="Submit for review"');
+    expect(source).toContain("aria-label={trans({message: 'Submit for review'})}");
     expect(source).not.toContain("'Add a published lesson'");
   });
 });
@@ -464,13 +464,13 @@ describe('submit gating guidance', () => {
     'utf8',
   );
 
-  test('shows submission readiness guidance and disables incomplete courses', () => {
-    expect(source).toContain('Edits will return this course to draft.');
+  test('puts readiness guidance on the submission action and blocks busy requests', () => {
+    expect(source).not.toContain('Edits will return this course to draft.');
     expect(source).toContain("toast.danger('Add a chapter and publish a lesson with content before submitting.')");
     expect(source).toContain("toast.danger('Publish at least one lesson with content before submitting.')");
-    expect(source).toContain('<Trans message="Add a chapter and publish a lesson with content before submitting." />');
-    expect(source).toContain('<Trans message="Publish at least one lesson with content before submitting." />');
-    expect(source).toContain('disabled={publishing || savingSettings || !canSubmitForReview}');
+    expect(source).not.toContain('<Trans message="Add a chapter and publish a lesson with content before submitting." />');
+    expect(source).not.toContain('<Trans message="Publish at least one lesson with content before submitting." />');
+    expect(source).toContain('disabled={publishing || savingSettings}');
   });
 
   test('labels the lesson summary and content editors and connects validation errors', () => {

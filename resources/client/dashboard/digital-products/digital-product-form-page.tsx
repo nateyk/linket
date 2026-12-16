@@ -1829,7 +1829,13 @@ function PricingFields({
             <Trans message="Free or paid?" />
           </p>
         )}
-        <BillingModePicker value={billingMode} onValueChange={mode => {if (mode) onBillingModeChange(mode);}} />
+        <BillingModePicker
+          compact={condensed}
+          value={billingMode}
+          onValueChange={mode => {
+            if (mode) onBillingModeChange(mode);
+          }}
+        />
       </div>
       {billingMode === 'free' && !condensed ? (
         <p className="text-sm text-muted-foreground">
@@ -2086,7 +2092,41 @@ function BioPagesPanel({
     );
   }
 
-  const selectedBiolinks = biolinks.filter(page => selectedIds.includes(page.id));
+  const setPlacement = (id: number, checked: boolean) => {
+    if (selectedIds.includes(id) === checked) return;
+    onChange(checked
+      ? [...selectedIds, id]
+      : selectedIds.filter(selectedId => selectedId !== id));
+  };
+
+  if (biolinks.length === 1) {
+    const [storefront] = biolinks;
+    return (
+      <div className="flex flex-col gap-2">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-input border border-input px-3 py-2 text-sm hover:bg-muted/30">
+          <Checkbox
+            bindToHookForm={false}
+            checked={selectedIds.includes(storefront.id)}
+            onCheckedChange={checked => setPlacement(storefront.id, checked)}
+            aria-labelledby="product-placement-storefront-name"
+          />
+          <span className="min-w-0">
+            <span id="product-placement-storefront-name" className="block truncate font-medium">
+              {storefront.name}
+            </span>
+            {storefront.short_url && (
+              <span className="block truncate text-xs text-muted-foreground">
+                {storefront.short_url}
+              </span>
+            )}
+          </span>
+        </label>
+        <p className="text-xs text-muted-foreground">
+          <Trans message="Storefront placement takes effect after approval." />
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -2117,7 +2157,7 @@ function BioPagesPanel({
         </Dropdown.Trigger>
         <Dropdown.Content
           align="start"
-          className="max-h-80 w-[min(28rem,calc(100vw-2rem))] overflow-y-auto"
+          className="max-h-80 w-[var(--anchor-width)] min-w-0 max-w-[var(--available-width)]"
         >
           <Dropdown.Group>
             <Dropdown.GroupLabel className="sr-only">
@@ -2127,13 +2167,8 @@ function BioPagesPanel({
               <Dropdown.CheckboxItem
                 key={page.id}
                 checked={selectedIds.includes(page.id)}
-                onCheckedChange={checked =>
-                  onChange(
-                    checked
-                      ? selectedIds.includes(page.id) ? selectedIds : [...selectedIds, page.id]
-                      : selectedIds.filter(id => id !== page.id),
-                  )
-                }
+                onCheckedChange={checked => setPlacement(page.id, checked)}
+                closeOnClick={false}
                 className="min-h-11"
               >
                 <span className="min-w-0">
@@ -2149,15 +2184,6 @@ function BioPagesPanel({
           </Dropdown.Group>
         </Dropdown.Content>
       </Dropdown.Root>
-      {selectedBiolinks.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {selectedBiolinks.map(page => (
-            <Badge key={page.id} variant="secondary">
-              {page.name}
-            </Badge>
-          ))}
-        </div>
-      )}
       <p className="sr-only" role="status" aria-live="polite">
         {selectedIds.length > 0 ? (
           <Trans

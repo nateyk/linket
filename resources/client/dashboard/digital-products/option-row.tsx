@@ -19,6 +19,7 @@ interface OptionRowContentProps {
    * control, no drawn twin.
    */
   checked?: boolean;
+  compact?: boolean;
 }
 
 export function OptionRowContent({
@@ -27,13 +28,15 @@ export function OptionRowContent({
   description,
   hint,
   checked = false,
+  compact = false,
 }: OptionRowContentProps) {
   return (
     <>
       <span
         className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-card-sm bg-muted text-muted-foreground ring-1 ring-foreground/5',
-          checked && 'bg-primary/10 text-primary ring-primary/15',
+          'flex shrink-0 items-center justify-center text-muted-foreground',
+          compact ? 'size-5' : 'size-9 rounded-card-sm bg-muted ring-1 ring-foreground/5',
+          checked && (compact ? 'text-primary' : 'bg-primary/10 text-primary ring-primary/15'),
         )}
       >
         <Icon aria-hidden className="size-4.5" />

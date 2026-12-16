@@ -201,12 +201,12 @@ describe('page shell: one h1, and a title that owns the header row', () => {
     expect(document.querySelector('[data-slot="section-title"]')).toBeNull();
   });
 
-  test('progress bar keeps its screen-reader label', () => {
+  test('the form exposes required controls without a redundant progress meter', () => {
     mount();
 
-    const bar = screen.getByRole('progressbar');
-    expect(bar.getAttribute('aria-label')).toBe('Course setup progress');
-    expect(screen.getByText('Course setup')).not.toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('heading', {name: 'Course details'})).not.toBeNull();
+    expect(screen.getByRole('radiogroup', {name: 'Billing mode'})).not.toBeNull();
   });
 });
 

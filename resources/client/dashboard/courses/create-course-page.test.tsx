@@ -17,13 +17,12 @@ const source = fs.readFileSync(
   'utf8',
 );
 
-describe('large text responsive Course header UX-34', () => {
-  test('keeps the heading readable and icon controls named at tablet text sizes', () => {
-    expect(source).toContain('max-sm:h-auto max-sm:flex-wrap max-sm:gap-2');
-    expect(source).toContain('max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden');
+describe('responsive course creation header', () => {
+  test('keeps a labeled Preview and the primary action in one mobile row', () => {
+    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5');
+    expect(source).toContain('max-sm:flex-1 max-sm:overflow-hidden');
     expect(source).toContain('<h1 className="sr-only">');
-    expect(source).toContain('max-sm:w-full');
-    expect(source).toContain('max-lg:min-h-11 max-lg:min-w-11');
+    expect(source).toContain('max-sm:min-h-11 max-sm:min-w-11');
     expect(source).toContain('aria-label={trans({message: \'Preview\'})}');
     expect(source).toContain('<Trans message="Create course" />');
     expect(source).toContain('<Trans message="Creating..." />');
@@ -40,19 +39,16 @@ describe('course creation page', () => {
     expect(source).toContain('<Breadcrumb.Root');
     expect(source).toContain('<Breadcrumb.Link to="/dashboard/items">');
     expect(source).toContain(
-      '<Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate"><Trans message="Create course" /></Breadcrumb.Page>',
+      '<Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">',
     );
     expect(source).not.toContain('ArrowLeftIcon');
     expect(source).toContain('<ProductFormField');
     expect(source).toContain('aria-invalid');
   });
 
-  test('shows a Free badge instead of a price field for free billing', () => {
+  test('only shows a price field for paid billing', () => {
     expect(source).toContain("const isFree = billingMode === 'free'");
-    expect(source).toContain('<Trans message="Free" />');
-    expect(source).toContain('Badge');
-    // Price field only for paid — free renders the badge, not the ETB input.
-    expect(source).toContain('isFree ? (');
+    expect(source).toContain("{billingMode === 'paid' && (");
     expect(source).toContain('label="Price (ETB)"');
   });
 
@@ -84,7 +80,7 @@ describe('wizard handoff continuity', () => {
   test('desktop uses two always-open form columns without customer preview', () => {
     expect(source).toContain('max-w-6xl');
     expect(source).toContain('lg:grid-cols-2');
-    expect(source).toContain('message="Course setup"');
+    expect(source).not.toContain('ProductFormProgress');
     expect(source).not.toContain('Accordion.Root');
     expect(source).not.toContain('ProductFormSection');
     expect(source).not.toContain('xl:sticky');
@@ -243,7 +239,7 @@ async function openSettingsSection(
 }
 
 function addOutcome(text: string) {
-  fireEvent.change(screen.getByPlaceholderText(/build and launch/i), {
+  fireEvent.change(screen.getByRole('textbox', {name: "What you'll learn"}), {
     target: {value: text},
   });
   fireEvent.click(screen.getByRole('button', {name: 'Add'}));
@@ -379,14 +375,14 @@ describe('inline course settings', () => {
     mount();
     await openSettingsSection();
 
-    expect(screen.getByText('Course setup')).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.getByText('Course details')).toBeTruthy();
     expect(screen.getByText('About Course')).toBeTruthy();
     expect(screen.queryByText('Course settings')).toBeNull();
     expect(screen.getByText('Cover image')).toBeTruthy();
     expect(await screen.findByText('Description')).toBeTruthy();
     expect(screen.getByRole('textbox', {name: 'Description'})).toBeTruthy();
-    expect(screen.getByText("What you'll learn")).toBeTruthy();
+    expect(screen.getByRole('textbox', {name: "What you'll learn"})).toBeTruthy();
     await vi.waitFor(() => {
       expect(document.querySelector('.ProseMirror')).toBeTruthy();
     });
@@ -425,7 +421,7 @@ describe('inline course settings', () => {
     mount();
     typeTitle();
     await openSettingsSection(user);
-    const outcome = screen.getByPlaceholderText(/build and launch/i);
+    const outcome = screen.getByRole('textbox', {name: "What you'll learn"});
     await user.type(outcome, 'Learn a new skill{Enter}');
     expect(screen.getByText('Learn a new skill')).toBeTruthy();
     expect(mockPost).not.toHaveBeenCalled();
@@ -518,21 +514,13 @@ describe('inline course settings', () => {
     expect(mockPut).not.toHaveBeenCalled();
   }, 10_000);
 
-  test('progress reports required details separately from optional About Course', async () => {
-    const user = userEvent.setup();
+  test('marks About Course as optional without showing a setup meter', () => {
     mount();
+    const section = screen.getByRole('heading', {name: 'About Course'}).closest('section');
 
-    expect(screen.getByText('0 of 1 required sections complete')).toBeTruthy();
-    typeTitle();
-    expect(screen.getByText('1 of 1 required sections complete')).toBeTruthy();
-    expect(
-      screen.getByText('Course details is required. About Course is optional.'),
-    ).toBeTruthy();
-
-    await openSettingsSection(user);
-    await typeDescription(user, 'X');
-    expect(screen.getByText('1 of 1 required sections complete')).toBeTruthy();
-  }, 10_000);
+    expect(section?.textContent).toContain('Optional');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
 });
 
 describe('core UI consistency with product editors', () => {
@@ -543,7 +531,7 @@ describe('core UI consistency with product editors', () => {
 
   test('uses rounded-card-sm section chrome and bordered description input without dark overrides', () => {
     expect(source).toContain('rounded-card-sm border border-border bg-card p-4 sm:p-5');
-    expect(source).toContain('border-b border-border pb-3');
+    expect(source).not.toContain('border-b border-border pb-3');
     expect(courseFields).toContain('rounded-input border border-input bg-background');
     expect(courseFields).not.toContain('dark:prose-invert');
   });

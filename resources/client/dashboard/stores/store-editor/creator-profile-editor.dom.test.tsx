@@ -4,6 +4,7 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {useState} from 'react';
+import {MemoryRouter} from 'react-router';
 import {expect, test, vi} from 'vitest';
 
 import {STORE_3006_ABOUT_HTML} from '@app/short-links/renderers/biolink-renderer/store-3006-about.fixture';
@@ -41,6 +42,7 @@ import {
   useBiolinkEditorStore,
 } from './biolink-editor-store';
 import {CreatorProfileEditor} from './creator-profile-editor';
+import {digitalProductsIndex} from '@app/gen/digital-products';
 
 /** Store 3006's real skills, in the order they are saved. */
 const SKILLS_3006 = [
@@ -508,10 +510,45 @@ test('profile fields keep one media group and flow directly into editable fields
   }
 });
 
-test('the Content heading carries a muted description', () => {
+test('the Content tab keeps an accessible heading without repeating its introduction', () => {
   renderProfileEditor();
-  const description = screen.getByText('Manage what appears on your profile.');
-  expect(description.className).toContain('text-muted-foreground');
+  expect(screen.getByRole('heading', {name: 'Content'}).className).toContain('sr-only');
+  expect(screen.queryByText('Manage what appears on your profile.')).toBeNull();
+});
+
+test('an empty catalog links to My Items without offering an empty picker', async () => {
+  vi.mocked(digitalProductsIndex).mockResolvedValueOnce({
+    data: [],
+  } as Awaited<ReturnType<typeof digitalProductsIndex>>);
+  const queryClient = new QueryClient();
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <BiolinkEditorStoreProvider data={BIOLINK}>
+          <CreatorProfileEditor />
+        </BiolinkEditorStoreProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(triggerByName('Products'));
+  const manageProducts = await screen.findByRole('link', {name: 'Manage products'});
+  expect(manageProducts.getAttribute('href')).toBe('/dashboard/items');
+  expect(screen.getByText('No approved products yet')).toBeTruthy();
+  expect(screen.queryByRole('button', {name: 'Add products'})).toBeNull();
+});
+
+test('the product picker stays open after featuring the first item', async () => {
+  vi.mocked(digitalProductsIndex).mockResolvedValueOnce({
+    data: [{id: 13, title: 'Brand guide', price_cents: 100, currency: 'ETB', status: 'approved'}],
+  } as Awaited<ReturnType<typeof digitalProductsIndex>>);
+  renderProfileEditor();
+  fireEvent.click(triggerByName('Products'));
+  fireEvent.click(await screen.findByRole('button', {name: 'Add products'}));
+  const picker = await screen.findByRole('dialog', {name: 'Featured products'});
+  fireEvent.click(within(picker).getByRole('checkbox', {name: 'Brand guide'}));
+  expect(within(picker).getByRole('checkbox', {name: 'Brand guide'}).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(within(picker).getByRole('button', {name: 'Done'}));
+  expect(await screen.findByRole('button', {name: 'Edit featured products'})).toBeTruthy();
 });
 
 test('About tab drops the redundant About content field label (heading labels it)', () => {
