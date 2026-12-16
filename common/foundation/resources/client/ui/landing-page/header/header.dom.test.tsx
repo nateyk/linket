@@ -260,7 +260,7 @@ describe('Linket landing Header', () => {
     expect(screen.queryByRole('link', {name: 'Get started'})).toBeNull();
   });
 
-  test('opens the mobile drawer with expanded Features and grouped page links', async () => {
+  test('opens mobile navigation with feature drill-in tabs and resource links', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Header />, ['/']);
 
@@ -277,8 +277,23 @@ describe('Linket landing Header', () => {
     expect(dialog.className).toContain('w-4/5');
     expect(dialog.className).not.toContain('w-full');
 
-    const features = within(mobileNav).getByRole('button', {name: 'Features'});
-    expect(features.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      within(mobileNav).queryByRole('list', {name: 'Sell'}),
+    ).toBeNull();
+    await user.click(
+      within(mobileNav).getByRole('button', {name: 'Features'}),
+    );
+
+    expect(
+      within(mobileNav).getByRole('heading', {name: 'Features'}),
+    ).toBeTruthy();
+    const featureTabs = within(mobileNav).getByRole('tablist', {
+      name: 'Features',
+    });
+    const sellTab = within(featureTabs).getByRole('tab', {name: 'Sell'});
+    const growTab = within(featureTabs).getByRole('tab', {name: 'Grow'});
+    expect(sellTab.getAttribute('aria-selected')).toBe('true');
+    expect(growTab.getAttribute('aria-selected')).toBe('false');
     const sell = within(mobileNav).getByRole('list', {name: 'Sell'});
     expect(
       within(sell)
@@ -286,10 +301,51 @@ describe('Linket landing Header', () => {
         .getAttribute('href'),
     ).toBe('/features/courses');
 
+    await user.click(growTab);
+    expect(sellTab.getAttribute('aria-selected')).toBe('false');
+    expect(growTab.getAttribute('aria-selected')).toBe('true');
+    expect(within(mobileNav).queryByRole('list', {name: 'Sell'})).toBeNull();
+    const grow = within(mobileNav).getByRole('list', {name: 'Grow'});
+    expect(
+      within(grow)
+        .getByRole('link', {name: /Storefront Builder/i})
+        .getAttribute('href'),
+    ).toBe('/features/storefront-builder');
+
+    await user.click(within(mobileNav).getByRole('button', {name: 'Back'}));
+    expect(
+      within(mobileNav).getByRole('button', {name: 'Features'}),
+    ).toBeTruthy();
+    expect(within(mobileNav).queryByRole('list', {name: 'Grow'})).toBeNull();
+
+    await user.click(
+      within(mobileNav).getByRole('button', {name: 'Features'}),
+    );
+    expect(
+      within(mobileNav)
+        .getByRole('tab', {name: 'Sell'})
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(
+      within(mobileNav)
+        .getByRole('tab', {name: 'Grow'})
+        .getAttribute('aria-selected'),
+    ).toBe('false');
+    await user.click(within(mobileNav).getByRole('button', {name: 'Back'}));
+
     await user.click(within(mobileNav).getByRole('button', {name: 'Resources'}));
-    expect(within(mobileNav).getByRole('link', {name: /How It Works/i})).toBeTruthy();
-    expect(within(mobileNav).getByRole('link', {name: /Help Center/i})).toBeTruthy();
-    expect(within(mobileNav).getByRole('link', {name: /^Blog/i})).toBeTruthy();
+    expect(
+      within(mobileNav).getByRole('heading', {name: 'Resources'}),
+    ).toBeTruthy();
+    expect(
+      within(mobileNav).getByRole('link', {name: /How It Works/i}),
+    ).toBeTruthy();
+    expect(
+      within(mobileNav).getByRole('link', {name: /Help Center/i}),
+    ).toBeTruthy();
+    expect(
+      within(mobileNav).getByRole('link', {name: /^Blog/i}),
+    ).toBeTruthy();
     expect(within(mobileNav).queryByRole('link', {name: /Creator Stories/i})).toBeNull();
     expect(within(mobileNav).queryByRole('link', {name: /Contact Us/i})).toBeNull();
 
