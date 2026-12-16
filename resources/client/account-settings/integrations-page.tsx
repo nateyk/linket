@@ -315,7 +315,7 @@ export function Component() {
                         telegram.username ? (
                           <>
                             <Trans message="Private chat" />{' '}
-                            <span>@{telegram.username}</span>
+                            <span className="wrap-anywhere">@{telegram.username}</span>
                           </>
                         ) : (
                           <Trans message="Connected private chat" />
