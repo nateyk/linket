@@ -4,6 +4,7 @@ import {Empty} from '@shadcn/empty/empty';
 import {Progress} from '@shadcn/progress/progress';
 import {formatMoney as formatPrice} from '@ui/i18n/format-money';
 import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
 import {ArrowRightIcon, GraduationCapIcon, HeadphonesIcon, PackageOpenIcon, PlayCircleIcon, ReceiptIcon} from 'lucide-react';
 import {
   continueCourses,
@@ -39,6 +40,7 @@ export function PortalOverview({
   courseFailed?: boolean;
   onNavigate: (section: PortalSection) => void;
 }) {
+  const {trans} = useTrans();
   const continueList = continueCourses(courses);
   const current = continueList[0];
   const recent = orders.slice(0, 3);
@@ -63,12 +65,19 @@ export function PortalOverview({
         </p>
       </div>
 
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Library overview">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label={trans({message: 'Library overview'})}>
         {shortcuts.map(({id, label, icon: Icon, count}) => (
           <Button
             key={id}
             variant="outline"
             className="h-auto min-w-0 flex-col items-start gap-3 rounded-card bg-card p-3 text-start whitespace-normal sm:p-4"
+            aria-label={[
+              trans({message: label}),
+              count === null ? trans({message: 'Unavailable'}) : String(count),
+              id === 'courses' && count !== null && purchasesProblem
+                ? trans({message: 'Account courses'})
+                : null,
+            ].filter(Boolean).join(' ')}
             onClick={() => onNavigate(id)}
           >
             <span className="flex w-full items-center justify-between gap-2">
