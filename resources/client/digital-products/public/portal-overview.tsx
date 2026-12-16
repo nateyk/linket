@@ -1,9 +1,10 @@
 import {Button, LinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
+import {Empty} from '@shadcn/empty/empty';
 import {Progress} from '@shadcn/progress/progress';
 import {formatMoney as formatPrice} from '@ui/i18n/format-money';
 import {Trans} from '@ui/i18n/trans';
-import {ArrowRightIcon, GraduationCapIcon, PlayCircleIcon} from 'lucide-react';
+import {ArrowRightIcon, GraduationCapIcon, HeadphonesIcon, PackageOpenIcon, PlayCircleIcon, ReceiptIcon} from 'lucide-react';
 import {
   continueCourses,
   courseHref,
@@ -28,21 +29,27 @@ export function PortalOverview({
   courses,
   orders,
   purchasesProblem,
+  courseFailed = false,
   onNavigate,
 }: {
   firstName: string;
   courses: PortalCourse[];
   orders: PortalOverviewOrder[];
   purchasesProblem?: 'verification' | 'unavailable';
+  courseFailed?: boolean;
   onNavigate: (section: PortalSection) => void;
 }) {
   const continueList = continueCourses(courses);
   const current = continueList[0];
   const recent = orders.slice(0, 3);
+  const realCourses = courses.filter(course => !course.is_demo);
+  const realOrders = orders.filter(order => !order.is_demo);
+  const purchaseCount = (count: number) => purchasesProblem ? null : count;
   const shortcuts = [
-    {id: 'courses', label: 'My courses'},
-    {id: 'downloads', label: 'Downloads'},
-    {id: 'audio', label: 'Audio library'},
+    {id: 'courses', label: 'My courses', icon: GraduationCapIcon, count: courseFailed || (purchasesProblem && !realCourses.length) ? null : realCourses.length},
+    {id: 'downloads', label: 'Downloads', icon: PackageOpenIcon, count: purchaseCount(realOrders.filter(order => order.product_type !== 'course' && order.product_type !== 'audio' && !order.course_id).length)},
+    {id: 'audio', label: 'Audio library', icon: HeadphonesIcon, count: purchaseCount(realOrders.filter(order => order.product_type === 'audio').length)},
+    {id: 'orders', label: 'Orders', icon: ReceiptIcon, count: purchaseCount(realOrders.length)},
   ] as const;
 
   return (
@@ -51,22 +58,35 @@ export function PortalOverview({
         <p className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
           <Trans message="Welcome back, :name" values={{name: firstName}} />
         </p>
-        {!current ? (
-          <div className="flex flex-wrap gap-2 pt-2">
-            {shortcuts.map(shortcut => (
-              <Button
-                key={shortcut.id}
-                size="sm"
-                variant="outline"
-                onClick={() => onNavigate(shortcut.id)}
-              >
-                <Trans message={shortcut.label} />
-                <ArrowRightIcon data-icon="inline-end" />
-              </Button>
-            ))}
-          </div>
-        ) : null}
+        <p className="text-sm text-muted-foreground">
+          <Trans message="Your learning and purchases in one place." />
+        </p>
       </div>
+
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Library overview">
+        {shortcuts.map(({id, label, icon: Icon, count}) => (
+          <Button
+            key={id}
+            variant="outline"
+            className="h-auto min-w-0 flex-col items-start gap-3 rounded-card bg-card p-3 text-start whitespace-normal sm:p-4"
+            onClick={() => onNavigate(id)}
+          >
+            <span className="flex w-full items-center justify-between gap-2">
+              <span className="flex size-9 items-center justify-center rounded-card-xs bg-muted text-foreground">
+                <Icon aria-hidden="true" />
+              </span>
+              <ArrowRightIcon className="text-muted-foreground" aria-hidden="true" />
+            </span>
+            <span className="text-sm text-muted-foreground"><Trans message={label} /></span>
+            <span className="text-2xl font-semibold tabular-nums">
+              {count ?? <><span aria-hidden="true">—</span><span className="sr-only"><Trans message="Unavailable" /></span></>}
+            </span>
+            {id === 'courses' && count !== null && purchasesProblem ? (
+              <span className="text-xs text-muted-foreground"><Trans message="Account courses" /></span>
+            ) : null}
+          </Button>
+        ))}
+      </section>
 
       {current ? (
         <Card.Root className="gap-0 overflow-hidden py-0 md:grid md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -190,9 +210,13 @@ export function PortalOverview({
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              <Trans message="Orders from your purchases will show up here." />
-            </p>
+            <Empty.Root className="border border-border px-4 py-8">
+              <Empty.Header>
+                <Empty.Media variant="icon"><ReceiptIcon /></Empty.Media>
+                <Empty.Title><Trans message="No orders yet" /></Empty.Title>
+                <Empty.Description><Trans message="Orders from your purchases will show up here." /></Empty.Description>
+              </Empty.Header>
+            </Empty.Root>
           )}
         </div>
       ) : null}
