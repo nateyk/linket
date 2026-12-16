@@ -54,6 +54,9 @@ it('derives setup completion from stores, product files, and usable receiving ac
   expect(screen.getByRole('list', {name: 'Setup steps'}).querySelectorAll('li')).toHaveLength(4);
   expect(document.querySelector('[data-slot="collapsible-trigger"]')).toBeNull();
   expect(screen.getByText('Next step')).toBeTruthy();
+  expect(currentStep?.querySelector('a')?.className).toContain('bg-primary');
+  expect(screen.getAllByText('Complete')).toHaveLength(3);
+  expect(screen.getByRole('list', {name: 'Setup steps'}).className).toContain('divide-y');
 });
 
 
