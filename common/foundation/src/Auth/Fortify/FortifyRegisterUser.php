@@ -5,6 +5,7 @@ namespace Common\Auth\Fortify;
 use App\Models\User;
 use Closure;
 use Common\Auth\Actions\CreateUser;
+use Common\Auth\Actions\CurrentTermsVersion;
 use Common\Validation\CaptchaTokenValid;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,7 @@ class FortifyRegisterUser implements CreatesNewUsers
                 },
             ],
             'password' => $this->passwordRules(),
+            'terms_accepted' => ['accepted'],
             'token_name' => 'string|min:3|max:50',
             'invite_id' => 'string',
             'invite_type' => 'string',
@@ -64,6 +66,9 @@ class FortifyRegisterUser implements CreatesNewUsers
         }
 
         $data = Validator::make($input, $commonRules)->validate();
+        $data['terms_accepted_at'] = now();
+        $data['terms_version'] = CurrentTermsVersion::resolve();
+        unset($data['terms_accepted']);
 
         if ($invite) {
             return $invite->createUser($data);

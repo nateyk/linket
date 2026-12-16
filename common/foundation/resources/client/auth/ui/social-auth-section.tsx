@@ -31,10 +31,14 @@ const envatoLabel = <Trans message="Continue with envato" />;
 interface SocialAuthSectionProps {
   dividerMessage: ReactNode;
   isUsingInvite?: boolean;
+  requireTermsAcceptance?: boolean;
+  termsAccepted?: boolean;
 }
 export function SocialAuthSection({
   dividerMessage,
   isUsingInvite,
+  requireTermsAcceptance = false,
+  termsAccepted = false,
 }: SocialAuthSectionProps) {
   const {social} = useSettings();
   const navigate = useNavigate();
@@ -47,7 +51,10 @@ export function SocialAuthSection({
   }
 
   const handleSocialLogin = async (service: SocialService) => {
-    const e = await loginWithSocial(service);
+    const e = await loginWithSocial(
+      service,
+      requireTermsAcceptance && termsAccepted,
+    );
     if (e?.status === 'SUCCESS' || e?.status === 'ALREADY_LOGGED_IN') {
       navigate(getRedirectUri(), {replace: true});
     }
@@ -71,6 +78,7 @@ export function SocialAuthSection({
             label={googleLabel}
             icon={<GoogleIcon viewBox="0 0 48 48" className="size-5" />}
             onClick={() => handleSocialLogin('google')}
+            disabled={requireTermsAcceptance && !termsAccepted}
           />
         ) : null}
         {social?.facebook?.enable ? (
@@ -78,6 +86,7 @@ export function SocialAuthSection({
             label={facebookLabel}
             icon={<SiFacebook className="size-5 text-facebook" />}
             onClick={() => handleSocialLogin('facebook')}
+            disabled={requireTermsAcceptance && !termsAccepted}
           />
         ) : null}
         {social?.twitter?.enable ? (
@@ -85,6 +94,7 @@ export function SocialAuthSection({
             label={twitterLabel}
             icon={<SiX className="size-5 text-twitter" />}
             onClick={() => handleSocialLogin('twitter')}
+            disabled={requireTermsAcceptance && !termsAccepted}
           />
         ) : null}
         {social?.envato?.enable && !isUsingInvite ? (
@@ -92,6 +102,7 @@ export function SocialAuthSection({
             label={envatoLabel}
             icon={<SiEnvato className="size-5 text-envato" />}
             onClick={() => handleSocialLogin('envato')}
+            disabled={requireTermsAcceptance && !termsAccepted}
           />
         ) : null}
       </div>
@@ -169,15 +180,28 @@ interface SocialLoginButtonProps {
   onClick: () => void;
   label: ReactElement;
   icon: ReactElement;
+  disabled?: boolean;
 }
-function SocialLoginButton({onClick, label, icon}: SocialLoginButtonProps) {
+function SocialLoginButton({
+  onClick,
+  label,
+  icon,
+  disabled = false,
+}: SocialLoginButtonProps) {
   const settings = useSettings();
 
   if (settings.social?.compact_buttons) {
     return (
       <Tooltip.Root>
         <Tooltip.Trigger
-          render={<Button variant="outline" size="icon-lg" onClick={onClick} />}
+          render={
+            <Button
+              variant="outline"
+              size="icon-lg"
+              onClick={onClick}
+              disabled={disabled}
+            />
+          }
         >
           {icon}
         </Tooltip.Trigger>
@@ -187,7 +211,13 @@ function SocialLoginButton({onClick, label, icon}: SocialLoginButtonProps) {
   }
 
   return (
-    <Button variant="outline" size="lg" onClick={onClick} className="w-full">
+    <Button
+      variant="outline"
+      size="lg"
+      onClick={onClick}
+      className="w-full"
+      disabled={disabled}
+    >
       {icon}
       <span className="min-w-40 text-start">{label}</span>
     </Button>

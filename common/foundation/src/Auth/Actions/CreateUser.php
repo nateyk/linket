@@ -33,6 +33,8 @@ class CreateUser
             'country' => $params['country'] ?? ($geo['iso_code'] ?? null),
             'timezone' => $this->getValidTimezone($params, $geo),
             'email_verified_at' => $params['email_verified_at'] ?? null,
+            'terms_accepted_at' => $params['terms_accepted_at'] ?? null,
+            'terms_version' => $params['terms_version'] ?? null,
             'created_at' => $params['created_at'] ?? now(),
             'updated_at' => $params['updated_at'] ?? now(),
             'type' => $params['type'] ?? 'user',
