@@ -265,7 +265,7 @@ function ThemeRoundnessSelect({
       >
         <Select.Trigger
           className={cn(
-            'w-full rounded-button font-medium',
+            'w-full rounded-input font-medium',
             size === 'lg' ? 'h-10' : 'h-9',
           )}
         >

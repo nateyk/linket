@@ -2308,11 +2308,11 @@ function LessonEditor({
       >
         <Tabs.List
           aria-label={trans({message: 'Lesson sections'})}
-          className="w-full max-w-sm justify-start"
+          className="w-full max-w-none"
         >
           <Tabs.Tab
             value="lesson-content"
-            className="min-w-0 px-2"
+            className="min-w-0 flex-1 px-2"
           >
             {contentType === 'video' ? (
               <Trans message="Summary" />
@@ -2320,10 +2320,10 @@ function LessonEditor({
               <Trans message="Content" />
             )}
           </Tabs.Tab>
-          <Tabs.Tab value="attachments" className="min-w-0 px-2">
+          <Tabs.Tab value="attachments" className="min-w-0 flex-1 px-2">
             <Trans message="Attachments" />
           </Tabs.Tab>
-          <Tabs.Tab value="quiz" className="min-w-0 px-2">
+          <Tabs.Tab value="quiz" className="min-w-0 flex-1 px-2">
             <Trans message="Quiz" />
           </Tabs.Tab>
         </Tabs.List>
