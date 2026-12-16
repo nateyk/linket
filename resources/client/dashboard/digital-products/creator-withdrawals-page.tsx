@@ -19,7 +19,6 @@ import {FormattedCurrency} from '@ui/i18n/formatted-currency';
 import {FormattedDate} from '@ui/i18n/formatted-date';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
-import {cn} from '@ui/utils/cn';
 import {Link} from 'react-router';
 import {
   BanIcon,
@@ -29,9 +28,7 @@ import {
   Clock3Icon,
   EyeIcon,
   HandCoinsIcon,
-  InboxIcon,
   LandmarkIcon,
-  LockKeyholeIcon,
   RefreshCwIcon,
   SearchIcon,
   SmartphoneIcon,
@@ -167,7 +164,6 @@ export function Component() {
 
   const currency = summary?.currency ?? 'ETB';
   const available = summary?.available_for_payout_cents ?? 0;
-  const hasApprovedDestination = destinations.some(isApprovedDestination);
   const minimumWithdrawalCents = summary?.minimum_withdrawal_cents ?? 100;
 
   const handleCancel = async (payout: Payout) => {
@@ -217,24 +213,14 @@ export function Component() {
       <DashboardLayout.SectionContent className="overflow-y-auto">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 py-4">
           {error && <WithdrawalsAlert message={error} onRetry={() => void loadData()} />}
-          <WithdrawalStatCards summary={summary} available={available} currency={currency} loading={loading} />
-          {!loading && summary && (
-            <WithdrawalReadinessNotice
-              available={available}
-              held={summary.held_earnings_cents}
-              hasApprovedDestination={hasApprovedDestination}
-              hasPayoutAccounts={destinations.length > 0}
-              minimumWithdrawalCents={minimumWithdrawalCents}
-              currency={currency}
-            />
-          )}
-      <WithdrawalHistoryTable
-        payouts={payouts}
-        loading={loading}
-        pagination={payoutsPagination}
-        onPageChange={setPage}
-        onViewDetails={setDetailsPayout}
-      />
+          <WithdrawalBalances summary={summary} available={available} currency={currency} loading={loading} />
+          <WithdrawalHistoryTable
+            payouts={payouts}
+            loading={loading}
+            pagination={payoutsPagination}
+            onPageChange={setPage}
+            onViewDetails={setDetailsPayout}
+          />
         </div>
       </DashboardLayout.SectionContent>
       <RequestWithdrawalModal
@@ -242,6 +228,7 @@ export function Component() {
         onOpenChange={setWithdrawOpen}
         reconciliationRequired={summary?.balance_reconciliation_required ?? false}
         available={available}
+        held={summary?.held_earnings_cents ?? 0}
         currency={currency}
         minimumWithdrawalCents={minimumWithdrawalCents}
         destinations={destinations}
@@ -303,63 +290,7 @@ function WithdrawalsAlert({message, onRetry}: {message: string; onRetry: () => v
   );
 }
 
-function WithdrawalReadinessNotice({
-  available,
-  held,
-  hasApprovedDestination,
-  hasPayoutAccounts,
-  minimumWithdrawalCents,
-  currency,
-}: {
-  available: number;
-  held: number;
-  hasApprovedDestination: boolean;
-  hasPayoutAccounts: boolean;
-  minimumWithdrawalCents: number;
-  currency: string;
-}) {
-  if (available >= minimumWithdrawalCents && hasApprovedDestination) return null;
-
-  return (
-    <div role="status" className="flex items-start gap-3 rounded-card-sm border border-border px-4 py-3 text-sm">
-      <CircleHelpIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <div className="min-w-0 space-y-1 text-muted-foreground">
-        {available <= 0 && (
-          <p>
-            {held > 0 ? (
-              <Trans message="Your verified earnings are currently held. They can be withdrawn only after the payout hold period and ledger reconciliation." />
-            ) : (
-              <Trans message="There are no cleared earnings available yet. Check that your Chapa order is paid and belongs to this creator account." />
-            )}{' '}
-            <Link to="/dashboard/orders" className="font-medium text-primary underline underline-offset-2">
-              <Trans message="Review Orders & Sales" />
-            </Link>
-          </p>
-        )}
-        {available > 0 && available < minimumWithdrawalCents && (
-          <p>
-            <Trans message="Your available earnings are below the platform minimum withdrawal of" />{' '}
-            <FormattedCurrency value={minimumWithdrawalCents / 100} currency={currency} />.
-          </p>
-        )}
-        {!hasApprovedDestination && (
-          <p>
-            {hasPayoutAccounts ? (
-              <Trans message="Your payout account must be approved by an administrator and its provider enabled. Default does not mean approved." />
-            ) : (
-              <Trans message="Add a receiving account and obtain administrator approval before requesting a withdrawal." />
-            )}{' '}
-            <Link to="/account-settings/receiving-accounts" className="font-medium text-primary underline underline-offset-2">
-              <Trans message="Review payout accounts" />
-            </Link>
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function WithdrawalStatCards({
+function WithdrawalBalances({
   summary,
   available,
   currency,
@@ -371,85 +302,59 @@ function WithdrawalStatCards({
   loading: boolean;
 }) {
   return (
-    <section className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <WithdrawalMetricCard
-        icon={LandmarkIcon}
-        label="Available Balance"
-        valueInCents={available}
-        currency={currency}
-        loading={loading}
-        tone="bg-muted text-primary"
-      />
-      <WithdrawalMetricCard
-        icon={LockKeyholeIcon}
-        label="Held earnings"
-        valueInCents={summary?.held_earnings_cents ?? 0}
-        currency={currency}
-        loading={loading}
-        tone="bg-muted text-muted-foreground"
-      />
-      <WithdrawalMetricCard
-        icon={Clock3Icon}
-        label="Pending withdrawals"
-        valueInCents={summary?.reserved_payout_cents ?? 0}
-        currency={currency}
-        loading={loading}
-        tone="bg-warning/10 text-warning"
-      />
-      <WithdrawalMetricCard
-        icon={CheckCircleIcon}
-        label="Paid out"
-        valueInCents={summary?.paid_out_cents ?? 0}
-        currency={currency}
-        loading={loading}
-        tone="bg-positive/10 text-positive"
-      />
-    </section>
+    <Card className="rounded-card-sm py-0">
+      <dl className="grid grid-cols-2 gap-px bg-border/60 lg:grid-cols-4" aria-busy={loading}>
+        <WithdrawalBalance
+          label={<Trans message="Available balance" />}
+          valueInCents={available}
+          currency={currency}
+          loading={loading}
+        />
+        <WithdrawalBalance
+          label={<Trans message="Held earnings" />}
+          valueInCents={summary?.held_earnings_cents}
+          currency={currency}
+          loading={loading}
+        />
+        <WithdrawalBalance
+          label={<Trans message="Pending withdrawals" />}
+          valueInCents={summary?.reserved_payout_cents}
+          currency={currency}
+          loading={loading}
+        />
+        <WithdrawalBalance
+          label={<Trans message="Paid out" />}
+          valueInCents={summary?.paid_out_cents}
+          currency={currency}
+          loading={loading}
+        />
+      </dl>
+    </Card>
   );
 }
 
-function WithdrawalMetricCard({
-  icon: Icon,
+function WithdrawalBalance({
   label,
-  valueInCents,
+  valueInCents = 0,
   currency,
   loading,
-  tone,
 }: {
-  icon: LucideIcon;
-  label: string;
-  valueInCents: number;
+  label: React.ReactNode;
+  valueInCents?: number;
   currency: string;
   loading: boolean;
-  tone: string;
 }) {
   return (
-    <Card size="sm" className="min-h-32 min-w-0 gap-3">
-      <Card.Header>
-        <Card.Title className="truncate text-sm font-normal text-muted-foreground">
-          <Trans message={label} />
-        </Card.Title>
-        <Card.Action>
-          <span
-            className={cn(
-              'flex size-9 items-center justify-center rounded-card-sm [&>svg]:size-4',
-              tone,
-            )}
-          >
-            <Icon aria-hidden="true" />
-          </span>
-        </Card.Action>
-      </Card.Header>
-      <Card.Content>
+    <div className="flex min-w-0 flex-col gap-1 bg-card px-4 py-3">
+      <dt className="text-xs leading-5 text-muted-foreground sm:text-sm">{label}</dt>
+      <dd className="text-base font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-xl">
         {loading ? (
-          <Skeleton className="h-8 w-28" />
+          <Skeleton className="h-5 w-20 max-w-full" />
         ) : (
-          <p className="truncate text-2xl font-bold tracking-tight tabular-nums">
-            <FormattedCurrency value={valueInCents / 100} currency={currency} />
-          </p>
+          <FormattedCurrency value={valueInCents / 100} currency={currency} />
         )}
-      </Card.Content>
-    </Card>
+      </dd>
+    </div>
   );
 }
 
@@ -541,34 +446,32 @@ function WithdrawalHistoryTable({
         </Card.Title>
       </Card.Header>
       <Card.Content className="flex min-w-0 flex-col gap-4">
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative w-full min-w-0 sm:w-64">
-            <SearchIcon
-              aria-hidden="true"
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              bindToHookForm={false}
-              className="h-9 ps-9"
-              aria-label={trans({message: 'Search withdrawals'})}
-              placeholder={trans({message: 'Search this page'})}
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-            />
-          </div>
+        {(payouts.length > 0 || isFiltered) && (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="relative min-w-32 flex-1 sm:w-64 sm:flex-none">
+              <SearchIcon
+                aria-hidden="true"
+                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                bindToHookForm={false}
+                className="h-9 ps-9"
+                aria-label={trans({message: 'Search withdrawals'})}
+                placeholder={trans({message: 'Search this page'})}
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+              />
+            </div>
             <Select.Root
               value={statusFilter}
               onValueChange={value => setStatusFilter(String(value ?? 'all'))}
             >
               <Select.Trigger
                 aria-label={trans({message: 'Withdrawal status'})}
-                className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none"
+                className="h-9 min-w-28 flex-1 sm:w-44 sm:flex-none"
               >
-                <Select.Value placeholder={<Trans message="All statuses" />}>
-                  {statusOptions.find(option => option.value === statusFilter)?.label ?? (
-                    <Trans message="All statuses" />
-                  )}
+                <Select.Value placeholder={<Trans message="All statuses" />} className="min-w-0">
+                  {statusOptions.find(option => option.value === statusFilter)?.label}
                 </Select.Value>
               </Select.Trigger>
               <Select.Content>
@@ -584,49 +487,35 @@ function WithdrawalHistoryTable({
             {isFiltered && (
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon"
                 color="default"
-                className="shrink-0"
+                aria-label={trans({message: 'Clear filters'})}
+                title={trans({message: 'Clear filters'})}
                 onClick={() => {
                   setSearch('');
                   setStatusFilter('all');
                 }}
               >
-                <XIcon data-icon="inline-start" aria-hidden="true" />
-                <Trans message="Clear" />
+                <XIcon aria-hidden="true" />
               </Button>
             )}
           </div>
-        </div>
+        )}
 
         {loading ? (
           <WithdrawalTableLoading />
-        ) : payouts.length === 0 ? (
-          <div className="rounded-card-sm border border-border">
-            <TableEmptyState
-              icon={InboxIcon}
-              message="You do not have any withdrawals"
-              description="When you have withdrawal requests, you will be able to see them here."
-            />
-          </div>
         ) : filteredPayouts.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-card-sm border border-border px-4 py-8 text-center">
-            <TableEmptyState
-              icon={InboxIcon}
-              message="No withdrawals on this page match your filters"
-              description="Try clearing the search query or selecting a different status."
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSearch('');
-                setStatusFilter('all');
-              }}
-            >
-              <Trans message="Clear filters" />
-            </Button>
-          </div>
+          <Empty.Root className="rounded-none px-3 py-6" role="status">
+            <Empty.Header>
+              <Empty.Title className="text-sm">
+                {payouts.length === 0 ? (
+                  <Trans message="No withdrawals yet" />
+                ) : (
+                  <Trans message="No withdrawals on this page match your filters" />
+                )}
+              </Empty.Title>
+            </Empty.Header>
+          </Empty.Root>
         ) : (
           <div
             role="region"
@@ -825,23 +714,12 @@ function PayoutStatusBadge({
   );
 }
 
-function TableEmptyState({icon: Icon, message, description}: {icon: LucideIcon; message: string; description: string}) {
-  return (
-    <Empty.Root className="rounded-none border-none py-8">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon /></Empty.Media>
-        <Empty.Title><Trans message={message} /></Empty.Title>
-        <Empty.Description><Trans message={description} /></Empty.Description>
-      </Empty.Header>
-    </Empty.Root>
-  );
-}
-
 function RequestWithdrawalModal({
   open,
   onOpenChange,
   reconciliationRequired,
   available,
+  held,
   currency,
   destinations,
   onSuccess,
@@ -851,6 +729,7 @@ function RequestWithdrawalModal({
   onOpenChange: (open: boolean) => void;
   reconciliationRequired: boolean;
   available: number;
+  held: number;
   currency: string;
   destinations: PayoutDestination[];
   onSuccess: () => Promise<void>;
@@ -925,7 +804,11 @@ function RequestWithdrawalModal({
                   <Trans message="No approved payout account" />
                 </p>
                 <p className="text-muted-foreground">
-                  <Trans message="Add an approved bank or mobile wallet to withdraw." />
+                  {destinations.length > 0 ? (
+                    <Trans message="Your payout account must be approved by an administrator and its provider enabled." />
+                  ) : (
+                    <Trans message="Add a bank or mobile wallet and wait for approval before withdrawing." />
+                  )}
                 </p>
                 <Button
                   variant="default"
@@ -940,7 +823,11 @@ function RequestWithdrawalModal({
               <div role="status" className="space-y-3 rounded-card-sm border border-border p-4 text-sm">
                 <p className="font-semibold"><Trans message="No withdrawable balance" /></p>
                 <p className="text-muted-foreground">
-                  <Trans message="Only cleared earnings can be withdrawn." />
+                  {held > 0 ? (
+                    <Trans message="Held earnings become available after the payout hold and reconciliation." />
+                  ) : (
+                    <Trans message="Only cleared earnings can be withdrawn." />
+                  )}
                 </p>
                 <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/dashboard/orders" />}>
                   <Trans message="Review Orders & Sales" />

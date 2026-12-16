@@ -9,6 +9,7 @@ interface BuilderSectionHeaderProps {
   description?: ReactNode;
   trailing?: ReactNode;
   isComplete?: boolean;
+  compact?: boolean;
 }
 
 export function BuilderSectionHeader({
@@ -17,18 +18,28 @@ export function BuilderSectionHeader({
   description,
   trailing,
   isComplete = false,
+  compact = false,
 }: BuilderSectionHeaderProps) {
   const labelIds = useSectionLabelIds();
 
   return (
-    <span className="flex min-w-0 flex-1 items-start gap-3 py-1">
+    <span
+      className={cn(
+        'flex min-w-0 flex-1 gap-3',
+        compact ? 'items-center' : 'items-start py-1',
+      )}
+    >
       <span
+        aria-hidden="true"
         className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-card-sm',
+          'flex shrink-0 items-center justify-center',
+          compact && 'text-muted-foreground',
+          !compact && 'size-9 rounded-card-sm',
           // Complete stays muted + primary ink — no loud primary wash.
-          isComplete
-            ? 'bg-muted text-foreground'
-            : 'bg-muted/70 text-muted-foreground',
+          !compact &&
+            (isComplete
+              ? 'bg-muted text-foreground'
+              : 'bg-muted/70 text-muted-foreground'),
         )}
       >
         <Icon className="size-4" />
@@ -36,20 +47,30 @@ export function BuilderSectionHeader({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
         <span
           id={labelIds?.titleId}
-          className="truncate text-sm leading-5 font-medium"
+          className={cn('text-sm leading-5 font-medium', !compact && 'truncate')}
         >
           {title}
         </span>
         {description && (
           <span
             id={labelIds?.descriptionId}
-            className="line-clamp-2 text-xs leading-4 font-medium text-muted-foreground"
+            className={cn(
+              'text-xs leading-4 text-muted-foreground',
+              !compact && 'line-clamp-2 font-medium',
+            )}
           >
             {description}
           </span>
         )}
       </span>
-      {trailing && <span className="mt-1 shrink-0">{trailing}</span>}
+      {trailing && (
+        <span
+          aria-hidden={compact || undefined}
+          className={cn('shrink-0', !compact && 'mt-1')}
+        >
+          {trailing}
+        </span>
+      )}
     </span>
   );
 }

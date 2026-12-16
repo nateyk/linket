@@ -33,7 +33,7 @@ import {
 } from '@common/uploads/components/cropped-image-selector';
 import {FileUploadProvider} from '@common/uploads/uploader/file-upload-provider';
 import {Badge} from '@shadcn/badge/badge';
-import {Button} from '@shadcn/button/button';
+import {Button, LinkButton} from '@shadcn/button/button';
 import {Checkbox} from '@shadcn/forms/checkbox/checkbox';
 import {Combobox} from '@shadcn/forms/combobox/combobox';
 import {Dialog} from '@shadcn/dialog/dialog';
@@ -60,7 +60,6 @@ import {
   CameraIcon,
   ImagePlusIcon,
   LinkIcon,
-  MailIcon,
   PackageCheckIcon,
   PackageIcon,
   PlusIcon,
@@ -68,9 +67,8 @@ import {
   UserRoundIcon,
   XIcon,
 } from 'lucide-react';
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
-import {Link} from 'react-router';
 
 type CreatorProduct = {
   id: number;
@@ -169,6 +167,7 @@ export function CreatorProfileEditor({
 }) {
   const {trans} = useTrans();
   const {user} = useAuth();
+  const contactEmailDescriptionId = useId();
   const biolink = useBiolinkEditorStore(s => s.biolink);
   const profileConfig = useBiolinkEditorStore(s => s.profileConfig);
   const initialProfileConfig = useRef(profileConfig).current;
@@ -348,12 +347,9 @@ export function CreatorProfileEditor({
       <HookForm.Root form={form} onSubmit={() => {}}>
         <div className="flex w-full flex-col gap-4">
           {tab === 'content' && (
-            <SectionHeading
-              title={<Trans message="Content" />}
-              description={
-                <Trans message="Manage what appears on your profile." />
-              }
-            />
+            <h2 className="sr-only">
+              <Trans message="Content" />
+            </h2>
           )}
           {tab === 'about' ? (
             <section className="flex flex-col gap-4 py-2">
@@ -391,13 +387,14 @@ export function CreatorProfileEditor({
           ) : tab === 'seo' ? (
             <CreatorSearchSettings form={form} />
           ) : (
-            <div className="flex w-full flex-col gap-3">
+            <div className="flex w-full flex-col gap-2">
               <BuilderCollapsible
                 open={openSection === 'profile'}
                 onOpenChange={open => setOpenSection(open ? 'profile' : null)}
               >
                 <SectionCollapsibleTrigger>
                   <BuilderSectionHeader
+                    compact
                     icon={UserRoundIcon}
                     title={<Trans message="Profile" />}
                     description={
@@ -584,6 +581,7 @@ export function CreatorProfileEditor({
               >
                 <SectionCollapsibleTrigger>
                   <BuilderSectionHeader
+                    compact
                     icon={AtSignIcon}
                     title={<Trans message="Social links" />}
                     description={
@@ -640,6 +638,7 @@ export function CreatorProfileEditor({
               >
                 <SectionCollapsibleTrigger>
                   <BuilderSectionHeader
+                    compact
                     icon={LinkIcon}
                     title={<Trans message="Actions" />}
                     description={<Trans message="Message button settings." />}
@@ -647,32 +646,18 @@ export function CreatorProfileEditor({
                 </SectionCollapsibleTrigger>
                 <BuilderCollapsibleContent>
                   <Field.Group className="max-w-2xl gap-3">
-                    <Field.Root
-                      orientation="horizontal"
-                      className="items-start py-1"
-                    >
-                      <div
-                        data-slot="field-content"
-                        className="flex min-w-0 flex-1 flex-col gap-2"
-                      >
-                        <div>
-                          <Field.Label>
-                            <Trans message="Use signup email for Message" />
-                          </Field.Label>
-                          <Field.Description>
-                            <Trans message="Turn this on to show a Message button using your account email." />
-                          </Field.Description>
-                        </div>
-                        {accountEmail ? (
-                          <div className="flex w-fit max-w-full items-center gap-2 rounded-input border bg-background px-3 py-1.5 text-sm font-medium">
-                            <MailIcon className="size-4 shrink-0 text-muted-foreground" />
-                            <span className="truncate">{accountEmail}</span>
-                          </div>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">
+                    <Field.Root orientation="horizontal" className="items-center">
+                      <div data-slot="field-content" className="min-w-0 flex-1">
+                        <Field.Label>
+                          <Trans message="Use signup email for Message" />
+                        </Field.Label>
+                        <Field.Description id={contactEmailDescriptionId}>
+                          {accountEmail ? (
+                            <span className="[overflow-wrap:anywhere]">{accountEmail}</span>
+                          ) : (
                             <Trans message="Add an email to your account before using this shortcut." />
-                          </p>
-                        )}
+                          )}
+                        </Field.Description>
                       </div>
                       <Switch
                         checked={usesAccountEmailForContact}
@@ -681,6 +666,7 @@ export function CreatorProfileEditor({
                         aria-label={trans(
                           message('Use signup email for Message'),
                         )}
+                        aria-describedby={contactEmailDescriptionId}
                       />
                     </Field.Root>
                     {!usesAccountEmailForContact && (
@@ -718,6 +704,7 @@ export function CreatorProfileEditor({
                   )}
                 >
                   <BuilderSectionHeader
+                    compact
                     icon={PackageCheckIcon}
                     title={<Trans message="Products" />}
                     description={
@@ -734,101 +721,72 @@ export function CreatorProfileEditor({
                   />
                 </SectionCollapsibleTrigger>
                 <BuilderCollapsibleContent>
-                  <div className="flex max-w-2xl flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-muted-foreground">
-                        <Trans message="Showcase approved products on your profile." />
-                      </p>
-                      {!productsQuery.isError && (
-                        <ProductPickerDialog
-                          products={approvedProducts}
-                          selectedProductIds={selectedProductIds}
-                          onSelectionChange={setFeaturedProductIds}
-                        />
-                      )}
-                    </div>
-
+                  <div className="flex max-w-2xl flex-col items-start gap-3">
                     {productsQuery.isPending ? (
-                      <div className="divide-y">
-                        {Array.from({length: 2}).map((_, index) => (
-                          <Skeleton
-                            key={index}
-                            className="my-2 h-10 rounded-card-sm"
-                          />
-                        ))}
+                      <div className="grid w-full gap-2" aria-hidden="true">
+                        <Skeleton className="h-8 rounded-card-sm" />
+                        <Skeleton className="h-8 rounded-card-sm" />
                       </div>
                     ) : productsQuery.isError ? (
-                      <Empty.Root className="min-h-28 p-3">
-                        <Empty.Media variant="icon">
-                          <PackageIcon />
-                        </Empty.Media>
-                        <Empty.Header>
-                          <Empty.Title>
+                      <Empty.Root className="items-start gap-2 p-0 text-start">
+                        <Empty.Header className="items-start">
+                          <Empty.Title className="text-sm">
                             <Trans message="Could not load products" />
                           </Empty.Title>
-                          <Empty.Description>
-                            <Trans message="Retry before saving." />
-                          </Empty.Description>
                         </Empty.Header>
-                        <Empty.Content>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void productsQuery.refetch()}
-                          >
-                            <RefreshCwIcon data-icon="inline-start" />
-                            <Trans message="Retry" />
-                          </Button>
-                        </Empty.Content>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void productsQuery.refetch()}
+                        >
+                          <RefreshCwIcon data-icon="inline-start" />
+                          <Trans message="Retry" />
+                        </Button>
                       </Empty.Root>
-                    ) : selectedProducts.length ? (
-                      <div className="divide-y">
-                        {selectedProducts.map(product => (
-                          <SelectedProduct
-                            key={product.id}
-                            product={product}
-                            onRemove={() =>
-                              setFeaturedProductIds(
-                                selectedProductIds.filter(
-                                  id => id !== product.id,
-                                ),
-                              )
-                            }
-                          />
-                        ))}
-                      </div>
                     ) : (
-                      <Empty.Root className="min-h-28 p-3">
-                        <Empty.Media variant="icon">
-                          <PackageCheckIcon />
-                        </Empty.Media>
-                        <Empty.Header>
-                          <Empty.Title>
-                            <Trans message="No products yet" />
-                          </Empty.Title>
-                          <Empty.Description>
-                            {approvedProducts.length ? (
-                              <Trans message="Add products to showcase them." />
-                            ) : (
-                              <Trans message="Approved products will appear here." />
-                            )}
-                          </Empty.Description>
-                        </Empty.Header>
-                        {!approvedProducts.length && (
-                          <Empty.Content>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              render={<Link to="/dashboard/items" />}
-                            >
-                              <PackageIcon data-icon="inline-start" />
-                              <Trans message="Manage products" />
-                            </Button>
-                          </Empty.Content>
+                      <>
+                        {selectedProducts.length ? (
+                          <div className="w-full divide-y">
+                            {selectedProducts.map(product => (
+                              <SelectedProduct
+                                key={product.id}
+                                product={product}
+                                onRemove={() =>
+                                  setFeaturedProductIds(
+                                    selectedProductIds.filter(
+                                      id => id !== product.id,
+                                    ),
+                                  )
+                                }
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          <Empty.Root className="items-start p-0 text-start">
+                            <Empty.Header className="items-start">
+                              <Empty.Description>
+                                {approvedProducts.length ? (
+                                  <Trans message="No products featured" />
+                                ) : (
+                                  <Trans message="No approved products yet" />
+                                )}
+                              </Empty.Description>
+                            </Empty.Header>
+                          </Empty.Root>
                         )}
-                      </Empty.Root>
+                        {approvedProducts.length ? (
+                          <ProductPickerDialog
+                            products={approvedProducts}
+                            selectedProductIds={selectedProductIds}
+                            onSelectionChange={setFeaturedProductIds}
+                          />
+                        ) : (
+                          <LinkButton size="sm" variant="outline" to="/dashboard/items">
+                            <Trans message="Manage products" />
+                          </LinkButton>
+                        )}
+                      </>
                     )}
                   </div>
                 </BuilderCollapsibleContent>
@@ -850,6 +808,7 @@ function ProductPickerDialog({
   selectedProductIds: number[];
   onSelectionChange: (productIds: number[]) => void;
 }) {
+  const productTitleId = useId();
   const toggleProduct = (productId: number, checked: boolean) => {
     if (checked) {
       if (selectedProductIds.length >= 6) {
@@ -868,8 +827,14 @@ function ProductPickerDialog({
       <Dialog.Trigger
         render={<Button type="button" size="sm" variant="outline" />}
       >
-        <PlusIcon data-icon="inline-start" />
-        <Trans message="Add products" />
+        {selectedProductIds.length ? (
+          <Trans message="Edit featured products" />
+        ) : (
+          <>
+            <PlusIcon data-icon="inline-start" />
+            <Trans message="Add products" />
+          </>
+        )}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop />
@@ -884,57 +849,42 @@ function ProductPickerDialog({
             </Dialog.Description>
           </Dialog.Header>
           <Dialog.Body>
-            {products.length ? (
-              <div className="divide-y">
-                {products.map(product => {
-                  const checked = selectedProductIds.includes(product.id);
-                  const disabled = !checked && selectedProductIds.length >= 6;
-                  return (
-                    <label
-                      key={product.id}
-                      className="flex cursor-pointer items-center gap-3 px-1 py-3 transition-colors hover:bg-muted/40 has-data-checked:bg-primary/5 has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60"
-                      data-disabled={disabled || undefined}
-                    >
-                      <ProductThumbnail product={product} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
-                          {product.title}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          <FormattedCurrency
-                            valueInCents={product.price_cents}
-                            currency={product.currency}
-                          />
-                        </span>
+            <div className="divide-y">
+              {products.map(product => {
+                const titleId = `${productTitleId}-${product.id}`;
+                const checked = selectedProductIds.includes(product.id);
+                const disabled = !checked && selectedProductIds.length >= 6;
+                return (
+                  <label
+                    key={product.id}
+                    className="flex cursor-pointer items-center gap-3 px-1 py-3 transition-colors hover:bg-muted/40 has-data-checked:bg-primary/5 has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60"
+                    data-disabled={disabled || undefined}
+                  >
+                    <ProductThumbnail product={product} />
+                    <span className="min-w-0 flex-1">
+                      <span id={titleId} className="block truncate text-sm font-medium">
+                        {product.title}
                       </span>
-                      <Checkbox
-                        bindToHookForm={false}
-                        checked={checked}
-                        disabled={disabled}
-                        onCheckedChange={next =>
-                          toggleProduct(product.id, next === true)
-                        }
-                        aria-label={product.title}
-                      />
-                    </label>
-                  );
-                })}
-              </div>
-            ) : (
-              <Empty.Root className="min-h-48 p-6">
-                <Empty.Media variant="icon">
-                  <PackageIcon />
-                </Empty.Media>
-                <Empty.Header>
-                  <Empty.Title>
-                    <Trans message="No approved products yet" />
-                  </Empty.Title>
-                  <Empty.Description>
-                    <Trans message="Submit a Digital Product for review before featuring it here." />
-                  </Empty.Description>
-                </Empty.Header>
-              </Empty.Root>
-            )}
+                      <span className="block text-xs text-muted-foreground">
+                        <FormattedCurrency
+                          valueInCents={product.price_cents}
+                          currency={product.currency}
+                        />
+                      </span>
+                    </span>
+                    <Checkbox
+                      bindToHookForm={false}
+                      checked={checked}
+                      disabled={disabled}
+                      onCheckedChange={next =>
+                        toggleProduct(product.id, next === true)
+                      }
+                      aria-labelledby={titleId}
+                    />
+                  </label>
+                );
+              })}
+            </div>
           </Dialog.Body>
           <Dialog.Footer>
             <Dialog.CloseButton>

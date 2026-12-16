@@ -56,8 +56,8 @@ export function ProductEditorSection({
       data-slot="product-editor-section"
       className="min-w-0"
     >
-      <Card.Root size="sm">
-        <Card.Header className="border-b border-border/60 [.border-b]:pb-3">
+      <Card.Root size="sm" className="gap-3">
+        <Card.Header>
           <Card.Title>
             <h2
               id={id}
@@ -70,7 +70,7 @@ export function ProductEditorSection({
                   aria-hidden="true"
                 />
               )}
-              <span className="min-w-0 truncate">{title}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
               {required && (
                 <span aria-hidden="true" className="shrink-0 text-destructive">
                   *

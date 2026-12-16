@@ -18,7 +18,7 @@ import {FileUploadProvider} from '@common/uploads/uploader/file-upload-provider'
 import {Alert} from '@shadcn/alert/alert';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Badge} from '@shadcn/badge/badge';
-import {Button} from '@shadcn/button/button';
+import {Button, LinkButton as DashboardLinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Dialog} from '@shadcn/dialog/dialog';
 import {Dropdown} from '@shadcn/dropdown/dropdown';
@@ -45,6 +45,7 @@ import {Spinner} from '@shadcn/spinner/spinner';
 import {Switch} from '@shadcn/forms/switch/switch';
 import {SharedFileUploader} from '@common/ui/file-uploader';
 import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
 import {useSortable} from '@ui/interactions/dnd/sortable/use-sortable';
 import {toast} from '@ui/toast/toast';
 import {cn} from '@ui/utils/cn';
@@ -186,6 +187,7 @@ export function Component() {
 }
 
 function CourseBuilder() {
+  const {trans} = useTrans();
   const {productId} = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const movedNotice = searchParams.get('notice') === 'moved-to-builder';
@@ -765,11 +767,11 @@ function CourseBuilder() {
   if (loading) {
     return (
       <DashboardLayout.MainSection>
-        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2">
+        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:gap-1.5 max-lg:px-2 max-lg:py-1">
           <DashboardLayout.SidebarToggle />
           <DashboardLayout.SectionTitle
             render={<h1 />}
-            className="max-lg:flex-wrap max-lg:overflow-visible max-lg:whitespace-normal max-lg:text-clip max-lg:text-xl"
+            className="max-lg:text-base max-lg:leading-5 max-lg:whitespace-normal"
           >
             <Trans message="Course Builder" />
           </DashboardLayout.SectionTitle>
@@ -802,11 +804,11 @@ function CourseBuilder() {
   if (error || !course) {
     return (
       <DashboardLayout.MainSection>
-        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2">
+        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:gap-1.5 max-lg:px-2 max-lg:py-1">
           <DashboardLayout.SidebarToggle />
           <DashboardLayout.SectionTitle
             render={<h1 />}
-            className="max-lg:flex-wrap max-lg:overflow-visible max-lg:whitespace-normal max-lg:text-clip max-lg:text-xl"
+            className="max-lg:text-base max-lg:leading-5 max-lg:whitespace-normal"
           >
             <Trans message="Course Builder" />
           </DashboardLayout.SectionTitle>
@@ -834,9 +836,9 @@ function CourseBuilder() {
                     )}
                   </span>
                   <span className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" render={<Link to="/dashboard/items" />}>
+                    <DashboardLinkButton size="sm" to="/dashboard/items">
                       <Trans message="Open My Products" />
-                    </Button>
+                    </DashboardLinkButton>
                     <Button type="button" size="sm" variant="outline" onClick={() => logout.mutate()}>
                       <Trans message="Switch account" />
                     </Button>
@@ -864,27 +866,25 @@ function CourseBuilder() {
 
   return (
     <DashboardLayout.MainSection>
-      <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2">
+      <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:gap-1.5 max-lg:px-2 max-lg:py-1">
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle
           render={<h1 />}
-          className="max-lg:flex-wrap max-lg:overflow-visible max-lg:whitespace-normal max-lg:text-clip max-lg:text-xl"
+          className="max-lg:text-base max-lg:leading-5 max-lg:whitespace-normal"
         >
-          <span className="min-w-0 max-lg:break-words">
-            <Trans message="Course Builder" />
-          </span>
-          {course.product.status === 'approved' && (
-            <Badge variant="positive" className="ms-2">
-              <Trans message="Published" />
-            </Badge>
-          )}
-          {course.product.status === 'pending_approval' && (
-            <Badge variant="secondary" className="ms-2">
-              <Trans message="In review" />
-            </Badge>
-          )}
+          <Trans message="Course Builder" />
         </DashboardLayout.SectionTitle>
-        <div className="flex min-w-0 items-center gap-2 max-lg:grid max-lg:w-full max-lg:basis-full max-lg:grid-cols-[auto_minmax(0,1fr)] max-lg:items-center lg:shrink-0">
+        {course.product.status === 'approved' && (
+          <Badge variant="positive" className="shrink-0">
+            <Trans message="Published" />
+          </Badge>
+        )}
+        {course.product.status === 'pending_approval' && (
+          <Badge variant="secondary" className="shrink-0">
+            <Trans message="In review" />
+          </Badge>
+        )}
+        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
           <div className="hidden items-center gap-2 lg:flex">
             <Button
               variant="outline"
@@ -899,24 +899,20 @@ function CourseBuilder() {
               <EyeIcon data-icon="inline-start" />
               <Trans message="Preview" />
             </Button>
-            <Button
+            <DashboardLinkButton
               variant="outline"
               size="sm"
-              render={
-                <Link
-                  to={`/dashboard/items/${productId}/course/analytics`}
-                />
-              }
+              to={`/dashboard/items/${productId}/course/analytics`}
             >
               <BarChart3Icon data-icon="inline-start" />
               <Trans message="Analytics" />
-            </Button>
+            </DashboardLinkButton>
           </div>
           <Dropdown.Root>
             <Dropdown.Trigger
               render={
                 <Button
-                  aria-label="Course actions"
+                  aria-label={trans({message: 'Course actions'})}
                   size="icon-sm"
                   variant="outline"
                   className="size-11 lg:hidden"
@@ -949,34 +945,27 @@ function CourseBuilder() {
               </Dropdown.Item>
             </Dropdown.Content>
           </Dropdown.Root>
-          <div className="flex min-w-0 flex-col items-end gap-1 max-lg:contents">
-            {!canSubmit && (
-              <p className="text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2">
-                <Trans message="Edits will return this course to draft." />
-              </p>
-            )}
-            {canSubmit && !hasChapters && (
-              <p className="max-w-64 text-right text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2 max-lg:max-w-full max-lg:text-start">
-                <Trans message="Add a chapter and publish a lesson with content before submitting." />
-              </p>
-            )}
-            {canSubmit && hasChapters && !hasPublishedLesson && (
-              <p className="max-w-64 text-right text-xs text-muted-foreground max-lg:col-span-2 max-lg:row-start-2 max-lg:max-w-full max-lg:text-start">
-                <Trans message="Publish at least one lesson with content before submitting." />
-              </p>
-            )}
+          {canSubmit && (
             <Button
               size="sm"
-              aria-label="Submit for review"
-              className="max-lg:col-start-2 max-lg:row-start-1 max-lg:min-h-11 max-lg:justify-self-end max-lg:whitespace-normal"
+              variant={canSubmitForReview ? 'default' : 'outline'}
+              aria-label={trans({message: 'Submit for review'})}
+              className="max-lg:size-11 max-lg:p-0"
               onClick={() => void submit()}
-              disabled={publishing || savingSettings || !canSubmitForReview}
+              disabled={publishing || savingSettings}
             >
-              <Trans
-                message={publishing ? 'Submitting...' : savingSettings ? 'Saving settings…' : 'Submit for review'}
-              />
+              {publishing || savingSettings ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <SendIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              <span className="hidden lg:inline">
+                <Trans
+                  message={publishing ? 'Submitting...' : savingSettings ? 'Saving settings…' : 'Submit for review'}
+                />
+              </span>
             </Button>
-          </div>
+          )}
         </div>
       </DashboardLayout.SectionHeader>
 
@@ -1028,14 +1017,16 @@ function CourseBuilder() {
               <h2 className="text-sm font-semibold">
                 <Trans message="Curriculum" />
               </h2>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void addChapter()}
-              >
-                <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                <Trans message="New chapter" />
-              </Button>
+              {hasChapters && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void addChapter()}
+                >
+                  <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                  <Trans message="New chapter" />
+                </Button>
+              )}
             </div>
             {selectedLesson && (
               <CourseMobileLessonResume
@@ -1047,21 +1038,15 @@ function CourseBuilder() {
               <ScrollAreaViewport className="p-3">
                 <div className="flex flex-col gap-3">
                   {course.chapters.length === 0 ? (
-                    <Empty.Root>
-                      <Empty.Header>
-                        <Empty.Media variant="icon">
-                          <GraduationCapIcon />
-                        </Empty.Media>
-                        <Empty.Title>
-                          <Trans message="Build your course" />
+                    <Empty.Root className="gap-3 px-3 py-6">
+                      <Empty.Header className="gap-1">
+                        <Empty.Title className="text-base">
+                          <Trans message="No chapters yet" />
                         </Empty.Title>
-                        <Empty.Description>
-                          <Trans message="Start by adding your first chapter." />
-                        </Empty.Description>
                       </Empty.Header>
                       <Button size="sm" onClick={() => void addChapter()}>
-                        <PlusIcon />
-                        <Trans message="Add chapter" />
+                        <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                        <Trans message="New chapter" />
                       </Button>
                     </Empty.Root>
                   ) : (

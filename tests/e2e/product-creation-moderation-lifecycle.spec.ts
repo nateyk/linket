@@ -319,20 +319,31 @@ for (const scenario of [
         const title = screenshotPage.getByRole('heading', {name: 'Course Builder', level: 1});
         await expect(title).toBeVisible();
         await expect(screenshotPage.getByText('Published', {exact: true}).first()).toBeVisible();
-        // A successful screenshot alone missed a severely clipped mobile H1.
-        // Assert that the title really reflows rather than hiding behind actions.
-        const headingMetrics = await title.evaluate(node => ({
-          hiddenPixels: Math.max(0, node.scrollWidth - node.clientWidth),
-          whiteSpace: getComputedStyle(node).whiteSpace,
-        }));
-        expect(headingMetrics.hiddenPixels, 'Course mobile heading must not clip').toBeLessThanOrEqual(1);
-        expect(headingMetrics.whiteSpace, 'Course mobile heading should allow text reflow').not.toBe('nowrap');
-        expect(
-          await screenshotPage.evaluate(() =>
-            Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
-          ),
-          'Course Builder must not overflow mobile viewport',
-        ).toBeLessThanOrEqual(1);
+        const actions = screenshotPage.getByRole('button', {name: 'Course actions'});
+        for (const width of [320, 375]) {
+          await screenshotPage.setViewportSize({width, height: 812});
+          await expect(actions).toBeVisible();
+          const headingMetrics = await title.evaluate(node => ({
+            hiddenPixels: Math.max(0, node.scrollWidth - node.clientWidth),
+            whiteSpace: getComputedStyle(node).whiteSpace,
+          }));
+          expect(headingMetrics.hiddenPixels, `Course heading must fit at ${width}px`).toBeLessThanOrEqual(1);
+          expect(headingMetrics.whiteSpace).not.toBe('nowrap');
+          const headingBox = await title.boundingBox();
+          const actionsBox = await actions.boundingBox();
+          expect(headingBox).not.toBeNull();
+          expect(actionsBox).not.toBeNull();
+          if (headingBox && actionsBox) {
+            expect(actionsBox.y).toBeLessThan(headingBox.y + headingBox.height);
+            expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(width);
+          }
+          expect(
+            await screenshotPage.evaluate(() =>
+              Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+            ),
+            `Course Builder must not overflow at ${width}px`,
+          ).toBeLessThanOrEqual(1);
+        }
       } else {
         await expect(creator.locator('[aria-label="Approved"]')).toBeVisible();
         await expect(creator.locator('#product-title')).toHaveValue(approvedTitle);

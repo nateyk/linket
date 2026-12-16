@@ -9,7 +9,6 @@ import {
   BuilderCollapsibleContent,
 } from '@app/dashboard/stores/store-editor/builder-collapsible';
 import {SectionCollapsibleTrigger} from '@app/dashboard/stores/store-editor/section-accordion-trigger';
-import {SectionHeading} from '@app/dashboard/stores/store-editor/section-heading';
 import {useAuth} from '@common/auth/use-auth';
 import {NoFeaturePermissionPopover} from '@common/billing/upgrade/no-permission-button';
 import {
@@ -43,20 +42,21 @@ export function Component() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <SectionHeading
-        title={<Trans message="Appearance" />}
-        description={
-          <Trans message="Customize your public storefront, products, and services." />
-        }
-      />
+      <h2 className="sr-only">
+        <Trans message="Appearance" />
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        <Trans message="Customize your public storefront, products, and services." />
+      </p>
       <StorefrontAiAppearancePreview />
-      <div className="flex w-full flex-col gap-3">
+      <div className="flex w-full flex-col gap-2">
         <BuilderCollapsible
           open={openSection === 'background'}
           onOpenChange={open => setOpenSection(open ? 'background' : null)}
         >
           <SectionCollapsibleTrigger>
             <BuilderSectionHeader
+              compact
               icon={ImageIcon}
               title={<Trans message="Background" />}
               description={
@@ -75,6 +75,7 @@ export function Component() {
         >
           <SectionCollapsibleTrigger>
             <BuilderSectionHeader
+              compact
               icon={PaletteIcon}
               title={<Trans message="Style" />}
               description={
@@ -93,6 +94,7 @@ export function Component() {
         >
           <SectionCollapsibleTrigger>
             <BuilderSectionHeader
+              compact
               icon={TypeIcon}
               title={<Trans message="Text" />}
               description={
@@ -112,6 +114,7 @@ export function Component() {
           >
             <SectionCollapsibleTrigger>
               <BuilderSectionHeader
+                compact
                 icon={BadgeIcon}
                 title={<Trans message="Branding" />}
                 description={

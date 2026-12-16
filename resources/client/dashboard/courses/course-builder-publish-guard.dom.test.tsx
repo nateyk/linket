@@ -127,22 +127,39 @@ beforeEach(() => {
 afterEach(cleanup);
 
 // The only published lesson in this fixture has no content, so it must
-// not count toward the gate. The button stays disabled and explains why.
-test('disables submission and explains the missing publishable lesson', async () => {
+// not count toward the gate. Attempting to submit explains why without an API request.
+test('blocks submission and explains the missing publishable lesson when asked', async () => {
   mount();
   await screen.findByRole('tab', {name: 'Curriculum'});
   const message = 'Publish at least one lesson with content before submitting.';
   const button = screen.getByRole('button', {name: 'Submit for review'}) as HTMLButtonElement;
 
-  expect(button.disabled).toBe(true);
-  expect(await screen.findByText(message)).toBeTruthy();
+  expect(button.disabled).toBe(false);
+  expect(screen.queryByText(message)).toBeNull();
   expect(toastDanger).not.toHaveBeenCalled();
 
   await userEvent.setup().click(button);
 
-  expect(toastDanger).not.toHaveBeenCalled();
+  expect(toastDanger).toHaveBeenCalledWith(message);
   expect(post).not.toHaveBeenCalled();
-  expect(screen.getByText(message)).toBeTruthy();
+});
+
+test('offers one chapter action and explains why an empty course cannot be submitted', async () => {
+  get.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/items/44') return {data: {data: {course: {id: 4}}}};
+    if (url === '/api/v1/courses/4') return {data: {data: {...course, chapters: []}}};
+    return {data: {data: []}};
+  });
+  mount();
+  await screen.findByRole('tab', {name: 'Curriculum'});
+
+  expect(screen.getAllByRole('button', {name: 'New chapter'})).toHaveLength(1);
+  await userEvent.setup().click(screen.getByRole('button', {name: 'Submit for review'}));
+
+  expect(toastDanger).toHaveBeenCalledWith(
+    'Add a chapter and publish a lesson with content before submitting.',
+  );
+  expect(post).not.toHaveBeenCalled();
 });
 
 // P1-C: the editor save guard blocks publishing an empty lesson with a

@@ -69,8 +69,11 @@ describe('dropdown portal rendering', () => {
 });
 
 describe('creator product statistics menu item', () => {
-  test('product menu links to the per-product statistics page', () => {
-    expect(source).toContain('<Trans message="Statistics" />');
+  test('Reports keeps course analytics, sales statistics and reviews accessible', () => {
+    expect(source).toContain('<Trans message="Reports" />');
+    expect(source).toContain('<Trans message="Course analytics" />');
+    expect(source).toContain('<Trans message="Sales statistics" />');
+    expect(source).toContain('<Trans message="Customer reviews" />');
     expect(source).toContain(
       '`/dashboard/items/${product.id}/statistics`',
     );
@@ -87,7 +90,7 @@ describe('product card visual hierarchy', () => {
 
   test('status appears on the cover like Services, with readable review and draft variants', () => {
     const card = source.slice(source.indexOf('function ProductCard('), source.indexOf('function SalesLabel('));
-    expect(card).toContain('className="absolute top-3 left-3"');
+    expect(card).toContain('className="absolute start-3 top-3"');
     expect(card.indexOf('<StatusBadge')).toBeGreaterThan(card.indexOf('<Card.Header'));
     expect(card.indexOf('<StatusBadge')).toBeLessThan(card.indexOf('</Card.Header>'));
     expect(card).toContain('ring-1 ring-foreground/10 transition-shadow hover:shadow-sm');
@@ -102,22 +105,23 @@ describe('product card visual hierarchy', () => {
     expect(statusBadge).not.toContain('dotColor');
   });
 
-  test('shows price beneath the title and single-line sales + earned metrics in card content', () => {
+  test('keeps type and price together, with sales visible when relevant', () => {
     const card = source.slice(source.indexOf('function ProductCard('), source.indexOf('function SalesLabel('));
     expect(card).toContain('product.price_cents === 0');
     expect(card).toContain('<Trans message="Free access" />');
-    expect(card.indexOf('valueInCents={product.price_cents}')).toBeLessThan(card.indexOf('<Card.Footer'));
-    expect(card).toContain('<ShoppingBagIcon className="size-3.5 shrink-0"');
+    expect(card).toContain('valueInCents={product.price_cents}');
+    expect(card).toContain('<Trans message="Course" />');
+    expect(card).toContain('<Trans message="Digital download" />');
+    expect(card).toContain('<Trans message="E-book" />');
+    expect(card).toContain('<Trans message="Audio" />');
+    expect(card).toContain('{showSales && (');
     expect(card).toContain('<SalesLabel count={product.sales_count} />');
-    expect(card).toContain('product.gross_revenue_cents');
-    expect(card.indexOf('<ShoppingBagIcon')).toBeLessThan(card.indexOf('<Card.Footer'));
   });
 
-  test('card footer contains type badge and product actions', () => {
+  test('product actions are reachable beside the title', () => {
     const card = source.slice(source.indexOf('function ProductCard('), source.indexOf('function SalesLabel('));
-    const footer = card.slice(card.indexOf('<Card.Footer'), card.indexOf('</Card.Footer>'));
-    expect(footer).toContain('<Trans message="Course" />');
-    expect(footer).toContain('<Trans message="Digital download" />');
-    expect(footer).toContain('<ProductActions');
+    expect(card).toContain('<Card.Title');
+    expect(card).toContain('<ProductActions');
+    expect(card).not.toContain('<Card.Footer');
   });
 });

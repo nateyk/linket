@@ -2,7 +2,6 @@ import {apiClient} from '@common/http/query-client';
 import {FileUploadProvider} from '@common/uploads/uploader/file-upload-provider';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Alert} from '@shadcn/alert/alert';
-import {Badge} from '@shadcn/badge/badge';
 import {Breadcrumb} from '@shadcn/breadcrumb/breadcrumb';
 import {Button} from '@shadcn/button/button';
 import {InputGroup, InputGroupAddon, InputGroupInput, InputGroupText} from '@shadcn/forms/input-group/input-group';
@@ -19,7 +18,6 @@ import {parseEtbToCents, parseWizardPrefill, priceForBillingMode, type BillingMo
 import {BillingModePicker} from '../digital-products/billing-mode-picker';
 import {isUncertainMutationOutcome} from '../digital-products/request-outcome';
 import {ProductFormField} from '../digital-products/product-form-field';
-import {ProductFormProgress} from '../digital-products/product-form-progress';
 import {ProductFormCustomerPreview} from '../digital-products/product-preview';
 import {ProductPreviewDialog} from '../digital-products/product-preview-dialog';
 import {
@@ -63,14 +61,6 @@ export function Component() {
   // the tag-stripped, trimmed text, and BOTH the gate and the PUT body use
   // it so tag-only junk never counts as content or gets stored.
   const descriptionText = description.replace(/<[^>]*>/g, '').trim();
-  // Intentionally lighter than the digital-product edit page: chapters and
-  // lessons are authored in the course builder after creation, so this setup
-  // form has no files or storefront-placement sections.
-  const detailsComplete =
-    !!title.trim() &&
-    !!billingMode &&
-    (isFree || (parseEtbToCents(price) ?? 0) > 0);
-  const completedRequiredSections = detailsComplete ? 1 : 0;
   const createCourse = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     // A missing response may mean the server already created the Course.
@@ -135,10 +125,10 @@ export function Component() {
   // FileUploadContext — same provider wrap as the builder and the
   // digital-product form, or opening the section throws during render.
   return <FileUploadProvider><DashboardLayout.MainSection>
-    <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:py-2 max-sm:h-auto max-sm:flex-wrap max-sm:gap-2 max-sm:px-2 max-sm:py-2">
+    <DashboardLayout.SectionHeader className="max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-0">
       <DashboardLayout.SidebarToggle />
       <h1 className="sr-only"><Trans message="Create course" /></h1>
-      <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:me-0 max-sm:w-0 max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
+      <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
         <Breadcrumb.Item className="max-sm:hidden">
           <Breadcrumb.Link to="/dashboard/items">
             <Trans message="All products" />
@@ -146,33 +136,26 @@ export function Component() {
         </Breadcrumb.Item>
         <Breadcrumb.Separator className="max-sm:hidden" />
         <Breadcrumb.Item className="max-sm:min-w-0">
-          <Breadcrumb.Page className="max-sm:block max-sm:min-w-0 max-sm:truncate"><Trans message="Create course" /></Breadcrumb.Page>
+          <Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">
+            <Trans message="Create course" />
+          </Breadcrumb.Page>
         </Breadcrumb.Item>
       </Breadcrumb.Root>
-      <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:ms-0 max-sm:w-full max-sm:gap-1">
+      <div className="ms-auto flex shrink-0 items-center gap-2 max-sm:ms-0 max-sm:gap-1.5">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="max-lg:min-h-11 max-lg:min-w-11"
+          className="max-sm:size-11 max-sm:p-0"
           aria-label={trans({message: 'Preview'})}
           onClick={() => setPreviewOpen(true)}
         >
-          <EyeIcon className="size-4" aria-hidden="true" />
-          <span className="whitespace-normal"><Trans message="Preview" /></span>
+          <EyeIcon aria-hidden="true" />
+          <span className="max-sm:sr-only"><Trans message="Preview" /></span>
         </Button>
-        {creationUncertain && (
-          <Button
-            variant="outline"
-            size="sm"
-            render={<Link to="/dashboard/items" />}
-          >
-            <Trans message="Check My Items" />
-          </Button>
-        )}
         <Button
           size="sm"
-          className="max-lg:min-h-11 max-lg:min-w-11 max-w-full whitespace-normal"
+          className="max-sm:min-h-11 max-sm:min-w-11 max-sm:max-w-24"
           type="submit"
           form="course-create-form"
           aria-label={
@@ -180,40 +163,46 @@ export function Component() {
               ? trans({message: 'Creating...'})
               : trans({message: 'Create course'})
           }
+          aria-busy={creating}
           disabled={creating || creationUncertain}
         >
           {creating ? (
-            <Spinner data-icon="inline-start" />
+            <>
+              <Spinner data-icon="inline-start" />
+              <span className="max-sm:sr-only"><Trans message="Creating..." /></span>
+            </>
           ) : (
-            <GraduationCapIcon className="size-4" data-icon="inline-start" />
+            <>
+              <GraduationCapIcon className="max-sm:hidden" data-icon="inline-start" aria-hidden="true" />
+              <span className="max-sm:hidden"><Trans message="Create course" /></span>
+              <span className="truncate sm:hidden"><Trans message="Create" /></span>
+            </>
           )}
-          <span className="whitespace-normal">
-            {creating ? <Trans message="Creating..." /> : <Trans message="Create course" />}
-          </span>
         </Button>
       </div>
     </DashboardLayout.SectionHeader>
-    <DashboardLayout.SectionContent className="overflow-y-auto"><form id="course-create-form" onSubmit={createCourse} className="mx-auto w-full min-w-0 max-w-6xl py-4 sm:py-5">
-      {error && <Alert.Root role="alert" variant="destructive" fillStyle="subtleFill" className="mb-5"><TriangleAlertIcon /><Alert.Description>{error}</Alert.Description></Alert.Root>}
-      <div className="flex min-w-0 flex-col gap-4">
-        <ProductFormProgress
-          completed={completedRequiredSections}
-          total={1}
-          sectionsNote={
-            <Trans message="Course details is required. About Course is optional." />
-          }
-          heading={<Trans message="Course setup" />}
-          progressAriaLabel="Course setup progress"
-        />
+    <DashboardLayout.SectionContent>
+      <form id="course-create-form" onSubmit={createCourse} className="mx-auto w-full min-w-0 max-w-6xl">
+        {error && (
+          <Alert.Root variant="destructive" fillStyle="subtleFill" className="mb-4">
+            <TriangleAlertIcon aria-hidden="true" />
+            <Alert.Description>
+              {error}
+              {creationUncertain && (
+                <Link to="/dashboard/items" className="mt-1 block w-fit font-medium">
+                  <Trans message="Check My Items" />
+                </Link>
+              )}
+            </Alert.Description>
+          </Alert.Root>
+        )}
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">
           <CreateCoursePanel
             title="Course details"
-            description="Title, cover image, and pricing shown before learners enroll."
             hasError={!!(errors.title || errors.price)}
           >
             <ProductFormField
               label="Course title"
-              description="Choose a clear course title learners immediately recognize."
               error={errors.title}
               htmlFor="course-title"
               required
@@ -229,10 +218,10 @@ export function Component() {
                   setErrors(current => ({...current, title: undefined}));
                 }}
                 placeholder={trans({message: 'e.g. Product Design Foundations'})}
-                autoFocus
               />
             </ProductFormField>
             <CourseSettingsCoverField
+              compact
               value={coverUrl}
               onChange={(url, fileId) => {
                 setCoverUrl(url);
@@ -247,6 +236,7 @@ export function Component() {
                 </span>
               </p>
               <BillingModePicker
+                compact
                 value={billingMode}
                 onValueChange={mode => {
                   if (!mode) return;
@@ -261,12 +251,7 @@ export function Component() {
                 </p>
               )}
             </div>
-            {isFree ? (
-              <div className="flex flex-col items-start gap-2">
-                <p className="text-sm font-medium leading-5"><Trans message="Price" /></p>
-                <Badge variant="secondary"><Trans message="Free" /></Badge>
-              </div>
-            ) : billingMode === 'paid' ? (
+            {billingMode === 'paid' && (
               <ProductFormField label="Price (ETB)" error={errors.price} htmlFor="course-price" required>
                 <InputGroup>
                   <InputGroupAddon align="inline-start">
@@ -288,66 +273,70 @@ export function Component() {
                   />
                 </InputGroup>
               </ProductFormField>
-            ) : null}
+            )}
           </CreateCoursePanel>
-          <CreateCoursePanel
-            title="About Course"
-            description="Course overview and key learning outcomes for your storefront."
-          >
-            <CourseSettingsDescriptionField inputId="course-create" value={description} onChange={setDescription} />
-            <CourseSettingsOutcomesField outcomes={outcomes} onChange={setOutcomes} />
+          <CreateCoursePanel title="About Course" optional>
+            <CourseSettingsDescriptionField
+              compact
+              inputId="course-create"
+              value={description}
+              onChange={setDescription}
+            />
+            <CourseSettingsOutcomesField
+              compact
+              outcomes={outcomes}
+              onChange={setOutcomes}
+            />
           </CreateCoursePanel>
         </div>
-      </div>
-      <ProductPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <ProductFormCustomerPreview
-          title={title}
-          emptyTitle="Your course title"
-          price={previewPrice}
-          productType="course"
-          coverUrl={coverUrl || undefined}
-          description={description || undefined}
-          hideHeading
-          imageFallback={
-            <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
-              <GraduationCapIcon className="size-8" aria-hidden="true" />
-              <span className="text-xs">
-                <Trans message="Add a cover image" />
-              </span>
-            </div>
-          }
-        />
-      </ProductPreviewDialog>
-    </form></DashboardLayout.SectionContent>
+        <ProductPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen}>
+          <ProductFormCustomerPreview
+            title={title}
+            emptyTitle="Your course title"
+            price={previewPrice}
+            productType="course"
+            coverUrl={coverUrl || undefined}
+            description={description || undefined}
+            hideHeading
+            imageFallback={
+              <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
+                <GraduationCapIcon className="size-8" aria-hidden="true" />
+                <span className="text-xs">
+                  <Trans message="Add a cover image" />
+                </span>
+              </div>
+            }
+          />
+        </ProductPreviewDialog>
+      </form>
+    </DashboardLayout.SectionContent>
   </DashboardLayout.MainSection></FileUploadProvider>;
 }
 
 function CreateCoursePanel({
   title,
-  description,
+  optional = false,
   hasError = false,
   children,
 }: {
   title: string;
-  description?: string;
+  optional?: boolean;
   hasError?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
       className={cn(
-        'flex min-w-0 flex-col rounded-card-sm border border-border bg-card p-4 sm:p-5',
+        'flex min-w-0 flex-col gap-4 rounded-card-sm border border-border bg-card p-4 sm:p-5',
         hasError && 'border-destructive/40',
       )}
     >
-      <header className="mb-4 flex flex-col gap-1 border-b border-border pb-3">
+      <header className="flex flex-wrap items-baseline gap-x-2">
         <h2 className="text-base font-semibold leading-6 text-foreground">
           <Trans message={title} />
         </h2>
-        {description && (
-          <p className="text-xs leading-4 text-muted-foreground">
-            <Trans message={description} />
-          </p>
+        {optional && (
+          <span className="text-xs text-muted-foreground"><Trans message="Optional" /></span>
         )}
       </header>
       <div className="flex min-w-0 flex-col gap-4">{children}</div>

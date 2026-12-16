@@ -9,7 +9,6 @@ import {Card} from '@shadcn/card/card';
 import {Dropdown} from '@shadcn/dropdown/dropdown';
 import {Empty} from '@shadcn/empty/empty';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
-import {Tooltip} from '@shadcn/tooltip/tooltip';
 import {formatMoney} from '@ui/i18n/format-money';
 import {FormattedCurrency} from '@ui/i18n/formatted-currency';
 import {message} from '@ui/i18n/message';
@@ -22,7 +21,6 @@ import {
   ArchiveRestoreIcon,
   BarChart3Icon,
   ChartNoAxesCombinedIcon,
-  CheckIcon,
   CircleAlertIcon,
   CopyIcon,
   CopyPlusIcon,
@@ -39,7 +37,7 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router';
 import {cn} from '@ui/utils/cn';
 import {CreatorListingToolbar} from '@app/dashboard/creator-listing-toolbar';
@@ -109,8 +107,10 @@ export function Component() {
   const [sort, setSort] = useState('latest');
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
+  const latestRequest = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++latestRequest.current;
     setLoading(true);
     setError(undefined);
 
@@ -124,21 +124,36 @@ export function Component() {
           sort: sort || undefined,
         },
       });
+      if (requestId !== latestRequest.current) return;
+
       const payload: ProductsResponse = response.data;
+      const nextLastPage = payload.meta?.last_page ?? 1;
       setProducts(payload.data ?? []);
-      setLastPage(payload.meta?.last_page ?? 1);
+      setLastPage(nextLastPage);
+      if (page > nextLastPage) {
+        setPage(current => (current === page ? nextLastPage : current));
+      }
     } catch (reason) {
-      setError(
-        getApiErrorMessage(reason) ||
-          trans({message: 'Unable to load digital products.'}),
-      );
+      if (requestId === latestRequest.current) {
+        setError(
+          getApiErrorMessage(reason) ||
+            trans({message: 'Unable to load digital products.'}),
+        );
+      }
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+      }
     }
   }, [page, search, sort, status, trans]);
 
+  const activeLoad = useRef(load);
   useEffect(() => {
+    activeLoad.current = load;
     void load();
+    return () => {
+      latestRequest.current++;
+    };
   }, [load]);
 
   const submit = async (product: Product) => {
@@ -148,7 +163,7 @@ export function Component() {
     try {
       await apiClient.post(`/api/v1/items/${product.id}/submit`);
       toast.positive(message('Product submitted for review'));
-      await load();
+      await activeLoad.current();
     } catch (reason) {
       setError(
         getApiErrorMessage(reason) ||
@@ -166,7 +181,7 @@ export function Component() {
       await apiClient.post(`/api/v1/items/${product.id}/duplicate`);
       toast.positive(message('Product duplicated as a draft'));
       setPage(1);
-      await load();
+      await activeLoad.current();
     } catch (reason) {
       setError(
         getApiErrorMessage(reason) ||
@@ -183,7 +198,7 @@ export function Component() {
     try {
       await apiClient.post(`/api/v1/items/${product.id}/archive`);
       toast.positive(message('Product archived'));
-      await load();
+      await activeLoad.current();
     } catch (reason) {
       setError(
         getApiErrorMessage(reason) ||
@@ -200,7 +215,7 @@ export function Component() {
     try {
       await apiClient.post(`/api/v1/items/${product.id}/unarchive`);
       toast.positive(message('Product restored to draft'));
-      await load();
+      await activeLoad.current();
     } catch (reason) {
       setError(
         getApiErrorMessage(reason) ||
@@ -218,7 +233,7 @@ export function Component() {
     try {
       await apiClient.delete(`/api/v1/items/${product.id}`);
       toast.positive(message('Product deleted'));
-      await load();
+      await activeLoad.current();
       return true;
     } catch (reason) {
       setError(
@@ -241,14 +256,17 @@ export function Component() {
         <DashboardLayout.SectionTitle render={<h1 />}>
           <Trans message="My Items" />
         </DashboardLayout.SectionTitle>
-        <Button onClick={() => setCreateDialogOpen(true)}>
-          <PackagePlusIcon />
+        <Button
+          className="max-sm:h-10 max-sm:px-2.5"
+          onClick={() => setCreateDialogOpen(true)}
+        >
+          <PackagePlusIcon data-icon="inline-start" aria-hidden="true" />
           <Trans message="New product" />
         </Button>
       </DashboardLayout.SectionHeader>
 
       <DashboardLayout.SectionContent className="overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-1 py-4 sm:px-0">
+        <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 sm:gap-5">
           {error && <ErrorNotice message={error} onRetry={() => void load()} />}
 
           <CreatorListingToolbar
@@ -309,28 +327,35 @@ export function Component() {
                   />
                 ))}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button
-                  variant="outline"
-                  disabled={page <= 1 || loading}
-                  onClick={() => setPage(current => Math.max(1, current - 1))}
+              {lastPage > 1 && (
+                <nav
+                  className="flex flex-wrap items-center justify-between gap-2"
+                  aria-label={trans({message: 'Product pages'})}
                 >
-                  <Trans message="Previous" />
-                </Button>
-                <p className="text-sm text-muted-foreground">
-                  <Trans
-                    message="Page :page of :last"
-                    values={{page, last: lastPage}}
-                  />
-                </p>
-                <Button
-                  variant="outline"
-                  disabled={page >= lastPage || loading}
-                  onClick={() => setPage(current => current + 1)}
-                >
-                  <Trans message="Next" />
-                </Button>
-              </div>
+                  <Button
+                    variant="outline"
+                    disabled={page <= 1}
+                    onClick={() => setPage(current => Math.max(1, current - 1))}
+                  >
+                    <Trans message="Previous" />
+                  </Button>
+                  <p className="text-sm text-muted-foreground">
+                    <Trans
+                      message="Page :page of :last"
+                      values={{page, last: lastPage}}
+                    />
+                  </p>
+                  <Button
+                    variant="outline"
+                    disabled={page >= lastPage}
+                    onClick={() =>
+                      setPage(current => Math.min(lastPage, current + 1))
+                    }
+                  >
+                    <Trans message="Next" />
+                  </Button>
+                </nav>
+              )}
             </>
           ) : search.trim() || status ? (
             <div className="flex min-h-52 flex-col items-center justify-center gap-3 rounded-card-sm border border-dashed p-6 text-center" role="status">
@@ -361,7 +386,7 @@ function ErrorNotice({
     <div
       role="alert"
       aria-live="polite"
-      className="mb-5 flex items-center gap-3 rounded-card border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+      className="flex items-center gap-3 rounded-card border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
     >
       <CircleAlertIcon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1">{message}</span>
@@ -393,24 +418,24 @@ function ProductCard({
 }) {
   const {trans} = useTrans();
   const canSubmit = product.status === 'draft' || product.status === 'rejected';
-  const primaryBiolink = product.biolinks?.[0];
-  const publicUrl = primaryBiolink
-    ? productPublicUrl(product, primaryBiolink)
-    : '';
-  const [isCopied, copyToClipboard] = useClipboard(publicUrl);
-
-  const copyPublicUrl = () => {
-    copyToClipboard();
-    toast.positive(message('Product link copied'));
-  };
-  const isCourse = product.type === 'course' || product.is_course;
-  const editPath = isCourse ? `/dashboard/items/${product.id}/course` : `/dashboard/items/${product.id}/edit`;
+  const isCourse = product.type === 'course' || product.is_course === true;
+  const editPath = isCourse
+    ? `/dashboard/items/${product.id}/course`
+    : `/dashboard/items/${product.id}/edit`;
+  const showSales =
+    product.status === 'approved' ||
+    product.sales_count > 0 ||
+    product.gross_revenue_cents > 0;
 
   return (
     <Card.Root className="group flex h-full flex-col gap-0 overflow-hidden py-0 ring-1 ring-foreground/10 transition-shadow hover:shadow-sm">
       <Card.Header className="relative block p-0">
         <Link
           to={editPath}
+          aria-label={trans({
+            message: 'Edit :title',
+            values: {title: product.title},
+          })}
           className="block aspect-video overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           {product.cover?.url ? (
@@ -419,16 +444,13 @@ function ProductCard({
               src={product.cover.url}
               loading="lazy"
               decoding="async"
-              alt={trans({
-                message: ':title product cover',
-                values: {title: product.title},
-              })}
+              alt=""
             />
           ) : (
             <ProductCoverFallback />
           )}
         </Link>
-        <div className="absolute top-3 left-3">
+        <div className="absolute start-3 top-3">
           <StatusBadge
             status={product.status}
             hasPendingUpdate={product.has_pending_update}
@@ -436,132 +458,88 @@ function ProductCard({
         </div>
       </Card.Header>
 
-      <Card.Content className="flex flex-1 flex-col gap-1.5 p-4 pb-0">
-        <Card.Title className="truncate text-sm font-semibold leading-5">
-          <Link
-            to={editPath}
-            className="hover:underline hover:underline-offset-3"
-          >
-            {product.title}
-          </Link>
-        </Card.Title>
-
-        <div className="text-sm font-semibold text-foreground">
-          {product.price_cents === 0 ? (
-            <Trans message="Free access" />
-          ) : (
-            <FormattedCurrency
-              valueInCents={product.price_cents}
-              currency={product.currency.toUpperCase()}
-            />
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          <ShoppingBagIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          <SalesLabel count={product.sales_count} />
-          <span>·</span>
-          <Trans
-            message=":amount earned"
-            values={{
-              amount: formatMoney(
-                product.gross_revenue_cents,
-                product.currency.toUpperCase(),
-              ),
-            }}
+      <Card.Content className="flex flex-1 flex-col gap-2 p-4">
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <Card.Title className="text-sm font-semibold leading-5">
+              <Link
+                to={editPath}
+                className="line-clamp-2 [overflow-wrap:anywhere] hover:underline hover:underline-offset-3 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {product.title}
+              </Link>
+            </Card.Title>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+              <span className="font-medium text-foreground">
+                {product.price_cents === 0 ? (
+                  <Trans message="Free access" />
+                ) : (
+                  <FormattedCurrency
+                    valueInCents={product.price_cents}
+                    currency={product.currency.toUpperCase()}
+                  />
+                )}
+              </span>
+              <span aria-hidden="true" className="text-muted-foreground">
+                ·
+              </span>
+              <span className="text-muted-foreground">
+                {isCourse ? (
+                  <Trans message="Course" />
+                ) : product.type === 'ebook' ? (
+                  <Trans message="E-book" />
+                ) : product.type === 'audio' ? (
+                  <Trans message="Audio" />
+                ) : (
+                  <Trans message="Digital download" />
+                )}
+              </span>
+            </div>
+          </div>
+          <ProductActions
+            product={product}
+            editPath={editPath}
+            isCourse={isCourse}
+            canSubmit={canSubmit}
+            submitting={submitting}
+            busy={busy}
+            onSubmit={onSubmit}
+            onDuplicate={onDuplicate}
+            onArchive={onArchive}
+            onUnarchive={onUnarchive}
+            onDelete={onDelete}
           />
         </div>
+
+        {showSales && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <ShoppingBagIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            <SalesLabel count={product.sales_count} />
+            <span aria-hidden="true">·</span>
+            <Trans
+              message=":amount earned"
+              values={{
+                amount: formatMoney(
+                  product.gross_revenue_cents,
+                  product.currency.toUpperCase(),
+                ),
+              }}
+            />
+          </div>
+        )}
 
         {(product.status === 'rejected' ||
           product.status === 'pending_approval') &&
           product.rejection_reason && (
-            <div className="mt-1 flex gap-2 rounded-card-sm bg-destructive/8 p-2.5 text-xs leading-4 text-destructive">
-              <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+            <div className="flex gap-2 rounded-card-sm bg-destructive/8 p-2.5 text-xs leading-4 text-destructive">
+              <TriangleAlertIcon
+                className="mt-0.5 size-3.5 shrink-0"
+                aria-hidden="true"
+              />
               <span className="line-clamp-2">{product.rejection_reason}</span>
             </div>
           )}
       </Card.Content>
-
-      <Card.Footer className="mt-auto flex items-center justify-between gap-3 px-4 py-3">
-        <Badge
-          variant="secondary"
-          className="font-normal text-muted-foreground"
-        >
-          {isCourse ? (
-            <Trans message="Course" />
-          ) : (
-            <Trans message="Digital download" />
-          )}
-        </Badge>
-
-        <Tooltip.Provider>
-          <div className="flex items-center gap-1">
-            {primaryBiolink && product.status === 'approved' && (
-              <>
-                <Tooltip.Root>
-                  <Tooltip.Trigger
-                    render={
-                      <Button
-                        aria-label={trans({
-                          message: 'Copy link for :page',
-                          values: {page: primaryBiolink.name},
-                        })}
-                        size="icon-sm"
-                        variant="ghost"
-                        onClick={copyPublicUrl}
-                      >
-                        {isCopied ? <CheckIcon /> : <CopyIcon />}
-                      </Button>
-                    }
-                  />
-                  <Tooltip.Content>
-                    <Trans
-                      message="Copy link for :page"
-                      values={{page: primaryBiolink.name}}
-                    />
-                  </Tooltip.Content>
-                </Tooltip.Root>
-                <Tooltip.Root>
-                  <Tooltip.Trigger
-                    render={
-                      <Button
-                        aria-label={trans({message: 'Open product page'})}
-                        size="icon-sm"
-                        variant="ghost"
-                        nativeButton={false}
-                        render={
-                          <a
-                            href={publicUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                          />
-                        }
-                      >
-                        <ExternalLinkIcon />
-                      </Button>
-                    }
-                  />
-                  <Tooltip.Content>
-                    <Trans message="Open product page" />
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </>
-            )}
-
-            <ProductActions
-              product={product}
-              canSubmit={canSubmit}
-              submitting={submitting}
-              busy={busy}
-              onSubmit={onSubmit}
-              onDuplicate={onDuplicate}
-              onArchive={onArchive}
-              onUnarchive={onUnarchive}
-              onDelete={onDelete}
-            />
-          </div>
-        </Tooltip.Provider>
-      </Card.Footer>
     </Card.Root>
   );
 }
@@ -576,6 +554,8 @@ function SalesLabel({count}: {count: number}) {
 
 function ProductActions({
   product,
+  editPath,
+  isCourse,
   canSubmit,
   submitting,
   busy,
@@ -586,6 +566,8 @@ function ProductActions({
   onDelete,
 }: {
   product: Product;
+  editPath: string;
+  isCourse: boolean;
   canSubmit: boolean;
   submitting: boolean;
   busy: boolean;
@@ -597,42 +579,38 @@ function ProductActions({
 }) {
   const {trans} = useTrans();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const isCourse = product.type === 'course' || product.is_course;
   const hasSales = product.sales_count > 0;
+  const publishedStores =
+    product.status === 'approved' ? product.biolinks : undefined;
+  const primaryStore = publishedStores?.[0];
+  const [, copyToClipboard] = useClipboard(
+    primaryStore ? productPublicUrl(product, primaryStore) : '',
+  );
 
   return (
     <>
       <Dropdown.Root>
         <Dropdown.Trigger
           aria-label={trans({message: 'More product actions'})}
-          render={<Button variant="ghost" size="icon-sm" />}
+          render={
+            <Button variant="ghost" size="icon-sm" className="max-sm:size-11" />
+          }
         >
           <MoreHorizontalIcon />
         </Dropdown.Trigger>
-        <Dropdown.Content align="end" alignOffset={-4} sideOffset={8}>
-          {!(product.type === 'course' || product.is_course) && (
-            <Dropdown.LinkItem render={<Link to={`/dashboard/items/${product.id}/edit`} />}>
-              <PencilIcon />
+        <Dropdown.Content
+          align="end"
+          alignOffset={-4}
+          sideOffset={4}
+          className="w-52"
+        >
+          <Dropdown.LinkItem render={<Link to={editPath} />}>
+            {isCourse ? <GraduationCapIcon /> : <PencilIcon />}
+            {isCourse ? (
+              <Trans message="Edit course" />
+            ) : (
               <Trans message="Edit product" />
-            </Dropdown.LinkItem>
-          )}
-          {(product.type === 'course' || product.is_course) && (
-            <Dropdown.LinkItem render={<Link to={`/dashboard/items/${product.id}/course`} />}>
-              <GraduationCapIcon />
-              <Trans message="Open course builder" />
-            </Dropdown.LinkItem>
-          )}
-
-          {(product.type === 'course' || product.is_course) && (
-            <Dropdown.LinkItem render={<Link to={`/dashboard/items/${product.id}/course/analytics`} />}>
-              <BarChart3Icon />
-              <Trans message="Analytics" />
-            </Dropdown.LinkItem>
-          )}
-
-          <Dropdown.LinkItem render={<Link to={`/dashboard/items/${product.id}/statistics`} />}>
-            <ChartNoAxesCombinedIcon />
-            <Trans message="Statistics" />
+            )}
           </Dropdown.LinkItem>
 
           {canSubmit && (
@@ -668,34 +646,65 @@ function ProductActions({
             </Dropdown.Item>
           )}
 
-          <Dropdown.LinkItem
-            render={<Link to={`/dashboard/items/${product.id}/reviews`} />}
-          >
-            <StarIcon />
-            <Trans message="Reviews" />
-          </Dropdown.LinkItem>
+          <Dropdown.Sub>
+            <Dropdown.SubTrigger openOnHover={false}>
+              <ChartNoAxesCombinedIcon />
+              <Trans message="Reports" />
+            </Dropdown.SubTrigger>
+            <Dropdown.SubContent className="w-52">
+              {isCourse && (
+                <Dropdown.LinkItem
+                  render={<Link to={`/dashboard/items/${product.id}/course/analytics`} />}
+                >
+                  <BarChart3Icon />
+                  <Trans message="Course analytics" />
+                </Dropdown.LinkItem>
+              )}
+              <Dropdown.LinkItem
+                render={<Link to={`/dashboard/items/${product.id}/statistics`} />}
+              >
+                <ChartNoAxesCombinedIcon />
+                <Trans message="Sales statistics" />
+              </Dropdown.LinkItem>
+              <Dropdown.LinkItem
+                render={<Link to={`/dashboard/items/${product.id}/reviews`} />}
+              >
+                <StarIcon />
+                <Trans message="Customer reviews" />
+              </Dropdown.LinkItem>
+            </Dropdown.SubContent>
+          </Dropdown.Sub>
 
-          {product.status === 'approved' && product.biolinks?.length ? (
+          {primaryStore && (
             <>
+              <Dropdown.Item
+                onClick={() => {
+                  copyToClipboard();
+                  toast.positive(message('Product link copied'));
+                }}
+              >
+                <CopyIcon />
+                <Trans message="Copy public link" />
+              </Dropdown.Item>
               <Dropdown.Separator />
               <Dropdown.Group>
                 <Dropdown.GroupLabel>
                   <Trans message="Published on" />
                 </Dropdown.GroupLabel>
-                {product.biolinks.map(biolink => (
+                {publishedStores?.map(store => (
                   <Dropdown.LinkItem
-                    key={biolink.id}
-                    href={productPublicUrl(product, biolink)}
+                    key={store.id}
+                    href={productPublicUrl(product, store)}
                     target="_blank"
                     rel="noreferrer"
                   >
                     <ExternalLinkIcon />
-                    <span className="max-w-40 truncate">{biolink.name}</span>
+                    <span className="min-w-0 truncate">{store.name}</span>
                   </Dropdown.LinkItem>
                 ))}
               </Dropdown.Group>
             </>
-          ) : null}
+          )}
 
           <Dropdown.Separator />
           <Dropdown.Item
@@ -760,10 +769,8 @@ function ProductActions({
 
 function ProductCoverFallback() {
   return (
-    <div className="flex size-full items-center justify-center bg-muted/45">
-      <div className="flex size-10 items-center justify-center rounded-card-sm bg-background/85 text-muted-foreground ring-1 ring-foreground/10">
-        <PackageIcon className="size-4" />
-      </div>
+    <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
+      <PackageIcon className="size-8" aria-hidden="true" />
     </div>
   );
 }
@@ -843,16 +850,16 @@ export function StatusBadge({
 
 function EmptyProducts({onNewProduct}: {onNewProduct: () => void}) {
   return (
-    <Empty.Root className="rounded-card border border-dashed py-20">
+    <Empty.Root className="rounded-card border border-dashed py-10">
       <Empty.Header>
         <Empty.Media variant="icon">
           <StoreIcon />
         </Empty.Media>
         <Empty.Title>
-          <Trans message="Create your first digital product" />
+          <Trans message="No products yet" />
         </Empty.Title>
         <Empty.Description>
-          <Trans message="Upload a cover and downloadable file, set your price, then publish it to a storefront." />
+          <Trans message="Create a course or a downloadable product to get started." />
         </Empty.Description>
       </Empty.Header>
       <Empty.Content>
@@ -873,15 +880,13 @@ function ProductSkeleton() {
           <Card.Header className="p-0">
             <Skeleton className="aspect-video w-full rounded-none" />
           </Card.Header>
-          <Card.Content className="flex flex-col gap-2 p-4 pb-0">
-            <Skeleton className="h-5 w-2/3" />
-            <Skeleton className="h-5 w-1/4" />
-            <Skeleton className="h-4 w-1/2" />
+          <Card.Content className="flex items-start justify-between gap-2 p-4">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-4 w-1/3" />
+            </div>
+            <Skeleton className="size-8 max-sm:size-11" />
           </Card.Content>
-          <Card.Footer className="mt-auto flex items-center justify-between gap-3 px-4 py-3">
-            <Skeleton className="h-5 w-24 rounded-full" />
-            <Skeleton className="h-8 w-16" />
-          </Card.Footer>
         </Card.Root>
       ))}
     </div>

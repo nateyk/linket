@@ -84,12 +84,13 @@ test('appearance collapsible controls can each open and close on repeated activa
   }
 });
 
-test('appearance row titles use the shared section label (truncating title)', () => {
+test('appearance rows keep their accessible title and allow it to wrap', () => {
   renderAppearanceTab();
   const backgroundTrigger = trigger('Background');
   const titleId = backgroundTrigger.getAttribute('aria-labelledby');
   const title = titleId ? document.getElementById(titleId) : null;
-  expect(title?.className).toContain('truncate');
+  expect(title?.textContent).toBe('Background');
+  expect(title?.className).not.toContain('truncate');
 });
 
 

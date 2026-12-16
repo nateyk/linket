@@ -226,7 +226,11 @@ test.describe('product creation responsive evidence', () => {
           const bold = page.getByRole('button', {name: 'Bold', exact: true});
           await expect(bold).toBeAttached();
           const toolbar = bold.locator('..');
-          expect(await toolbar.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+          await expect(toolbar).toHaveCSS('flex-wrap', 'nowrap');
+          await expect(toolbar).toHaveCSS('overflow-x', 'auto');
+          const clear = page.getByRole('button', {name: 'Clear formatting', exact: true});
+          await clear.scrollIntoViewIfNeeded();
+          await expect(clear).toBeInViewport();
         }
 
         if (item.type !== 'course') {
@@ -291,15 +295,10 @@ async function verifyMobileHeaderAction(
   expect(rect, `${type} ${name} target must render`).not.toBeNull();
   expect(rect!.width, `${type} ${name} width`).toBeGreaterThanOrEqual(44);
   expect(rect!.height, `${type} ${name} height`).toBeGreaterThanOrEqual(44);
-  if (type === 'course') {
-    await expect(target).toHaveText(name);
-    expect(rect!.y).toBeGreaterThanOrEqual(breadcrumb.y + breadcrumb.height - 1);
-  } else {
-    expect(
-      Math.abs((rect!.y + rect!.height / 2) - (breadcrumb.y + breadcrumb.height / 2)),
-      `${type} ${name} stays aligned with breadcrumb at ${width}px`,
-    ).toBeLessThanOrEqual(6);
-  }
+  expect(
+    Math.abs((rect!.y + rect!.height / 2) - (breadcrumb.y + breadcrumb.height / 2)),
+    `${type} ${name} stays aligned with breadcrumb at ${width}px`,
+  ).toBeLessThanOrEqual(6);
   expect(rect!.y + rect!.height, `${type} ${name} fits header`)
     .toBeLessThanOrEqual(header.y + header.height + 1);
 }
@@ -317,7 +316,7 @@ async function verifyMobileEditorHeader(page: Page, type: string, width: number)
   expect(headerRect).not.toBeNull();
   expect(breadcrumbRect).not.toBeNull();
   expect(headerRect!.height, `${type} at ${width}px uses a compact header`)
-    .toBeLessThanOrEqual(type === 'course' ? 140 : 60);
+    .toBeLessThanOrEqual(60);
 
   for (const name of names) {
     await verifyMobileHeaderAction(
@@ -333,7 +332,7 @@ async function verifyMobileEditorHeader(page: Page, type: string, width: number)
     .toBeLessThanOrEqual(1);
 }
 
-test('mobile creator header keeps reachable 44px actions and course text labels', async ({page}) => {
+test('mobile creator headers keep labeled 44px actions in one row', async ({page}) => {
   test.skip(
     process.env.LINKET_ISOLATED_E2E !== '1',
     'Requires isolated test database and authenticated creator',
@@ -865,7 +864,7 @@ test('mobile curriculum returns to unsaved lesson without a false discard prompt
   // No save, publish, reorder, upload, or API mutation is triggered.
 });
 
-test('rejects empty product drafts and Course setup without creating an item', async ({
+test('rejects empty product drafts and course forms without creating an item', async ({
   page,
 }) => {
   test.skip(
