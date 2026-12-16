@@ -320,11 +320,11 @@ function PurchaseCodeInput({
                 'flex h-12 min-w-0 flex-1 items-center justify-center rounded-input border border-input bg-background text-lg font-semibold tabular-nums transition-colors',
                 isActive &&
                   !invalid &&
-                  'group-focus-within:border-primary group-focus-within:bg-primary/5 group-focus-within:ring-2 group-focus-within:ring-primary/25 group-has-[:focus-visible]:outline-2 group-has-[:focus-visible]:outline-offset-2 group-has-[:focus-visible]:outline-primary',
+                  'group-focus-within:border-primary group-focus-within:bg-primary/5 group-focus-within:outline-2 group-focus-within:outline-solid group-focus-within:outline-offset-[-1px] group-has-[:focus-visible]:outline-primary group-focus-within:outline-primary',
                 invalid && 'border-destructive',
                 isActive &&
                   invalid &&
-                  'group-focus-within:ring-2 group-focus-within:ring-destructive/25 group-has-[:focus-visible]:outline-2 group-has-[:focus-visible]:outline-offset-2 group-has-[:focus-visible]:outline-destructive',
+                  'group-focus-within:outline-2 group-focus-within:outline-solid group-focus-within:outline-offset-[-1px] group-focus-within:outline-destructive',
                 disabled && 'opacity-60',
               )}
             >
