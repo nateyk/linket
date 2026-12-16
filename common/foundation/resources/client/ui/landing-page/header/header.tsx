@@ -4,7 +4,6 @@ import {useAuth} from '@common/auth/use-auth';
 import {Logo} from '@common/ui/navigation/navbar/logo';
 import {NavbarAuthUser} from '@common/ui/navigation/navbar/navbar-auth-user';
 import {NavbarColorSchemeToggle} from '@common/ui/navigation/navbar/navbar-color-scheme-toggle';
-import {Accordion} from '@shadcn/accordion/accordion';
 import {Button, LinkButton} from '@shadcn/button/button';
 import {
   NavigationMenu,
@@ -26,13 +25,23 @@ import {useTrans} from '@ui/i18n/use-trans';
 import {useSettings} from '@ui/settings/use-settings';
 import {cn} from '@ui/utils/cn';
 import {
+  ArrowLeftIcon,
+  ChevronRightIcon,
+  CompassIcon,
   LayoutDashboardIcon,
+  LayersIcon,
   MenuIcon,
   MessageSquareIcon,
   TagIcon,
   XIcon,
 } from 'lucide-react';
-import {type MouseEvent, useEffect, useState} from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {Link, useLocation} from 'react-router';
 import {buildHeaderNavItems} from './linket-nav-links';
 import {MegaMenu} from './mega-menu';
@@ -47,10 +56,34 @@ function resolveHashId(href: string): string | null {
 
 export function Header() {
   const [isOpen, setIsOpen] = useState(false);
+  const [activeMobileMenu, setActiveMobileMenu] = useState<string | null>(null);
+  const [activeFeatureSection, setActiveFeatureSection] = useState('sell');
+  const pendingMobileMenuFocus = useRef<'back' | 'trigger' | null>(null);
+  const mobileGroupTriggerIdRef = useRef<string | null>(null);
+  const mobileBackButtonRef = useRef<HTMLButtonElement | null>(null);
   const {isLoggedIn, getRedirectUri} = useAuth();
   const {branding, registration} = useSettings();
   const {trans} = useTrans();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!isOpen) {
+      pendingMobileMenuFocus.current = null;
+      return;
+    }
+
+    if (pendingMobileMenuFocus.current === 'back' && activeMobileMenu) {
+      mobileBackButtonRef.current?.focus();
+    } else if (
+      pendingMobileMenuFocus.current === 'trigger' &&
+      !activeMobileMenu
+    ) {
+      const triggerId = mobileGroupTriggerIdRef.current;
+      if (triggerId) document.getElementById(triggerId)?.focus();
+    }
+
+    pendingMobileMenuFocus.current = null;
+  }, [activeMobileMenu, isOpen]);
 
   // Section links from other routes ("/pricing", "/contact", "/blog") land on
   // "/#…". The browser's fragment scroll races React's render of the landing
@@ -130,6 +163,51 @@ export function Header() {
 
   const dashboardPath = getRedirectUri();
   const registrationDisabled = Boolean(registration?.disable);
+  const activeMobileGroup = navGroups.find(
+    group => group.id === activeMobileMenu,
+  );
+  const featureSections =
+    navGroups.find(group => group.id === 'product')?.menu ?? [];
+  const activeMobileSections =
+    activeMobileGroup?.id === 'product'
+      ? (activeMobileGroup.menu?.filter(
+          section => section.id === activeFeatureSection,
+        ) ?? [])
+      : (activeMobileGroup?.menu ?? []);
+
+  const closeMobileMenu = () => {
+    pendingMobileMenuFocus.current = null;
+    setIsOpen(false);
+    setActiveMobileMenu(null);
+  };
+
+  const openMobileMenu = (groupId: string) => {
+    mobileGroupTriggerIdRef.current = `mobile-nav-trigger-${groupId}`;
+    pendingMobileMenuFocus.current = 'back';
+    if (groupId === 'product') setActiveFeatureSection('sell');
+    setActiveMobileMenu(groupId);
+  };
+
+  const returnToMobileRoot = () => {
+    pendingMobileMenuFocus.current = 'trigger';
+    setActiveMobileMenu(null);
+  };
+
+  const handleFeatureTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const direction = event.key === 'ArrowRight' ? 1 : -1;
+    const nextIndex =
+      (currentIndex + direction + featureSections.length) %
+      featureSections.length;
+    const nextSection = featureSections[nextIndex];
+    if (!nextSection) return;
+    setActiveFeatureSection(nextSection.id);
+    document.getElementById(`mobile-feature-tab-${nextSection.id}`)?.focus();
+  };
 
   return (
     <header
@@ -173,9 +251,7 @@ export function Header() {
                       <NavigationMenuLink
                         render={<Link to={group.href} />}
                         aria-current={active ? 'page' : undefined}
-                        className={cn(
-                          active && 'bg-accent text-foreground',
-                        )}
+                        className={cn(active && 'bg-accent text-foreground')}
                       >
                         <Trans {...group.label} />
                       </NavigationMenuLink>
@@ -222,7 +298,16 @@ export function Header() {
         {/* Mobile Actions & Half-Slide Drawer */}
         <div className="flex items-center gap-1 lg:hidden">
           <NavbarColorSchemeToggle />
-          <Sheet open={isOpen} onOpenChange={setIsOpen}>
+          <Sheet
+            open={isOpen}
+            onOpenChange={open => {
+              setIsOpen(open);
+              if (!open) {
+                pendingMobileMenuFocus.current = null;
+                setActiveMobileMenu(null);
+              }
+            }}
+          >
             <SheetTrigger
               render={
                 <Button
@@ -264,44 +349,108 @@ export function Header() {
                   aria-label={trans({message: 'Mobile navigation'})}
                   className="flex flex-col gap-3"
                 >
-                  <Accordion.Root
-                    variant="separated"
-                    defaultValue={['product']}
-                    className="w-full"
-                  >
-                    {navGroups
-                      .filter(group => group.menu?.length)
-                      .map(group => (
-                        <Accordion.Item
-                          key={group.id}
-                          value={group.id}
-                          className="border-border bg-background"
+                  {activeMobileGroup ? (
+                    <div className="flex flex-col gap-3">
+                      <div className="flex min-h-11 items-center gap-2">
+                        <Button
+                          ref={mobileBackButtonRef}
+                          type="button"
+                          variant="ghost"
+                          className="min-h-11 shrink-0 gap-2 px-2 text-sm font-medium"
+                          onClick={returnToMobileRoot}
                         >
-                          <Accordion.Trigger className="min-h-11 px-2 py-2.5 text-sm font-semibold hover:no-underline">
-                            <Trans {...group.label} />
-                          </Accordion.Trigger>
-                          <Accordion.Content className="px-0 pb-1">
-                            <MegaMenu
-                              sections={group.menu!}
-                              mobile
-                              onDismiss={() => setIsOpen(false)}
-                              onItemNavigate={navigateToAnchor}
-                            />
-                          </Accordion.Content>
-                        </Accordion.Item>
-                      ))}
-                  </Accordion.Root>
+                          <ArrowLeftIcon
+                            className="size-4"
+                            aria-hidden="true"
+                          />
+                          <Trans message="Back" />
+                        </Button>
+                        <h2 className="text-base font-semibold text-foreground">
+                          <Trans {...activeMobileGroup.label} />
+                        </h2>
+                      </div>
 
-                  <div className="flex flex-col gap-1.5">
-                    {navGroups
-                      .filter(group => !group.menu?.length && group.href)
-                      .map(group => {
+                      {activeMobileGroup.id === 'product' && (
+                        <div
+                          role="tablist"
+                          aria-label={trans(activeMobileGroup.label)}
+                          className="grid grid-cols-2 gap-1 rounded-card-sm bg-muted p-1"
+                        >
+                          {featureSections.map((section, index) => (
+                            <button
+                              key={section.id}
+                              id={`mobile-feature-tab-${section.id}`}
+                              type="button"
+                              role="tab"
+                              aria-selected={
+                                activeFeatureSection === section.id
+                              }
+                              aria-controls="mobile-feature-panel"
+                              tabIndex={
+                                activeFeatureSection === section.id ? 0 : -1
+                              }
+                              className={cn(
+                                'min-h-11 rounded-card-sm px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-solid',
+                                activeFeatureSection === section.id
+                                  ? 'bg-background text-foreground shadow-sm'
+                                  : 'text-muted-foreground hover:bg-background/70 hover:text-foreground',
+                              )}
+                              onClick={() =>
+                                setActiveFeatureSection(section.id)
+                              }
+                              onKeyDown={event =>
+                                handleFeatureTabKeyDown(event, index)
+                              }
+                            >
+                              {section.label && <Trans {...section.label} />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div
+                        id={
+                          activeMobileGroup.id === 'product'
+                            ? 'mobile-feature-panel'
+                            : undefined
+                        }
+                        role={
+                          activeMobileGroup.id === 'product'
+                            ? 'tabpanel'
+                            : undefined
+                        }
+                        aria-labelledby={
+                          activeMobileGroup.id === 'product'
+                            ? `mobile-feature-tab-${activeFeatureSection}`
+                            : undefined
+                        }
+                        tabIndex={
+                          activeMobileGroup.id === 'product' ? 0 : undefined
+                        }
+                      >
+                        <MegaMenu
+                          sections={activeMobileSections}
+                          mobile
+                          onDismiss={closeMobileMenu}
+                          onItemNavigate={navigateToAnchor}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      {navGroups.map(group => {
                         const active =
                           group.isRoute && isRouteActive(group.href);
                         const RowIcon =
-                          group.id === 'pricing' ? TagIcon : MessageSquareIcon;
+                          group.id === 'product'
+                            ? LayersIcon
+                            : group.id === 'resources'
+                              ? CompassIcon
+                              : group.id === 'pricing'
+                                ? TagIcon
+                                : MessageSquareIcon;
                         const linkClassName = cn(
-                          'flex min-h-11 items-center gap-3 rounded-card-sm border border-border bg-background px-3 py-2.5 text-sm font-semibold text-foreground no-underline transition-colors hover:bg-accent',
+                          'flex min-h-12 items-center gap-3 rounded-card-sm border border-border bg-background px-3 py-2.5 text-sm font-semibold text-foreground no-underline transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-solid',
                           active && 'border-primary/30 bg-accent',
                         );
                         const inner = (
@@ -309,17 +458,41 @@ export function Header() {
                             <span className="flex size-8 shrink-0 items-center justify-center rounded-card-sm bg-muted text-foreground">
                               <RowIcon className="size-4" aria-hidden="true" />
                             </span>
-                            <Trans {...group.label} />
+                            <span className="min-w-0 flex-1 text-start">
+                              <Trans {...group.label} />
+                            </span>
+                            {group.menu?.length ? (
+                              <ChevronRightIcon
+                                className="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                           </>
                         );
+
+                        if (group.menu?.length) {
+                          return (
+                            <button
+                              key={group.id}
+                              id={`mobile-nav-trigger-${group.id}`}
+                              type="button"
+                              className={linkClassName}
+                              onClick={() => openMobileMenu(group.id)}
+                            >
+                              {inner}
+                            </button>
+                          );
+                        }
+
+                        if (!group.href) return null;
 
                         return group.isRoute ? (
                           <Link
                             key={group.id}
-                            to={group.href!}
+                            to={group.href}
                             aria-current={active ? 'page' : undefined}
                             className={linkClassName}
-                            onClick={() => setIsOpen(false)}
+                            onClick={closeMobileMenu}
                           >
                             {inner}
                           </Link>
@@ -329,7 +502,7 @@ export function Header() {
                             href={group.href}
                             className={linkClassName}
                             onClick={e => {
-                              setIsOpen(false);
+                              closeMobileMenu();
                               setTimeout(
                                 () => navigateToAnchor(group.href!, e),
                                 120,
@@ -340,7 +513,8 @@ export function Header() {
                           </a>
                         );
                       })}
-                  </div>
+                    </div>
+                  )}
                 </nav>
               </div>
 
@@ -350,7 +524,7 @@ export function Header() {
                     size="lg"
                     to={dashboardPath}
                     className="w-full"
-                    onClick={() => setIsOpen(false)}
+                    onClick={closeMobileMenu}
                   >
                     <LayoutDashboardIcon data-icon="inline-start" />
                     <Trans message="Dashboard" />
@@ -366,7 +540,7 @@ export function Header() {
                       variant="outline"
                       size="lg"
                       to="/login"
-                      onClick={() => setIsOpen(false)}
+                      onClick={closeMobileMenu}
                     >
                       <Trans message="Sign in" />
                     </LinkButton>
@@ -374,7 +548,7 @@ export function Header() {
                       <LinkButton
                         size="lg"
                         to="/register"
-                        onClick={() => setIsOpen(false)}
+                        onClick={closeMobileMenu}
                       >
                         <Trans message="Get started" />
                       </LinkButton>
