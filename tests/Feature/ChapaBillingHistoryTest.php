@@ -33,7 +33,7 @@ final class ChapaBillingHistoryTest extends TestCase
         $ownSubscription = $this->subscription($creator, $plan, $price);
         $otherSubscription = $this->subscription($other, $plan, $price);
 
-        $this->payment($ownSubscription, 'paid', 'lk-my-chapa-payment-1');
+        $payment = $this->payment($ownSubscription, 'paid', 'lk-my-chapa-payment-1');
         $this->payment($otherSubscription, 'paid', 'lk-other-chapa-payment-1');
 
         $this->stateful()->actingAs($creator, 'sanctum')
@@ -43,6 +43,7 @@ final class ChapaBillingHistoryTest extends TestCase
             ->assertJsonPath('pro_subscription.payments.0.status', 'paid')
             ->assertJsonPath('pro_subscription.payments.0.amount_cents', 50000)
             ->assertJsonPath('pro_subscription.payments.0.transaction_reference', 'lk-my-chapa-payment-1')
+            ->assertJsonPath('pro_subscription.payments.0.receipt_url', "/billing/chapa/receipts/{$payment->uuid}")
             ->assertJsonCount(1, 'pro_subscription.payments')
             ->assertDontSee('lk-other-chapa-payment-1');
     }
@@ -60,7 +61,31 @@ final class ChapaBillingHistoryTest extends TestCase
             ->getJson('/api/v1/billing/chapa/history')
             ->assertOk()
             ->assertJsonPath('pro_subscription.payments.0.status', 'pending_payment')
+            ->assertJsonPath('pro_subscription.payments.0.receipt_url', null)
             ->assertJsonPath('pro_subscription.pending_payment.amount_cents', 50000);
+    }
+
+    public function testOnlyTheSubscriptionOwnerCanDownloadTheVerifiedPaymentReceipt(): void
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $price = $plan->prices()->where('currency', 'ETB')->firstOrFail();
+        $creator = User::factory()->create();
+        $subscription = $this->subscription($creator, $plan, $price);
+        $payment = $this->payment($subscription, 'paid', 'lk-paid-chapa-receipt');
+        $pending = $this->payment($subscription, 'pending', 'lk-pending-chapa-receipt');
+
+        $url = route('billing.chapa.receipt', ['payment' => $payment->uuid]);
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+        $this->actingAs($creator)->get(route('billing.chapa.receipt', ['payment' => $pending->uuid]))
+            ->assertNotFound();
+
+        $receipt = $this->get($url)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertDownload("linket-pro-{$payment->uuid}.pdf");
+        $this->assertStringContainsString('no-store', $receipt->headers->get('Cache-Control'));
+        $this->assertStringStartsWith('%PDF-', $receipt->getContent());
     }
 
     public function testChapaRenewalNoticesFollowTheCurrentCycle(): void
@@ -117,9 +142,9 @@ final class ChapaBillingHistoryTest extends TestCase
         ]);
     }
 
-    private function payment(Subscription $subscription, string $status, string $reference): void
+    private function payment(Subscription $subscription, string $status, string $reference): PaymentTransaction
     {
-        PaymentTransaction::query()->create([
+        return PaymentTransaction::query()->create([
             'uuid' => (string) Str::uuid(),
             'gateway' => 'chapa',
             'payable_type' => Subscription::class,

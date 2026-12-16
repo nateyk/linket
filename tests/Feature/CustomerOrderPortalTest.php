@@ -218,6 +218,30 @@ class CustomerOrderPortalTest extends TestCase
             ->assertJsonPath('orders.0.course_id', $order->product->course->id);
     }
 
+    public function testPurchaseReceiptIsAvailableOnlyToItsVerifiedBuyer(): void
+    {
+        $email = 'receipt-buyer@example.test';
+        $order = $this->createPaidOrder($email);
+        $otherOrder = $this->createPaidOrder('other-receipt-buyer@example.test');
+        $url = route('myportal.purchase.receipt', ['order' => $order->uuid], absolute: false);
+
+        $this->get($url)->assertForbidden();
+        $session = $this->portalSessionFor($email);
+        $this->withUnencryptedCookie(OrderRecoveryService::COOKIE, $session['cookie'])
+            ->get(route('myportal.purchase.receipt', ['order' => $otherOrder->uuid], absolute: false))
+            ->assertNotFound();
+
+        $receipt = $this->get($url)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertDownload("linket-order-{$order->uuid}.pdf");
+        $this->assertStringContainsString('no-store', $receipt->headers->get('Cache-Control'));
+        $this->assertStringStartsWith('%PDF-', $receipt->getContent());
+
+        $order->update(['status' => 'pending_payment']);
+        $this->get($url)->assertNotFound();
+    }
+
     public function testExpiredBrowserSessionCannotLoadPurchases(): void
     {
         $email = 'buyer@example.test';

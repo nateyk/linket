@@ -11,6 +11,7 @@ import useClipboard from '@ui/utils/hooks/use-clipboard';
 import {
   CheckIcon,
   CopyIcon,
+  DownloadIcon,
   EllipsisIcon,
   FlagIcon,
   MailIcon,
@@ -29,6 +30,7 @@ export type PortalOrdersTableOrder = {
   currency: string;
   gross_amount_cents: number;
   paid_at: string | null;
+  receipt_url?: string;
   review: {
     stars: number | null;
     title: string | null;
@@ -233,6 +235,12 @@ function OrderActions({
             )}
           </Dropdown.Item>
         ) : null}
+        {order.receipt_url && !order.is_demo && (
+          <Dropdown.LinkItem href={order.receipt_url} download>
+            <DownloadIcon />
+            <Trans message="Download receipt" />
+          </Dropdown.LinkItem>
+        )}
         <Dropdown.Item disabled={busy} onClick={onResend}>
           <MailIcon />
           <Trans message="Resend receipt" />

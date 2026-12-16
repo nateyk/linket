@@ -10,6 +10,7 @@ use App\Courses\Resources\LessonResource;
 use App\Courses\Services\EnrollmentService;
 use App\Courses\Services\PortalCourseAccess;
 use App\Courses\Services\ProgressService;
+use App\Payments\Documents\BillingDocument;
 use App\Storefront\Models\DownloadEntitlement;
 use App\Storefront\Models\DigitalProductOrderRecoveryDelivery;
 use App\Storefront\Models\ProductReview;
@@ -18,6 +19,7 @@ use App\Storefront\OrderRecoveryService;
 use App\Storefront\Jobs\SendStorefrontReviewNotification;
 use App\Storefront\Jobs\SendStorefrontReceipt;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -232,6 +234,45 @@ class CustomerOrderPortalController extends Controller
         ];
     }
 
+    public function receipt(Request $request, string $order): Response
+    {
+        $purchase = app(OrderRecoveryService::class)->paidOrders($this->recovery($request))
+            ->with(['items', 'creator'])
+            ->where('uuid', $order)
+            ->firstOrFail();
+
+        $items = $purchase->items->map(static fn ($item): array => [
+            'description' => $item->title,
+            'quantity' => $item->quantity,
+            'unitAmount' => $item->unit_amount_cents,
+        ])->values()->all();
+
+        $total = $purchase->gross_amount_cents;
+        if ($items === []) {
+            $items[] = [
+                'description' => $purchase->product?->title ?? __('Digital purchase'),
+                'quantity' => 1,
+                'unitAmount' => $total,
+            ];
+        }
+
+        return BillingDocument::pdf([
+            'title' => $total > 0 ? __('Purchase receipt') : __('Order confirmation'),
+            'reference' => $purchase->uuid,
+            'date' => $purchase->paid_at?->timezone('Africa/Addis_Ababa')->format('Y-m-d H:i T'),
+            'buyerName' => $purchase->buyer_name,
+            'buyerEmail' => $purchase->buyer_email,
+            'sellerName' => $purchase->creator?->name ?? 'Linket',
+            'paymentReference' => $total > 0 ? $purchase->chapa_tx_ref : null,
+            'paymentMethod' => $purchase->payment_gateway === 'chapa' ? 'Chapa' : null,
+            'items' => $items,
+            'total' => $total,
+            'totalLabel' => __('Amount paid'),
+            'currency' => strtoupper($purchase->currency),
+            'note' => __('This document is not a tax invoice.'),
+        ], "linket-order-{$purchase->uuid}.pdf");
+    }
+
     public function resendReceipt(Request $request, string $order): array
     {
         $recovery = $this->recovery($request);
@@ -339,6 +380,7 @@ class CustomerOrderPortalController extends Controller
             'currency' => $order->currency,
             'gross_amount_cents' => $order->gross_amount_cents,
             'paid_at' => $order->paid_at?->toIso8601String(),
+            'receipt_url' => route('myportal.purchase.receipt', ['order' => $order->uuid], absolute: false),
             'receipt_sent_at' => $order->receipt_sent_at?->toIso8601String(),
             'review' => $order->review ? [
                 'stars' => $order->review->ratings->firstWhere('key', 'overall')?->value,

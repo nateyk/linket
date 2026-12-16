@@ -2,7 +2,7 @@ import {cn} from '@ui/utils/cn';
 import {Trans} from '@ui/i18n/trans';
 import {useSettings} from '@ui/settings/use-settings';
 import {useIsDarkMode} from '@ui/themes/use-is-dark-mode';
-import {brandingLogoUrl} from '@common/ui/navigation/navbar/branding-logo-url';
+import {Logo} from '@common/ui/navigation/navbar/logo';
 import {auth} from '@common/auth/use-auth';
 import {LifeBuoyIcon} from 'lucide-react';
 import {ReactNode} from 'react';
@@ -37,13 +37,7 @@ export function MyPortalShell({
       <header className="sticky top-0 z-10 shrink-0 border-b border-border bg-background">
         <div className="mx-auto flex w-full max-w-7xl items-center px-4 py-3 sm:px-6 lg:px-8">
           {logo ? (
-            <Link
-              to="/myportal"
-              aria-label={branding.site_name}
-              className="flex items-center"
-            >
-              <img src={brandingLogoUrl(logo)} alt="" className="h-7 w-auto" />
-            </Link>
+            <Logo logoType="wide" className="h-7" url="/myportal" />
           ) : (
             <Link
               to="/myportal"

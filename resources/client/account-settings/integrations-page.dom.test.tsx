@@ -126,6 +126,30 @@ it('saves an event preference without disconnecting Telegram', async () => {
   expect(api.delete).not.toHaveBeenCalled();
 });
 
+it('pauses and resumes notifications without changing the saved categories', async () => {
+  api.patch
+    .mockResolvedValueOnce({data: {telegram: {...connected, notifications_enabled: false}}})
+    .mockResolvedValueOnce({data: {telegram: connected}});
+  render(<Component />);
+
+  const toggle = await screen.findByRole('switch', {name: 'Telegram notifications'});
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+  expect(screen.queryByLabelText('Verified sales')).toBeNull();
+  expect(await screen.findByText('Connected')).toBeTruthy();
+  await waitFor(() => expect(toggle.hasAttribute('data-disabled')).toBe(false));
+
+  fireEvent.click(toggle);
+  expect((await screen.findByLabelText('Verified sales')).getAttribute('aria-checked')).toBe('true');
+  expect(api.patch).toHaveBeenNthCalledWith(1, '/api/v1/integrations/telegram', {
+    notifications_enabled: false,
+  });
+  expect(api.patch).toHaveBeenNthCalledWith(2, '/api/v1/integrations/telegram', {
+    notifications_enabled: true,
+  });
+  expect(api.delete).not.toHaveBeenCalled();
+});
+
 it('lets creators mute payment-dispute Telegram alerts without disconnecting', async () => {
   render(<Component />);
   fireEvent.click(await screen.findByLabelText('Payment disputes'));

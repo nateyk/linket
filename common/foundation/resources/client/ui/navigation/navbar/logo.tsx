@@ -22,6 +22,7 @@ type Props = {
   logoType?: 'wide' | 'compact' | 'auto';
   url?: string;
   size?: string;
+  compactFallback?: string;
 };
 export function Logo({
   color = 'auto',
@@ -29,6 +30,7 @@ export function Logo({
   logoType = 'auto',
   url,
   size,
+  compactFallback,
 }: Props) {
   className = size ? `${size} ${className ?? ''}`.trim() : className;
   const isDarkMode = useIsDarkMode();
@@ -38,7 +40,14 @@ export function Logo({
   }
 
   if (logoType === 'compact') {
-    return <CompactLogo color={color} className={className} url={url} />;
+    return (
+      <CompactLogo
+        color={color}
+        className={className}
+        url={url}
+        compactFallback={compactFallback}
+      />
+    );
   } else if (logoType === 'wide') {
     return <WideLogo color={color} className={className} url={url} />;
   }
@@ -46,16 +55,24 @@ export function Logo({
   return <AutoLogo color={color} className={className} url={url} />;
 }
 
-function CompactLogo({color, className, url}: Omit<Props, 'logoType'>) {
+function CompactLogo({
+  color,
+  className,
+  url,
+  compactFallback,
+}: Omit<Props, 'logoType'>) {
   const {branding} = useSettings();
   const {trans} = useTrans();
-
-  // fallback to light logo if dark logo is not available
-  const src = logoSrc(
-    color === 'dark' && branding.logo_dark_mobile
-      ? branding.logo_dark_mobile
-      : branding.logo_light_mobile,
-  );
+  const compact =
+    color === 'dark'
+      ? branding.logo_dark_mobile || branding.logo_light_mobile
+      : branding.logo_light_mobile || branding.logo_dark_mobile;
+  const isWideLogo =
+    compact === branding.logo_light || compact === branding.logo_dark;
+  const src =
+    compactFallback && (!compact || isWideLogo)
+      ? compactFallback
+      : logoSrc(compact);
 
   if (!src) return null;
 
@@ -99,9 +116,9 @@ function WideLogo({color, className, url}: Omit<Props, 'logoType'>) {
   const {branding} = useSettings();
 
   const src = logoSrc(
-    color === 'dark' && branding.logo_dark
-      ? branding.logo_dark
-      : branding.logo_light,
+    color === 'dark'
+      ? branding.logo_dark || branding.logo_light
+      : branding.logo_light || branding.logo_dark,
   );
 
   if (!src) return null;

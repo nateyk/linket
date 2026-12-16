@@ -21,6 +21,7 @@ export type PortalOrder = {
   currency: string;
   gross_amount_cents: number;
   paid_at: string | null;
+  receipt_url?: string;
   receipt_sent_at: string | null;
   review: PortalOrderReview | null;
   downloads: PortalOrderDownload[];
