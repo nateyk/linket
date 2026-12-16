@@ -312,6 +312,24 @@ describe('course settings and builder polish', () => {
 });
 
 describe('course builder UI polish', () => {
+  test('keeps lesson section tabs evenly aligned and theme-rounded', () => {
+    const source = fs.readFileSync(
+      path.resolve(
+        'resources/client/dashboard/courses/course-builder-page.tsx',
+      ),
+      'utf8',
+    );
+    const tabs = fs.readFileSync(
+      path.resolve('common/foundation/resources/client/shadcn/tabs/tabs.tsx'),
+      'utf8',
+    );
+
+    expect(source).toContain('className="w-full max-w-none"');
+    expect(source.match(/className="min-w-0 flex-1 px-2"/g)).toHaveLength(3);
+    expect(tabs).toContain('rounded-card-sm p-1');
+    expect(tabs).not.toContain('rounded-full p-1');
+  });
+
   test('uses shared loading and scrolling primitives for the curriculum', () => {
     const source = fs.readFileSync(
       path.resolve(
@@ -784,7 +802,7 @@ describe('builder surfaces avoid nested cards', () => {
   });
 
   test('editor prose keeps a readable measure and inverts in dark mode', () => {
-    expect(source).not.toContain('max-w-none');
+    expect(source).not.toMatch(/<TiptapEditorContent[^>]*max-w-none/);
     expect(source).toContain(
       'prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert',
     );

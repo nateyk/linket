@@ -42,8 +42,8 @@ test('it seeds the service taxonomy idempotently', function () {
     $this->seed(ServiceCategoriesSeeder::class);
     $this->seed(ServiceCategoriesSeeder::class);
 
-    expect(ServiceCategory::query()->count())->toBe(12)
-        ->and(ServiceSubcategory::query()->count())->toBe(179)
+    expect(ServiceCategory::query()->count())->toBe(17)
+        ->and(ServiceSubcategory::query()->count())->toBe(240)
         ->and(
             ServiceCategory::query()
                 ->where('slug', 'graphics-design')
@@ -54,6 +54,40 @@ test('it seeds the service taxonomy idempotently', function () {
                 ->where('slug', 'transcription')
                 ->count(),
         )->toBe(2);
+});
+
+test('the deployment taxonomy migration fills gaps without overwriting admin edits', function () {
+    $this->seed(ServiceCategoriesSeeder::class);
+
+    $category = ServiceCategory::query()
+        ->where('slug', 'graphics-design')
+        ->firstOrFail();
+    $category->update([
+        'name' => 'Custom design label',
+        'status' => 'inactive',
+        'position' => 99,
+    ]);
+    $this->seed(ServiceCategoriesSeeder::class);
+
+    ServiceSubcategory::query()
+        ->where('service_category_id', $category->id)
+        ->where('slug', 'logo-design')
+        ->delete();
+
+    $migration = require database_path(
+        'migrations/2026_12_16_120000_seed_service_category_catalog.php',
+    );
+    $migration->up();
+
+    expect($category->fresh()->name)->toBe('Custom design label')
+        ->and($category->fresh()->status)->toBe('inactive')
+        ->and($category->fresh()->position)->toBe(99);
+
+    $this->assertDatabaseHas('service_subcategories', [
+        'service_category_id' => $category->id,
+        'slug' => 'logo-design',
+        'name' => 'Logo Design',
+    ]);
 });
 
 test('an admin can create update and delete service categories', function () {

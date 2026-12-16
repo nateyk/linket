@@ -26,4 +26,13 @@ describe('admin theme roundness options', () => {
     // three-radius system, not a full-round theme.
     expect(source).not.toContain('message="Full"');
   });
+
+  test('uses the theme input radius for the roundness picker itself', () => {
+    const source = fs.readFileSync(
+      'common/foundation/resources/client/admin/settings/pages/themes-settings/themes-settings-page.tsx',
+      'utf8',
+    );
+    expect(source).toContain("'w-full rounded-input font-medium'");
+    expect(source).not.toContain("'w-full rounded-button font-medium'");
+  });
 });
