@@ -18,7 +18,7 @@ import {FileUploadProvider} from '@common/uploads/uploader/file-upload-provider'
 import {Alert} from '@shadcn/alert/alert';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Badge} from '@shadcn/badge/badge';
-import {Button} from '@shadcn/button/button';
+import {Button, LinkButton as DashboardLinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Dialog} from '@shadcn/dialog/dialog';
 import {Dropdown} from '@shadcn/dropdown/dropdown';
@@ -836,9 +836,9 @@ function CourseBuilder() {
                     )}
                   </span>
                   <span className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" render={<Link to="/dashboard/items" />}>
+                    <DashboardLinkButton size="sm" to="/dashboard/items">
                       <Trans message="Open My Products" />
-                    </Button>
+                    </DashboardLinkButton>
                     <Button type="button" size="sm" variant="outline" onClick={() => logout.mutate()}>
                       <Trans message="Switch account" />
                     </Button>
@@ -899,24 +899,20 @@ function CourseBuilder() {
               <EyeIcon data-icon="inline-start" />
               <Trans message="Preview" />
             </Button>
-            <Button
+            <DashboardLinkButton
               variant="outline"
               size="sm"
-              render={
-                <Link
-                  to={`/dashboard/items/${productId}/course/analytics`}
-                />
-              }
+              to={`/dashboard/items/${productId}/course/analytics`}
             >
               <BarChart3Icon data-icon="inline-start" />
               <Trans message="Analytics" />
-            </Button>
+            </DashboardLinkButton>
           </div>
           <Dropdown.Root>
             <Dropdown.Trigger
               render={
                 <Button
-                  aria-label="Course actions"
+                  aria-label={trans({message: 'Course actions'})}
                   size="icon-sm"
                   variant="outline"
                   className="size-11 lg:hidden"
