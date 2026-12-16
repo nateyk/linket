@@ -53,6 +53,11 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
       </MemoryRouter>,
     );
 
+    expect(screen.getByRole('heading', {name: 'Your purchases, all in one place.'})).toBeTruthy();
+    expect(screen.queryByText('For your privacy, we show purchase details only after you verify your email code.')).toBeNull();
+    expect(screen.getByRole('button', {name: 'Email me a sign-in code'}).querySelector('svg')).toBeNull();
+    expect(document.querySelectorAll('form')).toHaveLength(1);
+
     fireEvent.change(screen.getByLabelText('Email address'), {
       target: {value: 'invalid-email'},
     });
