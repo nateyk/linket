@@ -6,12 +6,7 @@ import {Spinner} from '@shadcn/spinner/spinner';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
-import {
-  MailCheckIcon,
-  MailIcon,
-  PackageOpenIcon,
-  ShieldCheckIcon,
-} from 'lucide-react';
+import {MailIcon} from 'lucide-react';
 import {apiClient} from '@common/http/query-client';
 import {parseApiError} from '@common/http/errors/parsed-api-error';
 import {useEffect, useRef, useState} from 'react';
@@ -117,13 +112,6 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
     <AuthLayoutV2 audience="portal">
       <section className="w-full">
           <div className="mb-6 flex flex-col items-start gap-3 text-left">
-            <span className="flex size-10 items-center justify-center rounded-card-xs bg-muted text-foreground">
-              {sent ? (
-                <MailCheckIcon className="size-5" aria-hidden="true" />
-              ) : (
-                <PackageOpenIcon className="size-5" aria-hidden="true" />
-              )}
-            </span>
             <div className="space-y-2">
               <h1 className="text-2xl font-semibold tracking-tight">
                 {sent ? (
@@ -197,7 +185,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
                   size="lg"
                   disabled={submitting || code.length !== 6}
                 >
-                  {submitting ? <Spinner /> : <ShieldCheckIcon />}
+                  {submitting ? <Spinner /> : null}
                   <Trans message="Verify code" />
                 </Button>
               </form>
@@ -260,12 +248,9 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
               </Field.Root>
               <RecoveryProblem error={error} />
               <Button type="submit" className="min-h-11 w-full" size="lg" disabled={submitting}>
-                {submitting ? <Spinner /> : <MailIcon />}
+                {submitting ? <Spinner /> : null}
                 <Trans message="Email me a sign-in code" />
               </Button>
-              <p className="text-center text-xs leading-5 text-muted-foreground">
-                <Trans message="For your privacy, we show purchase details only after you verify your email code." />
-              </p>
             </form>
           )}
       </section>
