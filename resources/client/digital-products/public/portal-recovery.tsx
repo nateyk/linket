@@ -116,23 +116,23 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
   return (
     <AuthLayoutV2 audience="portal">
       <section className="w-full">
-          <div className="mb-7 flex flex-col items-start gap-4 text-left">
-            <span className="flex size-11 items-center justify-center rounded-lg border border-border bg-muted/60 text-primary">
+          <div className="mb-6 flex flex-col items-start gap-3 text-left">
+            <span className="flex size-10 items-center justify-center rounded-card-xs bg-muted text-foreground">
               {sent ? (
-                <MailCheckIcon className="size-6" aria-hidden="true" />
+                <MailCheckIcon className="size-5" aria-hidden="true" />
               ) : (
-                <PackageOpenIcon className="size-6" aria-hidden="true" />
+                <PackageOpenIcon className="size-5" aria-hidden="true" />
               )}
             </span>
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="text-2xl font-semibold tracking-tight">
                 {sent ? (
                   <Trans message="Check your inbox" />
                 ) : (
                   <Trans message="Your purchases" />
                 )}
               </h1>
-              <p className="text-sm leading-6 text-muted-foreground">
+              <p className="text-sm leading-5 text-muted-foreground">
                 {sent ? (
                   <Trans message="If paid purchases match this email address, you'll receive a 6-digit sign-in code. Use the most recent code." />
                 ) : (
@@ -193,7 +193,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
 
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="min-h-11 w-full"
                   size="lg"
                   disabled={submitting || code.length !== 6}
                 >
@@ -259,7 +259,7 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
                 )}
               </Field.Root>
               <RecoveryProblem error={error} />
-              <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+              <Button type="submit" className="min-h-11 w-full" size="lg" disabled={submitting}>
                 {submitting ? <Spinner /> : <MailIcon />}
                 <Trans message="Email me a sign-in code" />
               </Button>
