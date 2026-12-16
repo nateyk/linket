@@ -1,9 +1,9 @@
 import {Button, LinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Progress} from '@shadcn/progress/progress';
-import {Toggle} from '@shadcn/toggle';
-import {ToggleGroup} from '@shadcn/toggle-group/toggle-group';
+import {Tabs} from '@shadcn/tabs/tabs';
 import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
 import {GraduationCapIcon, PlayIcon} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {Link} from 'react-router';
@@ -124,39 +124,37 @@ export function PortalPageHeader({subtitle}: {subtitle?: ReactNode}) {
   );
 }
 
-const courseFilterClass =
-  'h-11 shrink-0 rounded-none border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground aria-pressed:border-b-primary aria-pressed:bg-transparent aria-pressed:text-foreground focus-visible:outline-offset-[-3px]';
-
 export function PortalCourseFilters({
   value,
   onChange,
+  children,
 }: {
   value: CourseFilter;
   onChange: (next: CourseFilter) => void;
+  children: ReactNode;
 }) {
+  const {trans} = useTrans();
   return (
-    <ToggleGroup
-      render={<div />}
-      className="flex w-full gap-4 overflow-x-auto border-b border-border sm:gap-6"
-      value={[value]}
+    <Tabs.Root
+      value={value}
       onValueChange={next => {
-        const selected = next[0] as CourseFilter | undefined;
-        if (selected) {
-          onChange(selected);
+        if (next === 'all' || next === 'in_progress' || next === 'completed') {
+          onChange(next);
         }
       }}
-      aria-label="Filter purchased courses"
+      className="min-w-0 gap-4"
     >
-      <Toggle value="all" variant="ghost" className={courseFilterClass}>
-        <Trans message="All" />
-      </Toggle>
-      <Toggle value="in_progress" variant="ghost" className={courseFilterClass}>
-        <Trans message="In progress" />
-      </Toggle>
-      <Toggle value="completed" variant="ghost" className={courseFilterClass}>
-        <Trans message="Completed" />
-      </Toggle>
-    </ToggleGroup>
+      <div className="overflow-x-auto border-b border-border">
+        <Tabs.List variant="line" className="!h-11 justify-start px-1" aria-label={trans({message: 'Filter purchased courses'})}>
+          <Tabs.Tab value="all" className="flex-none focus-visible:outline-offset-[-2px]"><Trans message="All" /></Tabs.Tab>
+          <Tabs.Tab value="in_progress" className="flex-none focus-visible:outline-offset-[-2px]"><Trans message="In progress" /></Tabs.Tab>
+          <Tabs.Tab value="completed" className="flex-none focus-visible:outline-offset-[-2px]"><Trans message="Completed" /></Tabs.Tab>
+        </Tabs.List>
+      </div>
+      <Tabs.Panel value={value} className="flex min-w-0 flex-col gap-4">
+        {children}
+      </Tabs.Panel>
+    </Tabs.Root>
   );
 }
 

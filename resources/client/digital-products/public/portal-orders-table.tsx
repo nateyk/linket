@@ -1,5 +1,6 @@
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
+import {Empty} from '@shadcn/empty/empty';
 import {Dropdown} from '@shadcn/dropdown/dropdown';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {formatMoney as formatPrice} from '@ui/i18n/format-money';
@@ -13,6 +14,7 @@ import {
   EllipsisIcon,
   FlagIcon,
   MailIcon,
+  ReceiptIcon,
   StarIcon,
 } from 'lucide-react';
 import {useState} from 'react';
@@ -71,9 +73,13 @@ export function PortalOrdersTable({
 
   if (!orders.length) {
     return (
-      <p className="text-sm text-muted-foreground">
-        <Trans message="Orders from your purchases will show up here." />
-      </p>
+      <Empty.Root className="border border-border px-4 py-8">
+        <Empty.Header>
+          <Empty.Media variant="icon"><ReceiptIcon /></Empty.Media>
+          <Empty.Title><Trans message="No orders yet" /></Empty.Title>
+          <Empty.Description><Trans message="Orders from your purchases will show up here." /></Empty.Description>
+        </Empty.Header>
+      </Empty.Root>
     );
   }
 

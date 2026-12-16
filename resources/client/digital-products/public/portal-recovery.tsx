@@ -6,12 +6,7 @@ import {Spinner} from '@shadcn/spinner/spinner';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
-import {
-  MailCheckIcon,
-  MailIcon,
-  PackageOpenIcon,
-  ShieldCheckIcon,
-} from 'lucide-react';
+import {MailIcon} from 'lucide-react';
 import {apiClient} from '@common/http/query-client';
 import {parseApiError} from '@common/http/errors/parsed-api-error';
 import {useEffect, useRef, useState} from 'react';
@@ -116,23 +111,16 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
   return (
     <AuthLayoutV2 audience="portal">
       <section className="w-full">
-          <div className="mb-7 flex flex-col items-start gap-4 text-left">
-            <span className="flex size-11 items-center justify-center rounded-lg border border-border bg-muted/60 text-primary">
-              {sent ? (
-                <MailCheckIcon className="size-6" aria-hidden="true" />
-              ) : (
-                <PackageOpenIcon className="size-6" aria-hidden="true" />
-              )}
-            </span>
+          <div className="mb-6 flex flex-col items-start gap-3 text-left">
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="text-2xl font-semibold tracking-tight">
                 {sent ? (
                   <Trans message="Check your inbox" />
                 ) : (
                   <Trans message="Your purchases" />
                 )}
               </h1>
-              <p className="text-sm leading-6 text-muted-foreground">
+              <p className="text-sm leading-5 text-muted-foreground">
                 {sent ? (
                   <Trans message="If paid purchases match this email address, you'll receive a 6-digit sign-in code. Use the most recent code." />
                 ) : (
@@ -193,11 +181,11 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
 
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="min-h-11 w-full"
                   size="lg"
                   disabled={submitting || code.length !== 6}
                 >
-                  {submitting ? <Spinner /> : <ShieldCheckIcon />}
+                  {submitting ? <Spinner /> : null}
                   <Trans message="Verify code" />
                 </Button>
               </form>
@@ -259,13 +247,10 @@ export function RecoveryRequest({onVerified}: {onVerified?: () => Promise<void>}
                 )}
               </Field.Root>
               <RecoveryProblem error={error} />
-              <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-                {submitting ? <Spinner /> : <MailIcon />}
+              <Button type="submit" className="min-h-11 w-full" size="lg" disabled={submitting}>
+                {submitting ? <Spinner /> : null}
                 <Trans message="Email me a sign-in code" />
               </Button>
-              <p className="text-center text-xs leading-5 text-muted-foreground">
-                <Trans message="For your privacy, we show purchase details only after you verify your email code." />
-              </p>
             </form>
           )}
       </section>
@@ -320,11 +305,11 @@ function PurchaseCodeInput({
                 'flex h-12 min-w-0 flex-1 items-center justify-center rounded-input border border-input bg-background text-lg font-semibold tabular-nums transition-colors',
                 isActive &&
                   !invalid &&
-                  'group-focus-within:border-primary group-focus-within:bg-primary/5 group-focus-within:ring-2 group-focus-within:ring-primary/25 group-has-[:focus-visible]:outline-2 group-has-[:focus-visible]:outline-offset-2 group-has-[:focus-visible]:outline-primary',
+                  'group-focus-within:border-primary group-focus-within:bg-primary/5 group-focus-within:outline-2 group-focus-within:outline-solid group-focus-within:outline-offset-[-1px] group-has-[:focus-visible]:outline-primary group-focus-within:outline-primary',
                 invalid && 'border-destructive',
                 isActive &&
                   invalid &&
-                  'group-focus-within:ring-2 group-focus-within:ring-destructive/25 group-has-[:focus-visible]:outline-2 group-has-[:focus-visible]:outline-offset-2 group-has-[:focus-visible]:outline-destructive',
+                  'group-focus-within:outline-2 group-focus-within:outline-solid group-focus-within:outline-offset-[-1px] group-focus-within:outline-destructive',
                 disabled && 'opacity-60',
               )}
             >
