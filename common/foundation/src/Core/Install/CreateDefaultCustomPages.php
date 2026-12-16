@@ -8,57 +8,74 @@ class CreateDefaultCustomPages
 {
     public function execute(): void
     {
-        if (CustomPage::query()->count() > 0) {
-            return;
-        }
+        $hadPages = CustomPage::withTrashed()->exists();
 
-        CustomPage::firstOrCreate(
-            [
-                'slug' => 'privacy-policy',
-            ],
-            [
-                'title' => 'Example Privacy Policy',
-                'slug' => 'privacy-policy',
-                'body' => $this->replacePlaceholders(
-                    file_get_contents(
-                        app('path.common') .
-                            '/resources/defaults/privacy-policy.html',
-                    ),
-                ),
-                'type' => 'default',
-            ],
+        $this->ensurePolicyPage(
+            'privacy-policy',
+            'Privacy Policy',
+            'Example Privacy Policy',
+            'privacy-policy.html',
+        );
+        $this->ensurePolicyPage(
+            'terms-of-service',
+            'Terms of Service',
+            'Example Terms of Service',
+            'terms-of-service.html',
         );
 
-        CustomPage::firstOrCreate(
-            [
-                'slug' => 'terms-of-service',
-            ],
-            [
-                'title' => 'Example Terms of Service',
-                'slug' => 'terms-of-service',
-                'body' => $this->replacePlaceholders(
-                    file_get_contents(
-                        app('path.common') .
-                            '/resources/defaults/terms-of-service.html',
-                    ),
-                ),
-                'type' => 'default',
-            ],
-        );
-
-        CustomPage::firstOrCreate(
-            [
-                'slug' => 'about-us',
-            ],
-            [
+        if (
+            !$hadPages &&
+            !CustomPage::withTrashed()->where('slug', 'about-us')->exists()
+        ) {
+            CustomPage::create([
                 'title' => 'Example About Us',
                 'slug' => 'about-us',
                 'body' => file_get_contents(
                     app('path.common') . '/resources/defaults/lorem.html',
                 ),
                 'type' => 'default',
-            ],
+            ]);
+        }
+    }
+
+    private function ensurePolicyPage(
+        string $slug,
+        string $title,
+        string $exampleTitle,
+        string $fileName,
+    ): void {
+        $body = $this->replacePlaceholders(
+            file_get_contents(
+                app('path.common') . '/resources/defaults/' . $fileName,
+            ),
         );
+        $page = CustomPage::withTrashed()->where('slug', $slug)->first();
+
+        if (!$page) {
+            CustomPage::create([
+                'title' => $title,
+                'slug' => $slug,
+                'body' => $body,
+                'type' => 'default',
+                'workspace_id' => 0,
+            ]);
+            return;
+        }
+
+        if ($page->trashed()) {
+            $page->restore();
+        }
+
+        if (
+            $page->type === 'default' &&
+            ($page->title === $exampleTitle ||
+                str_contains($page->body, '[Website Name]'))
+        ) {
+            $page->fill([
+                'title' => $title,
+                'body' => $body,
+            ])->save();
+        }
     }
 
     protected function replacePlaceholders(string $text): string
@@ -73,8 +90,8 @@ class CreateDefaultCustomPages
             [
                 config('app.name'),
                 url('/'),
-                settings('mail.contact_page_address'),
-                'United States',
+                'support@link.et',
+                'Ethiopia',
             ],
             $text,
         );

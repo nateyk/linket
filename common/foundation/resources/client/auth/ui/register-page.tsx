@@ -49,8 +49,9 @@ export function RegisterPage({inviteType, fields, children}: Props) {
   const searchParamsEmail = searchParams.get('email') || undefined;
 
   const form = useForm<RegisterPayload>({
-    defaultValues: {email: searchParamsEmail},
+    defaultValues: {email: searchParamsEmail, terms_accepted: false},
   });
+  const termsAccepted = form.watch('terms_accepted');
   const register = useRegister(form);
 
   if (registration?.disable && !isRegisteringUsingInvite) {
@@ -199,6 +200,7 @@ export function RegisterPage({inviteType, fields, children}: Props) {
 
               {fields}
               {captchaEnabled && <CaptchaContainer captchaRef={captchaRef} className="mb-8" />}
+              <TermsAcceptanceCheckbox />
               <PolicyCheckboxes />
               <Button
                 className="w-full"
@@ -215,11 +217,41 @@ export function RegisterPage({inviteType, fields, children}: Props) {
           </HookForm.Root>
           <SocialAuthSection
             isUsingInvite={isRegisteringUsingInvite}
+            requireTermsAcceptance
+            termsAccepted={termsAccepted === true}
             dividerMessage={<Trans message="or" />}
           />
         </div>
       </AuthLayoutV2>
     </GuestRoute>
+  );
+}
+
+function TermsAcceptanceCheckbox() {
+  return (
+    <HookForm.Field name="terms_accepted">
+      <Field.Label className="items-start">
+        <Checkbox required className="mt-0.5" />
+        <span className="text-sm">
+          <Trans
+            message="I agree to the <terms> and acknowledge the <privacy>."
+            values={{
+              terms: parts => (
+                <Link className="text-primary hover:underline" to="/pages/terms-of-service">
+                  {parts}
+                </Link>
+              ),
+              privacy: parts => (
+                <Link className="text-primary hover:underline" to="/pages/privacy-policy">
+                  {parts}
+                </Link>
+              ),
+            }}
+          />
+        </span>
+      </Field.Label>
+      <Field.Error />
+    </HookForm.Field>
   );
 }
 

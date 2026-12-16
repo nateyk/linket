@@ -17,6 +17,7 @@ test('registration still creates a storefront when the guest role is missing', f
         'email' => $email,
         'password' => 'JourneyPassword123!',
         'password_confirmation' => 'JourneyPassword123!',
+        'terms_accepted' => true,
     ])->assertOk();
 
     $user = User::query()->where('email', $email)->firstOrFail();

@@ -76,10 +76,13 @@ abstract class BaseUser extends BaseModel implements
         'two_factor_secret',
         'two_factor_recovery_codes',
         'two_factor_confirmed_at',
+        'terms_accepted_at',
+        'terms_version',
     ];
     protected $casts = [
         'id' => 'integer',
         'email_verified_at' => 'datetime',
+        'terms_accepted_at' => 'datetime',
         'unread_notifications_count' => 'integer',
     ];
     protected $appends = ['has_password', 'model_type'];
