@@ -268,6 +268,7 @@ async function drawerVisualStyle(page: Page) {
   const dialog = page.getByRole('dialog');
   const nav = dialog.getByRole('navigation', {name: 'Mobile navigation'});
   const signup = await settledSignupStyle(page, dialog.getByRole('link', {name: 'Get started', exact: true}));
+  await nav.getByRole('button', {name: 'Features'}).click();
   const styles = {
     pricing: await visualStyle(nav.getByRole('link', {name: 'Pricing', exact: true})),
     signIn: await visualStyle(dialog.getByRole('link', {name: 'Sign in', exact: true})),
