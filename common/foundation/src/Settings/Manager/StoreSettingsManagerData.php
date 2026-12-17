@@ -29,7 +29,7 @@ class StoreSettingsManagerData
 
         $this->saveThemes($data);
 
-        Cache::flush();
+        Cache::forget('settings.public');
 
         event(new SettingsSaved($data['client'], $data['server']));
     }
