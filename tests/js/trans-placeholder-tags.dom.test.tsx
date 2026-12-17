@@ -8,7 +8,10 @@ vi.mock('@common/ui/library/i18n/selected-locale', () => ({
   useSelectedLocale: () => ({lines: {}, localeCode: 'en'}),
 }));
 vi.mock('@common/ui/library/i18n/handle-plural-message', () => ({
-  handlePluralMessage: ({message}: {message: string}) => message,
+  handlePluralMessage: (
+    _localeCode: string,
+    {message}: {message: string},
+  ) => message,
 }));
 
 afterEach(cleanup);
