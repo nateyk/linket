@@ -60,8 +60,8 @@ export const Trans = memo((props: MessageDescriptor) => {
     // we'll build simple OR regex to split the string eg. (<[ab]>content</[ab]>)|({(?:icon|link)})
     const regexArray: string[] = [];
     if (tagNames.length) {
-      const tagNameMatchers = tagNames.join('');
-      regexArray.push(`(<[${tagNameMatchers}]>.+?<\\/[${tagNameMatchers}]>)`);
+      const tagNameMatchers = tagNames.join('|');
+      regexArray.push(`(<(?:${tagNameMatchers})>.+?</(?:${tagNameMatchers})>)`);
     }
     if (nodePlaceholders.length) {
       const nodePlaceholderMatchers = nodePlaceholders.join('|');
