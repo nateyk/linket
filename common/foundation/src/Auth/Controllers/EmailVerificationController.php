@@ -4,12 +4,12 @@ namespace Common\Auth\Controllers;
 
 use App\Models\User;
 use Common\API\ExcludeRoutesFromPublicDocs;
+use Common\Core\BaseController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Routing\Controller;
 
 #[ExcludeRoutesFromPublicDocs]
-class EmailVerificationController extends Controller
+class EmailVerificationController extends BaseController
 {
     public function validateOtp(Request $request)
     {
