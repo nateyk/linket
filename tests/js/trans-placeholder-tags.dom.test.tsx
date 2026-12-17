@@ -2,12 +2,12 @@
 
 import {cleanup, render, screen} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {Trans} from '@ui/i18n/trans';
+import {Trans} from '@common/ui/library/i18n/trans';
 
-vi.mock('@ui/i18n/selected-locale', () => ({
+vi.mock('@common/ui/library/i18n/selected-locale', () => ({
   useSelectedLocale: () => ({lines: {}, localeCode: 'en'}),
 }));
-vi.mock('@ui/i18n/handle-plural-message', () => ({
+vi.mock('@common/ui/library/i18n/handle-plural-message', () => ({
   handlePluralMessage: ({message}: {message: string}) => message,
 }));
 
