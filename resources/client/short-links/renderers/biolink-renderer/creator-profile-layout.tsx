@@ -653,6 +653,8 @@ const CreatorCard = memo(function CreatorCard({
             className="absolute -inset-px block size-[calc(100%_+_2px)] max-w-none object-cover object-center"
             src={profile.cover_url}
             alt=""
+            fetchPriority="high"
+            decoding="async"
           />
         )}
         {profile.available_for_work && (
@@ -677,7 +679,12 @@ const CreatorCard = memo(function CreatorCard({
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3 sm:gap-4">
           <div className="relative z-10 -mt-10 size-22 shrink-0">
             <Avatar.Root className={cn(biolinkAvatarClassName, 'size-full')}>
-              <Avatar.Image src={profile.avatar_url} alt={profile.display_name} />
+              <Avatar.Image
+                src={profile.avatar_url}
+                alt={profile.display_name}
+                fetchPriority="high"
+                decoding="async"
+              />
               <Avatar.ColorFallback className="bg-[var(--biolink-accent)]! text-[var(--biolink-accent-foreground)]!">
                 {profile.display_name}
               </Avatar.ColorFallback>
