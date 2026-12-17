@@ -234,7 +234,7 @@ function TermsAcceptanceCheckbox() {
         <Checkbox required className="mt-0.5" />
         <span className="text-sm">
           <Trans
-            message="I agree to the <terms> and acknowledge the <privacy>."
+            message="I agree to the <terms>Terms of Service</terms> and acknowledge the <privacy>Privacy Policy</privacy>."
             values={{
               terms: parts => (
                 <Link className="text-primary hover:underline" to="/pages/terms-of-service">
