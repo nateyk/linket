@@ -31,7 +31,7 @@ export function Component() {
 
   const breadcrumb = (
     <Breadcrumb.Root
-      className={clsx('me-auto w-auto min-w-0 text-xl max-sm:text-sm', query.isLoading && 'invisible')}
+      className={clsx('me-auto w-auto min-w-0', query.isLoading && 'invisible')}
     >
       <Breadcrumb.Item>
         <Breadcrumb.Link to={`/${routeType}/folders`}>

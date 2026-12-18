@@ -22,7 +22,6 @@ import {
 } from 'react';
 import {Link} from 'react-router';
 
-const MIN_VISIBLE_ITEMS = 1;
 const MAX_VISIBLE_ITEMS = 10;
 
 /**
@@ -50,74 +49,30 @@ function BreadcrumbRoot({
   let [visibleItems, setVisibleItems] = useValueEffect(childArray.length);
 
   const updateOverflow = useEffectEvent(() => {
-    const computeVisibleItems = (visibleItems: number): number => {
-      // Refs can be null at runtime.
-      const currListRef: HTMLOListElement | null = listRef.current;
-      if (!currListRef) {
-        return visibleItems;
-      }
-
-      let listItems = Array.from(currListRef.children) as HTMLLIElement[];
-      if (listItems.length <= 0) {
-        return visibleItems;
-      }
-      let containerWidth = currListRef.offsetWidth;
-      let isShowingMenu = childArray.length > visibleItems;
-      let calculatedWidth = 0;
-      let newVisibleItems = 0;
-      let maxVisibleItems = MAX_VISIBLE_ITEMS;
-
-      // root item is always visible
-      calculatedWidth += (listItems.shift() as HTMLLIElement).offsetWidth;
-      newVisibleItems++;
-
-      if (isShowingMenu) {
-        calculatedWidth += (listItems.shift() as HTMLLIElement).offsetWidth;
-        maxVisibleItems--;
-      }
-
-      if (calculatedWidth >= containerWidth) {
-        newVisibleItems--;
-      }
-
-      if (listItems.length > 0) {
-        // Ensure the last breadcrumb isn't truncated when we measure it.
-        let last = listItems.pop() as HTMLLIElement;
-        last.style.overflow = 'visible';
-
-        calculatedWidth += last.offsetWidth;
-        if (calculatedWidth < containerWidth) {
-          newVisibleItems++;
-        }
-
-        last.style.overflow = '';
-      }
-
-      for (let breadcrumb of listItems.reverse()) {
-        calculatedWidth += breadcrumb.offsetWidth;
-        if (calculatedWidth < containerWidth) {
-          newVisibleItems++;
-        }
-      }
-
-      return Math.max(
-        MIN_VISIBLE_ITEMS,
-        Math.min(maxVisibleItems, newVisibleItems),
-      );
-    };
-
     setVisibleItems(function* () {
-      // Update to show all items.
+      // Measure the full trail first so widening the header restores its links.
       yield childArray.length;
+      const list = listRef.current;
+      if (!list || !list.clientWidth) return;
 
-      // Measure, and update to show the items that fit.
-      let newVisibleItems = computeVisibleItems(childArray.length);
-      yield newVisibleItems;
-
-      // If the number of items is less than the number of children,
-      // then update again to ensure that the menu fits.
-      if (newVisibleItems < childArray.length && newVisibleItems > 1) {
-        yield computeVisibleItems(newVisibleItems);
+      // Separators are children too. Collapse whole ancestors together so a
+      // separator cannot be stranded or a visible link duplicated in the menu.
+      const items = Array.from(list.children).filter(
+        item => item.getClientRects().length > 0,
+      );
+      if (items.length < 2) return;
+      const current = items.at(-1)?.querySelector('[data-slot="breadcrumb-page"]');
+      const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+      const width = items.reduce(
+        (sum, item) => sum + item.getBoundingClientRect().width,
+        gap * (items.length - 1),
+      );
+      if (
+        items.length > MAX_VISIBLE_ITEMS ||
+        width > list.clientWidth + 1 ||
+        (current && current.scrollWidth > current.clientWidth)
+      ) {
+        yield 1;
       }
     });
   });
@@ -136,7 +91,7 @@ function BreadcrumbRoot({
   if (childArray.length > visibleItems) {
     // only render links and buttons inside dropdown
     const dropdownBreadcrumbs: ReactElement<any>[] = [];
-    childArray.forEach(child => {
+    childArray.slice(0, -1).forEach(child => {
       const content = child.props.children;
       if (
         content &&
@@ -146,7 +101,7 @@ function BreadcrumbRoot({
       }
     });
     let menuItem = (
-      <div key="menu">
+      <li key="menu" className="shrink-0">
         <Dropdown.Root>
           <Dropdown.Trigger
             render={<Button variant="ghost" size="icon" color="default" />}
@@ -175,20 +130,12 @@ function BreadcrumbRoot({
             })}
           </Dropdown.Content>
         </Dropdown.Root>
-      </div>
+      </li>
     );
 
-    contents = [menuItem];
-    let breadcrumbs = [...childArray];
-    let endItems = visibleItems;
-    if (visibleItems > 1) {
-      let rootItem = breadcrumbs.shift();
-      if (rootItem) {
-        contents.unshift(rootItem);
-      }
-      endItems--;
+    if (dropdownBreadcrumbs.length) {
+      contents = [menuItem, childArray[childArray.length - 1]];
     }
-    contents.push(...breadcrumbs.slice(-endItems));
   }
 
   return (
@@ -205,10 +152,7 @@ function BreadcrumbRoot({
       <ol
         ref={listRef}
         data-slot="breadcrumb-list"
-        className={cn(
-          'flex min-w-0 flex-nowrap items-center justify-start gap-2 truncate',
-          className,
-        )}
+        className="flex min-w-0 flex-nowrap items-center justify-start gap-2 truncate"
       >
         {contents}
       </ol>

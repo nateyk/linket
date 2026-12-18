@@ -138,7 +138,7 @@ function SectionHeader({className, ...props}: ComponentProps<'div'>) {
     <div
       data-slot="section-header"
       className={cn(
-        'flex h-14 w-full min-w-0 shrink-0 items-center gap-2 border-b border-border px-(--section-spacing) **:data-[slot="sidebar-toggle-button"]:-ms-1',
+        'flex h-14 w-full min-w-0 shrink-0 items-center gap-2 border-b border-border px-(--section-spacing) max-sm:gap-1.5 max-sm:px-2 **:data-[slot="sidebar-toggle-button"]:-ms-1',
         className,
       )}
       {...props}
@@ -156,8 +156,7 @@ function SectionTitle({
     props: mergeProps<'div'>(
       {
         className: cn(
-          // DESIGN.md page title (24/600/32) for the dashboard chrome heading.
-          'flex min-w-0 flex-1 items-center gap-1 truncate text-2xl leading-8 font-semibold tracking-tight',
+          'flex min-w-0 flex-1 items-center gap-1 truncate',
           className,
         ),
       },
@@ -244,7 +243,7 @@ function SidebarToggle({
       <Tooltip.Trigger
         data-slot="sidebar-toggle-button"
         render={
-          <Button variant="ghost" size="icon-sm" aria-label={trans(label)} />
+          <Button variant="ghost" size="icon-sm" className="max-sm:size-11" aria-label={trans(label)} />
         }
         onClick={() => sidebar.toggleStatus()}
       >

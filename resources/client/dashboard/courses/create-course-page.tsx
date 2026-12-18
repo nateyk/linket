@@ -125,10 +125,10 @@ export function Component() {
   // FileUploadContext — same provider wrap as the builder and the
   // digital-product form, or opening the section throws during render.
   return <FileUploadProvider><DashboardLayout.MainSection>
-    <DashboardLayout.SectionHeader className="max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-0">
+    <DashboardLayout.SectionHeader className="max-sm:h-14 max-sm:flex-nowrap max-sm:py-0">
       <DashboardLayout.SidebarToggle />
       <h1 className="sr-only"><Trans message="Create course" /></h1>
-      <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
+      <Breadcrumb.Root className="me-auto w-auto min-w-0">
         <Breadcrumb.Item className="max-sm:hidden">
           <Breadcrumb.Link to="/dashboard/items">
             <Trans message="All products" />

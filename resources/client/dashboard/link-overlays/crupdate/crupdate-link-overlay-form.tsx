@@ -57,7 +57,7 @@ export function CrupdateLinkOverlayForm({
           <h1 className="sr-only">
             {overlayId ? <Trans message="Update overlay" /> : <Trans message="Create overlay" />}
           </h1>
-          <Breadcrumb.Root className="me-auto w-auto min-w-0 text-base">
+          <Breadcrumb.Root className="me-auto w-auto min-w-0">
             <Breadcrumb.Item>
               <Breadcrumb.Link to={`/${routeType}/link-overlays`}>
                 <Trans message="Overlays" />

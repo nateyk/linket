@@ -54,7 +54,7 @@ export function Component() {
   );
 
   const breadCrumb = (
-    <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:text-sm">
+    <Breadcrumb.Root className="me-auto w-auto min-w-0">
       <Breadcrumb.Item>
         <Breadcrumb.Link to={`/${routeType}/link-pages`}>
           <Trans message="Link pages" />

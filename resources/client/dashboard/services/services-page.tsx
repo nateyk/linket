@@ -190,19 +190,21 @@ export function Component() {
         <Button
           variant="outline"
           size="sm"
+          className="max-sm:size-11 max-sm:p-0"
           render={<Link to="/dashboard/services/inquiries" />}
         >
           <InboxIcon className="size-4" />
-          <span className="max-sm:hidden">
+          <span className="sr-only sm:not-sr-only">
             <Trans message="Inquiries" />
           </span>
         </Button>
         <Button
           size="sm"
+          className="max-sm:size-11 max-sm:p-0"
           render={<Link to="/dashboard/services/new" />}
         >
           <PlusIcon className="size-4" />
-          <span className="max-sm:hidden">
+          <span className="sr-only sm:not-sr-only">
             <Trans message="New service" />
           </span>
         </Button>

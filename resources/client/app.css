@@ -9,6 +9,14 @@
 @source '../../common/foundation/resources/views/install/**/*.blade.php';
 @source '../../common/foundation/resources/views/framework.blade.php';
 
+/* Shared rhythm for creator and customer navigation. */
+@utility mobile-nav-label {
+  @apply text-xs leading-tight;
+  @variant max-sm {
+    font-size: clamp(0.6875rem, 3vw, 0.75rem);
+  }
+}
+
 /* Base UI overlays share a stable, isolated app root. Cubby UI may use this
  * boundary; Linket's existing theme variables remain the source of truth. */
 .root {

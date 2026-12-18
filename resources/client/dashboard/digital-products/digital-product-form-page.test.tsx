@@ -8,8 +8,8 @@ describe('large text responsive header UX-34', () => {
       path.resolve('resources/client/dashboard/digital-products/digital-product-form-page.tsx'),
       'utf8',
     );
-    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5');
-    expect(source).toContain('max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm');
+    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:py-0');
+    expect(source).toContain('<Breadcrumb.Root className="me-auto w-auto min-w-0">');
     expect(source).toContain('<Breadcrumb.Page className="font-semibold max-sm:block max-sm:min-w-0 max-sm:truncate">');
     expect(source).toContain('max-sm:ms-0 max-sm:gap-1.5');
     expect(source).toContain('max-sm:hidden');
@@ -526,8 +526,8 @@ describe('product editor compact breadcrumb header', () => {
   });
 
   test('preserves a single canonical header divider, compact mobile layout and non-cluttered review feedback in the body', () => {
-    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5');
-    expect(source).toContain('max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm');
+    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:py-0');
+    expect(source).toContain('<Breadcrumb.Root className="me-auto w-auto min-w-0">');
     expect(source).toContain('product.has_pending_update === true');
     expect(source).toContain("aria-label={trans({message: 'Approved'})}");
     expect(source).not.toContain('<ProductStatus');
