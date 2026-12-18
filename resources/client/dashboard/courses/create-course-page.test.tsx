@@ -19,8 +19,8 @@ const source = fs.readFileSync(
 
 describe('responsive course creation header', () => {
   test('keeps a labeled Preview and the primary action in one mobile row', () => {
-    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5');
-    expect(source).toContain('max-sm:flex-1 max-sm:overflow-hidden');
+    expect(source).toContain('max-sm:h-14 max-sm:flex-nowrap max-sm:py-0');
+    expect(source).toContain('<Breadcrumb.Root className="me-auto w-auto min-w-0">');
     expect(source).toContain('<h1 className="sr-only">');
     expect(source).toContain('max-sm:min-h-11 max-sm:min-w-11');
     expect(source).toContain('aria-label={trans({message: \'Preview\'})}');

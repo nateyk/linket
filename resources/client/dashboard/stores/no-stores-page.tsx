@@ -11,9 +11,9 @@ export function Component() {
     <DashboardLayout.MainSection>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
-        <h1 className="text-2xl leading-8 font-semibold tracking-tight">
+        <DashboardLayout.SectionTitle render={<h1 />}>
           <Trans message="Stores" />
-        </h1>
+        </DashboardLayout.SectionTitle>
       </DashboardLayout.SectionHeader>
 
       <DashboardLayout.SectionContent>

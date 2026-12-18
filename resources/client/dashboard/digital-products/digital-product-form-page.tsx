@@ -1026,11 +1026,11 @@ function DigitalProductForm() {
 
   return (
     <DashboardLayout.MainSection>
-      <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:gap-2 max-lg:py-2 max-sm:h-14 max-sm:flex-nowrap max-sm:gap-1.5 max-sm:px-2 max-sm:py-0">
+      <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:flex-wrap max-lg:gap-2 max-lg:py-2 max-sm:h-14 max-sm:flex-nowrap max-sm:py-0">
         <DashboardLayout.SidebarToggle />
         <h1 className="sr-only">{pageTitle}</h1>
         <div className="me-auto flex min-w-0 flex-1 items-center gap-2.5">
-          <Breadcrumb.Root className="w-auto min-w-0 text-xl max-sm:flex-1 max-sm:overflow-hidden max-sm:text-sm">
+          <Breadcrumb.Root className="me-auto w-auto min-w-0">
             <Breadcrumb.Item className="max-sm:hidden">
               <Breadcrumb.Link to="/dashboard/items">
                 <Trans message="All products" />

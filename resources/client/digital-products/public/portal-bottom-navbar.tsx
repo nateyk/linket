@@ -79,14 +79,14 @@ export function PortalBottomNavbar({
             aria-current={isActive ? 'page' : undefined}
             onClick={() => onSectionChange(item.section)}
             className={cn(
-              'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-muted-foreground',
+              'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 min-h-11 py-1.5 text-muted-foreground',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
               '[&_svg]:size-5',
               isActive && 'font-semibold text-foreground',
             )}
           >
             <Icon aria-hidden />
-            <span className="w-full text-center text-xs leading-tight [overflow-wrap:anywhere]">
+            <span className="w-full text-center mobile-nav-label [overflow-wrap:anywhere]">
               <Trans message={item.shortLabel} />
             </span>
           </button>
@@ -123,7 +123,7 @@ function PortalAccountTab({
     <Dropdown.Root>
       <Dropdown.Trigger
         className={cn(
-          'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-button py-1.5 text-muted-foreground',
+          'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 min-h-11 rounded-button py-1.5 text-muted-foreground',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
           '[&_svg]:size-5',
         )}
@@ -134,7 +134,7 @@ function PortalAccountTab({
             {user?.unread_notifications_count}
           </Badge>
         ) : null}
-        <span className="w-full text-center text-xs leading-tight [overflow-wrap:anywhere]">
+        <span className="w-full text-center mobile-nav-label [overflow-wrap:anywhere]">
           <Trans message="Account" />
         </span>
       </Dropdown.Trigger>

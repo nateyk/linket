@@ -84,7 +84,7 @@ function MobileNavItem({item}: {item: MenuItemConfig}) {
       }
     >
       <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center">{icon}</span>
-      <span className="w-full truncate text-center text-[11px] leading-tight">
+      <span className="w-full truncate text-center mobile-nav-label">
         <Trans message={shortLabel} />
       </span>
     </NavLink>
@@ -110,7 +110,7 @@ function AccountButton() {
             {user?.unread_notifications_count}
           </Badge>
         ) : null}
-        <span className="w-full truncate text-center text-[11px] leading-tight">
+        <span className="w-full truncate text-center mobile-nav-label">
           <Trans message="Account" />
         </span>
       </Dropdown.Trigger>

@@ -79,7 +79,7 @@ function FolderBreadcrumb() {
 
   return (
     <Breadcrumb.Root
-      className={cn('me-auto w-auto min-w-0 text-xl max-sm:text-sm', folderQuery.isLoading && 'invisible')}
+      className={cn('me-auto w-auto min-w-0', folderQuery.isLoading && 'invisible')}
     >
       <Breadcrumb.Item>
         <Breadcrumb.Link to={`/${routeType}/folders`}>
@@ -114,7 +114,7 @@ function LinkBreadcrumb() {
   const linkQuery = useSuspenseQuery(retrieveLinkOptions(Number(linkId)));
 
   return (
-    <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:text-sm">
+    <Breadcrumb.Root className="me-auto w-auto min-w-0">
       <Breadcrumb.Item>
         <Breadcrumb.Link to={`/${routeType}/links`}>
           <Trans message="Links" />

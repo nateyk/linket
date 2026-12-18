@@ -69,7 +69,7 @@ export function Component() {
 
   return (
     <DashboardLayout.MainSection>
-      <DashboardLayout.SectionHeader className="max-sm:h-14 max-sm:gap-2 max-sm:px-3">
+      <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
         <div className="flex-1 min-w-0">
           <DashboardLayout.SectionTitle>

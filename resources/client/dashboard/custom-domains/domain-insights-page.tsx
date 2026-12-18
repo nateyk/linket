@@ -40,7 +40,7 @@ export function Component() {
         <DashboardLayout.SectionHeader className="max-sm:h-auto max-sm:flex-wrap max-sm:py-2">
           <DashboardLayout.SidebarToggle />
           <h1 className="sr-only">{removeProtocol(domain.host)}</h1>
-          <Breadcrumb.Root className="me-auto w-auto min-w-0 text-xl max-sm:text-sm">
+          <Breadcrumb.Root className="me-auto w-auto min-w-0">
             <Breadcrumb.Item>
               <Breadcrumb.Link to={`/${routeType}/custom-domains`}>
                 <Trans message="Branded domains" />

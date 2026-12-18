@@ -13,6 +13,39 @@
 @import '../custom-page/custom-page-body.css';
 @import './scrollbar.css';
 
+/* The current location has the same hierarchy on list, detail and editor pages.
+   Leave breadcrumbs in public content and help articles alone. */
+@layer components {
+  [data-slot="section-title"],
+  [data-slot="section-header"] [data-slot="breadcrumb-page"] {
+    @apply text-base leading-6 font-semibold tracking-tight lg:text-2xl lg:leading-8;
+  }
+
+  [data-slot="section-title"] > h1 {
+    @apply min-w-0 truncate;
+  }
+
+  [data-slot="section-header"] [data-slot="breadcrumb"] {
+    @apply min-w-0 flex-1 font-normal tracking-normal;
+  }
+
+  [data-slot="section-header"] [data-slot="breadcrumb-list"] {
+    @apply text-sm font-normal tracking-normal lg:text-base;
+  }
+
+  [data-slot="section-header"] [data-slot="breadcrumb-item"]:last-child {
+    @apply min-w-0;
+  }
+
+  [data-slot="section-header"] [data-slot="breadcrumb-page"] {
+    @apply block min-w-0 truncate;
+  }
+
+  [data-slot="section-header"] > [data-slot="button"] {
+    @apply max-sm:min-h-11 max-sm:min-w-11;
+  }
+}
+
 @layer base {
   html,
   body,

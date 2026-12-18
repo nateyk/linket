@@ -767,11 +767,11 @@ function CourseBuilder() {
   if (loading) {
     return (
       <DashboardLayout.MainSection>
-        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:gap-1.5 max-lg:px-2 max-lg:py-1">
+        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:py-1">
           <DashboardLayout.SidebarToggle />
           <DashboardLayout.SectionTitle
             render={<h1 />}
-            className="max-lg:text-base max-lg:leading-5 max-lg:whitespace-normal"
+            className="max-lg:whitespace-normal"
           >
             <Trans message="Course Builder" />
           </DashboardLayout.SectionTitle>
@@ -804,11 +804,11 @@ function CourseBuilder() {
   if (error || !course) {
     return (
       <DashboardLayout.MainSection>
-        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:gap-1.5 max-lg:px-2 max-lg:py-1">
+        <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:py-1">
           <DashboardLayout.SidebarToggle />
           <DashboardLayout.SectionTitle
             render={<h1 />}
-            className="max-lg:text-base max-lg:leading-5 max-lg:whitespace-normal"
+            className="max-lg:whitespace-normal"
           >
             <Trans message="Course Builder" />
           </DashboardLayout.SectionTitle>
@@ -866,11 +866,11 @@ function CourseBuilder() {
 
   return (
     <DashboardLayout.MainSection>
-      <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:gap-1.5 max-lg:px-2 max-lg:py-1">
+      <DashboardLayout.SectionHeader className="max-lg:h-auto max-lg:min-h-14 max-lg:py-1">
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle
           render={<h1 />}
-          className="max-lg:text-base max-lg:leading-5 max-lg:whitespace-normal"
+          className="max-lg:whitespace-normal"
         >
           <Trans message="Course Builder" />
         </DashboardLayout.SectionTitle>
