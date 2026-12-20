@@ -33,7 +33,7 @@ export function AuthLayoutV2({
             </div>
           ) : null}
           <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-6 sm:px-10 sm:py-8">
-            <div className="flex min-w-0 flex-col gap-5">{children}</div>
+            <div data-slot="auth-form-content" className="flex min-w-0 flex-col gap-5">{children}</div>
           </div>
           <footer className="mx-auto flex w-full max-w-xl flex-wrap items-center justify-between gap-3 px-5 pb-5 text-xs text-muted-foreground sm:px-10 sm:pb-6">
             <span>© {new Date().getFullYear()} {branding.site_name}</span>
