@@ -71,9 +71,9 @@ test('renders clean typography, signup link below title, and balanced remember/f
   expect(screen.getByRole('link', {name: 'Forgot password?'}).getAttribute('href')).toBe('/forgot-password');
 
   // AuthLayoutV2 enforces vertical gap between header, form, and footer content
-  const formWrapper = container.querySelector('.max-w-sm');
+  const formWrapper = container.querySelector('[data-slot="auth-form-content"]');
   expect(formWrapper?.className).toContain('flex');
-  expect(formWrapper?.className).toContain('gap-6');
+  expect(formWrapper?.className).toContain('gap-5');
 });
 
 test('password field includes an accessible show/hide visibility toggle', () => {

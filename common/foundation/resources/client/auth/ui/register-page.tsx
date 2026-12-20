@@ -199,7 +199,7 @@ export function RegisterPage({inviteType, fields, children}: Props) {
               </HookForm.Field>
 
               {fields}
-              {captchaEnabled && <CaptchaContainer captchaRef={captchaRef} className="mb-8" />}
+              {captchaEnabled && <CaptchaContainer captchaRef={captchaRef} />}
               <TermsAcceptanceCheckbox />
               <PolicyCheckboxes />
               <Button
