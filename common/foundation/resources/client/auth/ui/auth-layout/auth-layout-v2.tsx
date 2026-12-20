@@ -28,14 +28,14 @@ export function AuthLayoutV2({
       <div className="grid min-h-svh grid-cols-1 lg:grid-cols-2">
         <section className="flex min-h-svh min-w-0 flex-col">
           {topAction ? (
-            <div className="mx-auto flex w-full max-w-lg justify-end px-6 pt-6 text-sm text-muted-foreground sm:px-10">
+            <div className="mx-auto flex w-full max-w-xl justify-end px-5 pt-5 text-sm text-muted-foreground sm:px-10">
               {topAction}
             </div>
           ) : null}
-          <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-6 py-8 sm:px-10 sm:py-12">
-            <div className="flex w-full max-w-sm flex-col gap-6">{children}</div>
+          <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-6 sm:px-10 sm:py-8">
+            <div className="flex min-w-0 flex-col gap-5">{children}</div>
           </div>
-          <footer className="mx-auto flex w-full max-w-lg items-center justify-between gap-3 px-6 pb-6 text-xs text-muted-foreground sm:px-10 sm:pb-8">
+          <footer className="mx-auto flex w-full max-w-xl flex-wrap items-center justify-between gap-3 px-5 pb-5 text-xs text-muted-foreground sm:px-10 sm:pb-6">
             <span>© {new Date().getFullYear()} {branding.site_name}</span>
             <LocaleSwitcher />
           </footer>
@@ -43,7 +43,7 @@ export function AuthLayoutV2({
 
         <aside
           aria-label={isPortal ? 'Purchase access' : 'About Linket'}
-          className="relative hidden min-h-svh min-w-0 overflow-hidden border-l border-border bg-muted/35 text-foreground lg:flex"
+          className="sticky top-0 hidden h-svh min-w-0 self-start overflow-hidden border-l border-border bg-muted/35 text-foreground lg:flex"
         >
           <Starfield
             className="pointer-events-none absolute inset-0"
