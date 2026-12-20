@@ -14,7 +14,7 @@ export function CaptchaContainer({className, captchaRef}: CaptchaContainerProps)
       <div className={label}>
         <Trans message="Let us know you're human" />
       </div>
-      <div ref={captchaRef} className="h-16 w-75" />
+      <div ref={captchaRef} className="h-16 w-75 max-w-full" />
     </div>
   );
 }
