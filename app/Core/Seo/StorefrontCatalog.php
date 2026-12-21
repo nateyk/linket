@@ -13,7 +13,10 @@ final class StorefrontCatalog
         $products = $store->digitalProducts()->publiclyListed()
             ->where('digital_products.user_id', $store->user_id)
             ->where('digital_products.workspace_id', $store->workspace_id)
-            ->orderBy('digital_products.id')->limit(20)->get(['digital_products.id', 'digital_products.title', 'digital_products.pending_review_snapshot']);
+            ->select(['digital_products.id', 'digital_products.title', 'digital_products.seo_noindex', 'digital_products.pending_review_snapshot'])
+            ->lazyById(20, 'digital_products.id', 'id')
+            ->reject(fn ($product) => ProductSearchOverrides::noindex($product))
+            ->take(20);
         $services = $store->creatorServices()->published()
             ->where('user_id', $store->user_id)->where('workspace_id', $store->workspace_id)
             ->orderBy('id')->limit(20)->get(['title', 'slug']);

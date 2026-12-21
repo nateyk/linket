@@ -2,7 +2,10 @@
  * @vitest-environment jsdom
  */
 import {act, render, screen} from '@testing-library/react';
+import * as bootstrap from '@ui/bootstrap-data/bootstrap-data-store';
 import {beforeEach, expect, test, vi} from 'vitest';
+
+const {passwordPrompt} = vi.hoisted(() => ({passwordPrompt: vi.fn()}));
 
 /**
  * The editor drives the phone preview over postMessage. Only three things
@@ -21,7 +24,17 @@ vi.mock('@ui/themes/use-is-dark-mode', () => ({
   useIsDarkMode: () => false,
 }));
 
-const {usePreviewSync} = await import('./linkeable-renderer');
+vi.mock('@app/short-links/password-page', () => ({
+  PasswordPage: (props: {
+    linkeable: {id: number};
+    onPasswordValid: () => void;
+  }) => {
+    passwordPrompt(props);
+    return <div>Password required for store {props.linkeable.id}</div>;
+  },
+}));
+
+const {Component, usePreviewSync} = await import('./linkeable-renderer');
 
 function Probe() {
   const {previewSection, isPreview} = usePreviewSync(undefined);
@@ -54,6 +67,28 @@ function mountOn(pathname: string) {
 
 beforeEach(() => {
   window.history.replaceState({}, '', '/nate');
+});
+
+test('a locked detail renders the storefront password prompt', () => {
+  const bootstrapData = {
+    loaders: {
+      linkeablePage: {lockedDetail: true, data: {id: 42, model_type: 'store'}},
+    },
+  } as unknown as ReturnType<typeof bootstrap.getBootstrapData>;
+  const getBootstrapData = vi
+    .spyOn(bootstrap, 'getBootstrapData')
+    .mockReturnValue(bootstrapData);
+  try {
+    render(<Component />);
+    expect(screen.getByText('Password required for store 42')).toBeTruthy();
+    const reload = vi.fn();
+    vi.stubGlobal('window', {location: {reload}});
+    passwordPrompt.mock.calls[0][0].onPasswordValid();
+    expect(reload).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+    getBootstrapData.mockRestore();
+  }
 });
 
 test('a valid tab message switches the section in preview mode', () => {

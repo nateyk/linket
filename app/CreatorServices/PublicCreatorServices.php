@@ -23,7 +23,7 @@ class PublicCreatorServices
     public function assertStore(Biolink|Store $store): Biolink|Store
     {
         $store->loadMissing(['user', 'domain', 'rules', 'pixels', 'appearance']);
-        app(LinkeablePublicPolicy::class)->isAccessible($store);
+        abort_unless(app(LinkeablePublicPolicy::class)->isAccessible($store), 404);
 
         return $store;
     }

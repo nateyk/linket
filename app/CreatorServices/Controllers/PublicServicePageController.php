@@ -6,6 +6,7 @@ use App\Biolinks\Resources\BiolinkResource;
 use App\Core\Seo\StorefrontMetadata;
 use App\CreatorServices\PublicCreatorServices;
 use App\CreatorServices\Resources\PublicServiceDetailResource;
+use App\Links\Actions\StorefrontPasswordAccess;
 use Common\Core\Rendering\RendersClientSideApp;
 use Illuminate\Routing\Controller;
 
@@ -17,21 +18,33 @@ class PublicServicePageController extends Controller
     {
         $store = app(PublicCreatorServices::class)->findStore($storeSlug);
         $creatorService = app(PublicCreatorServices::class)->service($store, $service);
+        $passwordAccess = app(StorefrontPasswordAccess::class);
+        if (!$passwordAccess->allows($store)) {
+            return $this->clientSideResponse($passwordAccess->lockedPage($store));
+        }
 
         $cover = $creatorService->cover;
         $publicCover = $cover?->public && !$cover->password
             ? app(StorefrontMetadata::class)->image($cover->url)
             : null;
 
+        $protected = (bool) $store->password;
+        $storeData = (new BiolinkResource($store))->resolve();
+        if ($protected) {
+            $storeData['password'] = null;
+        }
+
         return $this->clientSideOrPrerenderedResponse([
+            'noIndex' => $protected,
+            'noPrerender' => $protected,
             'loader' => 'servicePage',
-            'pageName' => 'service-page',
+            'pageName' => $protected ? null : 'service-page',
             'data' => [
                 'servicePublicCover' => $publicCover,
                 'data' => [
-                    'store' => (new BiolinkResource($store))->resolve(),
+                    'store' => $storeData,
                     'appearance' => $store->appearance?->config,
-                    'password' => $store->password ? \App\Links\Models\Link::PLACEHOLDER_PASSWORD : null,
+                    'password' => null,
                     'service' => (new PublicServiceDetailResource($creatorService))->resolve(),
                     'inquiry_endpoint' => "/api/v1/public/stores/{$store->id}/services/{$creatorService->slug}/inquiries",
                     'back_url' => rtrim((string) $store->short_url, '/').'?section=services',

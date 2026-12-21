@@ -66,6 +66,7 @@ declare module '@ui/bootstrap-data/bootstrap-data' {
       customPage?: {data: CustomPage};
       linkeablePage?: {
         data: LinkType | Folder | Biolink;
+        lockedDetail?: boolean;
       };
       digitalProductPage?: {
         data: DigitalProductPageData;
