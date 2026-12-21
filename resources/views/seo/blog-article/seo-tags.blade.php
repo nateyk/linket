@@ -1,9 +1,10 @@
 @php($urls = app(\App\Core\Seo\CanonicalUrl::class))
 @php($canonical = $urls->platform('blog/' . rawurlencode($article['slug'])))
 @php($coverImage = ($article['cover_image'] ?? null) ?: (settings('branding.social_image') ? asset(settings('branding.social_image')) : null))
+@php($description = ($article['meta_description'] ?? null) ?: (($article['excerpt'] ?? null) ?: \Illuminate\Support\Str::limit($article['body_text'] ?? '', 160, '')))
 @include('seo.partials.public-meta', [
-    'title' => $article['title'] . ' - ' . settings('branding.site_name'),
-    'description' => $article['meta_description'] ?? $article['excerpt'] ?? null,
+    'title' => (($article['meta_title'] ?? null) ?: $article['title']) . ' - ' . settings('branding.site_name'),
+    'description' => $description,
     'canonical' => $canonical,
     'type' => 'article',
     'image' => $coverImage ? ($urls->imageUrl($coverImage) ?? $coverImage) : null,
@@ -23,14 +24,14 @@
     '@@context' => 'https://schema.org',
     '@type' => 'BlogPosting',
     'headline' => $article['title'],
-    'description' => $article['meta_description'] ?? $article['excerpt'],
+    'description' => $description ?: null,
     'image' => $coverImage ? (app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($coverImage) ?? $coverImage) : null,
     'datePublished' => $article['published_at'] ?? $article['created_at'],
     'dateModified' => $article['updated_at'],
-    'author' => [
+    'author' => !empty($article['author']['name']) ? [
         '@type' => 'Person',
-        'name' => $article['author']['name'] ?? settings('branding.site_name'),
-    ],
+        'name' => $article['author']['name'],
+    ] : null,
     'publisher' => [
         '@type' => 'Organization',
         'name' => settings('branding.site_name'),

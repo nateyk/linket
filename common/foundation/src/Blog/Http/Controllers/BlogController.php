@@ -13,11 +13,14 @@ class BlogController extends BaseController
 {
     public function index(Request $request)
     {
+        $search = $request->input('search');
+        $search = is_string($search) && trim($search) !== '' ? $search : null;
+
         $articles = BlogArticle::query()
             ->published()
             ->with('category')
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $term = '%'.$request->input('search').'%';
+            ->when($search !== null, function ($query) use ($search) {
+                $term = '%'.$search.'%';
                 $query->where(function ($q) use ($term) {
                     $q->where('title', 'like', $term)
                       ->orWhere('slug', 'like', $term)
@@ -25,19 +28,19 @@ class BlogController extends BaseController
                 });
             })
             ->latest('published_at')
+            ->orderByDesc('id')
             ->paginate(20);
 
+        abort_if($articles->currentPage() > $articles->lastPage(), 404);
+
+        $pagination = $this->pagination($articles);
         $resource = BlogArticleResource::collection($articles);
 
         if (isApiRequest()) {
             return response()->json([
                 'data' => $resource->resolve(),
-                'pagination' => [
-                    'current_page' => $articles->currentPage(),
-                    'last_page' => $articles->lastPage(),
-                    'per_page' => $articles->perPage(),
-                    'total' => $articles->total(),
-                ],
+                'pagination' => $pagination,
+                'seoTags' => view('seo.blog-index.seo-tags', compact('pagination', 'search'))->render(),
             ]);
         }
 
@@ -46,12 +49,8 @@ class BlogController extends BaseController
             'loader' => 'blogIndex',
             'data' => [
                 'articles' => $resource,
-                'pagination' => [
-                    'current_page' => $articles->currentPage(),
-                    'last_page' => $articles->lastPage(),
-                    'per_page' => $articles->perPage(),
-                    'total' => $articles->total(),
-                ],
+                'pagination' => $pagination,
+                'search' => $search,
             ],
         ]);
     }
@@ -66,8 +65,12 @@ class BlogController extends BaseController
             ->where('blog_category_id', $category->id)
             ->with('category')
             ->latest('published_at')
+            ->orderByDesc('id')
             ->paginate(20);
 
+        abort_if($articles->currentPage() > $articles->lastPage(), 404);
+
+        $pagination = $this->pagination($articles);
         $articlesResource = BlogArticleResource::collection($articles);
         $categoryResource = new BlogCategoryResource($category);
 
@@ -75,12 +78,11 @@ class BlogController extends BaseController
             return response()->json([
                 'category' => $categoryResource->resolve(),
                 'articles' => $articlesResource->resolve(),
-                'pagination' => [
-                    'current_page' => $articles->currentPage(),
-                    'last_page' => $articles->lastPage(),
-                    'per_page' => $articles->perPage(),
-                    'total' => $articles->total(),
-                ],
+                'pagination' => $pagination,
+                'seoTags' => view('seo.blog-category.seo-tags', [
+                    'category' => $categoryResource->resolve(),
+                    'pagination' => $pagination,
+                ])->render(),
             ]);
         }
 
@@ -90,12 +92,7 @@ class BlogController extends BaseController
             'data' => [
                 'category' => new BlogCategoryResource($category),
                 'articles' => BlogArticleResource::collection($articles),
-                'pagination' => [
-                    'current_page' => $articles->currentPage(),
-                    'last_page' => $articles->lastPage(),
-                    'per_page' => $articles->perPage(),
-                    'total' => $articles->total(),
-                ],
+                'pagination' => $pagination,
             ],
         ]);
     }
@@ -105,7 +102,7 @@ class BlogController extends BaseController
         $article = BlogArticle::query()
             ->published()
             ->where('slug', $slug)
-            ->with('category')
+            ->with(['category', 'author'])
             ->firstOrFail();
 
         $article->increment('views');
@@ -125,6 +122,9 @@ class BlogController extends BaseController
             return response()->json([
                 'article' => $articleResource->resolve(),
                 'relatedArticles' => BlogArticleResource::collection($related)->resolve(),
+                'seoTags' => view('seo.blog-article.seo-tags', [
+                    'article' => $articleResource->resolve(),
+                ])->render(),
             ]);
         }
 
@@ -136,5 +136,15 @@ class BlogController extends BaseController
                 'relatedArticles' => $relatedResource,
             ],
         ]);
+    }
+
+    private function pagination(\Illuminate\Pagination\LengthAwarePaginator $articles): array
+    {
+        return [
+            'current_page' => $articles->currentPage(),
+            'last_page' => $articles->lastPage(),
+            'per_page' => $articles->perPage(),
+            'total' => $articles->total(),
+        ];
     }
 }

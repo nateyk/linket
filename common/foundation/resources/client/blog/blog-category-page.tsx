@@ -1,4 +1,5 @@
 import {Footer} from '@common/ui/footer/footer';
+import {PageMetaTags} from '@common/http/page-meta-tags';
 import {Header} from '@common/ui/landing-page/header/header';
 import {Empty} from '@shadcn/empty/empty';
 import {Trans} from '@ui/i18n/trans';
@@ -6,8 +7,6 @@ import {PaginationControls} from '@common/ui/navigation/pagination-controls';
 import {useSuspenseQuery} from '@tanstack/react-query';
 import {SearchIcon} from 'lucide-react';
 import {Link, useParams, useSearchParams} from 'react-router';
-import {Helmet} from '../seo/helmet';
-import {StaticPageTitle} from '../seo/static-page-title';
 import {BlogArticleCard} from './components/blog-article-card';
 import {blogCategoryOptions, blogPaginationResponse} from './blog-queries';
 
@@ -15,18 +14,13 @@ export function Component() {
   const {slug} = useParams();
   const [searchParams] = useSearchParams();
   const page = Number(searchParams.get('page')) || undefined;
-  const {data} = useSuspenseQuery(blogCategoryOptions(slug!, page));
+  const query = useSuspenseQuery(blogCategoryOptions(slug!, page));
+  const {data} = query;
   const {category, articles} = data;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <StaticPageTitle>{category.name}</StaticPageTitle>
-      <Helmet>
-        <meta
-          name="description"
-          content={category.description || `Articles in ${category.name}.`}
-        />
-      </Helmet>
+      <PageMetaTags query={query} />
       <Header />
       <div className="border-b bg-muted/50">
         <div className="mx-auto w-full max-w-3xl px-6 py-12 text-center">
@@ -41,7 +35,7 @@ export function Component() {
             {category.name}
           </h1>
           {category.description && (
-            <p className="mx-auto max-w-2xl text-muted-foreground text-balance">
+            <p className="mx-auto max-w-2xl text-balance text-muted-foreground">
               {category.description}
             </p>
           )}

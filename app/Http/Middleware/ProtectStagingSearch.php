@@ -25,13 +25,14 @@ final class ProtectStagingSearch
 
         $content = $response->getContent();
         if (is_string($content) && str_contains((string) $response->headers->get('Content-Type'), 'text/html')) {
-            if (!preg_match('~<meta\b[^>]*\bname=["\']robots["\'][^>]*\bcontent=["\'][^"\']*\bnoindex\b~i', $content)) {
-                $content = preg_replace(
-                    '~(<head\b[^>]*>)~i',
-                    '$1<meta name="robots" content="noindex, nofollow" data-keep="true">',
-                    $content,
-                    1,
-                );
+            $content = preg_replace('~<meta\b(?=[^>]*\bname=["\']robots["\'])[^>]*>~i', '', $content);
+            $content = preg_replace(
+                '~(<head\b[^>]*>)~i',
+                '$1<meta name="robots" content="noindex, nofollow" data-keep="true">',
+                $content,
+                1,
+            );
+            if (is_string($content)) {
                 $response->setContent($content);
                 $response->headers->remove('Content-Length');
             }

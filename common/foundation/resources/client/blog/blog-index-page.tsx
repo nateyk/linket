@@ -1,4 +1,5 @@
 import {Footer} from '@common/ui/footer/footer';
+import {PageMetaTags} from '@common/http/page-meta-tags';
 import {Header} from '@common/ui/landing-page/header/header';
 import {PaginationControls} from '@common/ui/navigation/pagination-controls';
 import {Button} from '@shadcn/button/button';
@@ -8,8 +9,6 @@ import {Trans} from '@ui/i18n/trans';
 import {useSuspenseQuery} from '@tanstack/react-query';
 import {ArrowRightIcon, SearchIcon} from 'lucide-react';
 import {Link, useSearchParams} from 'react-router';
-import {Helmet} from '../seo/helmet';
-import {StaticPageTitle} from '../seo/static-page-title';
 import {BlogArticleCard} from './components/blog-article-card';
 import {BlogFeaturedSidebarItem} from './components/blog-featured-sidebar-item';
 import {BlogHeroPost} from './components/blog-hero-post';
@@ -19,33 +18,28 @@ export function Component() {
   const [searchParams] = useSearchParams();
   const search = searchParams.get('search') ?? undefined;
   const page = Number(searchParams.get('page')) || undefined;
-  const {data} = useSuspenseQuery(blogIndexOptions(search, page));
+  const query = useSuspenseQuery(blogIndexOptions(search, page));
+  const {data} = query;
 
   // Page 1 (no filters) gets the editorial layout: newest post as hero,
   // the next few as a featured sidebar, the rest in the recent grid.
   const showEditorial = !search && !page && data.data.length > 0;
   const [heroPost, ...rest] = data.data;
   const sidebarPosts = showEditorial ? rest.slice(0, 3) : [];
-  const recentPosts = showEditorial ? rest.slice(sidebarPosts.length) : data.data;
+  const recentPosts = showEditorial
+    ? rest.slice(sidebarPosts.length)
+    : data.data;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <StaticPageTitle>
-        <Trans message="Blog" />
-      </StaticPageTitle>
-      <Helmet>
-        <meta
-          name="description"
-          content="Insights, guides, and product updates to help you get the most out of Linket."
-        />
-      </Helmet>
+      <PageMetaTags query={query} />
       <Header />
       <div className="mx-auto w-full max-w-7xl flex-1 px-6 pt-10 md:pt-14">
         <div className="mb-8 flex flex-col gap-1">
           <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
             <Trans message="Blog" />
           </h1>
-          <p className="text-muted-foreground text-balance">
+          <p className="text-balance text-muted-foreground">
             <Trans message="Insights, guides, and product updates to help you get the most out of Linket" />
           </p>
         </div>

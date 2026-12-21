@@ -36,6 +36,16 @@ class CanonicalUrl
             .'/'.ltrim($path, '/');
     }
 
+    public function blogListing(string $path, int $page, ?string $search = null): string
+    {
+        $query = array_filter([
+            'search' => $search,
+            'page' => $page > 1 ? $page : null,
+        ], static fn ($value) => $value !== null && $value !== '');
+
+        return $this->platform($path).($query ? '?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
+    }
+
     /**
      * Route bundled public images through R2 while preserving user-uploaded,
      * platform storage, and third-party image URLs.

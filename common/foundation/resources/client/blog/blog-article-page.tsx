@@ -1,41 +1,24 @@
 import {Footer} from '@common/ui/footer/footer';
+import {PageMetaTags} from '@common/http/page-meta-tags';
 import {Header} from '@common/ui/landing-page/header/header';
 import {Trans} from '@ui/i18n/trans';
 import {MixedImage} from '@ui/images/mixed-image';
 import {useSuspenseQuery} from '@tanstack/react-query';
 import {CalendarIcon, ClockIcon, EyeIcon} from 'lucide-react';
 import {Link, useParams} from 'react-router';
-import {Helmet} from '../seo/helmet';
-import {StaticPageTitle} from '../seo/static-page-title';
 import {BlogArticleBody} from './components/blog-article-body';
-import {BlogArticleJsonLd} from './components/blog-article-json-ld';
 import {RelatedBlogPosts} from './components/related-blog-posts';
 import {blogArticleOptions} from './blog-queries';
 
 export function Component() {
   const {slug} = useParams();
-  const {data} = useSuspenseQuery(blogArticleOptions(slug!));
+  const query = useSuspenseQuery(blogArticleOptions(slug!));
+  const {data} = query;
   const {article, relatedArticles} = data;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <StaticPageTitle>{article.title}</StaticPageTitle>
-      <Helmet>
-        <meta name="description" content={article.meta_description || article.excerpt} />
-      </Helmet>
-      <BlogArticleJsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'Article',
-          headline: article.title,
-          description: article.meta_description || article.excerpt,
-          datePublished: article.published_at,
-          image: article.cover_image ?? undefined,
-          author: article.author
-            ? {'@type': 'Person', name: article.author.name}
-            : undefined,
-        }}
-      />
+      <PageMetaTags query={query} />
       <Header />
       <article className="mx-auto w-full max-w-6xl flex-1 px-6 pt-10">
         <div className="grid gap-8 xl:grid-cols-[1fr_320px]">
@@ -76,10 +59,7 @@ export function Component() {
               </span>
               <span className="flex items-center gap-1.5">
                 <EyeIcon className="size-4" />
-                <Trans
-                  message=":count views"
-                  values={{count: article.views}}
-                />
+                <Trans message=":count views" values={{count: article.views}} />
               </span>
             </div>
             {article.cover_image && (

@@ -42,6 +42,22 @@ require operator review. A passing preflight is required before using the QA
 deployment target. Roll back code through the existing release symlink procedure
 in the deployment script. Database rollback is a separate operator decision.
 
+## Blog head and pagination
+
+Blog index, category and article pages use the same server-rendered metadata
+for crawler responses, the application shell and client navigation. Listing
+pages use a self-canonical with `page` only after the first page. Internal
+search results and empty listings are noindex. Pages beyond the last result
+return 404. Published articles retain their canonical and BlogPosting schema
+when navigating between pages. Sitemap eligibility continues to exclude draft
+and future articles and categories without published articles.
+
+Run the focused feature and browser checks against an isolated test database
+with synthetic published, draft and future articles. The browser test uses
+mocked blog responses to check navigation at mobile and desktop widths.
+Verify real HTML and rendered heads again on QA once the staging preflight
+passes. Production deployment remains a separate decision.
+
 Use the current test host to check a deployed test build before the production cutover.
 
 ```sh

@@ -5,27 +5,22 @@
 @endsection
 
 @section('body')
-    <h1>{{ $data['title'] ?? 'Blog' }}</h1>
-    
-    @if (!empty($data['articles']['data']))
-        <ul>
-            @foreach ($data['articles']['data'] as $article)
-                <li>
-                    <h2><a href="{{ urls()->blogArticle($article) }}">{{ $article['title'] }}</a></h2>
-                    <p>{{ $article['excerpt'] }}</p>
-                    <small>Published: {{ $article['published_at'] }}</small>
-                </li>
-            @endforeach
-        </ul>
-        
-        @if ($data['pagination']['last_page'] > 1)
-            <nav>
-                @for ($i = 1; $i <= $data['pagination']['last_page']; $i++)
-                    <a href="{{ urls()->blogIndex() }}?page={{ $i }}">{{ $i }}</a>
-                @endfor
-            </nav>
+    <main>
+        <h1>{{ __('Blog') }}</h1>
+        @php($items = $articles->resolve())
+        @if ($items)
+            <ul>
+                @foreach ($items as $article)
+                    <li>
+                        <h2><a href="{{ app(\App\Core\Seo\CanonicalUrl::class)->platform('blog/' . rawurlencode($article['slug'])) }}">{{ $article['title'] }}</a></h2>
+                        <p>{{ $article['excerpt'] }}</p>
+                        <small>{{ $article['published_at'] }}</small>
+                    </li>
+                @endforeach
+            </ul>
+            @include('seo.blog-listing-pagination', ['path' => 'blog'])
+        @else
+            <p>{{ __('No articles found.') }}</p>
         @endif
-    @else
-        <p>{{ __('No articles found.') }}</p>
-    @endif
+    </main>
 @endsection
