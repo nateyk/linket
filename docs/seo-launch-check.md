@@ -1,5 +1,14 @@
 # Linket SEO launch check
 
+## Platform hostname
+
+When the configured platform origin is `https://link.et`, the application
+permanently redirects GET and HEAD requests for the exact host `www.link.et`
+to the same path and query on `https://link.et`. Other hosts, staging and
+non-read requests are unchanged. This rule applies only when the request
+reaches Linket. Verify TLS and the edge redirect separately before any
+infrastructure change. No DNS change is part of this release.
+
 ## Staging search protection and preflight
 
 The configured platform origin `linket.agrigebeya.com` is excluded from search by
