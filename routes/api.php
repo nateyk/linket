@@ -106,7 +106,7 @@ Route::group(['prefix' => 'v1'], function() {
         ->middleware(['web', 'throttle:60,1'])
         ->withoutMiddleware(VerifyApiAccessMiddleware::class);
     Route::post('public/stores/{biolink}/services/{service}/inquiries', [PublicServicesController::class, 'inquiry'])
-        ->middleware('throttle:10,1')
+        ->middleware(['web', 'throttle:10,1'])
         ->withoutMiddleware([
             EnsureFrontendRequestsAreStateful::class,
             VerifyCsrfToken::class,

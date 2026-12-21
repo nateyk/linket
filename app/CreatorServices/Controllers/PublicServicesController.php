@@ -37,7 +37,8 @@ class PublicServicesController extends Controller
     public function inquiry(Request $request, Store $biolink, string $service)
     {
         $store = $biolink;
-        app(LinkeablePublicPolicy::class)->isAccessible($store);
+        abort_unless(app(LinkeablePublicPolicy::class)->isAccessible($store), 404);
+        abort_unless(app(StorefrontPasswordAccess::class)->allows($store), 403);
 
         $creatorService = CreatorService::query()
             ->where('store_id', $store->id)
