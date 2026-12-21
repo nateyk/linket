@@ -1,5 +1,11 @@
 @extends('common::framework')
 
+@if (isset($publicHelpDiscovery))
+  @section('initial-content')
+    {!! $publicHelpDiscovery !!}
+  @endsection
+@endif
+
 @section('body-end')
   @if (isset($publicPricing) || (isset($sections, $products) && $bootstrapData->get('loaders.landingPage')))
     <noscript>

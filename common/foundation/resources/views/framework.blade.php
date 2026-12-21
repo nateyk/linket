@@ -172,6 +172,9 @@
 
 <body>
     <div id="root">
+        @hasSection('initial-content')
+            @yield('initial-content')
+        @else
         <div class="flex h-screen w-screen items-center justify-center">
             <svg
                 viewBox="0 0 32 32"
@@ -201,8 +204,10 @@
                 ></circle>
             </svg>
         </div>
+        @endif
     </div>
 
+    @unless (View::hasSection('initial-content'))
     <noscript>
         You need to have javascript enabled in order to use
         <strong>{{
@@ -212,6 +217,7 @@
         }}</strong>
         .
     </noscript>
+    @endunless
 
     @yield ('body-end')
 </body>

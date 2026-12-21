@@ -9,6 +9,7 @@ use Common\Tags\Taggable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Facades\DB;
 use Laravel\Scout\Searchable;
@@ -37,7 +38,7 @@ class HcCategory extends BaseModel
         return $this->parent_id !== null;
     }
 
-    public function sections()
+    public function sections(): HasMany
     {
         return $this->hasMany(
             HcCategory::class,

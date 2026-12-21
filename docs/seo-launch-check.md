@@ -66,6 +66,19 @@ mocked blog responses to check navigation at mobile and desktop widths.
 Verify real HTML and rendered heads again on QA once the staging preflight
 passes. Production deployment remains a separate decision.
 
+## Help Center discovery
+
+The public Help Center landing shell includes a heading and ordinary links to
+guest-visible categories and articles. The directory uses the existing guest
+visibility policy and bounded eager loading. Preview and guest-disabled pages
+do not include the directory. The client replaces the initial content with the
+interactive Help Center when it loads.
+
+Verify `/hc` and `/help` with browser and crawler agents. Check the links in
+initial HTML, follow public links, and confirm drafts and restricted placements
+are absent. The focused feature test also checks the query count. Repeat the
+checks on staging only after the read-only preflight passes.
+
 Use the current test host to check a deployed test build before the production cutover.
 
 ```sh
