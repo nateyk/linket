@@ -11,5 +11,6 @@ return Application::create(
     ],
     middleware: [
         App\CreatorAi\Auth\CreatorMcpOAuthEarlyTransportGate::class,
+        App\Http\Middleware\ProtectStagingSearch::class,
     ],
 );

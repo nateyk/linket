@@ -1,0 +1,49 @@
+name: Staging read-only preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The existing deployment workflow uses this environment for QA credentials.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect the QA release over pinned SSH
+        shell: bash
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          HOST: ${{ vars.CPANEL_SSH_HOST }}
+          PORT: ${{ vars.CPANEL_SSH_PORT }}
+          USERNAME: ${{ vars.CPANEL_SSH_USER }}
+          PHP_BIN: ${{ vars.PHP_BINARY }}
+          KEY: ${{ secrets.CPANEL_SSH_KEY }}
+          KNOWN: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+          REFERENCES: ${{ vars.QA_PREFLIGHT_REFERENCES }}
+        run: |
+          set -euo pipefail
+          [[ "${APP_URL%/}" == https://linket.agrigebeya.com ]]
+          [[ "${HOST,,}" != coral.premium.hostns.io && "$HOST" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$PORT" =~ ^[0-9]{1,5}$ && "$USERNAME" =~ ^[A-Za-z0-9_.-]+$ ]]
+          PHP_BIN="${PHP_BIN:-php}"
+          [[ "$PHP_BIN" =~ ^[A-Za-z0-9_./-]+$ && -n "$KEY" && -n "$KNOWN" ]]
+          dir="$(mktemp -d)"
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$KEY" > "$dir/key"
+          printf '%s\n' "$KNOWN" > "$dir/known_hosts"
+          chmod 600 "$dir/key" "$dir/known_hosts"
+          references="$REFERENCES"
+          [[ -n "$references" ]] || references='{}'
+          refs="$(printf '%s' "$references" | base64 -w0)"
+          ssh -i "$dir/key" -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=30 "$USERNAME@$HOST" \
+            "cd \"\$HOME/linket/current\" && PREFLIGHT_REFERENCES_B64=$refs $PHP_BIN" \
+            < scripts/release/staging-preflight.php

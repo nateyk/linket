@@ -1,5 +1,38 @@
 # Linket SEO launch check
 
+## Staging search protection and preflight
+
+The configured platform origin `linket.agrigebeya.com` is excluded from search by
+the application. Its robots response disallows crawling, HTML and response
+headers carry noindex, and sitemap endpoints return 404. The policy uses the
+configured platform origin, including for custom domains served by that staging
+application. Production and other platform origins retain their existing policy.
+The production host is explicitly excluded even if it reaches the staging app.
+
+Run **Staging read-only preflight** on `main` before a QA deployment. It uses the
+existing QA SSH environment (named `production` in GitHub), checks the active
+release over pinned SSH and reports only a revision and pass/fail values. It does
+not deploy, send messages, process payments or write application data. The
+workflow rejects the production URL and SSH host used by the production deploy.
+
+The environment variable `QA_PREFLIGHT_REFERENCES` must be provisioned by an
+authorized operator after independently verifying the production resource
+identities and notification sinks. It is JSON with `database`, `storage`, `cache`
+and `queue` arrays of SHA-256 identity hashes and a boolean
+`notification_channels_confirmed`. Hash inputs are defined in
+`scripts/release/staging-preflight.php`. Include every production upload backend
+and the shared application storage directory. Unknown or missing references fail
+closed. Reference hashes are not credentials. Keep the references current when
+resources change. Do not enable the notification confirmation without verifying
+all enabled notification channels. Redis and file cache identities must reflect
+the actual infrastructure, including any host aliases.
+
+The preflight supports MySQL, local and S3-compatible upload storage, array/file/
+Redis caches, and synchronous/database/Redis queues. Unsupported configurations
+require operator review. A passing preflight is required before using the QA
+deployment target. Roll back code through the existing release symlink procedure
+in the deployment script. Database rollback is a separate operator decision.
+
 Use the current test host to check a deployed test build before the production cutover.
 
 ```sh
