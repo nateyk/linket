@@ -16,6 +16,13 @@ class SitemapDiscoveryController
 
     public function robots(Request $request): Response
     {
+        if (app(StagingSearchPolicy::class)->applies($request)) {
+            return response("User-agent: *\nDisallow: /\n", 200, [
+                'Content-Type' => 'text/plain; charset=UTF-8',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
+
         $body = "User-agent: *\nDisallow:\n";
         if ($this->isPlatformHost($request)) {
             $body .= "\nSitemap: ".$this->urls->platform('sitemap.xml')."\n";
