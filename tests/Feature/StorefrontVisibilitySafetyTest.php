@@ -220,6 +220,49 @@ class StorefrontVisibilitySafetyTest extends TestCase
         );
         $hidden = $this->createDigitalProduct($owner, $workspace, 'approved');
         $hidden->update(['type' => 'digital', 'seo_noindex' => true]);
+        $draft = $this->createDigitalProduct($owner, $workspace, 'draft');
+        $draft->update(['type' => 'digital']);
+        $pending = $this->createDigitalProduct(
+            $owner,
+            $workspace,
+            'pending_approval',
+        );
+        $pending->update(['type' => 'digital']);
+        $store
+            ->digitalProducts()
+            ->attach([$hidden->id, $draft->id, $pending->id]);
+        ActiveWorkspace::clearCache();
+
+        $entries = app(StorefrontCatalog::class)->entries(
+            Store::findOrFail($store->id),
+            [
+                'back_half' => $store->back_half,
+                'domain_id' => 1,
+                'domain' => ['host' => 'https://creator.example.test'],
+            ],
+        );
+        $urls = array_column($entries, 'url');
+        $base = "https://creator.example.test/{$store->back_half}/products/";
+        $this->assertContains($base . $public->id, $urls);
+        $this->assertNotContains($base . $hidden->id, $urls);
+        $this->assertNotContains($base . $draft->id, $urls);
+        $this->assertNotContains($base . $pending->id, $urls);
+
+        $this->get("/{$store->back_half}/products/{$hidden->id}")
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee($hidden->title);
+        $this->get(
+            "/{$store->back_half}/products/{$pending->id}",
+        )->assertNotFound();
+    }
+
+    public function test_search_catalog_uses_approved_snapshots_during_review(): void
+    {
+        [$owner, $store] = $this->catalog();
+        $workspace = \Common\Workspaces\Models\Workspace::findOrFail(
+            $store->workspace_id,
+        );
         $snapshot = $this->createDigitalProduct($owner, $workspace, 'approved');
         $snapshot->update([
             'type' => 'digital',
@@ -244,23 +287,9 @@ class StorefrontVisibilitySafetyTest extends TestCase
                 'seo_noindex' => true,
             ],
         ]);
-        $draft = $this->createDigitalProduct($owner, $workspace, 'draft');
-        $draft->update(['type' => 'digital']);
-        $pending = $this->createDigitalProduct(
-            $owner,
-            $workspace,
-            'pending_approval',
-        );
-        $pending->update(['type' => 'digital']);
         $store
             ->digitalProducts()
-            ->attach([
-                $hidden->id,
-                $snapshot->id,
-                $excludedSnapshot->id,
-                $draft->id,
-                $pending->id,
-            ]);
+            ->attach([$snapshot->id, $excludedSnapshot->id]);
         ActiveWorkspace::clearCache();
 
         $entries = app(StorefrontCatalog::class)->entries(
@@ -273,24 +302,12 @@ class StorefrontVisibilitySafetyTest extends TestCase
         );
         $urls = array_column($entries, 'url');
         $base = "https://creator.example.test/{$store->back_half}/products/";
-        $this->assertContains($base . $public->id, $urls);
         $this->assertContains($base . $snapshot->id, $urls);
-        $this->assertNotContains($base . $hidden->id, $urls);
         $this->assertNotContains($base . $excludedSnapshot->id, $urls);
-        $this->assertNotContains($base . $draft->id, $urls);
-        $this->assertNotContains($base . $pending->id, $urls);
         $this->assertContains(
             'Approved snapshot',
             array_column($entries, 'name'),
         );
-
-        $this->get("/{$store->back_half}/products/{$hidden->id}")
-            ->assertOk()
-            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
-            ->assertSee($hidden->title);
-        $this->get(
-            "/{$store->back_half}/products/{$pending->id}",
-        )->assertNotFound();
     }
 
     public function test_search_catalog_keeps_indexable_products_after_excluded_products(): void
