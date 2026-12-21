@@ -4,6 +4,10 @@
   @section('initial-content')
     {!! $publicHelpDiscovery !!}
   @endsection
+@elseif (request()->is('contact'))
+  @section('initial-content')
+    @include('seo.contact-intro')
+  @endsection
 @endif
 
 @section('body-end')

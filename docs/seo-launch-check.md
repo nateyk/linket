@@ -49,6 +49,12 @@ Footer rendering omits generic social network homepages and retains configured
 profile links. Check desktop and mobile navigation and compare the initial
 landing HTML with the rendered page. Review configured profile ownership before
 adding a new social destination.
+## Contact semantics
+
+The initial contact shell includes a main landmark and heading. The interactive
+page retains the same form, labels, validation and captcha flow. Verify the
+heading in anonymous HTML and the labeled form at desktop and mobile widths.
+Use a mocked submission or local test handler for verification.
 
 ## Blog head and pagination
 
