@@ -3,6 +3,7 @@
 namespace App\Links\Controllers;
 
 use App\Core\Seo\HelpCenterMetadata;
+use App\Core\Seo\HelpCenterDiscovery;
 use App\Http\Controllers\LandingPageController;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
@@ -99,7 +100,12 @@ class FallbackRouteController extends Controller
 
         $metadata = app(HelpCenterMetadata::class);
         if (count($parts) === 1) {
-            return $this->helpCenterShell($metadata->landing());
+            $seoTags = $metadata->landing();
+            $discovery = $seoTags === null ? null : view('seo.help-discovery', [
+                'categories' => app(HelpCenterDiscovery::class)->categories(),
+            ])->render();
+
+            return $this->helpCenterShell($seoTags, $discovery);
         }
 
         $type = $parts[1] ?? null;
@@ -126,11 +132,14 @@ class FallbackRouteController extends Controller
             : $metadata->category((int) $id));
     }
 
-    private function helpCenterShell(?string $seoTags): \Illuminate\Http\Response
+    private function helpCenterShell(?string $seoTags, ?string $discovery = null): \Illuminate\Http\Response
     {
         return $this->clientSideResponse([
             'noIndex' => $seoTags === null,
-            'data' => $seoTags === null ? [] : ['seoTags' => $seoTags],
+            'data' => $seoTags === null ? [] : array_filter([
+                'seoTags' => $seoTags,
+                'publicHelpDiscovery' => $discovery,
+            ]),
         ]);
     }
 
