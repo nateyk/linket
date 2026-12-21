@@ -8,6 +8,7 @@ use App\CreatorServices\PublicCreatorServices;
 use App\CreatorServices\Resources\PublicServiceDetailResource;
 use App\CreatorServices\Resources\PublicServiceResource;
 use App\Links\Actions\LinkeablePublicPolicy;
+use App\Links\Actions\StorefrontPasswordAccess;
 use App\Stores\Models\Store;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -17,6 +18,8 @@ class PublicServicesController extends Controller
 {
     public function index(Store $biolink)
     {
+        abort_unless(app(StorefrontPasswordAccess::class)->allows($biolink), 403);
+
         return PublicServiceResource::collection(
             app(PublicCreatorServices::class)->services($biolink),
         );
@@ -24,6 +27,8 @@ class PublicServicesController extends Controller
 
     public function show(Store $biolink, string $service): PublicServiceDetailResource
     {
+        abort_unless(app(StorefrontPasswordAccess::class)->allows($biolink), 403);
+
         return new PublicServiceDetailResource(
             app(PublicCreatorServices::class)->service($biolink, $service),
         );

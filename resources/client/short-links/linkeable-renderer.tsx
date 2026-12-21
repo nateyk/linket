@@ -1,6 +1,4 @@
-import {
-  CreatorProfileConfig,
-} from '@app/dashboard/stores/store-editor/creator-profile-types';
+import {CreatorProfileConfig} from '@app/dashboard/stores/store-editor/creator-profile-types';
 import {
   isStorePreviewEditorTab,
   isStorePreviewSection,
@@ -154,6 +152,15 @@ export function Component() {
   const loaders = getBootstrapData().loaders;
   const linkeablePage = loaders?.linkeablePage;
   const preview = usePreviewSync(linkeablePage?.data);
+
+  if (linkeablePage?.lockedDetail) {
+    return (
+      <PasswordPage
+        linkeable={linkeablePage.data}
+        onPasswordValid={() => window.location.reload()}
+      />
+    );
+  }
 
   if (loaders?.servicePage) {
     return <PublicServicePage data={loaders.servicePage.data} />;

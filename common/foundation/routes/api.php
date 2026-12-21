@@ -408,8 +408,12 @@ Route::group(['prefix' => 'v1'], function () {
     Route::post('auth/register', [MobileAuthController::class, 'register'])->withoutMiddleware('verifyApiAccess');
     Route::get('auth/social/{provider}/callback', [SocialAuthController::class, 'loginCallback']);
     Route::post('auth/password/email', [PasswordResetLinkController::class, 'store'])->middleware(['guest:'.config('fortify.guard')]);
-    Route::get('public/biolinks/{biolink}/digital-products', [PublicDigitalProductsController::class, 'index']);
-    Route::get('public/biolinks/{biolink}/digital-products/{digitalProduct}', [PublicDigitalProductsController::class, 'show']);
+    Route::middleware('web')->withoutMiddleware(VerifyApiAccessMiddleware::class)->group(function () {
+        Route::get('public/biolinks/{biolink}/digital-products', [PublicDigitalProductsController::class, 'index']);
+        Route::get('public/biolinks/{biolink}/digital-products/{digitalProduct}', [PublicDigitalProductsController::class, 'show']);
+        Route::get('public/stores/{biolink}/digital-products', [PublicDigitalProductsController::class, 'index']);
+        Route::get('public/stores/{biolink}/digital-products/{digitalProduct}', [PublicDigitalProductsController::class, 'show']);
+    });
     Route::post('public/biolinks/{biolink}/digital-products/{digitalProduct}/checkout', [PublicDigitalProductsController::class, 'checkout'])
         ->middleware('throttle:20,1')
         ->withoutMiddleware([
@@ -420,8 +424,6 @@ Route::group(['prefix' => 'v1'], function () {
     Route::get('public/biolinks/{biolink}/digital-products/{digitalProduct}/orders/{order}', [PublicDigitalProductsController::class, 'order'])->middleware('throttle:60,1');
     Route::get('public/biolinks/{biolink}/digital-products/{digitalProduct}/reviews', [ProductReviewsController::class, 'index']);
     Route::get('public/biolinks/{biolink}/digital-products/{digitalProduct}/reviews/{order}', [ProductReviewsController::class, 'show']);
-    Route::get('public/stores/{biolink}/digital-products', [PublicDigitalProductsController::class, 'index']);
-    Route::get('public/stores/{biolink}/digital-products/{digitalProduct}', [PublicDigitalProductsController::class, 'show']);
     Route::get('public/stores/{biolink}/digital-products/{digitalProduct}/samples/{sample}', [PublicDigitalProductSampleController::class, 'stream'])
         ->name('digital-products.samples.stream');
     Route::post('public/stores/{biolink}/digital-products/{digitalProduct}/checkout', [PublicDigitalProductsController::class, 'checkout'])

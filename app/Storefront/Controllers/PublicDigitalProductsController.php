@@ -3,6 +3,7 @@
 namespace App\Storefront\Controllers;
 
 use App\Biolinks\Models\Biolink;
+use App\Links\Actions\StorefrontPasswordAccess;
 use App\Payments\ChapaPaymentFulfillment;
 use App\Stores\Models\Store;
 use App\Storefront\Models\DigitalProduct;
@@ -18,6 +19,8 @@ class PublicDigitalProductsController extends Controller
 {
     public function index(Biolink|Store $biolink)
     {
+        abort_unless(app(StorefrontPasswordAccess::class)->allows($biolink), 403);
+
         return PublicDigitalProductResource::collection(
             app(PublicDigitalProducts::class)->products($biolink)->get(),
         );
@@ -25,6 +28,8 @@ class PublicDigitalProductsController extends Controller
 
     public function show(Biolink|Store $biolink, DigitalProduct $digitalProduct): PublicDigitalProductResource
     {
+        abort_unless(app(StorefrontPasswordAccess::class)->allows($biolink), 403);
+
         return new PublicDigitalProductResource(
             app(PublicDigitalProducts::class)->product($biolink, $digitalProduct),
         );

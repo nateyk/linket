@@ -98,8 +98,13 @@ Route::group(['prefix' => 'v1'], function() {
         ->name('service-categories.index');
 
     // Public creator services. Inquiry posts are anonymous, same as checkout.
-    Route::get('public/stores/{biolink}/services', [PublicServicesController::class, 'index']);
-    Route::get('public/stores/{biolink}/services/{service}', [PublicServicesController::class, 'show']);
+    Route::middleware('web')->withoutMiddleware(VerifyApiAccessMiddleware::class)->group(function () {
+        Route::get('public/stores/{biolink}/services', [PublicServicesController::class, 'index']);
+        Route::get('public/stores/{biolink}/services/{service}', [PublicServicesController::class, 'show']);
+    });
+    Route::post('links/check-password', LinkPasswordController::class)
+        ->middleware(['web', 'throttle:60,1'])
+        ->withoutMiddleware(VerifyApiAccessMiddleware::class);
     Route::post('public/stores/{biolink}/services/{service}/inquiries', [PublicServicesController::class, 'inquiry'])
         ->middleware('throttle:10,1')
         ->withoutMiddleware([
@@ -190,7 +195,6 @@ Route::group(['prefix' => 'v1'], function() {
         Route::get('links/{id}', [LinksController::class, 'show']);
         Route::post('links', [LinksController::class, 'store']);
         Route::put('links/{id}', [LinksController::class, 'update']);
-        Route::post('links/check-password', LinkPasswordController::class);
         Route::post('links/csv/export', [LinksController::class, 'exportCsv']);
         Route::post('links/bulk', [LinksController::class, 'bulkCreate']);
         Route::put('links/bulk', [LinksController::class, 'bulkUpdate']);

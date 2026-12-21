@@ -6,6 +6,7 @@ use App\Biolinks\Resources\BiolinkResource;
 use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\ProductMetadata;
 use App\Core\Seo\ProductSearchOverrides;
+use App\Links\Actions\StorefrontPasswordAccess;
 use App\Payments\ChapaPaymentFulfillment;
 use App\Storefront\Actions\RecordProductView;
 use App\Storefront\Models\DigitalProduct;
@@ -26,20 +27,29 @@ class PublicDigitalProductPageController extends Controller
     {
         $biolink = app(PublicDigitalProducts::class)->findBiolink($storeSlug);
         $product = app(PublicDigitalProducts::class)->product($biolink, $digitalProduct);
+        $passwordAccess = app(StorefrontPasswordAccess::class);
+        if (!$passwordAccess->allows($biolink)) {
+            return $this->clientSideResponse($passwordAccess->lockedPage($biolink));
+        }
 
         app(RecordProductView::class)->execute($product);
 
         $noindex = ProductSearchOverrides::noindex($product);
+        $protected = (bool) $biolink->password;
+        $storeData = (new BiolinkResource($biolink))->resolve();
+        if ($protected) {
+            $storeData['password'] = null;
+        }
 
         return $this->clientSideOrPrerenderedResponse([
-            'noIndex' => $noindex,
-            'noPrerender' => $noindex,
+            'noIndex' => $noindex || $protected,
+            'noPrerender' => $noindex || $protected,
             'loader' => 'digitalProductPage',
-            'pageName' => 'digital-product',
+            'pageName' => $protected ? null : 'digital-product',
             'data' => [
                 'productCover' => app(ProductMetadata::class)->publicCover($product->cover),
                 'data' => [
-                    'biolink' => (new BiolinkResource($biolink))->resolve(),
+                    'biolink' => $storeData,
                     'appearance' => $biolink->appearance?->config,
                     'creator' => ['name' => $product->creator->name],
                     'product' => (new PublicDigitalProductResource($product))->resolve(),
