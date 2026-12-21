@@ -47,6 +47,7 @@
     <a href="/hc">Help Center</a>
     <a href="/blog">Blog</a>
     <a href="{{ collect($sections ?? [])->contains('name', 'pricing') ? '#pricing-section' : '/pricing' }}">Pricing</a>
+    <a href="/features/about-linket">{{ __('About Linket') }}</a>
     <a href="/contact">Contact</a>
   </nav>
   <main>

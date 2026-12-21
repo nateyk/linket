@@ -42,6 +42,14 @@ require operator review. A passing preflight is required before using the QA
 deployment target. Roll back code through the existing release symlink procedure
 in the deployment script. Database rollback is a separate operator decision.
 
+## Public navigation
+
+The shared public header and landing HTML link to `/features/about-linket`.
+Footer rendering omits generic social network homepages and retains configured
+profile links. Check desktop and mobile navigation and compare the initial
+landing HTML with the rendered page. Review configured profile ownership before
+adding a new social destination.
+
 ## Blog head and pagination
 
 Blog index, category and article pages use the same server-rendered metadata
