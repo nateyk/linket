@@ -224,6 +224,7 @@ class StorefrontVisibilitySafetyTest extends TestCase
         $snapshot->update([
             'type' => 'digital',
             'seo_noindex' => true,
+            'review_requested_at' => now(),
             'pending_review_snapshot' => [
                 'title' => 'Approved snapshot',
                 'seo_noindex' => false,
@@ -237,6 +238,7 @@ class StorefrontVisibilitySafetyTest extends TestCase
         $excludedSnapshot->update([
             'type' => 'digital',
             'seo_noindex' => false,
+            'review_requested_at' => now(),
             'pending_review_snapshot' => [
                 'title' => 'Excluded snapshot',
                 'seo_noindex' => true,
@@ -244,6 +246,12 @@ class StorefrontVisibilitySafetyTest extends TestCase
         ]);
         $draft = $this->createDigitalProduct($owner, $workspace, 'draft');
         $draft->update(['type' => 'digital']);
+        $pending = $this->createDigitalProduct(
+            $owner,
+            $workspace,
+            'pending_approval',
+        );
+        $pending->update(['type' => 'digital']);
         $store
             ->digitalProducts()
             ->attach([
@@ -251,6 +259,7 @@ class StorefrontVisibilitySafetyTest extends TestCase
                 $snapshot->id,
                 $excludedSnapshot->id,
                 $draft->id,
+                $pending->id,
             ]);
         ActiveWorkspace::clearCache();
 
@@ -269,6 +278,7 @@ class StorefrontVisibilitySafetyTest extends TestCase
         $this->assertNotContains($base . $hidden->id, $urls);
         $this->assertNotContains($base . $excludedSnapshot->id, $urls);
         $this->assertNotContains($base . $draft->id, $urls);
+        $this->assertNotContains($base . $pending->id, $urls);
         $this->assertContains(
             'Approved snapshot',
             array_column($entries, 'name'),
@@ -278,6 +288,9 @@ class StorefrontVisibilitySafetyTest extends TestCase
             ->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertSee($hidden->title);
+        $this->get(
+            "/{$store->back_half}/products/{$pending->id}",
+        )->assertNotFound();
     }
 
     public function test_search_catalog_keeps_indexable_products_after_excluded_products(): void
