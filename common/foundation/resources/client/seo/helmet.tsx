@@ -97,7 +97,7 @@ function updateTags(tags?: MetaTag[] | string) {
     if (typeof tags === 'string') {
       const template = document.createElement('template');
       template.innerHTML = tags;
-      template.content.childNodes.forEach(node => {
+      Array.from(template.content.childNodes).forEach(node => {
         if (node instanceof HTMLElement) {
           if (
             node instanceof HTMLMetaElement &&
