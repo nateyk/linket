@@ -15,6 +15,10 @@ class PublicDigitalProductResource extends JsonResource
     public function toArray(Request $request): array
     {
         $isCourse = ($this->type ?? 'digital') === 'course';
+        $snapshot = $this->pending_review_snapshot;
+        $title = is_array($snapshot) ? ($snapshot['title'] ?? $this->title) : $this->title;
+        $description = is_array($snapshot) && array_key_exists('description', $snapshot)
+            ? $snapshot['description'] : $this->description;
         [$chaptersCount, $lessonsCount, $courseId] = $this->resolveCourseDetails($isCourse);
 
         $chapaEnabled = app(\App\Payments\Chapa\LinketChapaManager::class)->isEnabled();
@@ -24,8 +28,8 @@ class PublicDigitalProductResource extends JsonResource
 
         return [
             'id' => $this->id,
-            'title' => $this->title,
-            'description' => $this->description,
+            'title' => $title,
+            'description' => $description,
             ...\App\Core\Seo\ProductSearchOverrides::published($this->resource),
             'learning_outcomes' => $this->learning_outcomes,
             'price_cents' => $this->price_cents,
