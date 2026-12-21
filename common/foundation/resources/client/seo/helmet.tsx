@@ -99,6 +99,12 @@ function updateTags(tags?: MetaTag[] | string) {
       template.innerHTML = tags;
       template.content.childNodes.forEach(node => {
         if (node instanceof HTMLElement) {
+          if (
+            node instanceof HTMLMetaElement &&
+            hasPersistentRobots(node.name)
+          ) {
+            return;
+          }
           node.setAttribute(helmetAttribute, 'true');
           document.head.prepend(node);
         }
@@ -111,6 +117,13 @@ function updateTags(tags?: MetaTag[] | string) {
 
     rafId = null;
   });
+}
+
+function hasPersistentRobots(name: string): boolean {
+  return (
+    name.toLowerCase() === 'robots' &&
+    !!document.head.querySelector('meta[name="robots"][data-keep]')
+  );
 }
 
 function updateTag(tag: MetaTag) {
@@ -134,6 +147,13 @@ function updateTag(tag: MetaTag) {
       const value = tag[attribute] == null ? '' : tag[attribute];
       newElement.setAttribute(attribute, value as string);
     }
+  }
+
+  if (
+    newElement instanceof HTMLMetaElement &&
+    hasPersistentRobots(newElement.name)
+  ) {
+    return;
   }
 
   newElement.setAttribute(helmetAttribute, 'true');
