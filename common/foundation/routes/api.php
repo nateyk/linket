@@ -415,7 +415,7 @@ Route::group(['prefix' => 'v1'], function () {
         Route::get('public/stores/{biolink}/digital-products/{digitalProduct}', [PublicDigitalProductsController::class, 'show']);
     });
     Route::post('public/biolinks/{biolink}/digital-products/{digitalProduct}/checkout', [PublicDigitalProductsController::class, 'checkout'])
-        ->middleware('throttle:20,1')
+        ->middleware(['web', \App\Http\Middleware\VerifyProtectedStoreActionCsrf::class, 'throttle:20,1'])
         ->withoutMiddleware([
             EnsureFrontendRequestsAreStateful::class,
             VerifyCsrfToken::class,
@@ -427,7 +427,7 @@ Route::group(['prefix' => 'v1'], function () {
     Route::get('public/stores/{biolink}/digital-products/{digitalProduct}/samples/{sample}', [PublicDigitalProductSampleController::class, 'stream'])
         ->name('digital-products.samples.stream');
     Route::post('public/stores/{biolink}/digital-products/{digitalProduct}/checkout', [PublicDigitalProductsController::class, 'checkout'])
-        ->middleware('throttle:20,1')
+        ->middleware(['web', \App\Http\Middleware\VerifyProtectedStoreActionCsrf::class, 'throttle:20,1'])
         ->withoutMiddleware([
             EnsureFrontendRequestsAreStateful::class,
             VerifyCsrfToken::class,

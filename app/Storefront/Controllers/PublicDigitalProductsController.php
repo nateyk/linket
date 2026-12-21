@@ -37,6 +37,8 @@ class PublicDigitalProductsController extends Controller
 
     public function checkout(Biolink|Store $biolink, DigitalProduct $digitalProduct)
     {
+        abort_unless(app(StorefrontPasswordAccess::class)->allows($biolink), 403);
+
         $buyer = request()->validate([
             'buyer_name' => ['required', 'string', 'min:2', 'max:120'],
             'buyer_email' => ['required', 'email:rfc', 'max:254'],
