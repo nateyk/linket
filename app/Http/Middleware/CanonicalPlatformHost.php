@@ -16,14 +16,18 @@ final class CanonicalPlatformHost
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (
-            ($request->isMethod('GET') || $request->isMethod('HEAD'))
-            && strtolower($request->getHost()) === 'www.link.et'
-            && rtrim(app(AppUrl::class)->originalAppUrl, '/') === 'https://link.et'
-        ) {
-            return redirect()->away('https://link.et'.$request->getRequestUri(), 301);
+        if (! in_array($request->method(), ['GET', 'HEAD'], true)) {
+            return $next($request);
         }
 
-        return $next($request);
+        if (strtolower($request->getHost()) !== 'www.link.et') {
+            return $next($request);
+        }
+
+        if (rtrim(app(AppUrl::class)->originalAppUrl, '/') !== 'https://link.et') {
+            return $next($request);
+        }
+
+        return redirect()->away('https://link.et'.$request->getRequestUri(), 301);
     }
 }
