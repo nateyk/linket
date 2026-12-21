@@ -8,6 +8,7 @@ error_reporting(0);
 ob_start();
 
 $checks = [];
+$diagnostics = [];
 $revision = null;
 
 try {
@@ -25,6 +26,11 @@ try {
     $checks['release_revision'] = $revision !== null;
 
     $references = json_decode(base64_decode((string) getenv('PREFLIGHT_REFERENCES_B64'), true) ?: '{}', true) ?: [];
+    foreach (['database', 'storage', 'cache', 'queue'] as $kind) {
+        $values = $references[$kind] ?? null;
+        $diagnostics[$kind.'_reference_present'] = is_array($values) && $values !== []
+            && count(array_filter($values, static fn ($value) => is_string($value) && preg_match('/^[a-f0-9]{64}$/D', $value))) === count($values);
+    }
     $fingerprint = static fn (array $parts): string => hash('sha256', json_encode($parts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     $isolated = static function (string $kind, array $identities) use ($references): bool {
         $production = $references[$kind] ?? null;
@@ -70,6 +76,7 @@ try {
         }
     }
     $checks['storage_isolation'] = $storageKnown && $isolated('storage', array_unique($storage));
+    $diagnostics['storage_locations_resolved'] = $storageKnown;
 
     $redisIdentity = static function (string $connection) use ($fingerprint): ?string {
         $redis = config('database.redis.'.$connection);
@@ -88,6 +95,7 @@ try {
         $cacheIdentity = $redisIdentity((string) (config('cache.stores.redis.connection') ?: 'default'));
     }
     $checks['cache_isolation'] = $cache === 'array' || ($cacheIdentity !== null && $isolated('cache', [$cacheIdentity]));
+    $diagnostics['cache_driver'] = in_array($cache, ['array', 'file', 'redis', 'database'], true) ? $cache : 'other';
 
     $queue = config('queue.default');
     $queueIdentity = $queue === 'redis'
@@ -97,23 +105,30 @@ try {
     $checks['queue_isolation'] = $queue === 'sync'
         || ($queue === 'database' && $queueDatabase === config('database.default') && $checks['database_isolation'])
         || ($queueIdentity !== null && $isolated('queue', [$queueIdentity]));
+    $diagnostics['queue_driver'] = in_array($queue, ['sync', 'database', 'redis'], true) ? $queue : 'other';
 
     $mailer = config('mail.default');
     $mailHost = strtolower((string) config('mail.mailers.smtp.host'));
     $checks['notification_sink'] = in_array($mailer, ['array', 'log'], true)
         || ($mailer === 'smtp' && in_array($mailHost, ['localhost', '127.0.0.1', 'mailpit', 'mailhog', 'sandbox.smtp.mailtrap.io'], true));
+    $diagnostics['mail_driver'] = in_array($mailer, ['array', 'log', 'smtp', 'sendmail', 'ses', 'mailgun', 'postmark', 'resend'], true) ? $mailer : 'other';
     $checks['other_notification_channels_confirmed'] = ($references['notification_channels_confirmed'] ?? false) === true;
 
     $profiles = app(App\Payments\Chapa\ChapaMerchantProfiles::class);
-    $checks['chapa_test_mode'] = $profiles->activeMode() === 'test'
-        && App\Payments\Chapa\ChapaMerchantProfiles::modeForSecret($profiles->active(App\Payments\Chapa\ChapaProfileField::SecretKey)) === 'test'
-        && ! config('services.chapa.payouts_enabled', false)
-        && ! config('services.chapa.live_mode_switch_allowed', false);
+    $mode = $profiles->activeMode();
+    $diagnostics['chapa_mode'] = in_array($mode, ['test', 'live', 'unconfigured'], true) ? $mode : 'other';
+    $checks['chapa_test_credential'] = App\Payments\Chapa\ChapaMerchantProfiles::modeForSecret(
+        $profiles->active(App\Payments\Chapa\ChapaProfileField::SecretKey),
+    ) === 'test';
+    $checks['chapa_payouts_disabled'] = ! config('services.chapa.payouts_enabled', false);
+    $checks['chapa_live_switch_disabled'] = ! config('services.chapa.live_mode_switch_allowed', false);
+    $checks['chapa_test_mode'] = $mode === 'test' && $checks['chapa_test_credential']
+        && $checks['chapa_payouts_disabled'] && $checks['chapa_live_switch_disabled'];
 } catch (Throwable) {
     $checks['runtime_inspection_complete'] = false;
 }
 
 ob_end_clean();
 $ok = $checks !== [] && ! in_array(false, $checks, true) && isset($checks['chapa_test_mode']);
-echo json_encode(['ok' => $ok, 'revision' => $revision, 'checks' => $checks], JSON_UNESCAPED_SLASHES).PHP_EOL;
+echo json_encode(['ok' => $ok, 'revision' => $revision, 'checks' => $checks, 'diagnostics' => $diagnostics], JSON_UNESCAPED_SLASHES).PHP_EOL;
 exit($ok ? 0 : 1);
