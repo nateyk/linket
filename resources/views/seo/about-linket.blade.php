@@ -5,10 +5,10 @@
     <p>Linket is a digital business platform for creators, educators, independent professionals, and small businesses in Ethiopia. Build a storefront where customers can buy your digital products and courses or get in touch about your services.</p>
 
     <h2>Bring the work you already do online</h2>
-    <p>A teacher can sell an original revision guide or publish a course. A designer can offer templates. A photographer can show their work and receive inquiries. Start with one offer and give customers a place to find it.</p>
+    <p>A teacher can sell an original revision guide or <a href="{{ $urls->platform('features/courses') }}">create an online course</a>. A designer can offer <a href="{{ $urls->platform('features/downloads') }}">digital downloads</a>. A photographer can show their work and receive <a href="{{ $urls->platform('features/services') }}">service inquiries</a>. Start with one offer and give customers a place to find it.</p>
 
     <h2>How Linket works</h2>
-    <p>Customize your storefront, add your first offer, and share the store address on social media, in Telegram, or directly with customers. Use your dashboard to manage products, follow orders, and see how people engage with your page.</p>
+    <p>Customize your <a href="{{ $urls->platform('features/storefront-builder') }}">Linket storefront</a>, add your first offer, and share the store address on social media, in Telegram, or directly with customers. Use your dashboard to manage products, follow orders, and see how people engage with your page.</p>
 
     <h2>Plans, checkout and payouts</h2>
     <p>Start with the Free plan and no upfront subscription fee. Compare <a href="{{ $urls->platform('pricing') }}">Free and Pro</a> for current features, limits, and fees. Customers use Chapa checkout for eligible paid digital products and gain access after payment confirmation. Eligible withdrawal requests go through review and settlement.</p>

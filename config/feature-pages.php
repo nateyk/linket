@@ -33,8 +33,8 @@ return [
         'related' => ['storefront-builder', 'creator-payments', 'courses'],
     ],
     'courses' => [
-        'title' => 'Create and sell online courses',
-        'description' => 'Build an online course with structured lessons and resources. Publish it on Linket and give learners a place to return after they enroll.',
+        'title' => 'Create and sell online courses in Ethiopia',
+        'description' => 'Build an online course on Linket with lessons and resources. Share it on your storefront and give learners a place to return after enrollment.',
         'image' => 'images/landing/feature-courses.webp',
         'image_alt' => 'Linket course page showing an online course and its curriculum',
         'image_width' => 1120,
