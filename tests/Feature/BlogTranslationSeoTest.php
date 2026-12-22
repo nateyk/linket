@@ -95,6 +95,8 @@ class BlogTranslationSeoTest extends TestCase
         $key = 'guide-'.Str::lower(Str::random(12));
         $english = $this->article($category, $key, 'en', 'published');
         $amharic = $this->article($category, $key, 'am', 'draft');
+        // The sitemap constructor sets a process-wide limit. Restore it for the test suite.
+        $memoryLimit = ini_get('memory_limit');
         $generator = new class extends SitemapGenerator
         {
             public array $files = [];
@@ -115,6 +117,7 @@ class BlogTranslationSeoTest extends TestCase
                 $this->currentResourceSitemapCount++;
             }
         };
+        ini_set('memory_limit', $memoryLimit);
         $xml = implode('', $generator->blogFiles());
         $this->assertStringNotContainsString('/blog/'.$amharic->slug, $xml);
         $this->assertStringNotContainsString('hreflang=', $xml);
