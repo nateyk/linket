@@ -20,7 +20,8 @@ import {
 export function Component() {
   const form = useForm<ContactPagePayload>();
   const submitForm = useSubmitContactForm(form);
-  const {captchaToken, captchaEnabled, resetCaptcha, captchaRef} = useCaptcha('contact');
+  const {captchaToken, captchaEnabled, resetCaptcha, captchaRef} =
+    useCaptcha('contact');
 
   return (
     <div className="flex min-h-screen flex-col bg-muted">
@@ -30,12 +31,12 @@ export function Component() {
 
       <Header />
 
-      <div className="flex w-full flex-auto items-center justify-center p-6 md:p-10">
+      <main className="flex w-full flex-auto items-center justify-center p-6 md:p-10">
         <Card.Root className="w-full max-w-155">
           <Card.Header>
-            <Card.Title>
+            <h1 data-slot="card-title" className="text-base font-medium">
               <Trans message="Contact us" />
-            </Card.Title>
+            </h1>
             <Card.Description>
               <Trans message="Please use the form below to send us a message and we'll get back to you as soon as possible." />
             </Card.Description>
@@ -82,7 +83,9 @@ export function Component() {
                   <Field.Error />
                 </HookForm.Field>
               </Field.Group>
-              {captchaEnabled && <CaptchaContainer captchaRef={captchaRef} className="mt-5" />}
+              {captchaEnabled && (
+                <CaptchaContainer captchaRef={captchaRef} className="mt-5" />
+              )}
               <Button
                 type="submit"
                 className="mt-5"
@@ -93,7 +96,7 @@ export function Component() {
             </HookForm.Root>
           </Card.Content>
         </Card.Root>
-      </div>
+      </main>
       <Footer className="mx-3.5 md:mx-10" />
     </div>
   );
