@@ -18,7 +18,7 @@ class ReadSeoBlogDrafts
             array_push($errors, ...$issues);
         }
 
-        return [$records, [...$errors, ...$this->checkPairs($records)]];
+        return [$records, [...$errors, ...$this->checkDuplicates($records), ...$this->checkEnglishSources($records)]];
     }
 
     private function readLanguage(string $language, string $path): array
@@ -44,21 +44,34 @@ class ReadSeoBlogDrafts
 
     private function readFile(string $path): array
     {
-        if (!is_file($path) || !is_readable($path)) {
+        if (!is_file($path)) {
+            throw new InvalidArgumentException('Unreadable file.');
+        }
+        if (!is_readable($path)) {
             throw new InvalidArgumentException('Unreadable file.');
         }
 
-        try {
-            $rows = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException $exception) {
-            throw new InvalidArgumentException('Invalid JSON.', previous: $exception);
+        $rows = $this->decodeFile($path);
+        if (!is_array($rows)) {
+            throw new InvalidArgumentException('Expected a list.');
         }
-
-        if (!is_array($rows) || !array_is_list($rows) || $rows === []) {
+        if (!array_is_list($rows)) {
+            throw new InvalidArgumentException('Expected a list.');
+        }
+        if ($rows === []) {
             throw new InvalidArgumentException('Expected a nonempty list.');
         }
 
         return $rows;
+    }
+
+    private function decodeFile(string $path): mixed
+    {
+        try {
+            return json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            throw new InvalidArgumentException('Invalid JSON.', previous: $exception);
+        }
     }
 
     private function parseRecord(mixed $row, string $language): array
@@ -73,7 +86,10 @@ class ReadSeoBlogDrafts
             'status' => ['required', 'in:draft'],
             'published_at' => ['nullable'],
         ]);
-        if ($validator->fails() || ($row['published_at'] ?? null) !== null) {
+        if ($validator->fails()) {
+            throw new InvalidArgumentException('Invalid draft.');
+        }
+        if (($row['published_at'] ?? null) !== null) {
             throw new InvalidArgumentException('Invalid draft.');
         }
 
@@ -87,28 +103,36 @@ class ReadSeoBlogDrafts
         if ($language === 'en') {
             return $slug;
         }
-        if (!str_ends_with($slug, '-am') || strlen($slug) <= 3) {
+        if (!str_ends_with($slug, '-am')) {
             throw new InvalidArgumentException('Expected an Amharic slug ending in -am.');
         }
 
         return substr($slug, 0, -3);
     }
 
-    private function checkPairs(array $records): array
+    private function checkDuplicates(array $records): array
     {
         $slugs = [];
-        $pairs = [];
         $errors = [];
         foreach ($records as $record) {
             $slug = $record['article']['slug'];
-            $key = $record['key'];
-            $language = $record['language'];
-            if (isset($slugs[$slug]) || isset($pairs[$key][$language])) {
+            if (isset($slugs[$slug])) {
                 $errors[] = "Duplicate input slug or translation: {$slug}.";
             }
             $slugs[$slug] = true;
-            $pairs[$key][$language] = true;
         }
+
+        return $errors;
+    }
+
+    private function checkEnglishSources(array $records): array
+    {
+        $pairs = [];
+        foreach ($records as $record) {
+            $pairs[$record['key']][$record['language']] = true;
+        }
+
+        $errors = [];
         foreach ($pairs as $key => $languages) {
             if (!isset($languages['en'])) {
                 $errors[] = "Missing English source for {$key}.";
