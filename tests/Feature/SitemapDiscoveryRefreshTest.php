@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\SitemapDiscoveryController;
 use App\Core\SitemapGenerator;
+use Common\Blog\Models\BlogArticle;
+use Common\Blog\Models\BlogCategory;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -77,6 +79,48 @@ class SitemapDiscoveryRefreshTest extends TestCase
         ] as $path => $method) {
             $route = $routes->match(Request::create($urls->platform($path)));
             $this->assertSame(SitemapDiscoveryController::class.'@'.$method, $route->getActionName());
+        }
+    }
+
+    public function test_blog_index_is_in_the_sitemap_only_when_a_post_is_public(): void
+    {
+        new BlogArticle;
+        $scopes = BlogArticle::getAllGlobalScopes();
+        $prefix = 'qa-'.Str::random(16);
+        BlogArticle::addGlobalScope('sitemap-test-fixtures', fn ($query) => $query->where('slug', 'like', $prefix.'%'));
+
+        try {
+            $category = BlogCategory::create(['name' => 'QA guides', 'slug' => $prefix]);
+            $article = BlogArticle::create([
+                'blog_category_id' => $category->id,
+                'title' => 'QA guide',
+                'slug' => $prefix.'-guide',
+                'body' => '<p>Fixture guide</p>',
+                'status' => 'draft',
+                'published_at' => now()->subDay(),
+            ]);
+            $urls = app(CanonicalUrl::class);
+            $generator = $this->generator();
+            $static = public_path('storage/sitemaps/static-urls-sitemap.xml');
+
+            $generator->generate();
+            $this->assertStringNotContainsString('<loc>'.$urls->platform('blog').'</loc>', File::get($static));
+
+            $article->update(['status' => 'published', 'published_at' => now()->addDay()]);
+            $this->generator()->generate();
+            $this->assertStringNotContainsString('<loc>'.$urls->platform('blog').'</loc>', File::get($static));
+
+            $article->update(['published_at' => now()->subMinute()]);
+            $this->generator()->generate();
+            $this->assertStringContainsString('<loc>'.$urls->platform('blog').'</loc>', File::get($static));
+
+            $article->update(['status' => 'draft']);
+            $this->generator()->generate();
+            $this->assertStringNotContainsString('<loc>'.$urls->platform('blog').'</loc>', File::get($static));
+        } finally {
+            $currentScopes = BlogArticle::getAllGlobalScopes();
+            $currentScopes[BlogArticle::class] = $scopes[BlogArticle::class] ?? [];
+            BlogArticle::setAllGlobalScopes($currentScopes);
         }
     }
 

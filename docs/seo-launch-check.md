@@ -72,6 +72,15 @@ mocked blog responses to check navigation at mobile and desktop widths.
 Verify real HTML and rendered heads again on QA once the staging preflight
 passes. Production deployment remains a separate decision.
 
+## Blog index sitemap eligibility
+
+The generated static sitemap includes the blog index only when at least one
+published article has reached its publication time. Empty and search listings
+remain noindex. The scheduled sitemap generation runs daily, so publication or
+unpublication can take until the next successful generation to appear in the
+static sitemap. Verify the generated index and static shard after an authorized
+refresh. Do not publish unreviewed content to make the index eligible.
+
 ## Help Center discovery
 
 The public Help Center landing shell includes a heading and ordinary links to

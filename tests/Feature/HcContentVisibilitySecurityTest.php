@@ -6,6 +6,8 @@ use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
 use App\Core\SitemapGenerator;
 use App\Models\User;
+use Common\Blog\Models\BlogArticle;
+use Common\Blog\Models\BlogCategory;
 use Common\Files\FileEntry;
 use Common\Permissions\Models\Permission;
 use Common\Roles\Models\Role;
@@ -251,6 +253,7 @@ class HcContentVisibilitySecurityTest extends TestCase
 
     public function test_sitemap_platform_and_help_urls_match_public_canonicals(): void
     {
+        $this->publishedBlogArticle();
         [$root, $section] = $this->categoryTree();
         $article = $this->article($section, 'Sitemap canonical '.Str::random(8));
         $generator = new class extends SitemapGenerator {
@@ -300,6 +303,7 @@ class HcContentVisibilitySecurityTest extends TestCase
 
     public function test_sitemap_omits_help_when_guest_access_is_disabled(): void
     {
+        $this->publishedBlogArticle();
         $this->mock(\App\HelpCenter\Policies\HcArticlePolicy::class, function ($mock) {
             $mock->shouldReceive('index')->with(null)->andReturn(false);
         });
@@ -332,6 +336,20 @@ class HcContentVisibilitySecurityTest extends TestCase
             'features/services', 'features/storefront-builder', 'features/insights',
             'am/features/courses', 'am/features/downloads',
         ], $generator->eligiblePaths());
+    }
+
+    private function publishedBlogArticle(): void
+    {
+        $slug = 'qa-'.Str::random(16);
+        $category = BlogCategory::create(['name' => 'QA guides', 'slug' => $slug]);
+        BlogArticle::create([
+            'blog_category_id' => $category->id,
+            'title' => 'QA guide',
+            'slug' => $slug.'-guide',
+            'body' => '<p>Fixture guide</p>',
+            'status' => 'published',
+            'published_at' => now()->subMinute(),
+        ]);
     }
 
     private function privateRole(): Role
