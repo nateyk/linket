@@ -19,6 +19,7 @@
         $publicLink = preg_match('~^(?:/(?!/)|https?://|#)~i', $action)
             && !preg_match('/[\x00-\x20\x5c{}]/', $action);
       @endphp
+      @continue(\App\Core\Seo\PublicSocialLink::isGenericHomepage($action))
       @if ($matches && $publicLink && !empty($item['label']))
         <a href="{{ $action }}">{{ $item['label'] }}</a>
       @endif

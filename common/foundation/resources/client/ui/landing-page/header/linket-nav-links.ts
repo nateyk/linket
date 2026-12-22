@@ -113,6 +113,12 @@ export function buildHeaderNavItems(): HeaderNavGroup[] {
       isRoute: true,
     },
     {
+      id: 'about',
+      label: message('About Linket'),
+      href: '/features/about-linket',
+      isRoute: true,
+    },
+    {
       id: 'contact',
       label: message('Contact'),
       href: '/contact',

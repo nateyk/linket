@@ -14,6 +14,7 @@ import clsx from 'clsx';
 import {MoonIcon, SunIcon} from 'lucide-react';
 import {use} from 'react';
 import {UnstyledCustomMenuItem} from '../../menus/custom-menu';
+import {isGenericSocialHomepage} from './social-link';
 
 interface Props {
   className?: string;
@@ -49,14 +50,21 @@ export function Footer({className, padding}: Props) {
 function Menus() {
   const primaryMenu = useCustomMenu('footer');
   const secondaryMenu = useCustomMenu('footer-secondary');
+  const primaryItems =
+    primaryMenu?.items.filter(item => !isGenericSocialHomepage(item.action)) ??
+    [];
+  const secondaryItems =
+    secondaryMenu?.items.filter(
+      item => !isGenericSocialHomepage(item.action),
+    ) ?? [];
 
-  if (!primaryMenu && !secondaryMenu) return null;
+  if (!primaryItems.length && !secondaryItems.length) return null;
 
   return (
     <div className="mb-3.5 items-center justify-between gap-7.5 overflow-x-auto border-b pb-3.5 md:flex">
-      {primaryMenu && (
+      {primaryItems.length > 0 && (
         <div className="flex items-center gap-3 text-primary">
-          {primaryMenu.items.map(item => (
+          {primaryItems.map(item => (
             <UnstyledCustomMenuItem
               key={item.id}
               item={item}
@@ -65,9 +73,9 @@ function Menus() {
           ))}
         </div>
       )}
-      {secondaryMenu && (
+      {secondaryItems.length > 0 && (
         <div className="flex items-center gap-5 text-muted-foreground [&_svg:not([class*='size-'])]:size-4">
-          {secondaryMenu.items.map(item => {
+          {secondaryItems.map(item => {
             const icon =
               typeof item.icon === 'string' ? (
                 <SocialIcon icon={item.icon} />
