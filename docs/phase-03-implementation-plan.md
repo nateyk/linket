@@ -1,0 +1,11 @@
+# Next phase plan — SEO verification and measurement
+
+The original SEO audit places editorial and measurement work after the access, metadata, host and navigation changes. The next step is to close the outstanding evidence gates in the [SEO tracker](https://app.notion.com/p/427bae7367ac81c7b468fa70406a5470). This is a proposed sequence. It does not authorize a release or property changes.
+
+1. **Infrastructure readiness.** An authorized operator completes the [launch check](seo-launch-check.md) and [failed preflight](https://github.com/nateyk/linket/actions/runs/50868882963), verifies independent resource identities and safe notification/payment settings, and runs the existing read-only preflight. Keep staging blocked until every check passes and a separate QA release is authorized.
+2. **Integrated QA.** After an authorized staging release, verify its exact SHA, health and synthetic storefront access, snapshots, checkout and delivery safety, sitemap exclusions, canonical hosts, robots and noindex behavior, blog pagination, language pairs, navigation and contact. Check desktop, mobile and custom-domain responses. Record evidence and rollback target.
+3. **Editorial closure.** Obtain approved original guides and native-reviewed translations. Verify published links and reciprocal language pairs. Follow the [editorial and analytics checklist](phase-02d-editorial-analytics-checklist.md).
+4. **Availability.** Have an authorized operator correlate the observed 522 minute with origin and edge logs, then agree monitoring targets and observation windows. Apply a focused fix only when evidence identifies a cause.
+5. **Measurement and QA.** For SEO-06.01 and SEO-06.02, verify Search Console and Bing ownership through authorized accounts. For SEO-06.03, validate and submit the intended production sitemap only after separate authorization. For SEO-06.04, check public structured data and social previews. For SEO-06.05, capture mobile field metrics when available and compare with the local baseline. For SEO-06.06, verify consent and synthetic attribution in a test property and agree a dated reporting cadence.
+
+Record source revision, environment, timestamp, test results and limitations for every gate. Production readiness requires separate signoff. No production deployment, live transaction, notification or DNS change is included here.
