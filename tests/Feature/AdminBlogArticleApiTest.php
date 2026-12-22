@@ -102,6 +102,33 @@ class AdminBlogArticleApiTest extends TestCase
             ->assertJsonPath('article.status', 'draft');
     }
 
+    public function test_editorial_import_payloads_create_only_unpublished_drafts(): void
+    {
+        $category = BlogCategory::create(['name' => 'Creator guides']);
+        $articles = json_decode(
+            file_get_contents(database_path('seeders/data/seo-blog-drafts.json')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        $admin = $this->createAdmin();
+
+        $this->assertCount(5, $articles);
+        foreach ($articles as $article) {
+            $this->stateful()->actingAs($admin)
+                ->postJson('/api/v1/blog/admin/articles', [
+                    ...$article,
+                    'blog_category_id' => $category->id,
+                ])
+                ->assertCreated()
+                ->assertJsonPath('article.status', 'draft')
+                ->assertJsonPath('article.published_at', null)
+                ->assertJsonPath('article.slug', $article['slug']);
+
+            $this->assertFalse(BlogArticle::query()->published()->where('slug', $article['slug'])->exists());
+        }
+    }
+
     public function test_creating_an_article_sanitises_the_body(): void
     {
         $category = BlogCategory::create(['name' => 'Guides']);

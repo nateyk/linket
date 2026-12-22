@@ -18,8 +18,8 @@ final class AboutLinketController
             'urls' => $urls,
             'guides' => config('creator-guides'),
             'pageMeta' => [
-                'title' => 'About Linket | Build a Digital Business in Ethiopia',
-                'description' => 'Linket is a digital business platform for creators, educators, independent professionals, and small businesses in Ethiopia.',
+                'title' => 'About Linket | Digital Business Platform in Ethiopia',
+                'description' => 'Discover how Ethiopian creators, teachers and small businesses can sell downloads and courses, list services and share a Linket storefront.',
                 'canonical' => $urls->platform('features/about-linket'),
                 'image' => $customImage ? ($urls->imageUrl(asset($customImage)) ?? asset($customImage)) : $urls->platform('images/linket-share.png'),
             ],
