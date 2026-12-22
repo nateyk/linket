@@ -81,7 +81,9 @@ class SitemapGenerator extends BaseSitemapGenerator
         $queries[] = CreatorService::query()->published()
             ->whereIn('store_id', app(StorefrontSitemapEligibility::class)->query()->select('id'))
             ->with(['store.user.roles', 'store.user.subscriptions', 'store.user.bans', 'store.rules']);
-        $queries[] = BlogArticle::query()->published()->where('slug', '!=', 'categories')->select(['id', 'slug', 'updated_at']);
+        $queries[] = BlogArticle::query()->published()->where('slug', '!=', 'categories')
+            ->select(['id', 'slug', 'updated_at', 'language', 'translation_key'])
+            ->with(['translations' => fn ($query) => $query->published()->where('slug', '!=', 'categories')]);
         $queries[] = BlogCategory::query()->whereHas('articles', fn ($query) => $query->published()->where('slug', '!=', 'categories'))->select(['id', 'slug', 'updated_at']);
 
         return $queries;
@@ -97,6 +99,24 @@ class SitemapGenerator extends BaseSitemapGenerator
             $model instanceof CreatorService => $model->store !== null && $eligibility->allows($model->store),
             default => true,
         };
+    }
+
+    protected function getSitemapAlternates(Model $model): array
+    {
+        if (!$model instanceof BlogArticle || !$model->translation_key || !$model->relationLoaded('translations')) {
+            return [];
+        }
+
+        $translations = $model->translations->whereIn('language', ['en', 'am']);
+        if ($translations->count() < 2) {
+            return [];
+        }
+
+        $urls = app(CanonicalUrl::class);
+
+        return $translations->mapWithKeys(fn ($translation) => [
+            $translation->language => $urls->platform('blog/'.rawurlencode($translation->slug)),
+        ])->all();
     }
 
     protected function getModelUrls(Model $model): iterable

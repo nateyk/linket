@@ -16,6 +16,9 @@ class StoreBlogArticleRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:255'],
+            'language' => ['sometimes', 'required', Rule::in(['en', 'am'])],
+            'translation_key' => ['nullable', 'string', 'max:191', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
+                Rule::unique('blog_articles', 'translation_key')->where('language', $this->input('language', 'en'))],
             'slug' => [
                 'nullable',
                 'string',

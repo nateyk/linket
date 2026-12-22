@@ -80,7 +80,7 @@ function titleTagChildrenToString(
 function removeOldTags() {
   document.head
     .querySelectorAll(
-      'meta:not([data-keep]), script[type="application/ld+json"]:not([data-keep]), title, link[rel="canonical"]',
+      'meta:not([data-keep]), script[type="application/ld+json"]:not([data-keep]), title, link[rel="canonical"], link[rel="alternate"][hreflang]:not([data-keep])',
     )
     .forEach(tag => {
       document.head.removeChild(tag);

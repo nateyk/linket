@@ -6,6 +6,7 @@ import {MixedImage} from '@ui/images/mixed-image';
 import {useSuspenseQuery} from '@tanstack/react-query';
 import {CalendarIcon, ClockIcon, EyeIcon} from 'lucide-react';
 import {Link, useParams} from 'react-router';
+import {useEffect} from 'react';
 import {BlogArticleBody} from './components/blog-article-body';
 import {RelatedBlogPosts} from './components/related-blog-posts';
 import {blogArticleOptions} from './blog-queries';
@@ -15,6 +16,17 @@ export function Component() {
   const query = useSuspenseQuery(blogArticleOptions(slug!));
   const {data} = query;
   const {article, relatedArticles} = data;
+  const alternate = article.translations?.find(
+    translation => translation.language !== article.language,
+  );
+
+  useEffect(() => {
+    const previous = document.documentElement.lang;
+    document.documentElement.lang = article.language || 'en';
+    return () => {
+      document.documentElement.lang = previous;
+    };
+  }, [article.language]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -23,13 +35,13 @@ export function Component() {
       <article className="mx-auto w-full max-w-6xl flex-1 px-6 pt-10">
         <div className="grid gap-8 xl:grid-cols-[1fr_320px]">
           <div>
-            <nav className="mb-3 text-sm text-muted-foreground">
+            <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted-foreground">
               <Link to="/blog" className="hover:underline">
                 <Trans message="Blog" />
               </Link>
               {article.category && (
                 <>
-                  <span className="mx-1">/</span>
+                  <span aria-hidden="true" className="mx-1">/</span>
                   <Link
                     to={`/blog/categories/${article.category.slug}`}
                     className="hover:underline"
@@ -38,7 +50,21 @@ export function Component() {
                   </Link>
                 </>
               )}
+              <span aria-hidden="true" className="mx-1">/</span>
+              <span aria-current="page">{article.title}</span>
             </nav>
+            {alternate && (
+              <nav aria-label="Article language" className="mb-4 text-sm">
+                <Link
+                  to={`/blog/${alternate.slug}`}
+                  lang={alternate.language}
+                  hrefLang={alternate.language}
+                  className="text-primary underline"
+                >
+                  {alternate.language === 'am' ? 'በአማርኛ ያንብቡ' : 'Read in English'}
+                </Link>
+              </nav>
+            )}
             <h1 className="mb-4 text-3xl font-bold tracking-tight md:text-4xl">
               {article.title}
             </h1>
@@ -71,9 +97,12 @@ export function Component() {
               </div>
             )}
             <BlogArticleBody html={article.body ?? ''} />
+            <div className="mt-8 xl:hidden">
+              <RelatedBlogPosts articles={relatedArticles} language={article.language} />
+            </div>
           </div>
           <aside className="hidden xl:block">
-            <RelatedBlogPosts articles={relatedArticles} />
+            <RelatedBlogPosts articles={relatedArticles} language={article.language} />
           </aside>
         </div>
       </article>

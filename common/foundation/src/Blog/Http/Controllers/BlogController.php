@@ -102,7 +102,7 @@ class BlogController extends BaseController
         $article = BlogArticle::query()
             ->published()
             ->where('slug', $slug)
-            ->with(['category', 'author'])
+            ->with(['category', 'author', 'translations' => fn ($query) => $query->published()])
             ->firstOrFail();
 
         $article->increment('views');
@@ -110,9 +110,15 @@ class BlogController extends BaseController
         $related = BlogArticle::query()
             ->published()
             ->where('blog_category_id', $article->blog_category_id)
+            ->where('language', $article->language)
             ->where('id', '!=', $article->id)
-            ->inRandomOrder()
-            ->limit(10)
+            ->when($article->translation_key, fn ($query, $key) => $query->where(
+                fn ($query) => $query->where('translation_key', '!=', $key)->orWhereNull('translation_key'),
+            ))
+            ->with('category')
+            ->latest('published_at')
+            ->orderByDesc('id')
+            ->limit(5)
             ->get();
 
         $articleResource = new BlogArticleResource($article);

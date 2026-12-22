@@ -6,18 +6,19 @@ import {BlogArticleListItem} from '../blog-queries';
 
 interface Props {
   articles: BlogArticleListItem[];
+  language?: 'en' | 'am';
 }
 
-export function RelatedBlogPosts({articles}: Props) {
+export function RelatedBlogPosts({articles, language = 'en'}: Props) {
   if (!articles.length) {
     return null;
   }
   return (
     <Card.Root className="sticky top-6 p-2">
-      <h5 className="mb-3 px-3 pt-2 font-medium">
-        <Trans message="Related posts" />
-      </h5>
-      <nav className="flex flex-col">
+      <h2 className="mb-3 px-3 pt-2 font-medium">
+        {language === 'am' ? 'ተዛማጅ ጽሑፎች' : <Trans message="Related posts" />}
+      </h2>
+      <nav aria-label={language === 'am' ? 'ተዛማጅ ጽሑፎች' : 'Related posts'} className="flex flex-col">
         {articles.map(article => (
           <Link
             key={article.id}
@@ -25,7 +26,10 @@ export function RelatedBlogPosts({articles}: Props) {
             className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <NewspaperIcon className="size-4 shrink-0" />
-            <span className="line-clamp-2">{article.title}</span>
+            <span className="min-w-0">
+              <span className="block line-clamp-2 font-medium">{article.title}</span>
+              {article.excerpt && <span className="block line-clamp-2 text-xs">{article.excerpt}</span>}
+            </span>
           </Link>
         ))}
       </nav>
