@@ -9,7 +9,7 @@ const expect = baseExpect.configure({timeout: 45000});
 // Use the normal browser shell rather than a headless crawler prerender.
 test.use({userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'});
 
-async function configureAnalytics(page: Page, origin: string, events: string[]) {
+async function recordAnalyticsEvents(page: Page, events: string[]) {
   page.on('pageerror', error => console.error('Browser error:', error.message));
   page.on('requestfailed', request => {
     if (new URL(request.url()).origin === origin) console.error('Request failed:', new URL(request.url()).pathname, request.failure()?.errorText);
@@ -28,7 +28,9 @@ async function configureAnalytics(page: Page, origin: string, events: string[]) 
     };
     w.dataLayer = layer;
   });
+}
 
+async function configureAnalytics(page: Page, origin: string) {
   // Exercise the real consent and event handlers with a synthetic measurement ID.
   // External requests are blocked, including the analytics loader.
   const scripts = ['creator-analytics-state.js', 'creator-analytics.js']
@@ -56,7 +58,8 @@ test('consented creator journey records public and onboarding events', async ({p
   const origin = new URL(baseURL!).origin;
   expect(['localhost', '127.0.0.1']).toContain(new URL(origin).hostname);
   const events: string[] = [];
-  await configureAnalytics(page, origin, events);
+  await recordAnalyticsEvents(page, events);
+  await configureAnalytics(page, origin);
   await page.goto('/');
   await page.locator('a[data-creator-cta="home"]').first().click();
   await expect(page.locator('#register-email')).toBeVisible();
