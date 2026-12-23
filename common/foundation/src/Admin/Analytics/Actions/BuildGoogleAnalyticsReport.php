@@ -22,12 +22,12 @@ class BuildGoogleAnalyticsReport extends BuildAnalyticsReport
 
     protected BetaAnalyticsDataClient $client;
 
-    public function __construct(array $params)
+    public function __construct(array $params, ?string $credentialsPath = null)
     {
         parent::__construct($params);
 
         $this->client = new BetaAnalyticsDataClient([
-            'credentials' => storage_path('laravel-analytics/certificate.json'),
+            'credentials' => $credentialsPath ?? storage_path('laravel-analytics/certificate.json'),
         ]);
     }
 
