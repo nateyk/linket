@@ -146,6 +146,8 @@ class DigitalProductsController extends Controller
                 $attributes['approved_at'] = now();
             }
             $product->update($attributes);
+            app(\App\Analytics\CreatorPublicationConversions::class)->authorizeSubmission($product);
+            app(\App\Analytics\CreatorPublicationConversions::class)->recordListing($product);
 
             app(ProductReviewHistory::class)->recordSubmission($product, $from, $wasApproved, $request->user());
 

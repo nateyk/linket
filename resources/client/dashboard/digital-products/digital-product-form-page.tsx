@@ -1,5 +1,4 @@
 import type {CopyDraftIdentity} from './product-ai-copy-review-state';
-import {rememberProductSubmission} from '@common/analytics/creator-conversions';
 import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
 import {useLogout} from '@common/auth/requests/use-logout';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
@@ -617,7 +616,6 @@ function DigitalProductForm() {
         if (submitAfterSave) {
           setSubmitting(true);
           await apiClient.post(`/api/v1/items/${saved.id}/submit`);
-          rememberProductSubmission(saved.id);
         }
 
         if (isCourse || saved.type === 'course') {

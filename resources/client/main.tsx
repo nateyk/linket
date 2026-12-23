@@ -1,4 +1,3 @@
-import {appRouter} from '@app/app-router';
 import {Biolink} from '@app/gen/schemas/biolink';
 import type {Biolink as Store} from '@app/gen/schemas/biolink';
 import {CustomPage} from '@app/gen/schemas/custom-page';
@@ -17,11 +16,10 @@ import type {UpdateArticlePageData} from '@app/help-center/articles/article-edit
 import type {SearchArticlesResponse} from '@app/help-center/search/search-articles-response';
 import type {PublicServicePageData} from '@app/services/public/service-types';
 import {BaseBackendBootstrapData} from '@common/core/base-backend-bootstrap-data';
-import {CommonProvider} from '@common/core/common-provider';
+import {getSettingsPreviewMode} from '@common/admin/settings/preview/use-settings-preview-mode';
 import {BaseBackendSettings} from '@common/core/settings/base-backend-settings';
 import {ignoredSentryErrors} from '@common/http/errors/ignored-sentry-errors';
 import {SectionConfig} from '@common/ui/landing-page/landing-page-config';
-import * as Sentry from '@sentry/react';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {rootEl} from '@ui/root-el';
 import {PartialRecord} from '@ui/utils/ts/partial-record';
@@ -178,28 +176,43 @@ const data = getBootstrapData();
 (data as unknown as {biolinks?: Store[]}).biolinks = (
   data as unknown as {stores: Store[]}
 ).stores;
-let options: RootOptions | undefined = undefined;
-const sentryDsn = data.settings.logging.sentry_public;
-if (sentryDsn && import.meta.env.PROD) {
-  Sentry.init({
-    dsn: sentryDsn,
-    integrations: [Sentry.browserTracingIntegration()],
-    tracesSampleRate: 0.2,
-    ignoreErrors: ignoredSentryErrors,
-    release: data.sentry_release,
-  });
+async function mountApplication() {
+  const path = window.location.pathname;
+  const publicLanding = !data.user && (
+    (path === '/' && !!data.loaders?.landingPage && data.settings.homepage?.type !== 'loginPage') ||
+    ['/hc', '/help'].includes(path)
+  ) && !getSettingsPreviewMode().isInsideSettingsPreview;
+  const application = publicLanding
+    ? path === '/'
+      ? import('@app/public-home-app').then(module => module.PublicHomeApp)
+      : import('@app/public-help-app').then(module => module.PublicHelpApp)
+    : import('@app/full-application').then(module => module.FullApplication);
 
-  options = {
-    onUncaughtError: Sentry.reactErrorHandler((error, errorInfo) => {
-      console.warn('Uncaught error', error, errorInfo.componentStack);
-    }),
-    onCaughtError: Sentry.reactErrorHandler(),
-    onRecoverableError: Sentry.reactErrorHandler(),
-  };
+  let options: RootOptions | undefined;
+  const sentryDsn = data.settings.logging.sentry_public;
+  if (sentryDsn && import.meta.env.PROD) {
+    const Sentry = await import('@sentry/react');
+    Sentry.init({
+      dsn: sentryDsn,
+      integrations: [Sentry.browserTracingIntegration()],
+      tracesSampleRate: 0.2,
+      ignoreErrors: ignoredSentryErrors,
+      release: data.sentry_release,
+    });
+    options = {
+      onUncaughtError: Sentry.reactErrorHandler((error, errorInfo) => {
+        console.warn('Uncaught error', error, errorInfo.componentStack);
+      }),
+      onCaughtError: Sentry.reactErrorHandler(),
+      onRecoverableError: Sentry.reactErrorHandler(),
+    };
+  }
+
+  const Application = await application;
+
+  // Shared stacking boundary for Base UI portal components from shadcn/Cubby UI.
+  rootEl.classList.add('root');
+  createRoot(rootEl, options).render(<Application />);
 }
 
-const app = <CommonProvider router={appRouter} />;
-
-// Shared stacking boundary for Base UI portal components from shadcn/Cubby UI.
-rootEl.classList.add('root');
-createRoot(rootEl, options).render(app);
+void mountApplication();

@@ -13,7 +13,8 @@
     @if ($bootstrapData->initialTheme->isGoogleFont())
       <link rel="preconnect" href="https://fonts.googleapis.com">
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-      <link href="https://fonts.googleapis.com/css2?family={{ $fontFamily }}:wght@400;500;600;700&display=swap" rel="stylesheet">
+      <link href="https://fonts.googleapis.com/css2?family={{ $fontFamily }}:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+      <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={{ $fontFamily }}:wght@400;500;600;700&display=swap"></noscript>
     @endif
   @endif
   @foreach ($bootstrapData->cssThemes as $theme)
@@ -62,6 +63,7 @@
       font: 1.0625rem/1.65 var(--be-font-family, system-ui), sans-serif;
     }
     .public-guide-main--wide { max-width: 70rem; }
+    .public-guide-main:lang(am) { font-family: var(--be-font-family, system-ui), "Noto Sans Ethiopic", "Abyssinica SIL", Nyala, sans-serif; line-height: 1.6; }
     .public-guide-main * { box-sizing: border-box; }
     .public-guide-main a { color: var(--guide-accent); text-underline-offset: .2em; }
     .public-guide-main :is(a, summary):focus-visible { outline: 2px solid var(--guide-accent); outline-offset: 3px; }
@@ -78,7 +80,7 @@
     window.bootstrapData = {!! json_encode($bootstrapData->get(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) !!};
   </script>
   @viteReactRefresh
-  @vite('resources/client/public-header.tsx')
+  @vite('resources/client/public-header-entry.ts')
 </head>
 <body>
   <div id="public-header-root" class="root"></div>

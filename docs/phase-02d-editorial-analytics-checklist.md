@@ -17,3 +17,9 @@
 - [ ] Agree reporting cadence and baseline definitions for organic clicks, impressions, index coverage, referrals and conversions. Production property access and rollout require separate authorization.
 
 No editorial content was published and no analytics account, consent configuration or live event was changed in this phase.
+
+## First publication measurement
+
+An explicit signed-in analytics choice binds a browser grant to the platform measurement ID. A submission from that browser can authorize a later first public listing, including administrator approval. Other browsers cannot reuse the grant. No event is created for a submission without a valid grant, and withdrawal cancels pending delivery and removes the grant. Existing approvals are conservatively treated as previously listed during migration.
+
+The scheduled `analytics:drain-creator-conversions` command uses the existing platform measurement ID and requires `GOOGLE_ANALYTICS_MEASUREMENT_PROTOCOL_SECRET`. Without the secret, events remain pending until the 72-hour delivery window expires. The owner must configure the secret separately before delivery can operate. No live configuration was changed here. A claimed request with an uncertain outcome is marked unknown and is not resent, since resending could duplicate an event. Explicit failures are recorded for review. The payload contains a pseudonymous client ID and the event name, without an account ID or product details.

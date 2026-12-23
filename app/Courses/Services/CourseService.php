@@ -59,6 +59,11 @@ class CourseService
                 $this->submitForPublication($product, $actor, $requiresReview);
             }
 
+            if ($actor !== null) {
+                app(\App\Analytics\CreatorPublicationConversions::class)->authorizeSubmission($product);
+            }
+            app(\App\Analytics\CreatorPublicationConversions::class)->recordListing($product);
+
             return $course->fresh();
         }, 3);
     }

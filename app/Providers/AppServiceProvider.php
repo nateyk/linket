@@ -107,7 +107,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(FileUploaded::class, ConvertUploadedLinkImageToWebp::class);
         $this->registerTelegramNotificationListeners();
 
-        EncryptCookies::except(OrderRecoveryService::COOKIE);
+        EncryptCookies::except([OrderRecoveryService::COOKIE, 'linket_analytics_consent']);
 
         $this->app->bind(BootstrapData::class, AppBootstrapData::class);
 

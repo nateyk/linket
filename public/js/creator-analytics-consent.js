@@ -14,23 +14,32 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('click', action);
     panel.appendChild(el);
   };
-  const choose = value => {
-    analytics.setConsent(value);
+
+  const choose = async value => {
+    const saved = await analytics.setConsent(value);
     delete panel.dataset.open;
+    if (!saved) panel.dataset.error = 'true';
+    else delete panel.dataset.error;
     render();
   };
   const render = () => {
     panel.replaceChildren();
     if (analytics.consent() || analytics.hasDecision()) {
       button('Analytics preferences', () => { panel.dataset.open = 'true'; render(); });
-      if (!panel.dataset.open) { panel.style.padding = '0 5px 5px'; return; }
+      if (!panel.dataset.open && !panel.dataset.error) { panel.style.padding = '0 5px 5px'; return; }
     }
     panel.style.padding = '10px';
     const text = document.createElement('div');
-    text.textContent = 'Allow optional analytics to help us understand creator signups?';
+    text.setAttribute('aria-live', 'polite');
+    const signedIn = document.getElementById('creator-analytics-config')?.dataset.authenticated === 'true';
+    text.textContent = panel.dataset.error
+      ? 'Your account preference could not be saved. Please try again.'
+      : signedIn
+        ? 'Allow optional analytics for creator signups and milestones, including your first approved publication?'
+        : 'Allow optional analytics to help us understand creator signups?';
     panel.appendChild(text);
-    button('Allow analytics', () => choose('granted'));
-    button('Decline', () => choose('denied'));
+    button('Allow analytics', () => void choose('granted'));
+    button('Decline', () => void choose('denied'));
   };
   render();
   document.body.appendChild(panel);

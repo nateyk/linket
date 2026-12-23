@@ -117,3 +117,18 @@ python3 -m unittest discover -s scripts/release -p test_seo_smoke.py
 The command checks anonymous HTML with browser, search and social user agents. It checks status, title, canonical, metadata parity, noindex, JSON-LD syntax the sitemap index, its static URL list, and the sitemap reference in robots.txt. Use public examples whose pages should be indexable. Run Search Console Rich Results and share-card checks separately. This command checks image URL format in the HTML. Fetch the actual image anonymously to verify its status, content type and dimensions.
 
 Save the output with the origin, date and release SHA in the SEO tracker. An older test build can legitimately lack routes or assets added in a later release. Treat each missing item as a version or rollout check before opening a new code issue. Submit only the intended production sitemap to webmaster tools. A hosting placeholder or a failed check is a failed baseline. A pass is evidence of an HTTP check at the time of the run.
+
+## Local public-page performance comparison
+
+The comparison used production Vite builds and local PHP servers, Chrome 149, 10 cold contexts per route and viewport, reduced motion and a 1× device scale. External requests were blocked. Measurements were collected after page load and an additional 800 ms. These are lab measurements, with no network throttling or field-data claim. Interaction latency measures a trusted header-button click through two animation frames and is not INP.
+
+Baseline was `222a73f972b0323b700e189b28cc92771c407363`. Each pair below is median/p75, with baseline followed by the candidate. Transfer and request counts were constant across the 10 samples for each case.
+
+| Page | LCP ms | TTFB ms | CLS | JS bytes | Total bytes | Requests | Click ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Home desktop | 990/1068 → 888/972 | 224/257 → 249/289 | 0 → 0 | 1743252 → 1290281 | 2212669 → 1751647 | 124 → 102 | 35.6/37.0 → 35.7/36.8 |
+| Courses mobile | 422/504 → 392/540 | 225/259 → 234/328 | 0 → 0 | 1102501 → 911488 | 1554944 → 1355384 | 77 → 41 | 37.8/41.5 → 40.0/43.2 |
+| Help mobile | 942/1056 → 748/816 | 181/212 → 220/237 | 0 → 0 | 1654411 → 1162149 | 2098323 → 1597990 | 118 → 81 | 37.2/37.5 → 37.2/37.6 |
+| Help desktop | 934/972 → 742/792 | 172/250 → 189/233 | 0 → 0 | 1654411 → 1162149 | 2098323 → 1597990 | 118 → 81 | 36.6/37.1 → 36.6/36.7 |
+
+The course p75 LCP and TTFB were higher in this run. All observed LCP elements were headings or text. The public routes now avoid the full application entry graph, Help Center headings render while the directory request is pending, and guide navigation loads after the initial paint. Use `node scripts/measure-public-performance.cjs <label> <loopback-base-url> 10` for repeat comparisons. Set `CHROME_PATH` to use an installed Chrome and `PERF_OUTPUT_DIR` to select the output directory.

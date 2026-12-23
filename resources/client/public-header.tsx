@@ -1,5 +1,5 @@
 import {Header} from '@common/ui/landing-page/header/header';
-import {CommonProviders} from '@common/core/common-provider';
+import {PublicGuideProviders} from './public-guide-providers';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {
   createBrowserRouter,
@@ -24,14 +24,22 @@ const headerRouter = createBrowserRouter([
 
 function PublicHeaderApp() {
   return (
-    <CommonProviders>
+    <PublicGuideProviders>
       <RouterProvider router={headerRouter} />
-    </CommonProviders>
+    </PublicGuideProviders>
   );
 }
 
 const mount = document.getElementById('public-header-root');
 
 if (mount) {
-  createRoot(mount).render(<PublicHeaderApp />);
+  const root = createRoot(mount);
+  if (getBootstrapData().user) {
+    // Signed-in navigation retains the full application providers.
+    void import('@common/core/common-provider').then(({CommonProviders}) => {
+      root.render(<CommonProviders><RouterProvider router={headerRouter} /></CommonProviders>);
+    });
+  } else {
+    root.render(<PublicHeaderApp />);
+  }
 }

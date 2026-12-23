@@ -24,9 +24,10 @@ const categoryPageLoader = async (params: Params) => {
 };
 
 const landingPageLoader = async () => {
-  return queryClient.fetchQuery(
+  void queryClient.prefetchQuery(
     helpCenterQueries.categories.landingPageData(),
   );
+  return null;
 };
 
 export const customerTicketsIndexLoader: RouteObject['loader'] = async ({

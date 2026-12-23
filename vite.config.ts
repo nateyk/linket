@@ -162,7 +162,7 @@ export default defineConfig({
     laravel({
       input: [
         'resources/client/main.tsx',
-        'resources/client/public-header.tsx',
+        'resources/client/public-header-entry.ts',
         'modules/livechat/resources/client/widget/widget-entry.tsx',
       ],
       refresh: false,

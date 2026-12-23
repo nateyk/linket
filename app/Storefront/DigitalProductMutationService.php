@@ -134,6 +134,8 @@ final class DigitalProductMutationService
                 app(ProductReviewHistory::class)->recordUpdate($product, $actor, $changed, $queuedReview);
             }
 
+            app(\App\Analytics\CreatorPublicationConversions::class)->recordMutation($product, $actor);
+
             // Increment even for an identical submitted payload: an approved
             // AI precondition is single-use and timestamps may lack subsecond
             // precision. The entire update and version change are atomic.
