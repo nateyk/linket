@@ -4,6 +4,7 @@ import {runInNewContext} from 'node:vm';
 import {afterEach, expect, test} from 'vitest';
 
 const source = readFileSync('public/js/creator-analytics.js', 'utf8');
+const stateSource = readFileSync('public/js/creator-analytics-state.js', 'utf8');
 const consentSource = readFileSync('public/js/creator-analytics-consent.js', 'utf8');
 
 afterEach(() => {
@@ -14,7 +15,9 @@ afterEach(() => {
 
 test('analytics waits for consent, limits event data and stops after withdrawal', () => {
   document.head.innerHTML = '<meta id="creator-analytics-config" data-measurement-id="G-TEST123">';
-  runInNewContext(source, {document, window, navigator, location, Element, URL, Event, Date, Set});
+  const globals = {document, window, navigator, location, Element, URL, Event, Date, Set, localStorage};
+  runInNewContext(stateSource, globals);
+  runInNewContext(source, globals);
   runInNewContext(consentSource, {document, window});
   document.dispatchEvent(new Event('DOMContentLoaded'));
   expect(document.querySelector('script[src*="googletagmanager"]')).toBeNull();
