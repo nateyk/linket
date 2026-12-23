@@ -2,6 +2,7 @@
 
 namespace Common\Blog\Http\Resources;
 
+use Common\Blog\BlogArticleCallToAction;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class BlogArticleResource extends JsonResource
@@ -31,6 +32,7 @@ class BlogArticleResource extends JsonResource
                 $this->body,
             ),
             'body_text' => $this->body_text,
+            'call_to_action' => $this->when($isArticleRoute, BlogArticleCallToAction::forArticle($this->slug, $this->language ?? 'en')),
             'cover_image' => $this->cover_image,
             'meta_title' => $this->meta_title,
             'meta_description' => $this->meta_description,

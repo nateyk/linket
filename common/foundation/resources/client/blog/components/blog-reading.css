@@ -1,0 +1,32 @@
+.blog-reading:lang(am),
+.blog-listing :lang(am) {
+  font-family: "Noto Sans Ethiopic", "Abyssinica SIL", Nyala, "Segoe UI", sans-serif;
+  line-height: 1.85;
+  letter-spacing: normal;
+}
+
+.blog-reading:lang(am) :is(h1, h2, h3, h4),
+.blog-listing :lang(am) :is(h1, h2, h3, h4) {
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+
+.blog-reading .blog-heading-anchor {
+  font-size: 0.8em;
+  text-decoration: none;
+  opacity: 0.65;
+}
+
+.blog-reading .blog-heading-anchor:hover,
+.blog-reading .blog-heading-anchor:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.blog-reading .prose {
+  overflow-wrap: anywhere;
+}
+
+.blog-reading .prose :is(h2, h3) {
+  scroll-margin-top: 6rem;
+}
