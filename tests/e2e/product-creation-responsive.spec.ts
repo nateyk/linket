@@ -695,6 +695,9 @@ test('short mobile RTL, dark mode and long titles preserve all four editor layou
   );
   await page.emulateMedia({reducedMotion: 'reduce'});
   await loginAsSeededCreator(page);
+  await page.context().addCookies([{
+    name: 'be-color-scheme', value: 'dark', url: new URL(page.url()).origin,
+  }]);
   let createRequests = 0;
   page.on('request', request => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/items') {
@@ -715,11 +718,11 @@ test('short mobile RTL, dark mode and long titles preserve all four editor layou
     await page.setViewportSize(viewport);
     for (const item of types) {
       await page.goto(`/dashboard/items/new/${item.type}`);
+      await expect(page.getByRole('heading', {name: item.title, level: 1})).toBeVisible();
+      await expect(page.locator('html')).toHaveClass(/\bdark\b/);
       await page.evaluate(() => {
         document.documentElement.dir = 'rtl';
-        document.documentElement.classList.add('dark');
       });
-      await expect(page.getByRole('heading', {name: item.title, level: 1})).toBeVisible();
       await page.locator(item.input).fill(
         'A long creator product title that must not displace the form actions or make the page scroll horizontally in reduced-motion RTL mode',
       );
