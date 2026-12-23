@@ -73,11 +73,14 @@ class PlatformMetadataTest extends TestCase
         $this->assertStringContainsString('rel="canonical" href="'.$canonical.'"', $html);
         $this->assertStringContainsString('property="og:url" content="'.$canonical.'"', $html);
         $this->assertSame(1, substr_count($html, 'name="twitter:card"'));
-        $this->assertStringContainsString('name="twitter:card" content="summary"', $html);
-        $this->assertStringNotContainsString('name="twitter:image"', $html);
+        $fallback = 'https://linket.example.test/blog-social-preview.png';
+        $this->assertStringContainsString('name="twitter:card" content="summary_large_image"', $html);
+        $this->assertStringContainsString('name="twitter:image" content="'.$fallback.'"', $html);
+        $this->assertStringContainsString('property="og:image" content="'.$fallback.'"', $html);
 
         $this->assertSame(1, preg_match('~<script type="application/ld\+json">\s*(.*?)\s*</script>~s', $html, $matches));
         $schema = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame($canonical, $schema['mainEntityOfPage']['@id']);
+        $this->assertSame($fallback, $schema['image']);
     }
 }
