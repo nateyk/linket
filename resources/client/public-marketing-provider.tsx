@@ -1,0 +1,42 @@
+import {SiteConfig} from '@app/site-config';
+import {ColorSchemeProvider} from '@common/core/color-scheme-provider';
+import {BaseSiteConfig} from '@common/core/settings/base-site-config';
+import {SiteConfigContext} from '@common/core/settings/site-config-context';
+import {queryClient} from '@common/http/query-client';
+import {Tooltip} from '@shadcn/tooltip/tooltip';
+import {QueryClientProvider} from '@tanstack/react-query';
+import deepMerge from 'deepmerge';
+import {domAnimation, LazyMotion} from 'framer-motion';
+import {NuqsAdapter} from 'nuqs/adapters/react-router/v7';
+import {lazy, Suspense, useEffect, useState, type ReactNode} from 'react';
+import {Outlet} from 'react-router';
+
+const siteConfig = deepMerge(BaseSiteConfig, SiteConfig);
+const RouteExtras = lazy(() => import('@app/public-marketing-extras'));
+
+export function PublicMarketingProviders({children}: {children: ReactNode}) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <LazyMotion features={domAnimation}>
+        <SiteConfigContext.Provider value={siteConfig}>
+          <ColorSchemeProvider>
+            <Tooltip.Provider><NuqsAdapter>{children}</NuqsAdapter></Tooltip.Provider>
+          </ColorSchemeProvider>
+        </SiteConfigContext.Provider>
+      </LazyMotion>
+    </QueryClientProvider>
+  );
+}
+
+export function PublicMarketingRoot() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    // Let the public page paint before loading dialogs, notifications and notices.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setReady(true));
+    });
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+  }, []);
+  return <><Outlet />{ready && <Suspense fallback={null}><RouteExtras /></Suspense>}</>;
+}

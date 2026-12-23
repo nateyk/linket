@@ -492,6 +492,7 @@ class AdminDigitalProductsController extends Controller
                 'review_requested_by' => null,
                 'pending_review_snapshot' => null,
             ]);
+            app(\App\Analytics\CreatorPublicationConversions::class)->recordListing($product);
         } elseif ($isUpdate && is_array($snapshot)) {
             $event = 'update_reverted';
             app(\App\Storefront\ApprovedContentSnapshot::class)->restore($product, $snapshot);

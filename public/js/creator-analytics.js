@@ -4,7 +4,7 @@
 
   const events = new Set([
     'creator_cta_click', 'registration_started', 'registration_completed',
-    'storefront_created', 'first_product_published',
+    'storefront_created',
   ]);
   const sources = new Set(['home', 'feature', 'about', 'pricing', 'help']);
   const publicPaths = new Set(['/', '/pricing', '/register', '/hc', '/blog',

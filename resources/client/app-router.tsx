@@ -4,7 +4,6 @@ import {
   retrieveWebhookOptions,
 } from '@app/account-settings/webhooks/webhook-queries';
 import {adminRoutes} from '@app/admin/admin-routes';
-import {reconcileProductConversions} from '@common/analytics/creator-conversions';
 import {agentRoutes} from '@app/dashboard/agent-routes';
 import {dashboardRoutes} from '@app/dashboard/dashboard-routes';
 import {helpCenterRoutes} from '@app/help-center/help-center-routes';
@@ -19,7 +18,7 @@ import {getSettingsPreviewMode} from '@common/admin/settings/preview/use-setting
 import {listProductsOptions} from '@common/admin/subscriptions/products-queries';
 import {authRoutes} from '@common/auth/auth-routes';
 import {getAccountSettingsOptions} from '@common/auth/ui/account-settings/account-settings-queries';
-import {auth} from '@common/auth/use-auth';
+import {auth, useAuth} from '@common/auth/use-auth';
 import {billingPageChildRoutes} from '@common/billing/billing-page/billing-page-routes';
 import {checkoutRoutes} from '@common/billing/checkout/checkout-routes';
 import {
@@ -83,15 +82,13 @@ const legacyPortalRedirects = [
 
 function CreatorConversionRoot() {
   const {pathname} = useLocation();
+  const {isLoggedIn} = useAuth();
+  useEffect(() => {
+    const config = document.getElementById('creator-analytics-config');
+    if (config) config.dataset.authenticated = String(isLoggedIn);
+  }, [isLoggedIn]);
   useEffect(() => {
     window.linketCreatorAnalytics?.pageView(pathname);
-  }, [pathname]);
-  useEffect(() => {
-    if (!pathname.startsWith('/dashboard')) return;
-    void reconcileProductConversions();
-    const onConsent = () => void reconcileProductConversions();
-    window.addEventListener('linket-analytics-consent', onConsent);
-    return () => window.removeEventListener('linket-analytics-consent', onConsent);
   }, [pathname]);
   return <RootRoute />;
 }

@@ -80,3 +80,9 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Preserve a readable Ethiopic fallback when the selected web font lacks it. */
+html[lang^="am"] body {
+  font-family: var(--be-font-family, system-ui), "Noto Sans Ethiopic", "Abyssinica SIL", Nyala, sans-serif;
+  line-height: 1.6;
+}

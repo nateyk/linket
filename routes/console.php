@@ -43,3 +43,6 @@ Schedule::command('sitemap:generate')->dailyAt('02:30')->withoutOverlapping(125)
 
 Schedule::command(\App\Console\Commands\CleanPendingFileDeletions::class)
     ->everyFiveMinutes()->withoutOverlapping();
+
+Schedule::command(\App\Console\Commands\DrainCreatorConversionEvents::class)
+    ->everyMinute()->withoutOverlapping()->onOneServer();

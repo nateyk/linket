@@ -134,6 +134,11 @@ final class DigitalProductMutationService
                 app(ProductReviewHistory::class)->recordUpdate($product, $actor, $changed, $queuedReview);
             }
 
+            if ($actor !== null && $product->status === 'approved' && $product->first_listed_at === null) {
+                app(\App\Analytics\CreatorPublicationConversions::class)->authorizeSubmission($product);
+            }
+            app(\App\Analytics\CreatorPublicationConversions::class)->recordListing($product);
+
             // Increment even for an identical submitted payload: an approved
             // AI precondition is single-use and timestamps may lack subsecond
             // precision. The entire update and version change are atomic.

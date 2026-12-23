@@ -1,5 +1,4 @@
 import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
-import {rememberProductSubmission} from '@common/analytics/creator-conversions';
 import {useLogout} from '@common/auth/requests/use-logout';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
@@ -756,7 +755,6 @@ function CourseBuilder() {
       await apiClient.post(
         `/api/v1/items/${course.digital_product_id}/submit`,
       );
-        rememberProductSubmission(course.digital_product_id);
       toast.positive('Course submitted for review');
       setCourse(c => (c ? {...c, product: {...c.product, status: 'pending_approval'}} : c));
     } catch (e: any) {
