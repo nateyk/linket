@@ -2,9 +2,11 @@
 
 namespace Common\Blog\Actions;
 
+use Common\Blog\SeoBlogLanguage;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 use JsonException;
+use SplFileInfo;
 
 class ReadSeoBlogDrafts
 {
@@ -13,7 +15,7 @@ class ReadSeoBlogDrafts
         $records = [];
         $errors = [];
         foreach ($files as $language => $path) {
-            [$translations, $issues] = $this->readLanguage($language, $path);
+            [$translations, $issues] = $this->readLanguage(SeoBlogLanguage::from($language), new SplFileInfo($path));
             array_push($records, ...$translations);
             array_push($errors, ...$issues);
         }
@@ -21,12 +23,12 @@ class ReadSeoBlogDrafts
         return [$records, [...$errors, ...$this->checkDuplicates($records), ...$this->checkEnglishSources($records)]];
     }
 
-    private function readLanguage(string $language, string $path): array
+    private function readLanguage(SeoBlogLanguage $language, SplFileInfo $file): array
     {
         try {
-            $rows = $this->readFile($path);
+            $rows = $this->readFile($file);
         } catch (InvalidArgumentException) {
-            return [[], ["Invalid or empty {$language} JSON file."]];
+            return [[], ["Invalid or empty {$language->value} JSON file."]];
         }
 
         $records = [];
@@ -35,17 +37,17 @@ class ReadSeoBlogDrafts
             try {
                 $records[] = $this->parseRecord($row, $language);
             } catch (InvalidArgumentException) {
-                $errors[] = 'Invalid '.$language.' record '.($index + 1).'.';
+                $errors[] = 'Invalid '.$language->value.' record '.($index + 1).'.';
             }
         }
 
         return [$records, $errors];
     }
 
-    private function readFile(string $path): array
+    private function readFile(SplFileInfo $file): array
     {
-        if (is_file($path) && is_readable($path)) {
-            return $this->requireList($this->decodeFile($path));
+        if ($file->isFile() && $file->isReadable()) {
+            return $this->requireList($this->decodeFile($file));
         }
 
         throw new InvalidArgumentException('Unreadable file.');
@@ -53,23 +55,29 @@ class ReadSeoBlogDrafts
 
     private function requireList(mixed $rows): array
     {
-        if (is_array($rows) && array_is_list($rows) && $rows !== []) {
-            return $rows;
+        if (is_array($rows) === false) {
+            throw new InvalidArgumentException('Expected a list.');
+        }
+        if (array_is_list($rows) === false) {
+            throw new InvalidArgumentException('Expected a list.');
+        }
+        if ($rows === []) {
+            throw new InvalidArgumentException('Expected a nonempty list.');
         }
 
-        throw new InvalidArgumentException('Expected a nonempty list.');
+        return $rows;
     }
 
-    private function decodeFile(string $path): mixed
+    private function decodeFile(SplFileInfo $file): mixed
     {
         try {
-            return json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+            return json_decode(file_get_contents($file->getPathname()), true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
             throw new InvalidArgumentException('Invalid JSON.', previous: $exception);
         }
     }
 
-    private function parseRecord(mixed $row, string $language): array
+    private function parseRecord(mixed $row, SeoBlogLanguage $language): array
     {
         $validator = Validator::make(is_array($row) ? $row : [], [
             'title' => ['required', 'string', 'max:255'],
@@ -90,12 +98,12 @@ class ReadSeoBlogDrafts
 
         $key = $this->translationKey($row['slug'], $language);
 
-        return ['article' => $row, 'language' => $language, 'key' => $key];
+        return ['article' => $row, 'language' => $language->value, 'key' => $key];
     }
 
-    private function translationKey(string $slug, string $language): string
+    private function translationKey(string $slug, SeoBlogLanguage $language): string
     {
-        if ($language === 'en') {
+        if ($language === SeoBlogLanguage::English) {
             return $slug;
         }
         if (!str_ends_with($slug, '-am')) {
