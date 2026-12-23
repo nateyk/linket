@@ -59,6 +59,7 @@ class BlogReadingExperienceTest extends TestCase
     {
         $this->assertSame('https://example.com/cover.png', app(BlogArticleSeoImage::class)->resolve('https://example.com/cover.png'));
         $this->assertStringStartsWith('http', app(BlogArticleSeoImage::class)->resolve(null));
+        $this->assertStringStartsWith('http', app(BlogArticleSeoImage::class)->resolve('javascript:alert(1)'));
     }
 
     public function test_editorial_calls_to_action_are_localized_for_both_slugs(): void

@@ -10,22 +10,31 @@ class BlogArticleSeoImage
     {
         $urls = app(CanonicalUrl::class);
         foreach ([$cover, settings('branding.social_image')] as $image) {
-            if (!is_string($image) || trim($image) === '') {
-                continue;
-            }
-
-            $resolved = $urls->imageUrl($image);
-            if ($resolved === null) {
-                continue;
-            }
-            if (str_starts_with($resolved, 'https://') || str_starts_with($resolved, 'http://')) {
+            $resolved = $this->absoluteImage($image);
+            if ($resolved !== null) {
                 return $resolved;
-            }
-            if (parse_url($resolved, PHP_URL_SCHEME) === null && !str_starts_with($resolved, '//')) {
-                return $urls->platform(ltrim($resolved, '/'));
             }
         }
 
         return $urls->platform('blog-social-preview.png');
+    }
+
+    private function absoluteImage(?string $image): ?string
+    {
+        $urls = app(CanonicalUrl::class);
+        $resolved = $urls->imageUrl($image);
+        if ($resolved === null) {
+            return null;
+        }
+
+        $scheme = parse_url($resolved, PHP_URL_SCHEME);
+        if (in_array($scheme, ['http', 'https'], true)) {
+            return $resolved;
+        }
+        if ($scheme === null && !str_starts_with($resolved, '//')) {
+            return $urls->platform(ltrim($resolved, '/'));
+        }
+
+        return null;
     }
 }
