@@ -57,9 +57,7 @@ final class CreatorPublicationConversions
         DB::table('creator_publication_authorizations')->where('product_id', $product->id)->delete();
         $request = request();
         $token = $request->cookie('creator_conversion_grant');
-        if (!$request->user() || (int) $request->user()->id !== (int) $product->user_id
-            || $request->cookie('linket_analytics_consent') !== 'granted'
-            || $request->header('Sec-GPC') === '1' || !is_string($token) || $token === '') {
+        if (!$this->hasBrowserGrant($product, $token)) {
             return;
         }
 
@@ -72,6 +70,40 @@ final class CreatorPublicationConversions
                 'grant_hash' => $hash, 'created_at' => now(),
             ]);
         }
+    }
+
+    private function hasBrowserGrant(DigitalProduct $product, mixed $token): bool
+    {
+        $request = request();
+        if ((int) $request->user()?->id !== (int) $product->user_id) {
+            return false;
+        }
+        if ($request->cookie('linket_analytics_consent') !== 'granted') {
+            return false;
+        }
+        if ($request->header('Sec-GPC') === '1') {
+            return false;
+        }
+        return is_string($token) && $token !== '';
+    }
+
+    public function recordMutation(DigitalProduct $product, ?User $actor): void
+    {
+        if ($this->shouldAuthorizeMutation($product, $actor)) {
+            $this->authorizeSubmission($product);
+        }
+        $this->recordListing($product);
+    }
+
+    private function shouldAuthorizeMutation(DigitalProduct $product, ?User $actor): bool
+    {
+        if (!$actor) {
+            return false;
+        }
+        if ($product->status !== 'approved') {
+            return false;
+        }
+        return $product->first_listed_at === null;
     }
 
     // Called inside the product transition transaction, while the creator is locked.

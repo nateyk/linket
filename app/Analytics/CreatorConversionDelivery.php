@@ -39,44 +39,62 @@ final class CreatorConversionDelivery
 
     private function deliver(int $id): void
     {
-        DB::transaction(function () use ($id): void {
-            $event = DB::table('creator_conversion_events')->where('id', $id)->first();
+        $userId = DB::table('creator_conversion_events')->where('id', $id)->value('user_id');
+        if ($userId === null) {
+            return;
+        }
+        DB::transaction(function () use ($id, $userId): void {
+            // Withdrawal and delivery share the creator lock. A withdrawn grant
+            // cannot be used by a worker that acquires the lock afterwards.
+            DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+            $event = DB::table('creator_conversion_events')->where('id', $id)->lockForUpdate()->first();
             if (!$event) {
                 return;
             }
-            // Withdrawal and delivery share the creator lock. A withdrawn grant
-            // cannot be used by a worker that acquires the lock afterwards.
-            DB::table('users')->where('id', $event->user_id)->lockForUpdate()->first();
-            $event = DB::table('creator_conversion_events')->where('id', $id)->lockForUpdate()->first();
-            $consent = DB::table('creator_conversion_consents')->where('user_id', $event->user_id)->first();
-            $measurementId = $this->conversions->measurementId();
-            $status = 'cancelled';
-            if ($event->status === 'sending' && $consent && $consent->client_id
-                && $consent->expires_at > now()->toDateTimeString()
-                && $measurementId && $consent->measurement_id === $measurementId) {
-                try {
-                    $clientId = Crypt::decryptString($consent->client_id);
-                    $response = Http::timeout(5)->connectTimeout(3)->post(
-                        'https://www.google-analytics.com/mp/collect?'.http_build_query([
-                            'measurement_id' => $measurementId,
-                            'api_secret' => config('creator_analytics.measurement_protocol_secret'),
-                        ]),
-                        [
-                            'client_id' => $clientId,
-                            'timestamp_micros' => \Illuminate\Support\Carbon::parse($event->occurred_at)->getTimestamp() * 1000000,
-                            'non_personalized_ads' => true,
-                            'consent' => ['ad_user_data' => 'DENIED', 'ad_personalization' => 'DENIED'],
-                            'events' => [['name' => CreatorPublicationConversions::EVENT]],
-                        ],
-                    );
-                    $status = $response->successful() ? 'sent' : 'failed';
-                } catch (Throwable) {
-                    // The request may have reached GA. Retrying could duplicate it.
-                    $status = 'unknown';
-                }
-            }
+            $consent = DB::table('creator_conversion_consents')->where('user_id', $userId)->lockForUpdate()->first();
+            $status = $this->deliveryStatus($event, $consent);
             DB::table('creator_conversion_events')->where('id', $id)
                 ->update(['status' => $status, 'processed_at' => now()]);
         });
+    }
+
+    private function deliveryStatus(object $event, ?object $consent): string
+    {
+        if ($event->status !== 'sending' || !$consent) {
+            return 'cancelled';
+        }
+        if (!$consent->client_id || $consent->expires_at <= now()->toDateTimeString()) {
+            return 'cancelled';
+        }
+        $measurementId = $this->conversions->measurementId();
+        if (!$measurementId || $consent->measurement_id !== $measurementId) {
+            return 'cancelled';
+        }
+
+        return $this->send($event, $consent, $measurementId);
+    }
+
+    private function send(object $event, object $consent, string $measurementId): string
+    {
+        try {
+            $clientId = Crypt::decryptString($consent->client_id);
+            $response = Http::timeout(5)->connectTimeout(3)->post(
+                'https://www.google-analytics.com/mp/collect?'.http_build_query([
+                    'measurement_id' => $measurementId,
+                    'api_secret' => config('creator_analytics.measurement_protocol_secret'),
+                ]),
+                [
+                    'client_id' => $clientId,
+                    'timestamp_micros' => \Illuminate\Support\Carbon::parse($event->occurred_at)->getTimestamp() * 1000000,
+                    'non_personalized_ads' => true,
+                    'consent' => ['ad_user_data' => 'DENIED', 'ad_personalization' => 'DENIED'],
+                    'events' => [['name' => CreatorPublicationConversions::EVENT]],
+                ],
+            );
+            return $response->successful() ? 'sent' : 'failed';
+        } catch (Throwable) {
+            // The request may have reached GA. Retrying could duplicate it.
+            return 'unknown';
+        }
     }
 }

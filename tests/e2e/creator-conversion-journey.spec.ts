@@ -2,23 +2,14 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {Buffer} from 'node:buffer';
 import process from 'node:process';
-import {expect as baseExpect, test} from '@playwright/test';
+import {expect as baseExpect, test, type Page} from '@playwright/test';
 
 const expect = baseExpect.configure({timeout: 45000});
 
 // Use the normal browser shell rather than a headless crawler prerender.
 test.use({userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'});
 
-test('consented creator journey records public and onboarding events', async ({page, baseURL}) => {
-  test.setTimeout(300000);
-  page.setDefaultTimeout(45000);
-  // Requires a disposable server/database with a synthetic analytics ID, local
-  // upload backend and the standard Users role. Never enable against a live site.
-  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires an isolated test server and database');
-  const origin = new URL(baseURL!).origin;
-  expect(['localhost', '127.0.0.1']).toContain(new URL(origin).hostname);
-
-  const events: string[] = [];
+async function configureAnalytics(page: Page, origin: string, events: string[]) {
   page.on('pageerror', error => console.error('Browser error:', error.message));
   page.on('requestfailed', request => {
     if (new URL(request.url()).origin === origin) console.error('Request failed:', new URL(request.url()).pathname, request.failure()?.errorText);
@@ -54,6 +45,18 @@ test('consented creator journey records public and onboarding events', async ({p
     return route.fulfill({response, body: html});
   });
   await page.context().addCookies([{name: 'linket_analytics_consent', value: 'granted', url: origin}]);
+}
+
+test('consented creator journey records public and onboarding events', async ({page, baseURL}) => {
+  test.setTimeout(300000);
+  page.setDefaultTimeout(45000);
+  // Requires a disposable server/database with a synthetic analytics ID, local
+  // upload backend and the standard Users role. Never enable against a live site.
+  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires an isolated test server and database');
+  const origin = new URL(baseURL!).origin;
+  expect(['localhost', '127.0.0.1']).toContain(new URL(origin).hostname);
+  const events: string[] = [];
+  await configureAnalytics(page, origin, events);
   await page.goto('/');
   await page.locator('a[data-creator-cta="home"]').first().click();
   await expect(page.locator('#register-email')).toBeVisible();
