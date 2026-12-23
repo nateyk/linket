@@ -2,6 +2,7 @@ import {ConfigIcon} from '@common/ui/landing-page/config-icon';
 import type {LandingPageImageConfig} from '@common/ui/landing-page/landing-page-config';
 import {Trans} from '@ui/i18n/trans';
 import {IconTree} from '@ui/icons/create-svg-icon';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import {cn} from '@ui/utils/cn';
 
 export type FeaturesGridConfig = {
@@ -158,7 +159,7 @@ function CreatorJourney({config}: FeaturesGridProps) {
                 {feature.image?.src ? (
                   <img
                     alt=""
-                    src={feature.image.src}
+                    src={getAssetUrl(feature.image.src)}
                     width={feature.image.width}
                     height={feature.image.height}
                     loading="lazy"
@@ -235,7 +236,7 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
                 {feature.image?.src ? (
                   <img
                     alt=""
-                    src={feature.image.src}
+                    src={getAssetUrl(feature.image.src)}
                     width={feature.image.width}
                     height={feature.image.height}
                     loading="lazy"
