@@ -73,17 +73,23 @@
     }
     window.dispatchEvent(new Event('linket-analytics-consent'));
   };
-  document.addEventListener('click', event => {
+  const sourceForPath = path => {
+    if (path === '/') return 'home';
+    if (path === '/pricing') return 'pricing';
+    if (path.startsWith('/hc')) return 'help';
+    if (path === '/features/about-linket') return 'about';
+    if (path.startsWith('/features/')) return 'feature';
+    return null;
+  };
+  const handleCreatorClick = event => {
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (!link) return;
     const destination = new URL(link.href, location.href);
     if (destination.origin !== location.origin || destination.pathname !== '/register') return;
-    const path = location.pathname;
-    const source = link.dataset.creatorCta || (path === '/' ? 'home' :
-      path === '/pricing' ? 'pricing' : path.startsWith('/hc') ? 'help' :
-      path === '/features/about-linket' ? 'about' : path.startsWith('/features/') ? 'feature' : null);
+    const source = link.dataset.creatorCta || sourceForPath(location.pathname);
     if (source) track('creator_cta_click', source);
-  }, true);
+  };
+  document.addEventListener('click', handleCreatorClick, true);
   document.addEventListener('DOMContentLoaded', () => {
     if (privacySignal()) return;
     const panel = document.createElement('div');
