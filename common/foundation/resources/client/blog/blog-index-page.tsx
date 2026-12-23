@@ -13,6 +13,7 @@ import {BlogArticleCard} from './components/blog-article-card';
 import {BlogFeaturedSidebarItem} from './components/blog-featured-sidebar-item';
 import {BlogHeroPost} from './components/blog-hero-post';
 import {blogIndexOptions, blogPaginationResponse} from './blog-queries';
+import './components/blog-reading.css';
 
 export function Component() {
   const [searchParams] = useSearchParams();
@@ -34,12 +35,12 @@ export function Component() {
     <div className="flex min-h-screen flex-col bg-background">
       <PageMetaTags query={query} />
       <Header />
-      <div className="mx-auto w-full max-w-7xl flex-1 px-6 pt-10 md:pt-14">
+      <div className="blog-listing mx-auto w-full max-w-7xl flex-1 px-5 pt-8 sm:px-6 md:pt-14">
         <div className="mb-8 flex flex-col gap-1">
           <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
             <Trans message="Blog" />
           </h1>
-          <p className="text-balance text-muted-foreground">
+          <p className="max-w-2xl text-pretty leading-relaxed text-muted-foreground">
             <Trans message="Insights, guides, and product updates to help you get the most out of Linket" />
           </p>
         </div>

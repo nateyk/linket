@@ -1,5 +1,6 @@
 import {Trans} from '@ui/i18n/trans';
 import {BlogArticleListItem} from '../blog-queries';
+import {readingMinutes} from './blog-reading-content';
 
 interface Props {
   article: BlogArticleListItem;
@@ -27,7 +28,7 @@ export function BlogArticleMeta({article}: Props) {
       <span>
         <Trans
           message=":count min read"
-          values={{count: article.reading_time_minutes}}
+          values={{count: readingMinutes(article.body_text ?? '')}}
         />
       </span>
     </div>

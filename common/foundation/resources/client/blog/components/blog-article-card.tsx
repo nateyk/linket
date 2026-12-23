@@ -13,7 +13,8 @@ export function BlogArticleCard({article}: Props) {
     <Card.Root className="group h-full gap-0 overflow-hidden py-0 transition-opacity hover:opacity-80">
       <Link
         to={`/blog/${article.slug}`}
-        className="flex flex-1 flex-col focus-visible:outline-none"
+        lang={article.language ?? 'en'}
+        className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         {article.cover_image ? (
           <div className="relative aspect-video w-full overflow-hidden bg-muted">

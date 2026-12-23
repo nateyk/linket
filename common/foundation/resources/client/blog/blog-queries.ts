@@ -9,6 +9,7 @@ export interface BlogArticleListItem {
   id: number;
   title: string;
   slug: string;
+  language?: 'en' | 'am';
   excerpt: string;
   body_text: string;
   cover_image: string | null;
@@ -33,6 +34,7 @@ export interface BlogArticle extends BlogArticleListItem {
   body?: string;
   meta_title?: string | null;
   meta_description?: string | null;
+  call_to_action?: {path: string; label: string};
 }
 
 export interface BlogCategory {

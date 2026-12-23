@@ -1,6 +1,8 @@
 @php($urls = app(\App\Core\Seo\CanonicalUrl::class))
 @php($canonical = $urls->platform('blog/' . rawurlencode($article['slug'])))
-@php($coverImage = ($article['cover_image'] ?? null) ?: (settings('branding.social_image') ? asset(settings('branding.social_image')) : null))
+@php($coverImage = app(\Common\Blog\BlogArticleSeoImage::class)->resolve($article['cover_image'] ?? null))
+@php($wordCount = \Common\Blog\BlogTextMetrics::wordCount($article['body'] ?? ''))
+@php($publisherLogo = settings('branding.logo_dark'))
 @php($description = ($article['meta_description'] ?? null) ?: (($article['excerpt'] ?? null) ?: \Illuminate\Support\Str::limit($article['body_text'] ?? '', 160, '')))
 @php($translations = collect($article['translations'] ?? [])->filter(fn ($item) => in_array($item['language'], ['en', 'am'], true)))
 @if ($translations->count() > 1)
@@ -13,10 +15,17 @@
     'description' => $description,
     'canonical' => $canonical,
     'type' => 'article',
-    'image' => $coverImage ? ($urls->imageUrl($coverImage) ?? $coverImage) : null,
+    'image' => $coverImage,
 ])
 
 <meta property="og:locale" content="{{ ($article['language'] ?? 'en') === 'am' ? 'am_ET' : 'en_ET' }}" />
+@foreach ($translations as $translation)
+    @if ($translation['language'] !== ($article['language'] ?? 'en'))
+        <meta property="og:locale:alternate" content="{{ $translation['language'] === 'am' ? 'am_ET' : 'en_ET' }}" />
+    @endif
+@endforeach
+<meta property="og:image:alt" content="{{ $article['title'] }}" />
+<meta name="twitter:image:alt" content="{{ $article['title'] }}" />
 <meta property="article:published_time" content="{{ $article['published_at'] ?? $article['created_at'] }}" />
 <meta property="article:modified_time" content="{{ $article['updated_at'] }}" />
 @if ($article['category']['name'] ?? null)
@@ -41,7 +50,7 @@
         ],
     ] : null,
     'description' => $description ?: null,
-    'image' => $coverImage ? (app(\App\Core\Seo\CanonicalUrl::class)->imageUrl($coverImage) ?? $coverImage) : null,
+    'image' => $coverImage,
     'datePublished' => $article['published_at'] ?? $article['created_at'],
     'dateModified' => $article['updated_at'],
     'author' => !empty($article['author']['name']) ? [
@@ -51,16 +60,16 @@
     'publisher' => [
         '@type' => 'Organization',
         'name' => settings('branding.site_name'),
-        'logo' => [
+        'logo' => $publisherLogo ? [
             '@type' => 'ImageObject',
-            'url' => $urls->imageUrl(asset(settings('branding.logo_dark') ?? '')) ?? asset(settings('branding.logo_dark') ?? ''),
-        ],
+            'url' => $urls->imageUrl(asset($publisherLogo)) ?? asset($publisherLogo),
+        ] : null,
     ],
     'mainEntityOfPage' => [
         '@type' => 'WebPage',
         '@id' => $canonical,
     ],
-    'wordCount' => $article['reading_time_minutes'] ? $article['reading_time_minutes'] * 200 : null,
+    'wordCount' => $wordCount ?: null,
     'commentCount' => $article['comments_count'] ?? 0,
 ])) !!}
 </script>

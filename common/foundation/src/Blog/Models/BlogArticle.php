@@ -4,6 +4,7 @@ namespace Common\Blog\Models;
 
 use App\Models\User;
 use Common\Blog\Actions\SanitizeBlogHtml;
+use Common\Blog\BlogTextMetrics;
 use Common\Blog\Models\Concerns\GeneratesBlogSlugs;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -78,11 +79,13 @@ class BlogArticle extends Model
 
             $article->body = $safe;
             $article->body_text = $text;
-            $article->reading_time_minutes = max(
-                1,
-                (int) ceil(str_word_count($text) / 200),
-            );
+            $article->reading_time_minutes = BlogTextMetrics::readingMinutes($safe);
         });
+    }
+
+    public function getReadingTimeMinutesAttribute(): int
+    {
+        return BlogTextMetrics::readingMinutes($this->attributes['body'] ?? '');
     }
 
     public function category(): BelongsTo
