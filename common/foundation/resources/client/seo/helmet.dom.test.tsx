@@ -21,6 +21,18 @@ function keepStagingRobots() {
 }
 
 describe('Helmet robots ownership', () => {
+  it('removes language alternates when navigating to an unpaired page', async () => {
+    const {rerender} = render(
+      <Helmet tags={'<title>Guide</title><link rel="alternate" hreflang="am" href="https://link.et/blog/guide-am">'} />,
+    );
+    await waitFor(() => expect(document.title).toBe('Guide'));
+    expect(document.head.querySelectorAll('link[hreflang]')).toHaveLength(1);
+
+    rerender(<Helmet tags="<title>Blog</title>" />);
+    await waitFor(() => expect(document.title).toBe('Blog'));
+    expect(document.head.querySelectorAll('link[hreflang]')).toHaveLength(0);
+  });
+
   it('keeps the staging directive when replacing HTML metadata', async () => {
     keepStagingRobots();
     const {rerender} = render(

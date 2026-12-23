@@ -103,7 +103,7 @@ class BaseSitemapGenerator
         if (method_exists($this, $method)) {
             $this->$method($url, $this->getModelUpdatedAt($model), $name);
         } else {
-            $this->addNewLine($url, $this->getModelUpdatedAt($model), $name);
+            $this->addNewLine($url, $this->getModelUpdatedAt($model), $name, $this->getSitemapAlternates($model));
         }
     }
 
@@ -112,7 +112,12 @@ class BaseSitemapGenerator
         yield $this->getModelUrl($model);
     }
 
-    protected function addNewLine(string $url, ?string $updatedAt, string $name)
+    protected function getSitemapAlternates(Model $model): array
+    {
+        return [];
+    }
+
+    protected function addNewLine(string $url, ?string $updatedAt, string $name, array $alternates = [])
     {
         if (!$this->currentXml) {
             $this->startNewXmlFile();
@@ -125,11 +130,16 @@ class BaseSitemapGenerator
 
         $lastmod = $updatedAt ? "</loc>\n\t\t<lastmod>".$this->formatDate($updatedAt)."</lastmod>" : '</loc>';
 
+        $alternateLinks = '';
+        foreach ($alternates as $language => $href) {
+            $alternateLinks .= "\n\t\t<xhtml:link rel=\"alternate\" hreflang=\"".htmlspecialchars($language, ENT_XML1 | ENT_QUOTES, 'UTF-8')."\" href=\"".htmlspecialchars($href, ENT_XML1 | ENT_QUOTES, 'UTF-8')."\" />";
+        }
+
         $line =
             "\t" .
             "<url>\n\t\t<loc>" .
             htmlspecialchars($url) .
-            $lastmod . "\n\t</url>\n";
+            $lastmod . $alternateLinks . "\n\t</url>\n";
 
         $this->currentXml .= $line;
 
@@ -153,7 +163,7 @@ class BaseSitemapGenerator
         $this->currentXml =
             '<?xml version="1.0" encoding="UTF-8"?>' .
             "\n" .
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' .
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">' .
             "\n";
     }
 
@@ -248,7 +258,7 @@ class BaseSitemapGenerator
         return app(AppUrlGenerator::class)->$resourceName($model);
     }
 
-    protected function formatDate(string $date = null): string
+    protected function formatDate(?string $date = null): string
     {
         if (!$date) {
             $date = $this->currentDateTimeString;

@@ -32,6 +32,8 @@ import {useForm, useWatch} from 'react-hook-form';
 interface BlogArticlePayload {
   title: string;
   slug?: string;
+  language: 'en' | 'am';
+  translation_key?: string;
   excerpt?: string;
   body: string;
   blog_category_id: number;
@@ -87,6 +89,8 @@ function DialogContent({
     defaultValues: {
       title: article?.title ?? '',
       slug: article?.slug ?? '',
+      language: article?.language ?? 'en',
+      translation_key: article?.translation_key ?? '',
       excerpt: article?.excerpt ?? '',
       body: article?.body ?? '',
       blog_category_id: article?.blog_category_id ?? categories?.[0]?.id,
@@ -173,6 +177,29 @@ function DialogContent({
                     ))}
                   </Select.Content>
                 </Select.Root>
+                <Field.Error />
+              </HookForm.Field>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <HookForm.Field name="language">
+                <Field.Label><Trans message="Article language" /></Field.Label>
+                <Select.Root items={[
+                  {value: 'en', label: 'English'},
+                  {value: 'am', label: 'አማርኛ'},
+                ]}>
+                  <Select.Trigger><Select.Value /></Select.Trigger>
+                  <Select.Content>
+                    <Select.Item value="en">English</Select.Item>
+                    <Select.Item value="am">አማርኛ</Select.Item>
+                  </Select.Content>
+                </Select.Root>
+                <Field.Error />
+              </HookForm.Field>
+              <HookForm.Field name="translation_key">
+                <Field.Label><Trans message="Translation key" /></Field.Label>
+                <Input />
+                <Field.Description><Trans message="Use the same key for each language version. Leave empty for an unpaired article." /></Field.Description>
                 <Field.Error />
               </HookForm.Field>
             </div>

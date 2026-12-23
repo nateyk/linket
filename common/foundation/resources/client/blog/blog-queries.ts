@@ -28,6 +28,8 @@ export interface BlogArticleListItem {
 }
 
 export interface BlogArticle extends BlogArticleListItem {
+  language: 'en' | 'am';
+  translations?: {language: 'en' | 'am'; slug: string}[];
   body?: string;
   meta_title?: string | null;
   meta_description?: string | null;

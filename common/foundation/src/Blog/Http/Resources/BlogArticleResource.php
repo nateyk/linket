@@ -17,6 +17,14 @@ class BlogArticleResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'slug' => $this->slug,
+            'language' => $this->language,
+            'translation_key' => $this->when($isAdminRoute, $this->translation_key),
+            'translations' => $this->whenLoaded('translations', fn () => $this->translation_key
+                ? $this->translations->map(fn ($translation) => [
+                    'language' => $translation->language,
+                    'slug' => $translation->slug,
+                ])->values()->all()
+                : []),
             'excerpt' => $this->excerpt,
             'body' => $this->when(
                 $isAdminRoute || $isArticleRoute,

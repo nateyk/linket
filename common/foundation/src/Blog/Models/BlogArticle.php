@@ -8,6 +8,7 @@ use Common\Blog\Models\Concerns\GeneratesBlogSlugs;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Scout\Searchable;
 
 class BlogArticle extends Model
@@ -22,6 +23,8 @@ class BlogArticle extends Model
         'author_id',
         'title',
         'slug',
+        'language',
+        'translation_key',
         'excerpt',
         'body',
         'cover_image',
@@ -90,6 +93,17 @@ class BlogArticle extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');
+    }
+
+    public function translations(): HasMany
+    {
+        return $this->hasMany(self::class, 'translation_key', 'translation_key')
+            ->whereNotNull('translation_key');
+    }
+
+    public function shouldBeSearchable(): bool
+    {
+        return $this->status === 'published' && $this->published_at !== null && $this->published_at->lte(now());
     }
 
     /**
