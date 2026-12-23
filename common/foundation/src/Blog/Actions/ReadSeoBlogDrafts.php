@@ -44,25 +44,20 @@ class ReadSeoBlogDrafts
 
     private function readFile(string $path): array
     {
-        if (!is_file($path)) {
-            throw new InvalidArgumentException('Unreadable file.');
-        }
-        if (!is_readable($path)) {
-            throw new InvalidArgumentException('Unreadable file.');
+        if (is_file($path) && is_readable($path)) {
+            return $this->requireList($this->decodeFile($path));
         }
 
-        $rows = $this->decodeFile($path);
-        if (!is_array($rows)) {
-            throw new InvalidArgumentException('Expected a list.');
-        }
-        if (!array_is_list($rows)) {
-            throw new InvalidArgumentException('Expected a list.');
-        }
-        if ($rows === []) {
-            throw new InvalidArgumentException('Expected a nonempty list.');
+        throw new InvalidArgumentException('Unreadable file.');
+    }
+
+    private function requireList(mixed $rows): array
+    {
+        if (is_array($rows) && array_is_list($rows) && $rows !== []) {
+            return $rows;
         }
 
-        return $rows;
+        throw new InvalidArgumentException('Expected a nonempty list.');
     }
 
     private function decodeFile(string $path): mixed
