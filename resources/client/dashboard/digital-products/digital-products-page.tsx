@@ -1,3 +1,4 @@
+import {rememberProductSubmission} from '@common/analytics/creator-conversions';
 import {apiClient} from '@common/http/query-client';
 import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
 import {StaticPageTitle} from '@common/seo/static-page-title';
@@ -162,6 +163,7 @@ export function Component() {
 
     try {
       await apiClient.post(`/api/v1/items/${product.id}/submit`);
+      rememberProductSubmission(product.id);
       toast.positive(message('Product submitted for review'));
       await activeLoad.current();
     } catch (reason) {

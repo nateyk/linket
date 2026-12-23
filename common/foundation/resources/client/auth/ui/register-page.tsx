@@ -1,3 +1,4 @@
+import {trackRegistrationStage} from '@common/analytics/creator-conversions';
 import {GuestRoute} from '@common/auth/guards/guest-route';
 import {CaptchaContainer} from '@common/captcha/captcha-container';
 import {Button} from '@shadcn/button/button';
@@ -103,7 +104,7 @@ export function RegisterPage({inviteType, fields, children}: Props) {
           {signinPrompt}
         </div>
 
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5" onFocusCapture={() => trackRegistrationStage('started')}>
           <HookForm.Root
             form={form}
             onSubmit={async payload => {
@@ -216,6 +217,7 @@ export function RegisterPage({inviteType, fields, children}: Props) {
             </Field.Group>
           </HookForm.Root>
           <SocialAuthSection
+            isRegistration
             isUsingInvite={isRegisteringUsingInvite}
             requireTermsAcceptance
             termsAccepted={termsAccepted === true}

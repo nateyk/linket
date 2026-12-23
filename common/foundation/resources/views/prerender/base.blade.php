@@ -17,6 +17,7 @@
         <link rel="apple-touch-icon" href="{{ $publicImagesUrl . '/favicon/apple-touch-icon.png' }}" sizes="180x180">
         <link rel="manifest" href="{{ url('manifest.json') }}">
         <meta name="theme-color" content="#2563EB">
+        @include('seo.partials.creator-analytics')
 
         @yield('head')
     </head>

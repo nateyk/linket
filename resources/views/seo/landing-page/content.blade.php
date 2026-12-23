@@ -141,6 +141,7 @@
         @endif
     </div>
   @endforeach
+    @include('seo.landing-page.creator-discovery')
   </main>
   @foreach ($sections ?? [] as $index => $section)
     @if ($section['name'] === 'footer')

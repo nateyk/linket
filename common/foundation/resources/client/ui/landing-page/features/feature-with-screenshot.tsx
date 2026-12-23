@@ -5,6 +5,7 @@ import {
 import {LandingPageImageConfig} from '@common/ui/landing-page/landing-page-config';
 import {Trans} from '@ui/i18n/trans';
 import {IconTree} from '@ui/icons/create-svg-icon';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import {cn} from '@ui/utils/cn';
 import clsx from 'clsx';
 
@@ -147,7 +148,7 @@ export function FeatureWithScreenshot({config}: Props) {
                   ) : (
                     <img
                       alt={config.imageAlt ?? ''}
-                      src={config.image.src}
+                      src={getAssetUrl(config.image.src)}
                       width={config.image.width}
                       height={config.image.height}
                       loading="lazy"
@@ -189,7 +190,7 @@ function StorefrontArtwork({config}: Props) {
       />
       <div className={cn('relative', hasCards && 'mx-auto w-[46%]')}>
         <img
-          src={config.image.src}
+          src={getAssetUrl(config.image.src)}
           alt={config.imageAlt ?? ''}
           width={config.image.width}
           height={config.image.height}
@@ -200,7 +201,7 @@ function StorefrontArtwork({config}: Props) {
       </div>
       {product?.src ? (
         <img
-          src={product.src}
+          src={getAssetUrl(product.src)}
           alt="Example storefront product"
           width={product.width}
           height={product.height}
@@ -211,7 +212,7 @@ function StorefrontArtwork({config}: Props) {
       ) : null}
       {sales?.src ? (
         <img
-          src={sales.src}
+          src={getAssetUrl(sales.src)}
           alt="Illustrative sales dashboard, sample data"
           width={sales.width}
           height={sales.height}
@@ -222,7 +223,7 @@ function StorefrontArtwork({config}: Props) {
       ) : null}
       {mobile?.src ? (
         <img
-          src={mobile.src}
+          src={getAssetUrl(mobile.src)}
           alt={config.mobileImageAlt ?? ''}
           width={mobile.width}
           height={mobile.height}
@@ -250,7 +251,7 @@ function CreatorScreenshotFrame({config}: Props) {
     >
       <img
         alt={config.imageAlt ?? ''}
-        src={config.image.src}
+        src={getAssetUrl(config.image.src)}
         width={config.image.width}
         height={config.image.height}
         loading="lazy"
@@ -286,7 +287,7 @@ function ScreenshotPanel({config}: ScreenshotPanelProps) {
         <div className="mx-auto max-w-2xl sm:mx-0 sm:max-w-none">
           <img
             alt="Product screenshot"
-            src={config.image.src}
+            src={getAssetUrl(config.image.src)}
             width={config.image.width}
             height={config.image.height}
             className={clsx(

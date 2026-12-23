@@ -10,6 +10,10 @@
 
 <h2>{{ $page['example_heading'] }}</h2>
 <p>{{ $page['example'] }}</p>
+@foreach ($page['extra_sections'] ?? [] as $heading => $text)
+    <h2>{{ $heading }}</h2>
+    <p>{{ $text }}</p>
+@endforeach
 @if (isset($page['body_image']))
     <p><img src="{{ $page['body_image']['path'] }}" alt="{{ $page['body_image']['alt'] }}" width="{{ $page['body_image']['width'] }}" height="{{ $page['body_image']['height'] }}" /></p>
 @endif

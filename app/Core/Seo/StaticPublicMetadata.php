@@ -8,8 +8,8 @@ class StaticPublicMetadata
 {
     private const PAGES = [
         'pricing' => [
-            'Pricing',
-            'Compare Linket plans for creators and choose the features you need to build your storefront and grow your business.',
+            'Creator Pricing',
+            'Compare Linket Free and Pro plans, storefront features, limits and current fees before choosing a plan for your digital business.',
         ],
         'contact' => [
             'Contact us',

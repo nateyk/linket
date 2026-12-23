@@ -1,3 +1,4 @@
+import {trackRegistrationStage} from '@common/analytics/creator-conversions';
 import {connectSocialWithPasswordOptions} from '@common/auth/auth-queries';
 import {
   SocialService,
@@ -31,12 +32,14 @@ const envatoLabel = <Trans message="Continue with envato" />;
 interface SocialAuthSectionProps {
   dividerMessage: ReactNode;
   isUsingInvite?: boolean;
+  isRegistration?: boolean;
   requireTermsAcceptance?: boolean;
   termsAccepted?: boolean;
 }
 export function SocialAuthSection({
   dividerMessage,
   isUsingInvite,
+  isRegistration = false,
   requireTermsAcceptance = false,
   termsAccepted = false,
 }: SocialAuthSectionProps) {
@@ -51,10 +54,14 @@ export function SocialAuthSection({
   }
 
   const handleSocialLogin = async (service: SocialService) => {
+    if (isRegistration) trackRegistrationStage('started');
     const e = await loginWithSocial(
       service,
       requireTermsAcceptance && termsAccepted,
     );
+    if (e?.status === 'SUCCESS' && e.callbackData?.creatorRegistrationCreated) {
+      trackRegistrationStage('completed');
+    }
     if (e?.status === 'SUCCESS' || e?.status === 'ALREADY_LOGGED_IN') {
       navigate(getRedirectUri(), {replace: true});
     }

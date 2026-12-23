@@ -22,7 +22,7 @@ import {Fragment} from 'react/jsx-runtime';
 export function LandingPage() {
   const isPreview = useSettingsPreviewMode().isInsideSettingsPreview;
   const {landingPage} = useSettings();
-  const {sections: contextSections, adSlotAfterHero} = use(LandingPageContext);
+  const {sections: contextSections, adSlotAfterHero, afterSections} = use(LandingPageContext);
 
   // in landing page editor we'll be editing section config in settings, so we need
   // to use that instead of landing page data query to get live preview updates
@@ -51,6 +51,7 @@ export function LandingPage() {
       <DefaultMetaTags />
       <main>
         {renderedSections.filter((_, index) => sections[index].name !== 'footer')}
+        {afterSections}
       </main>
       {renderedSections.filter((_, index) => sections[index].name === 'footer')}
     </div>

@@ -22,4 +22,10 @@
             @endforeach
         </section>
     @endforeach
+    <nav aria-label="Creator setup guides">
+      <h2>Explore creator setup guides</h2>
+      <a href="/features/storefront-builder">Set up a storefront</a>
+      <a href="/features/downloads">Sell a digital download</a>
+      <a href="/features/courses">Create an online course</a>
+    </nav>
 </main>

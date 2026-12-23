@@ -20,6 +20,22 @@
     <style>.{{ $theme->is_dark ? 'dark' : 'light' }} { {!! $theme->getCssVariables() !!} }</style>
   @endforeach
   @include('seo.partials.public-meta', $pageMeta)
+  @php
+    $guideSchema = \Common\Core\Prerender\SafeJsonLd::encode([
+      '@context' => 'https://schema.org',
+      '@graph' => [
+        ['@type' => 'WebPage', '@id' => $pageMeta['canonical'].'#webpage',
+          'url' => $pageMeta['canonical'], 'name' => $pageMeta['title'],
+          'description' => $pageMeta['description'], 'inLanguage' => $guideLanguage],
+        ['@type' => 'BreadcrumbList', 'itemListElement' => [
+          ['@type' => 'ListItem', 'position' => 1, 'name' => 'Linket', 'item' => $urls->platform()],
+          ['@type' => 'ListItem', 'position' => 2, 'name' => $pageMeta['title'], 'item' => $pageMeta['canonical']],
+        ]],
+      ],
+    ]);
+  @endphp
+  <script type="application/ld+json">{!! $guideSchema !!}</script>
+  @include('seo.partials.creator-analytics')
   @foreach ($alternateLanguages ?? [] as $language => $alternateUrl)
     <link rel="alternate" hreflang="{{ $language }}" href="{{ $alternateUrl }}">
   @endforeach

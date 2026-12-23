@@ -11,4 +11,10 @@
     <p>Our support team will be happy to assist you.</p>
     <a href="/contact">Contact us</a>
   @endif
+  <nav aria-label="Explore creator tools">
+    <h2>Explore creator tools</h2>
+    <a href="/features/downloads">Digital downloads</a>
+    <a href="/features/courses">Online courses</a>
+    <a href="/features/storefront-builder">Storefront builder</a>
+  </nav>
 </main>

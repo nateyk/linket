@@ -8,6 +8,7 @@ import {
 import {LandingPageContext} from '@common/ui/landing-page/landing-page-context';
 import type {LandingPageImageConfig} from '@common/ui/landing-page/landing-page-config';
 import {Logo} from '@common/ui/navigation/navbar/logo';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import {Trans} from '@ui/i18n/trans';
 import {useIsDarkMode} from '@ui/themes/use-is-dark-mode';
 import {cn} from '@ui/utils/cn';
@@ -110,7 +111,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
                   </div>
                   <img
                     alt={config.imageAlt ?? 'Example Linket storefront on desktop and mobile'}
-                    src={config.image.src}
+                    src={getAssetUrl(config.image.src)}
                     width={config.image.width}
                     height={config.image.height}
                     fetchPriority="high"
@@ -127,7 +128,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
                 <div className="-m-2 rounded-2xl border bg-muted/60 p-2 lg:-m-4 lg:rounded-3xl lg:p-4">
                   <img
                     alt=""
-                    src={config.image.src}
+                    src={getAssetUrl(config.image.src)}
                     width={config.image.width}
                     height={config.image.height}
                     className="w-304 rounded-md border shadow-2xl"
@@ -169,7 +170,7 @@ function CreatorHeroCollage({
         className="absolute top-[7%] left-[4%] z-0 w-[49%] -rotate-6 overflow-hidden rounded-2xl border border-border bg-card p-1.5 shadow-lg"
       >
         <img
-          src={supportingImages[0].src}
+          src={getAssetUrl(supportingImages[0].src)}
           alt=""
           width={supportingImages[0].width}
           height={supportingImages[0].height}
@@ -185,7 +186,7 @@ function CreatorHeroCollage({
         className="absolute top-[4%] right-[3%] z-10 w-[46%] rotate-6 overflow-hidden rounded-2xl border border-border bg-card p-1.5 shadow-lg"
       >
         <img
-          src={supportingImages[1].src}
+          src={getAssetUrl(supportingImages[1].src)}
           alt=""
           width={supportingImages[1].width}
           height={supportingImages[1].height}
@@ -196,7 +197,7 @@ function CreatorHeroCollage({
       </motion.div>
       <div className="absolute inset-x-[7%] bottom-[7%] z-20 overflow-hidden rounded-2xl border border-primary/15 bg-background p-1.5 shadow-xl sm:p-2">
         <img
-          src={image.src}
+          src={getAssetUrl(image.src)}
           alt=""
           width={image.width}
           height={image.height}

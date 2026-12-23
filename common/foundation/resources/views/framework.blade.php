@@ -147,25 +147,7 @@
         @endif
     @endif
 
-    @if ($code = settings('analytics.tracking_code'))
-        <!-- Google tag (gtag.js) -->
-        <script
-            async
-            src="https://www.googletagmanager.com/gtag/js?id={{ settings('analytics.tracking_code') }}"
-        ></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() {
-                dataLayer.push(arguments);
-            }
-            gtag('js', new Date());
-            gtag('config', '{{
-                settings(
-                    'analytics.tracking_code',
-                )
-            }}');
-        </script>
-    @endif
+    @include('seo.partials.creator-analytics')
 
     @yield ('head-end')
 </head>

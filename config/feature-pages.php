@@ -3,7 +3,11 @@
 return [
     'downloads' => [
         'title' => 'Sell ebooks, templates, and digital downloads',
-        'description' => 'Sell the files you create on Linket. Turn an ebook, template, or guide into a product buyers can discover, pay for, and download.',
+        'seo_title' => 'Sell Digital Products in Ethiopia',
+        'description' => 'Sell ebooks, templates, and digital downloads in Ethiopia with a Linket storefront. Prepare your files, set a price, and share your product page.',
+        'extra_sections' => [
+            'Selling an ebook to readers in Ethiopia' => 'For an Amharic study guide, check that the PDF fonts display correctly on a phone. Include the subject, learning level, file format, and a sample page in your listing. Only sell material you have permission to distribute.',
+        ],
         'image' => 'images/landing/feature-downloads.webp',
         'image_alt' => 'Linket product page for a digital guide with a cover and purchase panel',
         'image_width' => 1120,
@@ -34,6 +38,7 @@ return [
     ],
     'courses' => [
         'title' => 'Create and sell online courses in Ethiopia',
+        'seo_title' => 'Sell Online Courses in Ethiopia',
         'description' => 'Build an online course on Linket with lessons and resources. Share it on your storefront and give learners a place to return after enrollment.',
         'image' => 'images/landing/feature-courses.webp',
         'image_alt' => 'Linket course page showing an online course and its curriculum',

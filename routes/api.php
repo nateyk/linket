@@ -68,6 +68,8 @@ use App\Stores\Controllers\StoreAppearanceController;
 use App\Stores\Controllers\StoreWidgetsController;
 
 Route::group(['prefix' => 'v1'], function() {
+    Route::post('creator-conversion/product-status', \App\Analytics\Controllers\CreatorConversionController::class)
+        ->middleware(['auth', 'throttle:30,1']);
 
     // Server-only Chapa v1 transfer approval, authenticated by Chapa-Signature.
     Route::post('chapa/transfer-approval', ChapaV1TransferApprovalController::class)
