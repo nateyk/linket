@@ -69,6 +69,9 @@ function GoogleAnalyticsPanel() {
                 accept=".json"
                 onChange={() => clearErrors()}
               />
+              <Field.Description>
+                <Trans message="Required for the admin reporting dashboard. Leave blank to keep the existing key." />
+              </Field.Description>
               <Field.Error />
             </HookForm.Field>
             <HookForm.Field
@@ -79,6 +82,9 @@ function GoogleAnalyticsPanel() {
                 <Trans message="Google analytics property ID" />
               </Field.Label>
               <Input type="number" onChange={() => clearErrors()} />
+              <Field.Description>
+                <Trans message="The numeric GA4 property ID, used for reporting." />
+              </Field.Description>
               <Field.Error />
             </HookForm.Field>
             <HookForm.Field
@@ -86,7 +92,7 @@ function GoogleAnalyticsPanel() {
               name="client.analytics.tracking_code"
             >
               <Field.Label>
-                <Trans message="Google tag manager measurement ID" />
+                <Trans message="Google Analytics measurement ID" />
               </Field.Label>
               <Input
                 placeholder="G-******"
@@ -95,7 +101,10 @@ function GoogleAnalyticsPanel() {
                 onChange={() => clearErrors()}
               />
               <Field.Description>
-                <Trans message="Google analytics measurement ID only, not the whole javascript snippet." />
+                <Trans message="Enter the GA4 ID starting with G-. A GTM container ID cannot be used here." />
+              </Field.Description>
+              <Field.Description>
+                <Trans message="Server-side conversion tracking also needs a Measurement Protocol API secret in the server configuration." />
               </Field.Description>
               <Field.Error />
             </HookForm.Field>

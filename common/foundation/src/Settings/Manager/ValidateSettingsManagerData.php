@@ -19,9 +19,6 @@ class ValidateSettingsManagerData
         $seo = request('seo') ? json_decode(request('seo'), true) : [];
         $themes = request('themes') ? json_decode(request('themes'), true) : [];
 
-        // need to handle files before validating
-        $this->handleFiles();
-
         if (
             $errorMessages = $this->validateSettings(
                 $serverSettings,
@@ -30,6 +27,8 @@ class ValidateSettingsManagerData
         ) {
             throw ValidationException::withMessages($errorMessages);
         }
+
+        $this->handleFiles();
 
         return [
             'server' => $serverSettings,
@@ -78,10 +77,9 @@ class ValidateSettingsManagerData
 
         // store google analytics certificate file
         if ($certificateFile = Arr::get($files, 'certificate')) {
-            File::put(
-                storage_path('laravel-analytics/certificate.json'),
-                file_get_contents($certificateFile),
-            );
+            $directory = storage_path('laravel-analytics');
+            File::ensureDirectoryExists($directory, 0700);
+            File::replace("$directory/certificate.json", $certificateFile->get(), 0600);
         }
     }
 
