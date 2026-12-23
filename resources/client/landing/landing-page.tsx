@@ -45,12 +45,13 @@ function HeroCallToAction() {
     <div className="flex flex-wrap gap-3">
       <LinkButton
         to="/register"
+        data-creator-cta="home"
         variant="default"
         color="primary"
         size="lg"
         className="h-12 p-3"
       >
-        <Trans message="Get started for free" />
+        <Trans message="Create your storefront" />
         <ArrowRightIcon />
       </LinkButton>
       <a
@@ -92,9 +93,29 @@ export function Component() {
         sectionRenderers,
         heroSearchBarSlot: HeroCallToAction,
         adSlotAfterHero: 'landing',
+        afterSections: <CreatorDiscovery />,
       }}
     >
       <CommonLandingPage />
     </LandingPageContext.Provider>
+  );
+}
+
+function CreatorDiscovery() {
+  return (
+    <section aria-labelledby="creator-discovery-title" className="mx-auto max-w-5xl space-y-4 px-5 py-12">
+      <h2 id="creator-discovery-title" className="text-2xl font-semibold text-foreground">
+        <Trans message="What would you like to sell?" />
+      </h2>
+      <p className="text-muted-foreground">
+        <Trans message="Explore how Ethiopian creators can share an offer, set up a storefront and help customers find it." />
+      </p>
+      <nav aria-label="Creator guides" className="grid gap-3 sm:grid-cols-2">
+        <a className="text-primary underline underline-offset-4" href="/features/downloads"><Trans message="Sell digital products and ebooks" /></a>
+        <a className="text-primary underline underline-offset-4" href="/features/courses"><Trans message="Create and sell online courses" /></a>
+        <a className="text-primary underline underline-offset-4" href="/features/link-in-bio"><Trans message="Build a link-in-bio storefront" /></a>
+        <a className="text-primary underline underline-offset-4" href="/pricing"><Trans message="Compare creator pricing" /></a>
+      </nav>
+    </section>
   );
 }

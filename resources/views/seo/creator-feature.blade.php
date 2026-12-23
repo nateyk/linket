@@ -53,17 +53,23 @@
             <h1 id="feature-title">{{ $title }}</h1>
             <p>{{ $description }}</p>
             @unless (settings('registration.disable'))
-                <a class="start" href="{{ $urls->platform('register') }}">{{ $page['cta'] }}</a>
+                <a class="start" data-creator-cta="feature" href="{{ $urls->platform('register') }}">{{ $page['cta'] }}</a>
             @endunless
         </div>
         <div class="feature-media">
-            <img src="{{ $urls->platform($page['image']) }}" alt="{{ $page['image_alt'] }}" width="{{ $page['image_width'] }}" height="{{ $page['image_height'] }}" />
+            <img src="{{ $urls->platform($page['image']) }}" alt="{{ $page['image_alt'] }}" width="{{ $page['image_width'] }}" height="{{ $page['image_height'] }}" fetchpriority="high" decoding="async" />
         </div>
     </section>
 
     <div class="feature-body">
         @if ($body !== '')
             {!! $body !!}
+            @foreach ($page['extra_sections'] ?? [] as $heading => $text)
+                @unless (str_contains(strip_tags($body), $heading))
+                    <h2>{{ $heading }}</h2>
+                    <p>{{ $text }}</p>
+                @endunless
+            @endforeach
         @else
             @include('seo.creator-feature-body', ['featureBodyOnly' => true])
         @endif
@@ -86,7 +92,7 @@
     @unless (settings('registration.disable'))
         <section class="feature-footer" aria-labelledby="feature-footer-title">
             <h2 id="feature-footer-title">{{ $page['closing'] }}</h2>
-            <a class="start" href="{{ $urls->platform('register') }}">{{ $page['cta'] }}</a>
+            <a class="start" data-creator-cta="feature" href="{{ $urls->platform('register') }}">{{ $page['cta'] }}</a>
         </section>
     @endunless
 @endsection

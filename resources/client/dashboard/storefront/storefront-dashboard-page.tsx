@@ -1,4 +1,5 @@
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
+import {rememberProductSubmission} from '@common/analytics/creator-conversions';
 import {apiClient} from '@common/http/query-client';
 import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
 import {Badge} from '@shadcn/badge/badge';
@@ -157,6 +158,7 @@ export function Component() {
 
     try {
       await apiClient.post(`/api/v1/storefront/products/${productId}/submit`);
+      rememberProductSubmission(productId);
       await loadStorefront();
     } catch (reason) {
       setError(getErrorMessage(reason));

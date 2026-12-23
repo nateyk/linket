@@ -9,6 +9,7 @@ import {useSuspenseQuery} from '@tanstack/react-query';
 import {Trans} from '@ui/i18n/trans';
 import {MessagesSquareIcon} from 'lucide-react';
 import {useState} from 'react';
+import type {ReactNode} from 'react';
 import {useSearchParams} from 'react-router';
 import {StaticPageTitle} from '../../seo/static-page-title';
 import {Footer} from '../../ui/footer/footer';
@@ -16,7 +17,7 @@ import {Header} from '../../ui/landing-page/header/header';
 import {BillingCycleRadio} from './billing-cycle-radio';
 import {findPlanPrice, UpsellBillingCycle} from './find-best-price';
 
-export function Component() {
+export function Component({afterPlans}: {afterPlans?: ReactNode} = {}) {
   const query = useSuspenseQuery(listProductsForPricingPageOptions());
   const [params] = useSearchParams();
   const [selectedCycle, setSelectedCycle] = useState<UpsellBillingCycle>(() => {
@@ -57,6 +58,7 @@ export function Component() {
         />
 
         <ContactSection />
+        {afterPlans}
       </main>
 
       <Footer className="mx-auto max-w-6xl shrink-0 px-6" />

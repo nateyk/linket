@@ -47,8 +47,10 @@ final class CreatorFeatureController
                 'am' => $urls->platform('am/features/'.$feature),
             ] : [],
             'pageMeta' => [
-                'title' => $title.' | Linket',
-                'description' => Str::limit(Str::squish($description), 155),
+                'title' => ($title === $page['title'] ? ($page['seo_title'] ?? $title) : $title).' | Linket',
+                'description' => Str::limit(Str::squish(
+                    $title === $page['title'] ? $page['description'] : $description
+                ), 155),
                 'canonical' => $canonical,
                 'image' => settings('branding.social_image')
                     ? asset(settings('branding.social_image')) : $urls->platform('images/linket-share.png'),

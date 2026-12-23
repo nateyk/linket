@@ -4,6 +4,7 @@ import {
   retrieveWebhookOptions,
 } from '@app/account-settings/webhooks/webhook-queries';
 import {adminRoutes} from '@app/admin/admin-routes';
+import {reconcileProductConversions} from '@common/analytics/creator-conversions';
 import {agentRoutes} from '@app/dashboard/agent-routes';
 import {dashboardRoutes} from '@app/dashboard/dashboard-routes';
 import {helpCenterRoutes} from '@app/help-center/help-center-routes';
@@ -36,7 +37,8 @@ import {
 } from '@common/workspace/workspace-queries';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {StorefrontHydrationFallback} from '@app/short-links/renderers/biolink-renderer/storefront-loading';
-import {createBrowserRouter, redirect} from 'react-router';
+import {useEffect} from 'react';
+import {createBrowserRouter, redirect, useLocation} from 'react-router';
 import {Fragment} from 'react/jsx-runtime';
 
 // Legacy dashboard aliases — canonical is `/dashboard/stores`, legacy `/dashboard/biolinks` 308.
@@ -79,11 +81,26 @@ const legacyPortalRedirects = [
   },
 ] as const;
 
+function CreatorConversionRoot() {
+  const {pathname} = useLocation();
+  useEffect(() => {
+    window.linketCreatorAnalytics?.pageView(pathname);
+  }, [pathname]);
+  useEffect(() => {
+    if (!pathname.startsWith('/dashboard')) return;
+    void reconcileProductConversions();
+    const onConsent = () => void reconcileProductConversions();
+    window.addEventListener('linket-analytics-consent', onConsent);
+    return () => window.removeEventListener('linket-analytics-consent', onConsent);
+  }, [pathname]);
+  return <RootRoute />;
+}
+
 export const appRouter = createBrowserRouter(
   [
     {
       id: 'root',
-      element: <RootRoute />,
+      element: <CreatorConversionRoot />,
       errorElement: <RootErrorElement />,
       middleware: rootRouteMiddleware,
       hydrateFallbackElement: <StorefrontHydrationFallback />,
@@ -337,7 +354,7 @@ export const appRouter = createBrowserRouter(
         },
         {
           path: 'pricing',
-          lazy: () => import('@common/billing/pricing-table/pricing-page'),
+          lazy: () => import('@app/landing/pricing-page'),
           loader: () => queryClient.ensureQueryData(listProductsOptions()),
         },
 

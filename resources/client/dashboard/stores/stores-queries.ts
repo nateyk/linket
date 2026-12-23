@@ -1,4 +1,5 @@
 import {DatatableRouteType} from '@app/dashboard/use-datatable-route-type';
+import {trackCreatorEventOnce} from '@common/analytics/creator-conversions';
 import {
   changeStoreContentOrder,
   createStore,
@@ -77,7 +78,8 @@ export const retrieveStoreOptions = (
 export const createStoreOptions = () => {
   return mutationOptions({
     mutationFn: (body: FirstParam<typeof createStore>) => createStore(body as any),
-    onSuccess: () => {
+    onSuccess: response => {
+      if (response.data?.id) trackCreatorEventOnce('storefront_created', String(response.data.id));
       queryClient.invalidateQueries({
         queryKey: storesBaseKey as unknown as string[],
       });

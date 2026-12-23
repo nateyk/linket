@@ -18,12 +18,21 @@ return [
         'guidance' => 'Add a cover and describe the contents. For a study guide, include the subject, level and a sample topic so students can judge whether it fits their course.',
     ],
     'link-in-bio' => [
-        'title' => 'Build a link in bio for your storefront',
-        'description' => 'Bring your profile, links and products together on one Linket page to share on social media or Telegram.',
+        'title' => 'Link in bio storefront for Ethiopian creators',
+        'description' => 'Give customers one Linket address for your profile, products and services. Share it in your social bio or on Telegram so visitors can find your latest offer.',
         'first' => 'Choose what visitors see first',
         'detail' => 'Add a profile image and a short introduction. Organize links and products around the action you want people to take, such as opening your newest course.',
         'second' => 'Check the mobile experience',
         'guidance' => 'Preview your colors, images and layout on a small screen. Open each destination before sharing the storefront address in your bio.',
+        'sections' => [
+            'A practical layout for your bio link' => 'An Addis Ababa photographer might lead with a portfolio, then show a service inquiry and a downloadable editing checklist. Give each link a descriptive label so visitors know where it goes.',
+            'Help visitors choose their next step' => 'Keep the most relevant offer near the top. If you teach, link to the course curriculum and explain who it is for. If you sell a file, include its format and what the buyer receives.',
+        ],
+        'questions' => [
+            'Do I need a separate website?' => 'You can create a Linket storefront and share its address from your social profile.',
+            'Can I offer products and services together?' => 'Yes. Add your downloads, courses or service listings to the same storefront.',
+            'What should I check before sharing?' => 'Open the storefront on a phone, follow each link and check that the offer and next step are clear.',
+        ],
     ],
     'creator-payments' => [
         'title' => 'How creator payments work on Linket',

@@ -1,3 +1,4 @@
+import {trackRegistrationStage} from '@common/analytics/creator-conversions';
 import {apiClient} from '@common/http/query-client';
 import {useMutation} from '@tanstack/react-query';
 import {setBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
@@ -36,6 +37,7 @@ export function useRegister(form: UseFormReturn<RegisterPayload>) {
         })
         .then(response => response.data),
     onSuccess: response => {
+      trackRegistrationStage('completed');
       setBootstrapData(response.bootstrapData!);
       if (response.status === 'needs_email_verification') {
         navigate('/');

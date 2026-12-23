@@ -25,7 +25,23 @@
     <p>{{ $page['detail'] }}</p>
     <h2>{{ $page['second'] }}</h2>
     <p>{{ $page['guidance'] }}</p>
-    <a class="start" href="{{ $urls->platform('register') }}">{{ $guideLanguage === 'am' ? 'ሱቅ ይፍጠሩ' : 'Create a storefront' }}</a>
+    @foreach ($page['sections'] ?? [] as $heading => $text)
+      <h2>{{ $heading }}</h2>
+      <p>{{ $text }}</p>
+    @endforeach
+    @if (!empty($page['questions']))
+      <h2>Frequently asked questions</h2>
+      @foreach ($page['questions'] as $question => $answer)
+        <h3>{{ $question }}</h3>
+        <p>{{ $answer }}</p>
+      @endforeach
+    @endif
+    @if ($guideLanguage === 'en')
+      <p>Explore the <a href="{{ $urls->platform('features/storefront-builder') }}">storefront builder</a>, <a href="{{ $urls->platform('features/downloads') }}">digital downloads</a> or <a href="{{ $urls->platform('features/courses') }}">online courses</a>.</p>
+    @endif
+    @unless (settings('registration.disable'))
+      <a class="start" data-creator-cta="feature" href="{{ $urls->platform('register') }}">{{ $guideLanguage === 'am' ? 'ሱቅ ይፍጠሩ' : 'Create a storefront' }}</a>
+    @endunless
     <nav aria-label="{{ $guideLanguage === 'am' ? 'ተዛማጅ መመሪያዎች' : 'Related guides' }}">
       <h2>{{ $guideLanguage === 'am' ? 'ሌሎች የፈጣሪዎች መመሪያዎች' : 'More creator guides' }}</h2>
       <ul>
