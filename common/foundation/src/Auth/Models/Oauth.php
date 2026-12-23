@@ -169,7 +169,7 @@ class Oauth
                 ),
             );
 
-        return $this->logUserIn($user, $service);
+        return $this->logUserIn($user, $service, $created);
     }
 
     public function updateSocialProfileData(
@@ -267,7 +267,7 @@ class Oauth
      * Log given user into the app and return
      * a view to close popup in front end.
      */
-    public function logUserIn(User $user, string $serviceName)
+    public function logUserIn(User $user, string $serviceName, bool $created = false)
     {
         Auth::loginUsingId($user->id, true);
         if (request('tokenForDevice')) {
@@ -281,6 +281,9 @@ class Oauth
                     ->init()
                     ->getEncoded(),
             ];
+            if ($created) {
+                $response['creatorRegistrationCreated'] = true;
+            }
         }
 
         event(new SocialLogin($user, $serviceName));

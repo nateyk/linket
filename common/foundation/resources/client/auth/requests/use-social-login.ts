@@ -16,6 +16,7 @@ interface SocialMessageEvent {
   callbackData?: {
     bootstrapData?: string;
     errorMessage?: string;
+    creatorRegistrationCreated?: boolean;
   };
 }
 

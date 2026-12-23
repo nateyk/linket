@@ -52,10 +52,8 @@
     window.gtag('event', event, params);
     return true;
   };
-  window.linketCreatorAnalytics = {track, consent, pageView};
-  load();
-
   const setConsent = value => {
+    if (value !== 'granted' && value !== 'denied') return;
     document.cookie = cookieName + '=' + value + '; Path=/; Max-Age=15552000; SameSite=Lax' +
       (location.protocol === 'https:' ? '; Secure' : '');
     if (value === 'granted') {
@@ -73,6 +71,9 @@
     }
     window.dispatchEvent(new Event('linket-analytics-consent'));
   };
+  const hasDecision = () => document.cookie.split('; ').includes(cookieName + '=denied');
+  window.linketCreatorAnalytics = {track, consent, pageView, setConsent, hasDecision, privacySignal};
+  load();
   const sourceForPath = path => {
     if (path === '/') return 'home';
     if (path === '/pricing') return 'pricing';
@@ -90,33 +91,4 @@
     if (source) track('creator_cta_click', source);
   };
   document.addEventListener('click', handleCreatorClick, true);
-  document.addEventListener('DOMContentLoaded', () => {
-    if (privacySignal()) return;
-    const panel = document.createElement('div');
-    panel.setAttribute('aria-label', 'Analytics preferences');
-    panel.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:45;max-width:min(360px,calc(100vw - 24px));font:14px/1.45 system-ui;color:var(--be-foreground,#172033);background:var(--be-background,#fff);border:1px solid var(--be-border,#aab3c0);border-radius:8px;padding:10px;';
-    const render = () => {
-      panel.replaceChildren();
-      const button = (label, action) => {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.textContent = label;
-        el.style.cssText = 'font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:5px;padding:5px 9px;margin:5px 5px 0 0;cursor:pointer;';
-        el.addEventListener('click', action);
-        panel.appendChild(el);
-      };
-      if (consent() || document.cookie.split('; ').includes(cookieName + '=denied')) {
-        button('Analytics preferences', () => { panel.dataset.open = 'true'; render(); });
-        if (!panel.dataset.open) { panel.style.padding = '0 5px 5px'; return; }
-      }
-      panel.style.padding = '10px';
-      const text = document.createElement('div');
-      text.textContent = 'Allow optional analytics to help us understand creator signups?';
-      panel.appendChild(text);
-      button('Allow analytics', () => { setConsent('granted'); delete panel.dataset.open; render(); });
-      button('Decline', () => { setConsent('denied'); delete panel.dataset.open; render(); });
-    };
-    render();
-    document.body.appendChild(panel);
-  });
 })();

@@ -9,6 +9,11 @@ const mocks = vi.hoisted(() => ({
   loginWithSocial: vi.fn(),
   navigate: vi.fn(),
   getRedirectUri: vi.fn(() => '/dashboard'),
+  trackRegistrationStage: vi.fn(),
+}));
+
+vi.mock('@common/analytics/creator-conversions', () => ({
+  trackRegistrationStage: mocks.trackRegistrationStage,
 }));
 
 vi.mock('@ui/settings/use-settings', () => ({
@@ -77,6 +82,7 @@ vi.mock('@shadcn/tooltip/tooltip', () => ({
 }));
 
 beforeEach(() => {
+  mocks.trackRegistrationStage.mockClear();
   mocks.settings = {
     social: {
       google: {enable: true},
@@ -89,6 +95,25 @@ beforeEach(() => {
   mocks.loginWithSocial.mockReset().mockResolvedValue({status: 'SUCCESS'});
   mocks.navigate.mockReset();
   mocks.getRedirectUri.mockReset().mockReturnValue('/dashboard');
+});
+
+test('tracks social registration completion only for a newly created account', async () => {
+  mocks.loginWithSocial.mockResolvedValue({
+    status: 'SUCCESS',
+    callbackData: {creatorRegistrationCreated: true},
+  });
+  render(<SocialAuthSection dividerMessage="or" isRegistration />);
+  fireEvent.click(screen.getByRole('button', {name: /Continue with google/i}));
+  await waitFor(() => expect(mocks.trackRegistrationStage).toHaveBeenCalledWith('completed'));
+  expect(mocks.trackRegistrationStage).toHaveBeenCalledWith('started');
+});
+
+test('existing social accounts do not count as new registrations', async () => {
+  render(<SocialAuthSection dividerMessage="or" isRegistration />);
+  fireEvent.click(screen.getByRole('button', {name: /Continue with google/i}));
+  await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+  expect(mocks.trackRegistrationStage).toHaveBeenCalledTimes(1);
+  expect(mocks.trackRegistrationStage).toHaveBeenCalledWith('started');
 });
 
 afterEach(() => cleanup());

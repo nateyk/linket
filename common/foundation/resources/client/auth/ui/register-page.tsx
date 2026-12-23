@@ -217,6 +217,7 @@ export function RegisterPage({inviteType, fields, children}: Props) {
             </Field.Group>
           </HookForm.Root>
           <SocialAuthSection
+            isRegistration
             isUsingInvite={isRegisteringUsingInvite}
             requireTermsAcceptance
             termsAccepted={termsAccepted === true}
