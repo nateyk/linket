@@ -110,7 +110,7 @@ function CreatorDiscovery() {
       <p className="text-muted-foreground">
         <Trans message="Explore how Ethiopian creators can share an offer, set up a storefront and help customers find it." />
       </p>
-      <nav aria-label="Creator guides" className="grid gap-3 sm:grid-cols-2">
+      <nav aria-label="Explore creator tools" className="grid gap-3 sm:grid-cols-2">
         <a className="text-primary underline underline-offset-4" href="/features/downloads"><Trans message="Sell digital products and ebooks" /></a>
         <a className="text-primary underline underline-offset-4" href="/features/courses"><Trans message="Create and sell online courses" /></a>
         <a className="text-primary underline underline-offset-4" href="/features/link-in-bio"><Trans message="Build a link-in-bio storefront" /></a>

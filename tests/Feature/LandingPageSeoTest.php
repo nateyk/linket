@@ -294,6 +294,7 @@ class LandingPageSeoTest extends TestCase
         $this->assertStringContainsString('href="/features/courses">Online Courses', $html);
         $this->assertStringNotContainsString('href="/features/courses">Course guide', $html);
         $this->assertStringNotContainsString('aria-label="Creator guides"', $html);
+        $this->assertStringContainsString('aria-label="Explore creator tools"', $html);
         $this->assertStringContainsString('href="/features/about-linket">About Linket</a>', $html);
         $this->assertStringContainsString('Birr 1,250.00 / month', $html);
     }

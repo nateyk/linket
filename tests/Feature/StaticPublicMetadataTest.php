@@ -14,7 +14,7 @@ class StaticPublicMetadataTest extends TestCase
         settings()->set('branding.site_name', 'Linket & Co');
         $urls = app(CanonicalUrl::class);
 
-        foreach (['pricing' => 'Pricing', 'contact' => 'Contact us'] as $path => $title) {
+        foreach (['pricing' => 'Creator Pricing', 'contact' => 'Contact us'] as $path => $title) {
             foreach (['Mozilla/5.0', 'Googlebot'] as $agent) {
                 $html = $this->withHeader('User-Agent', $agent)
                     ->get('/'.$path.'?utm_source=campaign')
@@ -42,7 +42,7 @@ class StaticPublicMetadataTest extends TestCase
         settings()->set('branding.site_name', $brand);
         $metadata = app(StaticPublicMetadata::class);
 
-        foreach (['pricing' => 'Pricing', 'contact' => 'Contact us'] as $path => $title) {
+        foreach (['pricing' => 'Creator Pricing', 'contact' => 'Contact us'] as $path => $title) {
             $html = $metadata->render($path);
             $this->assertStringNotContainsString('<script data-seo-regression=', $html);
             $document = new \DOMDocument();
