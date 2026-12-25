@@ -65,15 +65,23 @@ return new class extends Migration
             return false;
         }
 
-        if (($section->mediaVariant ?? null) !== 'browser'
-            || ($section->title ?? null) !== 'Give your business a home online'
-            || property_exists($section, 'centeredLayout')) {
+        if (! $this->isUnconfiguredStorefront($section)) {
             return false;
         }
 
         $section->centeredLayout = true;
 
         return true;
+    }
+
+    private function isUnconfiguredStorefront(stdClass $section): bool
+    {
+        if (property_exists($section, 'centeredLayout')) {
+            return false;
+        }
+
+        return ($section->mediaVariant ?? null) === 'browser'
+            && ($section->title ?? null) === 'Give your business a home online';
     }
 
     public function down(): void

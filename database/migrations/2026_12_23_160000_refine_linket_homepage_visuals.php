@@ -68,14 +68,26 @@ return new class extends Migration
         }
 
         $title = $feature['title'] ?? '';
-        $art = self::ART[$title] ?? null;
-        if ($catalog && empty($feature['image']['src']) && $art) {
-            $feature['image'] = $art;
+        if ($catalog) {
+            $feature = $this->addArtwork($feature, self::ART[$title] ?? null);
         }
 
         $icon = self::ICONS[$title] ?? null;
         if ($icon && ($feature['icon'] ?? null) === $icon[0]) {
             $feature['icon'] = $icon[1];
+        }
+
+        return $feature;
+    }
+
+    private function addArtwork(array $feature, ?array $art): array
+    {
+        if (! $art) {
+            return $feature;
+        }
+
+        if (empty($feature['image']['src'])) {
+            $feature['image'] = $art;
         }
 
         return $feature;
