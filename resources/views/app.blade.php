@@ -17,6 +17,7 @@
       @php
         $image = $hero['image'] ?? [];
         $creator = ($hero['presentation'] ?? '') === 'creator';
+        $showcase = $creator && !empty($hero['showStorefrontPreview']) && !empty($hero['showcaseLayout']);
         $collage = $creator && empty($hero['deviceMockup'])
           && !empty($hero['supportingImages'][0]['src']) && !empty($hero['supportingImages'][1]['src']);
         $scheme = $_COOKIE['be-color-scheme'] ?? null;
@@ -43,8 +44,8 @@
           })();
         </script>
       @endguest
-      <div data-home-preview class="min-h-screen bg-background text-foreground">
-        <header class="border-b border-border">
+      <div data-home-preview @if ($showcase) data-landing-design="creator-showcase" @endif class="min-h-screen bg-background text-foreground">
+        <header @if ($showcase) data-slot="public-header" @endif class="border-b border-border">
           <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <a href="/" class="text-xl font-bold">
               @if ($logo)
@@ -69,6 +70,9 @@
           </div>
         </header>
         <main>
+          @if ($showcase)
+            @include('seo.landing-page.creator-showcase-hero')
+          @else
           <div @class([
             'mx-auto grid max-w-7xl items-center gap-8 overflow-hidden px-5 py-14 sm:gap-10 sm:px-6 sm:py-20 lg:gap-12 lg:px-8 lg:py-24',
             'lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]' => !empty($image['src']) && !$collage,
@@ -93,6 +97,7 @@
               </div>
             @endif
           </div>
+          @endif
           <div class="mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-8 [&_h2]:text-2xl [&_h2]:font-bold [&_p]:mt-3 [&_nav]:mt-5 [&_nav]:flex [&_nav]:flex-wrap [&_nav]:gap-5 [&_a]:text-primary">
             @include('seo.landing-page.creator-discovery')
           </div>

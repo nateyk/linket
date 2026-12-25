@@ -21,6 +21,25 @@ const base = {
 };
 
 describe('creator homepage product screenshot showcase', () => {
+  it('uses the dark storefront showcase for the editorial layout', () => {
+    const html = renderToStaticMarkup(<FeatureWithScreenshot showcase config={{
+      ...base, mediaVariant: 'browser', image: {src: 'images/landing/creator-storefront.svg'},
+    }} />);
+    expect(html).toContain('creator-showcase-storefront');
+    expect(html).toContain('Illustrative Linket storefront');
+    expect(html).toContain('Choose your page layout.');
+  });
+
+  it('centers the storefront artwork and feature details when enabled', () => {
+    const html = renderToStaticMarkup(
+      <FeatureWithScreenshot config={{...base, mediaVariant: 'browser', centeredLayout: true}} />,
+    );
+    expect(html).toContain('max-w-4xl');
+    expect(html).toContain('A storefront that looks like you');
+    expect(html).toContain('Choose your page layout.');
+    expect(html).toContain('/images/desktop-store.png');
+  });
+
   it('renders desktop and mobile artwork without an extra browser or phone frame', () => {
     const html = renderToStaticMarkup(
       <FeatureWithScreenshot config={{

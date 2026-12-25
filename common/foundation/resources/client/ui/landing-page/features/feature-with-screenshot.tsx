@@ -3,6 +3,8 @@ import {
   ConfigIconWithBg,
 } from '@common/ui/landing-page/config-icon';
 import {LandingPageImageConfig} from '@common/ui/landing-page/landing-page-config';
+import {CreatorStorefrontPreview} from '@common/ui/landing-page/hero/creator-storefront-preview';
+import {CreatorProcessArtwork} from '@common/ui/landing-page/features/creator-process-artwork';
 import {Trans} from '@ui/i18n/trans';
 import {IconTree} from '@ui/icons/create-svg-icon';
 import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
@@ -12,6 +14,7 @@ import clsx from 'clsx';
 export type FeatureWithScreenshotConfig = {
   name: 'feature-with-screenshot';
   presentation?: 'creator';
+  centeredLayout?: boolean;
   title: string;
   badge: string;
   description: string;
@@ -37,8 +40,9 @@ export type FeatureWithScreenshotConfig = {
 
 type Props = {
   config: FeatureWithScreenshotConfig;
+  showcase?: boolean;
 };
-export function FeatureWithScreenshot({config}: Props) {
+export function FeatureWithScreenshot({config, showcase}: Props) {
   const creator = config.presentation === 'creator';
   const storefront = creator && config.mediaVariant !== 'checkout';
   const BadgeTag = creator ? 'p' : 'h2';
@@ -48,6 +52,14 @@ export function FeatureWithScreenshot({config}: Props) {
 
   const panelClassName =
     'overflow-hidden border border-border/80 bg-muted/40 dark:bg-card py-20 sm:rounded-3xl sm:py-24 lg:py-24 isolate';
+
+  if (showcase && creator) {
+    return <CreatorShowcaseFeature config={config} />;
+  }
+
+  if (storefront && config.centeredLayout && config.image?.src) {
+    return <CenteredStorefrontFeature config={config} />;
+  }
 
   return (
     <div
@@ -170,8 +182,61 @@ export function FeatureWithScreenshot({config}: Props) {
   );
 }
 
+function CreatorShowcaseFeature({config}: Props) {
+  const checkout = config.mediaVariant === 'checkout';
+  const stockStorefront = !checkout && !config.mobileImage?.src && config.image?.src === 'images/landing/creator-storefront.svg';
+  return (
+    <section className={cn(checkout ? 'creator-showcase-checkout' : 'dark creator-showcase-storefront', config.forceDarkMode && 'dark')}>
+      <div className="creator-showcase-heading">
+        {config.badge ? <p className="creator-showcase-eyebrow"><Trans message={config.badge} /></p> : null}
+        <h2><Trans message={config.title} /></h2>
+        {config.description ? <p><Trans message={config.description} /></p> : null}
+      </div>
+      <div className="creator-showcase-storefront-frame">
+        {stockStorefront ? <div className="light"><CreatorStorefrontPreview variant="grid" /></div>
+          : checkout && config.image?.src === 'images/landing/creator-checkout.svg' ? <CreatorProcessArtwork variant="checkout" />
+          : <StorefrontArtwork config={config} wide />}
+      </div>
+      {config.features?.length ? <div className="creator-showcase-feature-list">
+        {config.features.map(feature => <div key={feature.title}>
+          <h3><Trans message={feature.title} /></h3>
+          <p><Trans message={feature.description} /></p>
+        </div>)}
+      </div> : null}
+    </section>
+  );
+}
+
+function CenteredStorefrontFeature({config}: Props) {
+  return (
+    <section className={cn('overflow-hidden bg-muted/30 py-16 text-foreground sm:py-20 lg:py-24', config.forceDarkMode && 'dark')}>
+      <div className="mx-auto max-w-5xl px-5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-2xl text-center">
+          {config.badge ? <p className="text-sm font-semibold text-primary"><Trans message={config.badge} /></p> : null}
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:text-5xl"><Trans message={config.title} /></h2>
+          {config.description ? <p className="mt-4 text-base/7 text-muted-foreground sm:text-lg/8"><Trans message={config.description} /></p> : null}
+        </div>
+        <div className="mt-10 sm:mt-12">
+          <StorefrontArtwork config={config} wide />
+        </div>
+        {config.features?.length ? (
+          <div className="mt-10 grid gap-5 sm:grid-cols-3 sm:gap-6 lg:mt-12">
+            {config.features.map(feature => (
+              <div key={feature.title} className="border-t border-border pt-4">
+                {feature.icon ? <ConfigIcon icon={feature.icon} className="mb-3 size-5 text-primary" /> : null}
+                <h3 className="font-semibold"><Trans message={feature.title} /></h3>
+                <p className="mt-1 text-sm/6 text-muted-foreground sm:text-base/7"><Trans message={feature.description} /></p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 // Uploaded mockups already contain their own device and card edges.
-function StorefrontArtwork({config}: Props) {
+function StorefrontArtwork({config, wide}: Props & {wide?: boolean}) {
   if (!config.image?.src) return null;
   const showcase = config.mediaVariant === 'showcase';
   const product = showcase ? config.productImage : undefined;
@@ -182,7 +247,7 @@ function StorefrontArtwork({config}: Props) {
   return (
     <div
       data-slot="creator-storefront-artwork"
-      className="relative isolate mx-auto w-full max-w-2xl"
+      className={cn('relative isolate mx-auto w-full', wide ? 'max-w-4xl' : 'max-w-2xl')}
     >
       <div
         aria-hidden="true"

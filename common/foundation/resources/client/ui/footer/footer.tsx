@@ -1,4 +1,5 @@
 import {ColorSchemeContext} from '@common/core/color-scheme-provider';
+import {Logo} from '@common/ui/navigation/navbar/logo';
 import {LocaleSwitcher} from '@common/locale-switcher/locale-switcher';
 import {useCustomMenu} from '@common/menus/use-custom-menu';
 import {
@@ -19,9 +20,10 @@ import {isGenericSocialHomepage} from './social-link';
 interface Props {
   className?: string;
   padding?: string;
+  showcase?: boolean;
 }
 
-export function Footer({className, padding}: Props) {
+export function Footer({className, padding, showcase}: Props) {
   const year = new Date().getFullYear();
   const {branding} = useSettings();
   return (
@@ -32,7 +34,10 @@ export function Footer({className, padding}: Props) {
         className,
       )}
     >
-      <Menus />
+      {showcase ? <div className="grid gap-8 border-b border-border pb-8 sm:grid-cols-[1.5fr_1fr_1fr]">
+        <Logo color="light" url="/" className="h-8" />
+        <Menus showcase />
+      </div> : <Menus />}
       <div className="items-center justify-between gap-7.5 text-center text-muted-foreground md:flex md:text-left">
         <Trans
           message="Copyright © :year :name, All Rights Reserved"
@@ -47,7 +52,7 @@ export function Footer({className, padding}: Props) {
   );
 }
 
-function Menus() {
+function Menus({showcase}: {showcase?: boolean}) {
   const primaryMenu = useCustomMenu('footer');
   const secondaryMenu = useCustomMenu('footer-secondary');
   const primaryItems =
@@ -59,6 +64,19 @@ function Menus() {
     ) ?? [];
 
   if (!primaryItems.length && !secondaryItems.length) return null;
+
+  if (showcase) {
+    return <>
+      {primaryItems.length > 0 ? <nav aria-label="Footer navigation" className="space-y-2">
+        <p className="font-semibold text-foreground"><Trans message="Explore" /></p>
+        {primaryItems.map(item => <UnstyledCustomMenuItem key={item.id} item={item} className="block text-muted-foreground hover:text-foreground" />)}
+      </nav> : <div />}
+      {secondaryItems.length > 0 ? <nav aria-label="More links" className="space-y-2">
+        <p className="font-semibold text-foreground"><Trans message="Connect" /></p>
+        {secondaryItems.map(item => <UnstyledCustomMenuItem key={item.id} item={item} className="block text-muted-foreground hover:text-foreground" />)}
+      </nav> : null}
+    </>;
+  }
 
   return (
     <div className="mb-3.5 items-center justify-between gap-7.5 overflow-x-auto border-b pb-3.5 md:flex">

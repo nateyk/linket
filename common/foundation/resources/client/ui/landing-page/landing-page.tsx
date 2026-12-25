@@ -3,9 +3,11 @@ import {useSettingsPreviewMode} from '@common/admin/settings/preview/use-setting
 import {DefaultMetaTags} from '@common/seo/default-meta-tags';
 import {CreatorStories} from '@common/ui/landing-page/creator-stories/creator-stories';
 import {CtaSimpleCentered} from '@common/ui/landing-page/cta/cta-simple-centered';
+import {CreatorFinalCta} from '@common/ui/landing-page/cta/creator-final-cta';
 import {LandingPageFaq} from '@common/ui/landing-page/faq/landing-page-faq';
 import {FeatureWithScreenshot} from '@common/ui/landing-page/features/feature-with-screenshot';
 import FeaturesGrid from '@common/ui/landing-page/features/features-grid';
+import {CreatorJourneyShowcase} from '@common/ui/landing-page/features/creator-journey-showcase';
 import {LandingPageFooter} from '@common/ui/landing-page/footer/landing-page-footer';
 import {HeroSimpleCentered} from '@common/ui/landing-page/hero/hero-simple-centered';
 import {HeroSplitWithScreenshot} from '@common/ui/landing-page/hero/hero-split-with-screenshot';
@@ -28,6 +30,10 @@ export function LandingPage() {
   // to use that instead of landing page data query to get live preview updates
   const sections =
     isPreview && landingPage?.sections ? landingPage.sections : contextSections;
+  const showcase = sections[0]?.name === 'hero-split-with-screenshot'
+    && sections[0].presentation === 'creator'
+    && sections[0].showStorefrontPreview === true
+    && sections[0].showcaseLayout === true;
 
   const heroAdSlotIndex = adSlotAfterHero
     ? sections.findIndex(s => s.name.startsWith('hero-'))
@@ -36,8 +42,9 @@ export function LandingPage() {
   const anchors = buildSectionAnchors(sections);
   const renderedSections = sections.map((section, index) => (
     <Fragment key={index}>
-      <div id={anchors[index]}>
-        <Section config={section} index={index} />
+      <div id={anchors[index]} data-showcase-section={showcase ? section.name : undefined}
+        className={showcase && section.name === 'footer' ? 'dark' : undefined}>
+        <Section config={section} index={index} showcase={showcase} />
       </div>
       {heroAdSlotIndex === index && adSlotAfterHero && (
         <AdHost slot={adSlotAfterHero} className="px-8" />
@@ -46,7 +53,7 @@ export function LandingPage() {
   ));
 
   return (
-    <div>
+    <div data-landing-design={showcase ? 'creator-showcase' : undefined}>
       <Header />
       <DefaultMetaTags />
       <main>
@@ -103,8 +110,9 @@ function slugifySectionTitle(value: string) {
 type SectionProps = {
   config: SectionConfig;
   index: number;
+  showcase?: boolean;
 };
-function Section({config, index}: SectionProps) {
+function Section({config, index, showcase}: SectionProps) {
   const {sectionRenderers} = use(LandingPageContext);
   switch (config.name) {
     case 'hero-split-with-screenshot':
@@ -114,19 +122,21 @@ function Section({config, index}: SectionProps) {
     case 'hero-simple-centered':
       return <HeroSimpleCentered config={config} />;
     case 'feature-with-screenshot':
-      return <FeatureWithScreenshot config={config} />;
+      return <FeatureWithScreenshot config={config} showcase={showcase} />;
     case 'features-grid':
+      if (showcase && config.presentation === 'journey') return <CreatorJourneyShowcase config={config} />;
       return <FeaturesGrid config={config} />;
     case 'creator-stories':
       return <CreatorStories config={config} />;
     case 'faq':
-      return <LandingPageFaq config={config} />;
+      return <LandingPageFaq config={config} showcase={showcase} />;
     case 'cta-simple-centered':
+      if (showcase && config.presentation === 'starfield') return <CreatorFinalCta config={config} />;
       return <CtaSimpleCentered config={config} />;
     case 'pricing':
       return <LandingPagePricing config={config} />;
     case 'footer':
-      return <LandingPageFooter config={config} />;
+      return <LandingPageFooter config={config} showcase={showcase} />;
     default: {
       const Renderer = sectionRenderers?.[(config as any).name];
       if (!Renderer) {

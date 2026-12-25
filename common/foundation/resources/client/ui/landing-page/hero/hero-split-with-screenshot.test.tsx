@@ -51,6 +51,39 @@ function renderHero(presentation?: 'creator', collage = false, includeSecondImag
 }
 
 describe('Linket homepage hero background', () => {
+  it('renders the editorial creator hero only when enabled', () => {
+    const html = renderToStaticMarkup(
+      <LandingPageContext.Provider value={{defaultIcons: {}, sections: []}}>
+        <HeroSplitWithScreenshot config={{
+          name: 'hero-split-with-screenshot', presentation: 'creator',
+          showStorefrontPreview: true, showcaseLayout: true, title: 'Your storefront, built to sell',
+        }} />
+      </LandingPageContext.Provider>,
+    );
+    expect(html).toContain('creator-showcase-hero');
+    expect(html).toContain('creator-showcase-statement');
+    expect(html).toContain('Illustrative Linket storefront');
+  });
+
+  it('renders a labelled storefront showcase for the centered creator hero', () => {
+    const html = renderToStaticMarkup(
+      <LandingPageContext.Provider value={{defaultIcons: {}, sections: []}}>
+        <HeroSplitWithScreenshot config={{
+          name: 'hero-split-with-screenshot',
+          presentation: 'creator',
+          showStorefrontPreview: true,
+          title: 'Build a storefront for your digital business',
+          image: {src: '/uploads/custom.png'},
+        }} />
+      </LandingPageContext.Provider>,
+    );
+
+    expect(html).toContain('Illustrative Linket storefront');
+    expect(html).toContain('Mela Studio');
+    expect(html).toContain('Build a storefront for your digital business');
+    expect(html).not.toContain('/uploads/custom.png');
+  });
+
   it('renders a saved single-image creator hero without its legacy frame, even without a mockup flag', () => {
     const html = renderHero('creator');
 

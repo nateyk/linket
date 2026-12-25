@@ -17,12 +17,16 @@ export type LandingPageFaqConfig = {
 
 type LandingPageFaqProps = {
   config: LandingPageFaqConfig;
+  showcase?: boolean;
 };
-export function LandingPageFaq({config}: LandingPageFaqProps) {
+// The showcase's split layout is adapted from Ruixen UI's Staggered FAQ Section (MIT).
+// https://ruixen.com/docs/sections/staggered-faq-section
+export function LandingPageFaq({config, showcase}: LandingPageFaqProps) {
   return (
     <div
       className={cn(
         'py-16 sm:py-20 lg:py-24',
+        showcase && 'creator-showcase-faq',
         config.mutedBg && 'bg-muted/40 dark:bg-card',
       )}
     >
@@ -45,7 +49,7 @@ export function LandingPageFaq({config}: LandingPageFaqProps) {
           ) : null}
         </div>
         {config.questions?.length ? (
-          <Accordion variant={config.variant} className="mx-auto mt-10 max-w-3xl sm:mt-12">
+          <Accordion variant={showcase ? 'default' : config.variant} className="mx-auto mt-10 max-w-3xl sm:mt-12">
             {config.questions.map((item, index) => (
               <Accordion.Item key={item.question} value={`${index}`}>
                 <Accordion.Trigger className="min-h-14 gap-3 px-4 py-4 text-start text-base/6 font-medium sm:px-5">

@@ -1,4 +1,6 @@
 import {BaseHeroConfig} from '@common/ui/landing-page/hero/base-hero-config';
+import {CreatorStorefrontPreview} from '@common/ui/landing-page/hero/creator-storefront-preview';
+import {CreatorMarketingHero} from '@common/ui/landing-page/hero/creator-marketing-hero';
 import {
   BgColors,
   Buttons,
@@ -19,6 +21,8 @@ export type HeroSplitWithScreenshotConfig = BaseHeroConfig & {
   name: 'hero-split-with-screenshot';
   supportingImages?: LandingPageImageConfig[];
   deviceMockup?: boolean;
+  showStorefrontPreview?: boolean;
+  showcaseLayout?: boolean;
   imageAlt?: string;
 };
 
@@ -32,6 +36,7 @@ export function HeroSplitWithScreenshot({config}: Props) {
     : null;
   const siteIsInDarkMode = useIsDarkMode();
   const creator = config.presentation === 'creator';
+  const centeredShowcase = creator && config.showStorefrontPreview === true;
   const showCollage =
     creator &&
     config.deviceMockup !== true &&
@@ -40,6 +45,9 @@ export function HeroSplitWithScreenshot({config}: Props) {
   // Explicit device mode also takes precedence over saved collage images.
   const directImage = creator && !showCollage;
   const isDarkMode = siteIsInDarkMode || config.forceDarkMode;
+  if (centeredShowcase) {
+    return <CreatorShowcaseHero config={config} />;
+  }
   return (
     <div
       className={cn(
@@ -140,6 +148,79 @@ export function HeroSplitWithScreenshot({config}: Props) {
         ) : null}
       </div>
     </div>
+  );
+}
+
+function CreatorShowcaseHero({config}: Props) {
+  const {heroSearchBarSlot} = useContext(LandingPageContext);
+  const SearchBar = config.showSearchBarSlot ? heroSearchBarSlot : null;
+
+  if (config.showcaseLayout) {
+    return (
+      <>
+        <CreatorMarketingHero config={config} />
+        <section className="creator-showcase-statement">
+          <div>
+            <p className="creator-showcase-eyebrow"><Trans message="Linket for creators" /></p>
+            <h2><Trans message="Give your products, courses, and services a home you can share." /></h2>
+          </div>
+          {config.buttons?.[0] ? <Buttons buttons={[config.buttons[0]]} className="creator-showcase-actions" /> : null}
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <section className={cn(
+        'relative isolate overflow-hidden bg-background text-foreground',
+        config.showAsPanel && 'm-2 rounded-3xl',
+        config.forceDarkMode && 'dark',
+      )}>
+        {config.bgColors ? <BgColors config={config} /> : null}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-3/5 bg-linear-to-t from-primary/10 via-muted/40 to-transparent" />
+        <div className="mx-auto max-w-7xl px-5 pt-12 pb-10 sm:px-6 sm:pt-16 lg:px-8 lg:pb-14">
+          <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
+            {config.badge ? (
+              <p className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary ring-1 ring-inset ring-primary/15">
+                <Trans message={config.badge} />
+              </p>
+            ) : null}
+            {config.title ? (
+              <h1 className="mt-5 max-w-3xl text-4xl font-extrabold tracking-tight text-balance leading-[1.04] sm:text-5xl lg:text-6xl">
+                <Trans message={config.title} />
+              </h1>
+            ) : null}
+            {config.description ? (
+              <p className="mt-5 max-w-xl text-base/7 text-muted-foreground sm:text-lg/8">
+                <Trans message={config.description} />
+              </p>
+            ) : null}
+            {SearchBar && !config.buttons?.length ? (
+              <div className="mt-7 w-full text-muted-foreground">
+                <SearchBar background="bg-background" config={config} />
+              </div>
+            ) : null}
+            {config.buttons?.length ? (
+              <Buttons buttons={config.buttons} className="mt-7 flex-wrap justify-center gap-3 [&>a]:min-h-12 [&>a]:px-5" />
+            ) : null}
+          </div>
+          <div className="mx-auto mt-10 max-w-5xl sm:mt-12 lg:mt-14">
+            <CreatorStorefrontPreview />
+          </div>
+        </div>
+      </section>
+      <section className="dark bg-background text-foreground">
+        <div className="mx-auto flex max-w-5xl flex-col gap-6 px-5 py-10 sm:px-6 sm:py-14 md:flex-row md:items-center md:justify-between lg:px-8">
+          <div className="max-w-xl">
+            <p className="text-xs font-semibold tracking-widest text-muted-foreground uppercase"><Trans message="Linket for creators" /></p>
+            <h2 className="mt-3 text-2xl font-bold tracking-tight text-balance sm:text-3xl"><Trans message="Everything you create, in one place." /></h2>
+            <p className="mt-2 text-base/7 text-muted-foreground"><Trans message="Give your products, courses, and services a home you can share." /></p>
+          </div>
+          {config.buttons?.[0] ? <Buttons buttons={[config.buttons[0]]} className="shrink-0 [&>a]:min-h-12 [&>a]:px-5" /> : null}
+        </div>
+      </section>
+    </>
   );
 }
 

@@ -67,6 +67,17 @@ function CtaButton({config}: CtaButtonProps) {
       variant={config.variant}
       color={config.color ?? undefined}
       className="min-h-10"
+      onClick={event => {
+        const action = config.action;
+        if (!action?.startsWith('#') || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const target = document.getElementById(action.slice(1));
+        if (!target) return;
+        event.preventDefault();
+        target.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      }}
     >
       <Trans message={config.label} />
       {Icon ? <Icon /> : undefined}

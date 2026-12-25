@@ -2,9 +2,11 @@
 @import 'shadcn/tailwind.css';
 
 @import '../../common/foundation/resources/client/core/common.css';
+@import '../../common/foundation/resources/client/ui/landing-page/creator-showcase.css';
 @import './help-center/tickets-portal/ticket-page/customer-ticket-page-layout.css';
 
 @source '../views/app.blade.php';
+@source '../views/seo/landing-page/creator-showcase-hero.blade.php';
 @source '../../resources/client/**/*.ts*';
 @source '../../common/foundation/resources/client/**/*.ts*';
 @source '../../common/foundation/resources/views/install/**/*.blade.php';
