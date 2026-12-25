@@ -29,8 +29,20 @@ class LegacyHomepagePaymentCopyTest extends TestCase
         $migration = require database_path('migrations/2026_12_07_180000_replace_legacy_homepage_payment_copy.php');
         $migration->up();
         $page = $this->storedPage();
-        $preset = json_decode(file_get_contents(resource_path('defaults/creator-homepage.json')), true);
-        $expected = collect($preset['sections'])->firstWhere('mediaVariant', 'checkout');
+        // This historical migration has its own copy contract. The current
+        // homepage preset can evolve independently.
+        $expected = [
+            'title' => 'You create. We make selling simpler.',
+            'badge' => 'Built for your business',
+            'description' => 'Give your customers a seamless buying experience while you manage orders, deliver digital products, and track your earnings — all with Linket.',
+            'features' => [
+                ['icon' => 'settings', 'title' => 'A better buying experience', 'description' => 'Make it easy for customers to purchase directly from your storefront.'],
+                ['icon' => 'insights', 'title' => 'Automatic product delivery', 'description' => 'Give customers access to eligible digital purchases after payment confirmation.'],
+                ['icon' => 'stores', 'title' => 'Stay on top of your earnings', 'description' => 'Track sales, manage your balance, and follow your withdrawal requests from one place.'],
+            ],
+            'mediaVariant' => 'checkout',
+            'imageAlt' => 'Illustration of Linket order confirmation, digital product access and earnings management',
+        ];
         $actual = $page['sections'][1];
 
         $this->assertSame($hero, $page['sections'][0]);

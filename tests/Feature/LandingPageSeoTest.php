@@ -119,7 +119,7 @@ class LandingPageSeoTest extends TestCase
         $this->assertSame(1, $xpath->query('/html/body/main//h1')->length);
         $this->assertSame(0, $xpath->query('/html/body/main//footer')->length);
         $this->assertSame('width=device-width, initial-scale=1', $xpath->evaluate('string(/html/head/meta[@name="viewport"]/@content)'));
-        $this->assertSame('Build a storefront for your digital business', trim($xpath->evaluate('string(//h1)')));
+        $this->assertSame('Your storefront, built to sell', trim($xpath->evaluate('string(//h1)')));
         $description = $xpath->evaluate('string(/html/head/meta[@name="description"]/@content)');
         $this->assertStringContainsString('manage your digital business in Ethiopia.', $description);
         $this->assertSame($description, $xpath->evaluate('string(/html/head/meta[@property="og:description"]/@content)'));
