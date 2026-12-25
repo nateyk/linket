@@ -3,16 +3,20 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, test, vi} from 'vitest';
 import {Footer} from './footer';
 
+const menus = vi.hoisted(() => ({primary: false}));
 vi.mock('@common/menus/use-custom-menu', () => ({
   useCustomMenu: (position: string) => ({
     items:
       position === 'footer'
-        ? []
+        ? menus.primary ? [{id: 'privacy', action: '/privacy', label: 'Privacy'}] : []
         : [
             {id: 'generic', action: 'https://facebook.com', label: 'Generic'},
             {id: 'profile', action: 'https://x.com/linket', label: 'Profile'},
           ],
   }),
+}));
+vi.mock('@common/ui/navigation/navbar/logo', () => ({
+  Logo: () => <span>Linket logo</span>,
 }));
 vi.mock('../../menus/custom-menu', () => ({
   UnstyledCustomMenuItem: ({item}: {item: {action: string; label: string}}) => (
@@ -39,4 +43,22 @@ test('footer removes generic social destinations and retains profile links', () 
   );
   expect(html).not.toContain('https://facebook.com');
   expect(html).toContain('https://x.com/linket');
+});
+
+test('showcase footer groups primary and secondary navigation', () => {
+  menus.primary = true;
+  try {
+    const html = renderToStaticMarkup(
+      <ColorSchemeContext.Provider value={{colorScheme: 'light', setColorScheme: vi.fn()}}>
+        <Footer showcase />
+      </ColorSchemeContext.Provider>,
+    );
+    expect(html).toContain('Linket logo');
+    expect(html).toContain('Footer navigation');
+    expect(html).toContain('More links');
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain('https://x.com/linket');
+  } finally {
+    menus.primary = false;
+  }
 });
