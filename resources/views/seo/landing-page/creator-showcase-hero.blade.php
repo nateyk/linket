@@ -30,48 +30,46 @@
             <span class="size-2.5 rounded-full bg-muted-foreground" style="opacity: {{ $opacity / 100 }}"></span>
           @endforeach
         </div>
-        <div class="mx-auto flex items-center gap-2 rounded-full border border-border bg-background px-4 py-1 text-xs text-muted-foreground sm:min-w-64">link.et / mela-studio</div>
+        <a href="https://linket.agrigebeya.com/noavcth7" class="mx-auto flex items-center gap-2 rounded-full border border-border bg-background px-4 py-1 text-xs text-muted-foreground sm:min-w-64">linket.agrigebeya.com / noavcth7</a>
       </div>
       <div class="grid gap-5 p-4 sm:gap-6 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8 lg:p-8">
         <div class="min-w-0">
-          <div aria-hidden="true" class="h-20 overflow-hidden rounded-card-sm bg-primary sm:h-24">
-            <svg viewBox="0 0 320 100" preserveAspectRatio="xMidYMid slice" class="size-full fill-current text-primary-foreground">
-              <path opacity=".18" d="M-20 80C55 0 98 118 182 35S293-5 352 19v100H-20Z"/>
-              <path opacity=".3" d="M-20 109C78 58 132 131 215 69S309 43 352 59v52H-20Z"/>
-            </svg>
-          </div>
+          <img src="{{ asset('linket-showcase-cover.jpg') }}" alt="" width="1400" height="470" class="h-20 w-full rounded-card-sm object-cover sm:h-24">
           <div class="relative px-1">
-            <div aria-hidden="true" class="-mt-6 flex size-14 items-center justify-center rounded-card-sm border-4 border-card bg-secondary text-xl font-extrabold text-secondary-foreground sm:size-16">M</div>
+            <img src="{{ asset('linket-showcase-portrait.jpg') }}" alt="" width="600" height="600" class="-mt-6 size-16 rounded-card-sm border-4 border-card object-cover">
             <p class="mt-3 text-lg font-bold tracking-tight">Mela Studio</p>
-            <p class="mt-0.5 text-xs font-medium text-primary">{{ __('Creative studio') }}</p>
+            <p class="mt-0.5 text-xs font-medium text-primary">{{ __('UI/UX designer') }}</p>
             <p class="mt-3 text-sm/6 text-muted-foreground">{{ __('Design resources and practical lessons for growing brands.') }}</p>
             <div class="mt-4 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-              <span class="rounded-full bg-muted px-2.5 py-1">{{ __('Design') }}</span>
-              <span class="rounded-full bg-muted px-2.5 py-1">{{ __('Courses') }}</span>
+              @foreach (['Branding', 'Figma', 'Design systems'] as $skill)
+                <span class="rounded-full bg-muted px-2.5 py-1">{{ __($skill) }}</span>
+              @endforeach
             </div>
-            <p class="mt-4 rounded-card-sm border border-border px-3 py-2 text-xs font-medium">{{ __('Contact studio') }}</p>
+            <a href="https://linket.agrigebeya.com/noavcth7" class="mt-4 flex items-center justify-center rounded-card-sm border border-border px-3 py-2 text-xs font-medium">{{ __('View storefront') }}</a>
           </div>
         </div>
         <div class="min-w-0">
-          <div class="flex gap-5 border-b border-border text-xs font-medium text-muted-foreground">
-            <span class="border-b-2 border-primary pb-2.5 text-foreground">{{ __('Products') }}</span>
-            <span class="pb-2.5">{{ __('Services') }}</span><span class="pb-2.5">{{ __('About') }}</span>
+          <div class="border-b border-border text-xs font-medium">
+            <span class="inline-block border-b-2 border-primary pb-2.5">{{ __('Products') }}</span>
           </div>
           <div class="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
-            <div class="col-span-2 overflow-hidden rounded-card-sm border border-border bg-background">
-              <img src="{{ asset('linket-hero-artwork.svg') }}" alt="" width="640" height="280" class="aspect-[16/7] w-full object-cover">
-              <div class="p-3"><p class="text-sm font-semibold">Brand Design Handbook</p><p class="text-xs text-muted-foreground">{{ __('Ebook') }}</p></div>
-            </div>
-            @foreach (['Visual Identity Course' => 'Course', 'Social Template Kit' => 'Digital download'] as $title => $kind)
-              <div class="overflow-hidden rounded-card-sm border border-border bg-background">
-                <div aria-hidden="true" class="aspect-[16/10] bg-secondary"></div>
-                <div class="p-3"><p class="text-sm font-semibold">{{ $title }}</p><p class="text-xs text-muted-foreground">{{ __($kind) }}</p></div>
-              </div>
+            @foreach ([
+              [36, 'Brand Design Handbook', 'linket-showcase-handbook.jpg', 'Ebook'],
+              [37, 'Social Template Kit', 'linket-showcase-social.jpg', 'Digital download'],
+              [38, 'Visual Identity Course', 'linket-showcase-course.jpg', 'Course'],
+            ] as [$id, $title, $image, $kind])
+              <a href="https://linket.agrigebeya.com/noavcth7/products/{{ $id }}" class="{{ $loop->first ? 'col-span-2' : '' }} min-w-0 overflow-hidden rounded-card-sm border border-border bg-background">
+                <img src="{{ asset($image) }}" alt="" width="1200" height="675" class="{{ $loop->first ? 'aspect-[16/7]' : 'aspect-video' }} w-full object-cover">
+                <div class="flex flex-col gap-1 p-3 sm:p-4">
+                  <span class="text-sm font-semibold">{{ $title }}</span>
+                  <span class="text-xs text-muted-foreground">{{ __($kind) }}</span>
+                </div>
+              </a>
             @endforeach
           </div>
         </div>
       </div>
-      <figcaption class="border-t border-border bg-muted/40 px-4 py-2 text-center text-xs text-muted-foreground">{{ __('Illustrative Linket storefront') }}</figcaption>
+      <figcaption class="border-t border-border bg-muted/40 px-4 py-2 text-center text-xs text-muted-foreground">{{ __('Mela Studio on Linket') }}</figcaption>
     </figure>
   </div>
 </section>

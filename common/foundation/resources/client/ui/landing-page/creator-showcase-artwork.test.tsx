@@ -16,14 +16,15 @@ vi.mock('@common/ui/landing-page/config-icon', () => ({
 it('renders the featured storefront and the expanded product grid', () => {
   const hero = renderToStaticMarkup(<CreatorStorefrontPreview />);
   const grid = renderToStaticMarkup(<CreatorStorefrontPreview variant="grid" />);
-  expect(hero).toContain('Illustrative Linket storefront');
+  expect(hero).toContain('Mela Studio on Linket');
   expect(hero).toContain('Brand Design Handbook');
   expect(hero).toContain('Visual Identity Course');
   expect(hero).toContain('Social Template Kit');
   expect(hero).not.toContain('Creative Workbook');
-  expect(grid).toContain('Creative Workbook');
-  expect(grid).toContain('Design Portfolio');
-  expect(grid).toContain('Studio Services');
+  expect(grid).toContain('linket-showcase-handbook.jpg');
+  expect(grid).toContain('linket-showcase-social.jpg');
+  expect(grid).toContain('linket-showcase-course.jpg');
+  expect(grid).toContain('https://linket.agrigebeya.com/noavcth7/products/36');
 });
 
 it('renders both process illustrations with a clear example label', () => {
@@ -45,7 +46,7 @@ it('renders the final call to action with its configured destination', () => {
   expect(html).toContain('Open your storefront');
   expect(html).toContain('href="/register"');
   expect(html).toContain('Create your storefront');
-  expect(renderToStaticMarkup(<CreatorFinalCta config={{name: 'cta-simple-centered'}} />)).not.toContain('href=');
+  expect(renderToStaticMarkup(<CreatorFinalCta config={{name: 'cta-simple-centered'}} />)).not.toContain('creator-showcase-actions');
 });
 
 it('renders catalog and journey cards with and without artwork', () => {

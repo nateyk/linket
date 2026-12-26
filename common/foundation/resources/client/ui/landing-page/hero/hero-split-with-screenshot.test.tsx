@@ -62,7 +62,7 @@ describe('Linket homepage hero background', () => {
     );
     expect(html).toContain('creator-showcase-hero');
     expect(html).toContain('creator-showcase-statement');
-    expect(html).toContain('Illustrative Linket storefront');
+    expect(html).toContain('Mela Studio on Linket');
   });
 
   it('renders a labelled storefront showcase for the centered creator hero', () => {
@@ -78,7 +78,7 @@ describe('Linket homepage hero background', () => {
       </LandingPageContext.Provider>,
     );
 
-    expect(html).toContain('Illustrative Linket storefront');
+    expect(html).toContain('Mela Studio on Linket');
     expect(html).toContain('Mela Studio');
     expect(html).toContain('Build a storefront for your digital business');
     expect(html).not.toContain('/uploads/custom.png');

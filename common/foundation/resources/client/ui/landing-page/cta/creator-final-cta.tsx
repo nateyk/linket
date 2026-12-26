@@ -6,7 +6,7 @@ import {Trans} from '@ui/i18n/trans';
 export function CreatorFinalCta({config}: {config: CtaSimpleCenteredConfig}) {
   return (
     <section className="creator-showcase-final">
-      <div className="creator-showcase-final-frame" aria-hidden="true"><CreatorStorefrontPreview /></div>
+      <div className="creator-showcase-final-frame" aria-hidden="true" inert><CreatorStorefrontPreview /></div>
       <div className="creator-showcase-heading">
         {config.title ? <h2><Trans message={config.title} /></h2> : null}
         {config.description ? <p><Trans message={config.description} /></p> : null}
