@@ -24,6 +24,8 @@ import type {ReactNode} from 'react';
 type Product = {
   id: number;
   title: string;
+  type?: string;
+  is_course?: boolean;
   price_cents: number;
   currency: string;
   cover?: {url: string} | null;
@@ -251,15 +253,17 @@ export function ShopWidgetRenderer({
     >
       {heading}
       <div className={shopGridClassName}>
-        {products.map(product => {
+        {products.map((product, index) => {
+          const isCourse = product.is_course || product.type === 'course';
           const href = `${biolink.short_url}/products/${product.id}`;
           return (
             <ProductCard
               key={product.id}
               quiet
+              coverLoading={index === 0 ? 'eager' : 'lazy'}
               images={product.cover?.url ? [product.cover.url] : []}
               title={product.title}
-              // One CTA only: Appearance-styled View. Title stays text so we
+              // One CTA only: Appearance-styled details link. Title stays text so we
               // do not stack a second link to the same URL.
               price={formatMoney(product.price_cents, product.currency)}
               action={
@@ -268,16 +272,20 @@ export function ShopWidgetRenderer({
                   className={cn(
                     buttonVariants({variant: 'ghost', size: 'sm'}),
                     buttonAppearance.className,
-                    'ms-auto shrink-0 min-h-9 pointer-coarse:min-h-11',
+                    'ms-auto h-auto max-w-full shrink-0 whitespace-normal break-words [overflow-wrap:anywhere] text-center min-h-9 pointer-coarse:min-h-11',
                   )}
                   style={buttonAppearance.style}
                   aria-label={trans(
-                    message('View :title', {
-                      values: {title: product.title},
-                    }),
+                    isCourse
+                      ? message('View course: :title', {values: {title: product.title}})
+                      : message('View product: :title', {values: {title: product.title}}),
                   )}
                 >
-                  <Trans message="View" />
+                  {isCourse ? (
+                    <Trans message="View course" />
+                  ) : (
+                    <Trans message="View product" />
+                  )}
                 </a>
               }
               imageFallback={
@@ -292,7 +300,7 @@ export function ShopWidgetRenderer({
                 media: 'bg-[var(--biolink-surface-muted)]',
                 body: 'min-w-0 gap-3 p-4',
                 title:
-                  'line-clamp-none text-base leading-snug font-semibold text-[var(--biolink-text)] sm:text-lg',
+                  'line-clamp-none [overflow-wrap:anywhere] text-base leading-snug font-semibold text-[var(--biolink-text)] sm:text-lg',
                 price:
                   'min-w-0 text-base leading-snug font-semibold tracking-tight text-[var(--biolink-text)] tabular-nums [overflow-wrap:anywhere] sm:text-lg',
                 footer: 'flex-wrap gap-x-3 gap-y-2 pt-0.5',

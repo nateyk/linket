@@ -599,8 +599,8 @@ describe('creator profile cover and verification polish', () => {
     expect(badge.className).toContain('backdrop-blur-md');
     expect(badge.className).toContain('backdrop-saturate-150');
     expect(badge.className).toContain('px-2');
-    expect(badge.className).toContain('py-0.5');
-    expect(badge.className).toContain('text-[11px]');
+    expect(badge.className).toContain('py-1');
+    expect(badge.className).toContain('text-xs');
     expect(badge.className).toContain('rounded-badge');
     expect(badge.className).toContain('border-positive/20');
     // A passive status does not inherit the Appearance button's hard shadow.
@@ -615,7 +615,7 @@ describe('creator profile cover and verification polish', () => {
       [...indicator!.children].some(child =>
         child.className.includes('motion-safe:animate-ping'),
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   test('does not advertise work availability when the creator disables it', () => {
@@ -683,7 +683,7 @@ describe('public creator card responsive readability (SF-06)', () => {
     const bio = within(mobileBranch()).getByText('Designs things.');
     expect(bio.className).toContain('text-base');
 
-    const message = within(mobileBranch()).getByText('Message').closest('a');
+    const message = within(mobileBranch()).getByText('Contact for work').closest('a');
     expect(message).toBeTruthy();
     expect(message!.className).toContain('w-full');
     expect(message!.className).toContain('min-h-11');

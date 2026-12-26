@@ -268,17 +268,17 @@ function ButtonStyleItem({
   const id = useId();
   return (
     <div
-      className="group flex flex-col items-center gap-1.5"
+      className="group flex min-w-0 flex-col items-center gap-1.5"
       data-active={active}
     >
       <button
         id={id}
         aria-pressed={active}
         aria-labelledby={label ? `${id}-label` : undefined}
-        onClick={onClick}
+        onClick={active ? undefined : onClick}
         type="button"
         className={cn(
-          'flex h-11 w-full items-center justify-center rounded-card-sm border border-border bg-muted/40 p-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none',
+          'flex h-11 w-full cursor-pointer items-center justify-center rounded-card-sm border border-border bg-muted/40 p-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none',
           active &&
             'border-primary bg-primary/10 ring-1 ring-primary hover:bg-primary/15',
         )}
@@ -286,12 +286,13 @@ function ButtonStyleItem({
         {children}
       </button>
       {label ? (
-        <div
-          className="text-xs font-medium text-muted-foreground group-data-[active=true]:text-foreground"
+        <label
+          htmlFor={id}
+          className="w-full cursor-pointer text-center text-xs font-medium text-muted-foreground [overflow-wrap:anywhere] group-data-[active=true]:text-foreground"
           id={`${id}-label`}
         >
           {label}
-        </div>
+        </label>
       ) : null}
     </div>
   );
