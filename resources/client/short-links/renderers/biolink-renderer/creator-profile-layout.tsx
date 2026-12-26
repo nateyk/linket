@@ -81,7 +81,10 @@ export function CreatorProfileLayout({
   isPreview = false,
   previewSection,
 }: CreatorProfileLayoutProps) {
-  const profile = profileConfig || getCreatorProfileConfig(biolink);
+  const profile = useMemo(
+    () => profileConfig || getCreatorProfileConfig(biolink),
+    [profileConfig, biolink],
+  );
   const activeContent = content.filter(item => item.active);
   const shopWidget = activeContent
     .filter(item => item.model_type === 'biolinkWidget' && item.type === 'shop')
@@ -223,7 +226,10 @@ function MobileCreatorProfile({
       ? [{label: trans(message('About')), icon: InfoIcon, value: 'about'}]
       : []),
   ];
-  const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
+  const buttonAppearance = useMemo(
+    () => resolveBiolinkButtonAppearance(appearance),
+    [appearance],
+  );
 
   // Nav buttons and the editor's tab sync share this exact path: switch
   // section, jump back to the top (instant — no smooth animation, so
@@ -630,7 +636,10 @@ const CreatorCard = memo(function CreatorCard({
     biolink.is_verified === true ||
     biolink.is_verified === 'true' ||
     biolink.is_verified === '1';
-  const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
+  const buttonAppearance = useMemo(
+    () => resolveBiolinkButtonAppearance(appearance),
+    [appearance],
+  );
   const containerRadius = resolveBiolinkContainerRadius(appearance);
   return (
     <Card.Root

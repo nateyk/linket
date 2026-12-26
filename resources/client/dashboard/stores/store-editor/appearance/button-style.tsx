@@ -1,3 +1,4 @@
+import {resolveBiolinkRadiusVariables} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {appearanceHeaderClassnames} from '@app/dashboard/stores/store-editor/appearance/header-classnames';
 import {useBiolinkEditorStore} from '@app/dashboard/stores/store-editor/biolink-editor-store';
 import {BiolinkAppearanceConfigBtnConfig} from '@app/gen/schemas/biolink-appearance-config-btn-config';
@@ -44,6 +45,10 @@ interface StyleSelectorProps {
   onChange: (newValue: BiolinkAppearanceConfigBtnConfig) => void;
 }
 function StyleSelector({value, onChange}: StyleSelectorProps) {
+  const tint = value?.color || 'var(--color-primary)';
+  const borderRadius = resolveBiolinkRadiusVariables({btnConfig: value})[
+    '--be-radius-button'
+  ];
   const selectedVariant = value?.variant ?? 'solid';
 
   return (
@@ -57,21 +62,33 @@ function StyleSelector({value, onChange}: StyleSelectorProps) {
           active={selectedVariant === 'solid'}
           onClick={() => onChange({...value, variant: 'solid'})}
         >
-          <span className="block h-5 w-full rounded-button bg-foreground/85" />
+          <span
+            className="block h-5 w-full"
+            style={{backgroundColor: tint, borderRadius}}
+          />
         </ButtonStyleItem>
         <ButtonStyleItem
           label={<Trans message="Glass" />}
           active={selectedVariant === 'glass'}
           onClick={() => onChange({...value, variant: 'glass'})}
         >
-          <span className="block h-5 w-full rounded-button border border-border bg-linear-to-br from-foreground/25 to-background/50" />
+          <span
+            className="block h-5 w-full border border-border"
+            style={{
+              borderRadius,
+              backgroundColor: `color-mix(in srgb, ${tint} 20%, transparent)`,
+            }}
+          />
         </ButtonStyleItem>
         <ButtonStyleItem
           label={<Trans message="Outline" />}
           active={selectedVariant === 'outline'}
           onClick={() => onChange({...value, variant: 'outline'})}
         >
-          <span className="block h-5 w-full rounded-button border-2 border-foreground/45 bg-transparent" />
+          <span
+            className="block h-5 w-full border-2"
+            style={{borderColor: tint, borderRadius}}
+          />
         </ButtonStyleItem>
       </div>
     </div>
