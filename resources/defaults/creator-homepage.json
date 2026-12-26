@@ -60,27 +60,27 @@
           "title": "Publish your first offer",
           "description": "Set up your storefront and add a product, course, or service.",
           "image": {
-            "src": "/linket-mela-storefront.png",
-            "width": 1920,
-            "height": 1298
+            "src": "images/landing/creator-storefront.svg",
+            "width": 1280,
+            "height": 880
           }
         },
         {
           "title": "Bring customers to your store",
           "description": "Share your storefront on social media, in Telegram, or with customers directly.",
           "image": {
-            "src": "/linket-mela-storefront.png",
-            "width": 1920,
-            "height": 1298
+            "src": "images/landing/creator-hero.svg",
+            "width": 1280,
+            "height": 880
           }
         },
         {
           "title": "Sell and manage orders",
           "description": "Track orders in your dashboard. Buyers can pay for eligible digital products through Chapa.",
           "image": {
-            "src": "/linket-mela-storefront.png",
-            "width": 1920,
-            "height": 1298
+            "src": "images/landing/creator-checkout.svg",
+            "width": 1280,
+            "height": 880
           }
         }
       ],
