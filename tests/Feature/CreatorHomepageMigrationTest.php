@@ -134,6 +134,32 @@ class CreatorHomepageMigrationTest extends TestCase
         $this->assertSame($custom, $this->readPage());
     }
 
+    public function test_stock_creator_journey_uses_the_same_replaceable_storefront_screenshot(): void
+    {
+        $this->savePage(['sections' => [[
+            'name' => 'features-grid',
+            'presentation' => 'journey',
+            'title' => 'From your first idea to your first sale',
+            'features' => array_map(
+                fn (string $src): array => ['image' => ['src' => $src]],
+                [
+                    'images/landing/creator-storefront.svg',
+                    'images/landing/creator-hero.svg',
+                    'images/landing/creator-checkout.svg',
+                ],
+            ),
+        ]]]);
+
+        $this->runMigrations();
+        $updated = $this->readPage();
+        foreach ($updated['sections'][0]['features'] as $feature) {
+            $this->assertSame('/linket-mela-storefront.png', $feature['image']['src']);
+        }
+
+        $this->runMigrations();
+        $this->assertSame($updated, $this->readPage());
+    }
+
     private function runMigrations(): void
     {
         foreach ([
@@ -142,6 +168,7 @@ class CreatorHomepageMigrationTest extends TestCase
             '2026_12_25_085412_apply_linket_showcase_layout.php',
             '2026_12_26_100000_upgrade_legacy_creator_showcase_hero.php',
             '2026_12_26_110000_add_creator_hero_screenshot.php',
+            '2026_12_26_120000_use_storefront_screenshot_for_creator_journey.php',
         ] as $file) {
             $migration = require database_path('migrations/'.$file);
             $migration->up();

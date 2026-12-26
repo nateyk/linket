@@ -8,7 +8,7 @@ it('renders labelled tabs and the first offer panel', () => {
   const html = renderToStaticMarkup(<CreatorJourneyShowcase config={{
     name: 'features-grid', presentation: 'journey', title: 'How it works',
     features: [
-      {title: 'Publish', description: 'Add an offer.', image: {src: 'images/landing/creator-storefront.svg'}},
+      {title: 'Publish', description: 'Add an offer.', image: {src: '/uploads/storefront.png', width: 1920, height: 1298}},
       {title: 'Share', description: 'Share your link.'},
     ],
   }} />);
@@ -17,4 +17,5 @@ it('renders labelled tabs and the first offer panel', () => {
   expect(html).toContain('role="tabpanel"');
   expect(html).toContain('Add an offer.');
   expect(html).toContain('Share');
+  expect(html).toContain('link.et/selamstudio');
 });

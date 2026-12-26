@@ -80,7 +80,7 @@ describe('Linket homepage hero background', () => {
     expect(html).toContain('alt="Mela Studio storefront"');
     expect(html).toContain('width="1920"');
     expect(html).toContain('height="1298"');
-    expect(html).toContain('Linket storefront preview');
+    expect(html).toContain('link.et/selamstudio');
     expect(html).not.toContain('Mela Studio on Linket');
   });
 

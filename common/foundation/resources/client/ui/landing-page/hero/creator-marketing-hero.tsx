@@ -24,7 +24,7 @@ export function CreatorMarketingHero({config}: {config: HeroSplitWithScreenshotC
       </div>
       <div className="creator-showcase-hero-frame">
         {config.showcaseImage?.src ? (
-          <CreatorScreenshotFrame image={config.showcaseImage} alt={config.imageAlt} />
+          <CreatorScreenshotFrame image={config.showcaseImage} alt={config.imageAlt} eager />
         ) : (
           <CreatorStorefrontPreview />
         )}
