@@ -80,6 +80,29 @@ class CreatorHomepageMigrationTest extends TestCase
         $this->assertSame($page, $this->readPage());
     }
 
+    public function test_legacy_stock_creator_hero_is_upgraded_to_showcase_layout(): void
+    {
+        $page = ['sections' => [[
+            'name' => 'hero-split-with-screenshot',
+            'presentation' => 'creator',
+            'title' => 'One link. Your entire creator business.',
+            'description' => 'Bring your content, digital products, services, and audience together in one beautiful storefront.',
+        ]]];
+        $this->savePage($page);
+
+        $this->runMigrations();
+        $updated = $this->readPage();
+
+        $this->assertTrue($updated['sections'][0]['showStorefrontPreview']);
+        $this->assertTrue($updated['sections'][0]['showcaseLayout']);
+        $this->assertSame('Your storefront, built to sell', $updated['sections'][0]['title']);
+        $this->assertSame('Sell digital products, teach courses, and offer services from your own storefront.', $updated['sections'][0]['description']);
+        $this->assertSame('Built for Ethiopia', $updated['sections'][0]['badge']);
+
+        $this->runMigrations();
+        $this->assertSame($updated, $this->readPage());
+    }
+
     public function test_missing_sections_are_left_unchanged(): void
     {
         $this->savePage(['custom' => true]);
@@ -93,6 +116,7 @@ class CreatorHomepageMigrationTest extends TestCase
             '2026_12_23_160000_refine_linket_homepage_visuals.php',
             '2026_12_25_081404_update_linket_homepage_storefront_showcase.php',
             '2026_12_25_085412_apply_linket_showcase_layout.php',
+            '2026_12_26_100000_upgrade_legacy_creator_showcase_hero.php',
         ] as $file) {
             $migration = require database_path('migrations/'.$file);
             $migration->up();
