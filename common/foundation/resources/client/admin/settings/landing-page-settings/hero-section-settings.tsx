@@ -54,6 +54,7 @@ export function HeroSectionSettings({index}: {index: number}) {
   const creatorSplit = heroName === 'hero-split-with-screenshot' && presentation === 'creator';
   const deviceMockup = useWatch({name: `${prefix}.deviceMockup`}) === true;
   const showStorefrontPreview = useWatch({name: `${prefix}.showStorefrontPreview`}) === true;
+  const showcaseLayout = useWatch({name: `${prefix}.showcaseLayout`}) === true;
   const buttons = useFieldArray<AdminSettings>({
     name: `${prefix}.buttons`,
   });
@@ -220,12 +221,24 @@ export function HeroSectionSettings({index}: {index: number}) {
         formPrefix={prefix}
         label={<Trans message={creatorSplit && deviceMockup ? 'Device mockup PNG' : 'Header image'} />}
       /> : null}
-      {creatorSplit && !showStorefrontPreview && deviceMockup ? (
+      {creatorSplit && showStorefrontPreview && showcaseLayout ? (
+        <>
+          <LandingPageImageSelector
+            formPrefix={prefix}
+            imagePath={`${prefix}.showcaseImage`}
+            label={<Trans message="Storefront screenshot" />}
+          />
+          <p className="text-sm leading-6 text-muted-foreground">
+            <Trans message="Upload a storefront screenshot. The browser frame displays the full image without cropping." />
+          </p>
+        </>
+      ) : null}
+      {(creatorSplit && !showStorefrontPreview && deviceMockup) || (creatorSplit && showStorefrontPreview && showcaseLayout) ? (
         <HookForm.Field name={`${prefix}.imageAlt`}>
           <Field.Label>
             <Trans message="Image alternative text" />
           </Field.Label>
-          <Input placeholder="Example Linket storefront on desktop and mobile" />
+          <Input placeholder="Describe the storefront screenshot" />
           <Field.Error />
         </HookForm.Field>
       ) : null}

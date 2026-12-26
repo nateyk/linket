@@ -1,3 +1,4 @@
+import {CreatorScreenshotFrame} from '@common/ui/landing-page/hero/creator-screenshot-frame';
 import {CreatorStorefrontPreview} from '@common/ui/landing-page/hero/creator-storefront-preview';
 import type {HeroSplitWithScreenshotConfig} from '@common/ui/landing-page/hero/hero-split-with-screenshot';
 import {Buttons} from '@common/ui/landing-page/hero/shared';
@@ -21,7 +22,13 @@ export function CreatorMarketingHero({config}: {config: HeroSplitWithScreenshotC
         {config.buttons?.length ? <Buttons buttons={config.buttons} className="creator-showcase-actions" /> : null}
         <p className="creator-showcase-caption"><Trans message="Digital products · Courses · Services" /></p>
       </div>
-      <div className="creator-showcase-hero-frame"><CreatorStorefrontPreview /></div>
+      <div className="creator-showcase-hero-frame">
+        {config.showcaseImage?.src ? (
+          <CreatorScreenshotFrame image={config.showcaseImage} alt={config.imageAlt} />
+        ) : (
+          <CreatorStorefrontPreview />
+        )}
+      </div>
     </section>
   );
 }

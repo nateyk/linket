@@ -65,6 +65,25 @@ describe('Linket homepage hero background', () => {
     expect(html).toContain('Mela Studio on Linket');
   });
 
+  it('renders an uploaded screenshot in the browser frame for the showcase hero', () => {
+    const html = renderToStaticMarkup(
+      <LandingPageContext.Provider value={{defaultIcons: {}, sections: []}}>
+        <HeroSplitWithScreenshot config={{
+          name: 'hero-split-with-screenshot', presentation: 'creator',
+          showStorefrontPreview: true, showcaseLayout: true,
+          showcaseImage: {src: '/uploads/storefront.png', width: 1920, height: 1298},
+          imageAlt: 'Mela Studio storefront',
+        }} />
+      </LandingPageContext.Provider>,
+    );
+    expect(html).toContain('/uploads/storefront.png');
+    expect(html).toContain('alt="Mela Studio storefront"');
+    expect(html).toContain('width="1920"');
+    expect(html).toContain('height="1298"');
+    expect(html).toContain('Linket storefront preview');
+    expect(html).not.toContain('Mela Studio on Linket');
+  });
+
   it('renders a labelled storefront showcase for the centered creator hero', () => {
     const html = renderToStaticMarkup(
       <LandingPageContext.Provider value={{defaultIcons: {}, sections: []}}>

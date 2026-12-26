@@ -23,6 +23,7 @@ export type HeroSplitWithScreenshotConfig = BaseHeroConfig & {
   deviceMockup?: boolean;
   showStorefrontPreview?: boolean;
   showcaseLayout?: boolean;
+  showcaseImage?: LandingPageImageConfig;
   imageAlt?: string;
 };
 
