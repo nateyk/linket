@@ -57,14 +57,14 @@ export function ServiceCard({
           className={cn(
             buttonVariants({variant: 'ghost', size: 'sm'}),
             buttonAppearance.className,
-            'h-auto min-h-9 max-w-[45%] [overflow-wrap:anywhere] whitespace-normal pointer-coarse:min-h-11',
+            'h-auto text-center min-h-9 max-w-[45%] [overflow-wrap:anywhere] whitespace-normal pointer-coarse:min-h-11',
           )}
           style={buttonAppearance.style}
           aria-label={trans(
-            message('View :title', {values: {title: service.title}}),
+            message('View service: :title', {values: {title: service.title}}),
           )}
         >
-          <Trans message="View" />
+          <Trans message="View service" />
         </a>
       }
       imageFallback={fallback}

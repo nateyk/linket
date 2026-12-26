@@ -29,6 +29,7 @@ export interface ProductCardClassNames {
 
 export interface ProductCardProps {
   images: string[];
+  coverLoading?: 'lazy' | 'eager';
   title: string;
   titleHref?: string;
   description?: string | null;
@@ -72,6 +73,7 @@ const carouselVariants: Variants = {
 
 export function ProductCard({
   images,
+  coverLoading = 'lazy',
   title,
   titleHref,
   description,
@@ -135,6 +137,7 @@ export function ProductCard({
           // Storefront single cover: skip AnimatePresence/spring chrome.
           <ProductCover
             cover={{url: images[0]}}
+            loading={coverLoading}
             alt={title}
             aspect=""
             className="h-full w-full"

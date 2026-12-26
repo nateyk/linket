@@ -81,7 +81,10 @@ export function CreatorProfileLayout({
   isPreview = false,
   previewSection,
 }: CreatorProfileLayoutProps) {
-  const profile = profileConfig || getCreatorProfileConfig(biolink);
+  const profile = useMemo(
+    () => profileConfig || getCreatorProfileConfig(biolink),
+    [profileConfig, biolink],
+  );
   const activeContent = content.filter(item => item.active);
   const shopWidget = activeContent
     .filter(item => item.model_type === 'biolinkWidget' && item.type === 'shop')
@@ -223,7 +226,10 @@ function MobileCreatorProfile({
       ? [{label: trans(message('About')), icon: InfoIcon, value: 'about'}]
       : []),
   ];
-  const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
+  const buttonAppearance = useMemo(
+    () => resolveBiolinkButtonAppearance(appearance),
+    [appearance],
+  );
 
   // Nav buttons and the editor's tab sync share this exact path: switch
   // section, jump back to the top (instant — no smooth animation, so
@@ -630,7 +636,10 @@ const CreatorCard = memo(function CreatorCard({
     biolink.is_verified === true ||
     biolink.is_verified === 'true' ||
     biolink.is_verified === '1';
-  const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
+  const buttonAppearance = useMemo(
+    () => resolveBiolinkButtonAppearance(appearance),
+    [appearance],
+  );
   const containerRadius = resolveBiolinkContainerRadius(appearance);
   return (
     <Card.Root
@@ -660,14 +669,13 @@ const CreatorCard = memo(function CreatorCard({
         {profile.available_for_work && (
           <Badge
             variant="positive"
-            className="absolute end-2.5 top-2.5 z-10 h-auto max-w-[calc(100%-1.25rem)] gap-1 rounded-badge border-positive/20 bg-[var(--biolink-surface-strong)] px-2 py-0.5 text-[11px] leading-tight font-medium text-[var(--biolink-positive,var(--color-positive))] backdrop-blur-md backdrop-saturate-150 sm:end-3 sm:top-3"
+            className="absolute end-2.5 top-2.5 z-10 h-auto max-w-[calc(100%-1.25rem)] gap-1 rounded-badge border-positive/20 bg-[var(--biolink-surface-strong)] px-2.5 py-1 text-xs leading-tight font-semibold text-[var(--biolink-text)] whitespace-normal [overflow-wrap:anywhere] backdrop-blur-md backdrop-saturate-150 sm:end-3 sm:top-3"
           >
             <span
               data-slot="status-indicator"
               aria-hidden="true"
               className="relative flex size-1.5 shrink-0"
             >
-              <span className="absolute inset-0 rounded-full bg-[var(--biolink-positive,var(--color-positive))] opacity-60 motion-safe:animate-ping" />
               <span className="relative size-1.5 rounded-full bg-[var(--biolink-positive,var(--color-positive))]" />
             </span>
             <Trans message="Available for work" />
@@ -677,7 +685,7 @@ const CreatorCard = memo(function CreatorCard({
 
       <Card.Content className="px-4 pb-4 sm:px-5 sm:pb-5">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3 sm:gap-4">
-          <div className="relative z-10 -mt-10 size-22 shrink-0">
+          <div className="relative z-10 -mt-10 size-22 shrink-0 rounded-[var(--biolink-avatar-radius)] ring-2 ring-[var(--biolink-surface-strong)]">
             <Avatar.Root className={cn(biolinkAvatarClassName, 'size-full')}>
               <Avatar.Image
                 src={profile.avatar_url}
@@ -714,7 +722,7 @@ const CreatorCard = memo(function CreatorCard({
               )}
             </div>
             {(profile.profile_title || profile.headline) && (
-              <p className="line-clamp-2 text-sm leading-snug text-pretty text-[var(--biolink-muted-text)]">
+              <p className="line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere] text-pretty text-[var(--biolink-muted-text)]">
                 {profile.profile_title || profile.headline}
               </p>
             )}
@@ -731,19 +739,23 @@ const CreatorCard = memo(function CreatorCard({
                 variant="ghost"
                 className={cn(
                   buttonAppearance.className,
-                  'w-full min-h-11 @4xl:w-auto @4xl:min-w-40 @4xl:max-w-56',
+                  'w-full h-auto min-h-11 whitespace-normal [overflow-wrap:anywhere] @4xl:w-auto @4xl:min-w-40 @4xl:max-w-56',
                 )}
                 style={buttonAppearance.style}
               >
                 <MailIcon data-icon="inline-start" />
-                <Trans message="Message" />
+                {profile.available_for_work ? (
+                  <Trans message="Contact for work" />
+                ) : (
+                  <Trans message="Contact me" />
+                )}
               </LinkButton>
             </div>
           )}
 
           {profile.bio && (
             <p
-              className="text-base leading-relaxed break-words text-[var(--biolink-muted-text)]"
+              className="text-base leading-relaxed [overflow-wrap:anywhere] break-words text-[var(--biolink-muted-text)]"
             >
               {profile.bio}
             </p>

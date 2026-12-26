@@ -46,11 +46,11 @@ describe('service card', () => {
     render(<ServiceCard service={service} appearance={null} />);
 
     const view = screen.getByRole('link', {
-      name: 'View Brand identity sprint',
+      name: 'View service: Brand identity sprint',
     });
 
     expect(view.getAttribute('href')).toBe(service.public_url);
-    expect(view.textContent).toContain('View');
+    expect(view.textContent).toContain('View service');
   });
 
   it('says quote-only instead of inventing a starting price', () => {
@@ -78,7 +78,7 @@ describe('service card', () => {
     render(<ServiceCard service={service} appearance={null} />);
 
     expect(
-      screen.getByRole('link', {name: 'View Brand identity sprint'}),
+      screen.getByRole('link', {name: 'View service: Brand identity sprint'}),
     ).toBeTruthy();
   });
 

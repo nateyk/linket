@@ -130,3 +130,13 @@ test('global finish options expose aria-pressed and semantic selection chrome', 
   expect(outline.getAttribute('aria-pressed')).toBe('true');
   expect(glass.getAttribute('aria-pressed')).toBe('false');
 });
+
+test('style captions activate the associated finish and roundness controls', () => {
+  renderAppearanceTab();
+  fireEvent.click(trigger('Style'));
+  fireEvent.click(screen.getByText('Outline'));
+  expect(trigger('Outline').getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByText('Square'));
+  expect(trigger('Square').getAttribute('aria-pressed')).toBe('true');
+  expect(trigger('Outline').getAttribute('aria-pressed')).toBe('true');
+});

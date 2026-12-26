@@ -1,4 +1,12 @@
 {
+  "View product": "ምርቱን ይመልከቱ",
+  "View course": "ኮርሱን ይመልከቱ",
+  "View service": "አገልግሎቱን ይመልከቱ",
+  "View product: :title": "ምርቱን ይመልከቱ — :title",
+  "View course: :title": "ኮርሱን ይመልከቱ — :title",
+  "View service: :title": "አገልግሎቱን ይመልከቱ — :title",
+  "Contact for work": "ለሥራ ያግኙኝ",
+  "Contact me": "ያግኙኝ",
   "Portal": "ፖርታል",
   "Portal navigation": "የፖርታል ምናሌ",
   "Courses": "ኮርሶች",
