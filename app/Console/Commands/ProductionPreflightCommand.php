@@ -275,27 +275,32 @@ class ProductionPreflightCommand extends Command
                 str_contains($events, 'marketplace:reconcile'),
                 'marketplace:reconcile',
             );
+        } catch (Throwable) {
+            $add('scheduler_marketplace_reconcile_registered', false, 'Unable to inspect scheduler registration');
+        }
 
+        try {
             $heartbeatOk = ScheduleLogItem::scheduleRanInLast30Minutes();
+            $heartbeat = ScheduleLogItem::query()
+                ->whereIn('command', [ScheduleHealthCommand::class, (new ScheduleHealthCommand())->getName()])
+                ->latest('ran_at')
+                ->value('ran_at');
+
             $add(
                 'scheduler_heartbeat',
                 $heartbeatOk,
                 $heartbeatOk ? 'schedule health recent' : 'no recent schedule:be-health',
                 $strict,
             );
-
-            $heartbeat = ScheduleLogItem::query()
-                ->whereIn('command', [ScheduleHealthCommand::class, (new ScheduleHealthCommand())->getName()])
-                ->latest('ran_at')
-                ->value('ran_at');
             $add(
                 'scheduler_last_heartbeat',
                 true,
                 $heartbeat ? (string) $heartbeat : 'never',
                 false,
             );
-        } catch (Throwable $e) {
-            $add('scheduler_marketplace_reconcile_registered', false, $this->sanitize($e->getMessage()));
+        } catch (Throwable) {
+            $add('scheduler_heartbeat', false, 'Unable to read scheduler heartbeat', $strict);
+            $add('scheduler_last_heartbeat', false, 'unknown', false);
         }
     }
 
@@ -335,16 +340,38 @@ class ProductionPreflightCommand extends Command
      */
     private function checkOperationalDiagnostics(callable $add): void
     {
-        $failedJobs = Schema::hasTable('failed_jobs')
-            ? (int) DB::table('failed_jobs')->count()
-            : 0;
-        $add(
-            'failed_jobs_count',
-            true,
-            (string) $failedJobs,
-            false,
-        );
+        try {
+            $failedJobs = Schema::hasTable('failed_jobs')
+                ? (int) DB::table('failed_jobs')->count()
+                : 0;
+            $add('failed_jobs_count', true, (string) $failedJobs, false);
+        } catch (Throwable) {
+            $add('failed_jobs_count', false, 'Unable to read failed jobs; count unknown', false);
+        }
 
+        $this->checkDeliveryBacklogs($add);
+    }
+
+    private function checkDeliveryBacklogs(callable $add): void
+    {
+        // Inspect only: scheduled workers retain responsibility for retries.
+        $backlogs = [
+            'notification_outbox_backlog' => fn () => DB::table('notification_outbox')
+                ->where(fn ($query) => $query->whereNull('processed_at')->orWhere('broadcast_pending', true)),
+            'telegram_delivery_backlog' => fn () => DB::table('telegram_deliveries')
+                ->whereIn('status', ['pending', 'sending']),
+        ];
+
+        foreach ($backlogs as $name => $query) {
+            try {
+                $pending = $query();
+                $total = (clone $pending)->count();
+                $due = $pending->where('available_at', '<=', now())->count();
+                $add($name, true, "pending={$total}; due={$due} (diagnostic only)", false);
+            } catch (Throwable) {
+                $add($name, false, 'Unable to read delivery backlog; count unknown', false);
+            }
+        }
     }
 
     private function sanitize(string $msg): string
