@@ -275,24 +275,23 @@ class ProductionPreflightCommand extends Command
                 str_contains($events, 'marketplace:reconcile'),
                 'marketplace:reconcile',
             );
-
         } catch (Throwable) {
             $add('scheduler_marketplace_reconcile_registered', false, 'Unable to inspect scheduler registration');
         }
 
         try {
             $heartbeatOk = ScheduleLogItem::scheduleRanInLast30Minutes();
+            $heartbeat = ScheduleLogItem::query()
+                ->whereIn('command', [ScheduleHealthCommand::class, (new ScheduleHealthCommand())->getName()])
+                ->latest('ran_at')
+                ->value('ran_at');
+
             $add(
                 'scheduler_heartbeat',
                 $heartbeatOk,
                 $heartbeatOk ? 'schedule health recent' : 'no recent schedule:be-health',
                 $strict,
             );
-
-            $heartbeat = ScheduleLogItem::query()
-                ->whereIn('command', [ScheduleHealthCommand::class, (new ScheduleHealthCommand())->getName()])
-                ->latest('ran_at')
-                ->value('ran_at');
             $add(
                 'scheduler_last_heartbeat',
                 true,
@@ -341,16 +340,16 @@ class ProductionPreflightCommand extends Command
      */
     private function checkOperationalDiagnostics(callable $add): void
     {
-        $failedJobs = Schema::hasTable('failed_jobs')
-            ? (int) DB::table('failed_jobs')->count()
-            : 0;
-        $add(
-            'failed_jobs_count',
-            true,
-            (string) $failedJobs,
-            false,
-        );
+        try {
+            $failedJobs = Schema::hasTable('failed_jobs')
+                ? (int) DB::table('failed_jobs')->count()
+                : 0;
+            $add('failed_jobs_count', true, (string) $failedJobs, false);
+        } catch (Throwable) {
+            $add('failed_jobs_count', false, 'Unable to read failed jobs; count unknown', false);
+        }
 
+        $this->checkDeliveryBacklogs($add);
     }
 
     private function checkDeliveryBacklogs(callable $add): void
