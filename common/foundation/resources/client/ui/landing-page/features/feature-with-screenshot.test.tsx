@@ -26,7 +26,7 @@ describe('creator homepage product screenshot showcase', () => {
       ...base, mediaVariant: 'browser', image: {src: 'images/landing/creator-storefront.svg'},
     }} />);
     expect(html).toContain('creator-showcase-storefront');
-    expect(html).toContain('Illustrative Linket storefront');
+    expect(html).toContain('Mela Studio on Linket');
     expect(html).toContain('Choose your page layout.');
   });
 
