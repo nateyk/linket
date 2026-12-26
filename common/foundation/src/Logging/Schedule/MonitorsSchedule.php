@@ -2,9 +2,9 @@
 
 namespace Common\Logging\Schedule;
 
-use App\Conversations\Email\Commands\ImportEmailsViaImap;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Stringable;
 use Symfony\Component\Stopwatch\Stopwatch;
@@ -49,20 +49,6 @@ trait MonitorsSchedule
                     $signature = $namespace;
                 }
 
-                // check if command already ran with the same signature and exit code in the last hour
-                $lastLogItem = ScheduleLogItem::query()
-                    ->where('command', $signature)
-                    ->when(
-                        // only keep one log item of ScheduleHealthCommand
-                        $namespace !== ScheduleHealthCommand::class,
-                        function ($query) use ($event) {
-                            $query
-                                ->where('exit_code', $event->exitCode)
-                                ->where('ran_at', '>=', now()->subHour());
-                        },
-                    )
-                    ->first();
-
                 $data = [
                     'command' => $signature,
                     'output' => trim($output->limit(1000)->toString(), "\n"),
@@ -74,19 +60,44 @@ trait MonitorsSchedule
                     ),
                 ];
 
-                if ($lastLogItem) {
-                    $lastLogItem
-                        ->fill([
-                            ...$data,
-                            'ran_at' => $logItem->ran_at,
-                            'count_in_last_hour' =>
-                                $lastLogItem->count_in_last_hour + 1,
-                        ])
-                        ->save();
-                } else {
-                    $logItem->fill($data)->save();
-                }
+                $this->recordScheduleLog(
+                    $logItem,
+                    $namespace === ScheduleHealthCommand::class,
+                    $data,
+                );
             });
         });
+    }
+
+    /** @param array{command: string, output: string, exit_code: int|null, duration: int|float} $data */
+    protected function recordScheduleLog(
+        ScheduleLogItem $logItem,
+        bool $heartbeat,
+        array $data,
+    ): void {
+        try {
+            $lastLogItem = ScheduleLogItem::query()
+                ->where('command', $data['command'])
+                ->when(!$heartbeat, fn($query) => $query
+                    ->where('exit_code', $data['exit_code'])
+                    ->where('ran_at', '>=', now()->subHour()))
+                ->latest('ran_at')
+                ->first();
+
+            if ($lastLogItem) {
+                ScheduleLogItem::query()
+                    ->whereKey($lastLogItem->getKey())
+                    ->increment('count_in_last_hour', 1, [
+                        ...$data,
+                        'ran_at' => $logItem->ran_at,
+                    ]);
+            } else {
+                $logItem->fill($data)->save();
+            }
+        } catch (QueryException $exception) {
+            // Monitoring must not turn a completed task into a failure or prevent
+            // subsequent tasks from running. Report it; do not fabricate a heartbeat.
+            report($exception);
+        }
     }
 }
