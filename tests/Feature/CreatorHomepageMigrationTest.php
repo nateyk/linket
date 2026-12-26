@@ -110,6 +110,30 @@ class CreatorHomepageMigrationTest extends TestCase
         $this->assertSame(['custom' => true], $this->readPage());
     }
 
+    public function test_storefront_screenshot_is_added_to_stock_hero_without_overwriting_custom_images(): void
+    {
+        $hero = [
+            'name' => 'hero-split-with-screenshot',
+            'presentation' => 'creator',
+            'title' => 'Your storefront, built to sell',
+            'showStorefrontPreview' => true,
+            'showcaseLayout' => true,
+        ];
+        $this->savePage(['sections' => [$hero]]);
+        $this->runMigrations();
+        $updated = $this->readPage();
+        $this->assertSame('/linket-mela-storefront.png', $updated['sections'][0]['showcaseImage']['src']);
+        $this->runMigrations();
+        $this->assertSame($updated, $this->readPage());
+
+        $hero['showcaseImage'] = ['src' => '/uploads/custom.png'];
+        $hero['imageAlt'] = 'Custom storefront';
+        $custom = ['sections' => [$hero]];
+        $this->savePage($custom);
+        $this->runMigrations();
+        $this->assertSame($custom, $this->readPage());
+    }
+
     private function runMigrations(): void
     {
         foreach ([
@@ -117,6 +141,7 @@ class CreatorHomepageMigrationTest extends TestCase
             '2026_12_25_081404_update_linket_homepage_storefront_showcase.php',
             '2026_12_25_085412_apply_linket_showcase_layout.php',
             '2026_12_26_100000_upgrade_legacy_creator_showcase_hero.php',
+            '2026_12_26_110000_add_creator_hero_screenshot.php',
         ] as $file) {
             $migration = require database_path('migrations/'.$file);
             $migration->up();

@@ -41,7 +41,13 @@
           "width": 1280,
           "height": 880
         }
-      ]
+      ],
+      "showcaseImage": {
+        "src": "/linket-mela-storefront.png",
+        "width": 1920,
+        "height": 1298
+      },
+      "imageAlt": "Mela Studio storefront with its profile and three design products"
     },
     {
       "name": "features-grid",
