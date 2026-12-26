@@ -63,7 +63,7 @@ describe('services section', () => {
 
     expect(await screen.findByText('Brand identity sprint')).toBeTruthy();
     expect(screen.getByText('Starting at')).toBeTruthy();
-    expect(screen.getByRole('link', {name: 'View Brand identity sprint'})).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'View service: Brand identity sprint'})).toBeTruthy();
     expect(screen.queryByText('1 package')).toBeNull();
   });
 
