@@ -38,11 +38,11 @@ test('renders each illustration and supports custom or missing images', async ()
       {title: 'Plain', description: 'No image'},
     ],
   }} />);
-  expect(screen.getByRole('tabpanel').textContent).toContain('Brand Design Handbook');
+  expect(screen.getByRole('tabpanel').querySelector('img')?.getAttribute('src')).toContain('creator-storefront.svg');
   await user.click(screen.getByRole('tab', {name: 'Share'}));
-  expect(screen.getByRole('tabpanel').textContent).toContain('Storefront link');
+  expect(screen.getByRole('tabpanel').querySelector('img')?.getAttribute('src')).toContain('creator-hero.svg');
   await user.click(screen.getByRole('tab', {name: 'Checkout'}));
-  expect(screen.getByRole('tabpanel').textContent).toContain('Payment confirmed');
+  expect(screen.getByRole('tabpanel').querySelector('img')?.getAttribute('src')).toContain('creator-checkout.svg');
   await user.click(screen.getByRole('tab', {name: 'Custom'}));
   expect(screen.getByRole('tabpanel').querySelector('img')?.getAttribute('src')).toContain('/uploads/custom.svg');
   await user.click(screen.getByRole('tab', {name: 'Plain'}));

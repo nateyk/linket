@@ -86,6 +86,9 @@
 
 .creator-showcase-hero-frame { margin-top: clamp(28px, 3vw, 44px); }
 
+.creator-showcase-tab-art { max-width: 820px; }
+.creator-showcase-tab-art figure > img { max-height: 560px; object-fit: contain; }
+
 .creator-showcase-hero-frame figure, .creator-showcase-tab-art figure,
 .creator-showcase-storefront figure {
   border-radius: 12px;

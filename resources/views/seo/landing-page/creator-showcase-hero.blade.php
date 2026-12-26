@@ -31,7 +31,7 @@
               <span class="size-2.5 rounded-full bg-muted-foreground" style="opacity: {{ $opacity / 100 }}"></span>
             @endforeach
           </div>
-          <div class="mx-auto rounded-full border border-border bg-background px-4 py-1 text-xs text-muted-foreground sm:min-w-64">{{ __('Linket storefront preview') }}</div>
+          <div class="mx-auto rounded-full border border-border bg-background px-4 py-1 text-xs text-muted-foreground sm:min-w-64">link.et/selamstudio</div>
         </div>
         <img
           src="{{ asset($hero['showcaseImage']['src']) }}"
@@ -49,7 +49,7 @@
             <span class="size-2.5 rounded-full bg-muted-foreground" style="opacity: {{ $opacity / 100 }}"></span>
           @endforeach
         </div>
-        <a href="https://linket.agrigebeya.com/noavcth7" class="mx-auto flex items-center gap-2 rounded-full border border-border bg-background px-4 py-1 text-xs text-muted-foreground sm:min-w-64">linket.agrigebeya.com / noavcth7</a>
+        <div class="mx-auto flex items-center gap-2 rounded-full border border-border bg-background px-4 py-1 text-xs text-muted-foreground sm:min-w-64">link.et/selamstudio</div>
       </div>
       <div class="grid gap-5 p-4 sm:gap-6 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8 lg:p-8">
         <div class="min-w-0">

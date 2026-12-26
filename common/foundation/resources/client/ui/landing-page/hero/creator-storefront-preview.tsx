@@ -24,7 +24,7 @@ export function CreatorStorefrontPreview({variant = 'hero'}: {variant?: 'hero' |
         </div>
         <a href={storefrontUrl} className="mx-auto flex min-w-0 items-center gap-2 rounded-full border border-border bg-background px-4 py-1 text-xs text-muted-foreground sm:min-w-64">
           <LinkIcon aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>linket.agrigebeya.com / noavcth7</span>
+          <span>link.et / selamstudio</span>
         </a>
         <PanelsTopLeftIcon aria-hidden="true" className="hidden size-4 text-muted-foreground sm:block" />
       </div>

@@ -1,8 +1,6 @@
-import {CreatorStorefrontPreview} from '@common/ui/landing-page/hero/creator-storefront-preview';
-import {CreatorProcessArtwork} from '@common/ui/landing-page/features/creator-process-artwork';
+import {CreatorScreenshotFrame} from '@common/ui/landing-page/hero/creator-screenshot-frame';
 import type {FeaturesGridConfig} from '@common/ui/landing-page/features/features-grid';
 import {Trans} from '@ui/i18n/trans';
-import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import {Tabs} from '@shadcn/tabs/tabs';
 
 export function CreatorJourneyShowcase({config}: {config: FeaturesGridConfig}) {
@@ -26,10 +24,12 @@ export function CreatorJourneyShowcase({config}: {config: FeaturesGridConfig}) {
           <h3><Trans message={feature.title} /></h3>
           <p><Trans message={feature.description} /></p>
           <div className="creator-showcase-tab-art">
-            {feature.image?.src === 'images/landing/creator-storefront.svg' ? <CreatorStorefrontPreview />
-              : feature.image?.src === 'images/landing/creator-hero.svg' ? <CreatorProcessArtwork variant="share" />
-              : feature.image?.src === 'images/landing/creator-checkout.svg' ? <CreatorProcessArtwork variant="checkout" />
-              : feature.image?.src ? <img src={getAssetUrl(feature.image.src)} alt="" width={feature.image.width} height={feature.image.height} loading="lazy" /> : null}
+            {feature.image?.src ? (
+              <CreatorScreenshotFrame
+                image={feature.image}
+                alt={`${feature.title} storefront preview`}
+              />
+            ) : null}
           </div>
         </Tabs.Panel>)}
       </Tabs.Root> : null}
