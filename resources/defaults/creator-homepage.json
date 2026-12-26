@@ -2,10 +2,12 @@
   "sections": [
     {
       "name": "hero-split-with-screenshot",
-      "title": "Build a storefront for your digital business",
-      "description": "Sell digital products, teach online courses, and offer services from your own storefront. Set up your shop without code and share it wherever your customers are.",
+      "title": "Your storefront, built to sell",
+      "description": "Sell digital products, teach courses, and offer services from your own storefront.",
       "badge": "Built for Ethiopia",
       "presentation": "creator",
+      "showStorefrontPreview": true,
+      "showcaseLayout": true,
       "showSearchBarSlot": false,
       "buttons": [
         {
@@ -84,6 +86,7 @@
       "description": "Show customers who you are, what you offer, and how to get in touch from a storefront you can make your own.",
       "badge": "Your storefront",
       "presentation": "creator",
+      "centeredLayout": true,
       "wrapIconsInBg": false,
       "imageSize": "lg",
       "alignLeft": false,
@@ -94,17 +97,17 @@
       },
       "features": [
         {
-          "icon": "brand",
+          "icon": "palette",
           "title": "Make it look like you",
           "description": "Choose colors, layouts, images, and the content people see first."
         },
         {
-          "icon": "stores",
+          "icon": "storefront",
           "title": "Sell from your own page",
           "description": "Display products, courses, services, and your profile together."
         },
         {
-          "icon": "insights",
+          "icon": "mobile",
           "title": "Built for mobile",
           "description": "Showcase your work on the screens your audience uses every day."
         }
@@ -119,24 +122,44 @@
       "badge": "Products and services",
       "features": [
         {
-          "icon": "stores",
+          "icon": "ebook",
           "title": "Ebooks and guides",
-          "description": "Publish an original recipe ebook, revision guide, or workbook."
+          "description": "Publish an original recipe ebook, revision guide, or workbook.",
+          "image": {
+            "src": "linket-category-ebooks.svg",
+            "width": 1023,
+            "height": 813
+          }
         },
         {
-          "icon": "links",
+          "icon": "download",
           "title": "Digital downloads",
-          "description": "Sell useful files such as budget templates, design assets, or sewing patterns."
+          "description": "Sell useful files such as budget templates, design assets, or sewing patterns.",
+          "image": {
+            "src": "linket-category-downloads.svg",
+            "width": 854,
+            "height": 770
+          }
         },
         {
-          "icon": "date",
+          "icon": "course",
           "title": "Online courses",
-          "description": "Turn your expertise into lessons customers can follow online."
+          "description": "Turn your expertise into lessons customers can follow online.",
+          "image": {
+            "src": "linket-category-courses.svg",
+            "width": 1059,
+            "height": 789
+          }
         },
         {
-          "icon": "settings",
+          "icon": "service",
           "title": "Services",
-          "description": "List tutoring, photography, consulting, or other services and receive inquiries."
+          "description": "List tutoring, photography, consulting, or other services and receive inquiries.",
+          "image": {
+            "src": "linket-category-services.svg",
+            "width": 1161,
+            "height": 712
+          }
         }
       ],
       "presentation": "catalog"
@@ -158,17 +181,17 @@
       },
       "features": [
         {
-          "icon": "settings",
+          "icon": "payment",
           "title": "A better buying experience",
           "description": "Make it easy for customers to purchase directly from your storefront."
         },
         {
-          "icon": "insights",
+          "icon": "delivery",
           "title": "Automatic product delivery",
           "description": "Give customers access to eligible digital purchases after payment confirmation."
         },
         {
-          "icon": "stores",
+          "icon": "wallet",
           "title": "Stay on top of your earnings",
           "description": "Track sales, manage your balance, and follow your withdrawal requests from one place."
         }
@@ -185,7 +208,7 @@
       "iconsOnTop": false,
       "features": [
         {
-          "icon": "stores",
+          "icon": "storefront",
           "title": "Storefront builder",
           "description": "Customize your profile and decide how customers discover your offers."
         },
@@ -195,22 +218,22 @@
           "description": "Understand order activity and your visitors' engagement."
         },
         {
-          "icon": "links",
+          "icon": "share-link",
           "title": "Storefront sharing",
           "description": "Use shareable links and QR codes to bring people to your storefront and products."
         },
         {
-          "icon": "settings",
+          "icon": "wallet",
           "title": "Payout accounts",
           "description": "Manage saved accounts for eligible creator withdrawals."
         },
         {
-          "icon": "date",
+          "icon": "notification",
           "title": "Creator notifications",
           "description": "Follow important account and order updates, including Telegram when connected."
         },
         {
-          "icon": "brand",
+          "icon": "palette",
           "title": "Your brand, your way",
           "description": "Shape the experience your audience sees with customizable content."
         }

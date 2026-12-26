@@ -53,6 +53,7 @@ export function HeroSectionSettings({index}: {index: number}) {
   const presentation = useWatch({name: `${prefix}.presentation`});
   const creatorSplit = heroName === 'hero-split-with-screenshot' && presentation === 'creator';
   const deviceMockup = useWatch({name: `${prefix}.deviceMockup`}) === true;
+  const showStorefrontPreview = useWatch({name: `${prefix}.showStorefrontPreview`}) === true;
   const buttons = useFieldArray<AdminSettings>({
     name: `${prefix}.buttons`,
   });
@@ -184,6 +185,24 @@ export function HeroSectionSettings({index}: {index: number}) {
       <Field.Separator />
 
       {creatorSplit ? (
+        <HookForm.Field name={`${prefix}.showStorefrontPreview`}>
+          <Field.Label>
+            <Switch />
+            <Trans message="Show centered storefront preview" />
+          </Field.Label>
+          <Field.Error />
+        </HookForm.Field>
+      ) : null}
+      {creatorSplit && showStorefrontPreview ? (
+        <HookForm.Field name={`${prefix}.showcaseLayout`}>
+          <Field.Label>
+            <Switch />
+            <Trans message="Use the creator showcase homepage layout" />
+          </Field.Label>
+          <Field.Error />
+        </HookForm.Field>
+      ) : null}
+      {creatorSplit && !showStorefrontPreview ? (
         <>
           <HookForm.Field name={`${prefix}.deviceMockup`}>
             <Field.Label>
@@ -197,11 +216,11 @@ export function HeroSectionSettings({index}: {index: number}) {
           </p>
         </>
       ) : null}
-      <LandingPageImageSelector
+      {!showStorefrontPreview || !creatorSplit ? <LandingPageImageSelector
         formPrefix={prefix}
         label={<Trans message={creatorSplit && deviceMockup ? 'Device mockup PNG' : 'Header image'} />}
-      />
-      {creatorSplit && deviceMockup ? (
+      /> : null}
+      {creatorSplit && !showStorefrontPreview && deviceMockup ? (
         <HookForm.Field name={`${prefix}.imageAlt`}>
           <Field.Label>
             <Trans message="Image alternative text" />
@@ -210,7 +229,7 @@ export function HeroSectionSettings({index}: {index: number}) {
           <Field.Error />
         </HookForm.Field>
       ) : null}
-      {creatorSplit && !deviceMockup ? (
+      {creatorSplit && !showStorefrontPreview && !deviceMockup ? (
         <>
           <Field.Title>
             <Trans message="Supporting images" />

@@ -76,6 +76,16 @@ export function FeatureSectionSettings({index}: Props) {
         <Field.Error />
       </HookForm.Field>
 
+      {isCreatorShowcase && mediaVariant !== 'checkout' ? (
+        <HookForm.Field name={`${prefix}.centeredLayout`}>
+          <Field.Label>
+            <Switch />
+            <Trans message="Center the storefront showcase" />
+          </Field.Label>
+          <Field.Error />
+        </HookForm.Field>
+      ) : null}
+
       <Field.Separator />
 
       <FeatureListEditor prefix={prefix} />

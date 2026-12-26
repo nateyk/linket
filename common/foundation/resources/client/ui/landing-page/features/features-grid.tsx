@@ -232,7 +232,7 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
               key={`${index}-${feature.title}`}
               className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-card"
             >
-              <div className="flex aspect-[16/10] items-center justify-center overflow-hidden border-b border-border bg-muted/40">
+              <div className="flex aspect-[16/10] items-center justify-center overflow-hidden border-b border-border bg-primary/5">
                 {feature.image?.src ? (
                   <img
                     alt=""
@@ -244,8 +244,8 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
                     className="size-full object-contain p-4 sm:p-5"
                   />
                 ) : feature.icon ? (
-                  <div aria-hidden="true" className="flex size-10 items-center justify-center rounded-card-xs bg-primary/10 text-primary">
-                    <ConfigIcon icon={feature.icon} className="size-5" />
+                  <div aria-hidden="true" className="flex size-16 items-center justify-center rounded-card-sm bg-primary/10 text-primary ring-1 ring-primary/10">
+                    <ConfigIcon icon={feature.icon} className="size-8" />
                   </div>
                 ) : (
                   <div aria-hidden="true" className="size-16 rounded-2xl border border-border/70 bg-background/60" />

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="back" x2="1" y2="1"><stop stop-color="#252a30"/><stop offset="1" stop-color="#101114"/></linearGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="8" dy="12" stdDeviation="10" flood-opacity=".45"/></filter>
+    <pattern id="lines" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v8" stroke="#fff" stroke-opacity=".22" stroke-width="2"/></pattern>
+  </defs>
+  <rect width="640" height="280" fill="url(#back)"/>
+  <g filter="url(#shadow)">
+    <g transform="translate(112 39) rotate(-17 60 95)">
+      <path d="M112 0l16 12v188l-16-10Z" fill="#a74829"/><path d="M0 0l16-10h112l-16 10Z" fill="#ffae78"/>
+      <rect width="112" height="190" rx="2" fill="#f67846"/><circle cx="56" cy="84" r="38" fill="#ffc88d"/>
+      <path d="M18 84q38-58 76 0-38 58-76 0Z" fill="#e95735"/>
+      <text x="12" y="154" fill="#582b23" font-size="17" font-weight="900">FORM 01</text><text x="12" y="172" fill="#582b23" font-size="8" letter-spacing="2">MELA STUDIO</text>
+    </g>
+    <g transform="translate(250 24) rotate(9 60 100)">
+      <path d="M120 0l17 10v204l-17-12Z" fill="#2044aa"/><path d="M0 0l17-10h120l-17 10Z" fill="#91b4ff"/>
+      <rect width="120" height="202" rx="2" fill="#3168ef"/><rect width="120" height="202" fill="url(#lines)"/>
+      <path d="M18 124 60 41l42 83Z" fill="#a8c8ff"/><path d="M38 124 60 79l23 45Z" fill="#3168ef"/>
+      <text x="12" y="155" fill="#fff" font-size="17" font-weight="900">COLOR 02</text><text x="12" y="176" fill="#dce9ff" font-size="8" letter-spacing="2">MELA STUDIO</text>
+    </g>
+    <g transform="translate(407 53) rotate(20 58 90)">
+      <path d="M110 0l15 11v173l-15-10Z" fill="#568d73"/><path d="M0 0l15-10h110l-15 10Z" fill="#d1f8c8"/>
+      <rect width="110" height="174" rx="2" fill="#9de4ad"/><path d="M15 102q20-60 40 0t40 0" fill="none" stroke="#367f66" stroke-width="12"/>
+      <text x="12" y="137" fill="#214c3e" font-size="16" font-weight="900">SPACE 03</text><text x="12" y="154" fill="#214c3e" font-size="8" letter-spacing="2">MELA STUDIO</text>
+    </g>
+  </g>
+</svg>
