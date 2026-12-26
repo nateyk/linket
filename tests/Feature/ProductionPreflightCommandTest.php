@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
 it('reports pass fail checks without leaking secrets', function () {
@@ -23,6 +24,7 @@ it('reports pass fail checks without leaking secrets', function () {
         ->and($json)->not->toContain('VERIFY_ET_API_KEY=')
         ->and(collect($payload['checks'])->pluck('check'))->toContain('redis_connect')
         ->and(collect($payload['checks'])->pluck('check'))->toContain('scheduler_marketplace_reconcile_registered')
+        ->and(collect($payload['checks'])->pluck('check'))->toContain('notification_outbox_backlog', 'telegram_delivery_backlog')
         ->and(collect($payload['checks'])->pluck('check'))->not->toContain('verify_et_webhook_signing_configured');
 
     foreach (collect($payload['checks'])->pluck('status') as $status) {
@@ -73,4 +75,30 @@ it('does not require Horizon when Redis queues use the bounded cron worker mode'
         ->toMatchArray(['status' => 'PASS', 'required' => false])
         ->and($checks->get('horizon_workers')['detail'])
         ->toContain('bounded cron worker');
+});
+
+it('reports unknown backlog counts instead of crashing when the database is unavailable', function () {
+    $original = DB::getDefaultConnection();
+    config(['database.connections.incident_probe' => [
+        'driver' => 'sqlite',
+        'database' => sys_get_temp_dir().'/missing-linket-'.bin2hex(random_bytes(8)).'.sqlite',
+        'prefix' => '',
+    ]]);
+    DB::setDefaultConnection('incident_probe');
+
+    try {
+        $exit = Artisan::call('linket:production-preflight', ['--json' => true]);
+        $payload = json_decode(Artisan::output(), true);
+        $checks = collect($payload['checks'] ?? [])->keyBy('check');
+
+        expect($exit)->toBe(1)
+            ->and($payload['ok'])->toBeFalse()
+            ->and($checks->get('db_connect')['status'])->toBe('FAIL')
+            ->and($checks->get('failed_jobs_count')['detail'])->toContain('unknown')
+            ->and($checks->get('notification_outbox_backlog')['detail'])->toContain('unknown')
+            ->and($checks->get('telegram_delivery_backlog')['detail'])->toContain('unknown');
+    } finally {
+        DB::setDefaultConnection($original);
+        DB::purge('incident_probe');
+    }
 });
