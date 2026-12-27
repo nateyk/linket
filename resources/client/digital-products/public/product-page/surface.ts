@@ -33,7 +33,7 @@ export const biolinkTabPanelClassName =
 export const biolinkAccordionRoot = 'min-w-0 gap-2';
 
 export const biolinkAccordionItem =
-  'min-w-0 overflow-hidden rounded-card-xs border! border-[color:var(--biolink-border)] transition-colors data-open:border-[color:color-mix(in_srgb,var(--biolink-interaction-accent)_32%,var(--biolink-border))] motion-reduce:transition-none';
+  'min-w-0 overflow-hidden rounded-card-sm border! border-[color:var(--biolink-border)] transition-colors data-open:border-[color:color-mix(in_srgb,var(--biolink-interaction-accent)_32%,var(--biolink-border))] motion-reduce:transition-none';
 
 export const biolinkAccordionTrigger = cn(
   biolinkControlHoverClassName,
