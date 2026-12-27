@@ -414,9 +414,14 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
       <DashboardLayout.MainSection>
         <DashboardLayout.SectionHeader>
           <DashboardLayout.SidebarToggle />
-          <DashboardLayout.SectionTitle>
-            <Trans message="Messages" />
-          </DashboardLayout.SectionTitle>
+          <div className="min-w-0 flex-1">
+            <DashboardLayout.SectionTitle>
+              <Trans message="Messages" />
+            </DashboardLayout.SectionTitle>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              <Trans message="Reply to customer conversations." />
+            </p>
+          </div>
         </DashboardLayout.SectionHeader>
         <DashboardLayout.SectionContent className="min-h-0">
           <DashboardLayout.SectionContentHeader>
