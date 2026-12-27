@@ -19,7 +19,6 @@ const FIELD_LABELS: Record<string, ReturnType<typeof message>> = {
   about_html: message('About content'),
   avatar_url: message('Profile photo'),
   cover_url: message('Cover image'),
-  contact_url: message('Custom message link'),
   available_for_work: message('Available for work'),
   featured_product_ids: message('Featured products'),
   seo_title: message('Search title'),

@@ -67,7 +67,7 @@ class StoreResource extends LinkeableResource
 
             /** @var 'store' */
             'model_type' => 'store',
-            'native_messaging_enabled' => (bool) config('app.native_messaging_integrated', false),
+            'native_messaging_enabled' => (bool) config('app.native_messaging_integrated', true),
 
             'created_at' => $this->when(
                 $fieldsPreset === 'show' || $fieldsPreset === 'datatable',

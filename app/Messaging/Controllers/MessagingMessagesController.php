@@ -44,7 +44,15 @@ class MessagingMessagesController extends BaseController
                 $messaging->recipientFor($request->user(), $model)
                     ->notify(new MessagingMessageReceivedNotification($model->id));
             }
-            MessagingMessageCreated::dispatch($result['message']);
+            // Realtime is optional. When the transport is intentionally disabled,
+            // the messaging UI polls for updates and must not enqueue broadcast
+            // jobs that cannot be consumed by a worker in that environment.
+            if (
+                config('app.websockets_integrated', false) &&
+                ! in_array(config('broadcasting.default'), ['log', 'null'], true)
+            ) {
+                MessagingMessageCreated::dispatch($result['message']);
+            }
         }
 
         return new MessagingMessageResource($result['message']);

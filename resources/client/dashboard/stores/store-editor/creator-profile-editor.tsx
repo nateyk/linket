@@ -26,7 +26,6 @@ import {
   SocialsType,
 } from '@app/dashboard/stores/store-editor/content/widgets/socials-widget/socials-list';
 import {digitalProductsIndex} from '@app/gen/digital-products';
-import {useAuth} from '@common/auth/use-auth';
 import {
   CroppedAvatar,
   CroppedCover,
@@ -59,7 +58,6 @@ import {
   AtSignIcon,
   CameraIcon,
   ImagePlusIcon,
-  LinkIcon,
   PackageCheckIcon,
   PackageIcon,
   PlusIcon,
@@ -166,8 +164,6 @@ export function CreatorProfileEditor({
   tab?: 'about' | 'content' | 'seo';
 }) {
   const {trans} = useTrans();
-  const {user} = useAuth();
-  const contactEmailDescriptionId = useId();
   const biolink = useBiolinkEditorStore(s => s.biolink);
   const profileConfig = useBiolinkEditorStore(s => s.profileConfig);
   const initialProfileConfig = useRef(profileConfig).current;
@@ -257,17 +253,6 @@ export function CreatorProfileEditor({
     form.reset(savedSeed);
     form.reset(pushedSeed, {keepDefaultValues: true});
   }, [form, savedProfileConfig]);
-  const accountEmail = user?.email || '';
-  const contactUrl = values.contact_url?.trim() || '';
-  const usesAccountEmailForContact =
-    accountEmail !== '' && contactUrl === accountEmail;
-  const handleAccountEmailContactChange = (enabled: boolean) => {
-    form.setValue('contact_url', enabled && accountEmail ? accountEmail : '', {
-      shouldDirty: true,
-      shouldTouch: true,
-      shouldValidate: true,
-    });
-  };
   const productsQuery = useQuery({
     ...creatorProfileProductsOptions,
     enabled: tab === 'content',
@@ -644,63 +629,6 @@ export function CreatorProfileEditor({
                           <Trans message="Show all networks" />
                         </Button>
                       )}
-                  </Field.Group>
-                </BuilderCollapsibleContent>
-              </BuilderCollapsible>
-
-              <BuilderCollapsible
-                open={openSection === 'actions'}
-                onOpenChange={open => setOpenSection(open ? 'actions' : null)}
-              >
-                <SectionCollapsibleTrigger>
-                  <BuilderSectionHeader
-                    compact
-                    icon={LinkIcon}
-                    title={<Trans message="Actions" />}
-                    description={<Trans message="Message button settings." />}
-                  />
-                </SectionCollapsibleTrigger>
-                <BuilderCollapsibleContent>
-                  <Field.Group className="max-w-2xl gap-3">
-                    <Field.Root orientation="horizontal" className="items-center">
-                      <div data-slot="field-content" className="min-w-0 flex-1">
-                        <Field.Label>
-                          <Trans message="Use signup email for Message" />
-                        </Field.Label>
-                        <Field.Description id={contactEmailDescriptionId}>
-                          {accountEmail ? (
-                            <span className="[overflow-wrap:anywhere]">{accountEmail}</span>
-                          ) : (
-                            <Trans message="Add an email to your account before using this shortcut." />
-                          )}
-                        </Field.Description>
-                      </div>
-                      <Switch
-                        checked={usesAccountEmailForContact}
-                        disabled={!accountEmail}
-                        onCheckedChange={handleAccountEmailContactChange}
-                        aria-label={trans(
-                          message('Use signup email for Message'),
-                        )}
-                        aria-describedby={contactEmailDescriptionId}
-                      />
-                    </Field.Root>
-                    {!usesAccountEmailForContact && (
-                      <HookForm.Field name="contact_url">
-                        <Field.Label>
-                          <Trans message="Custom message link" />
-                        </Field.Label>
-                        <Input
-                          type="text"
-                          inputMode="url"
-                          placeholder="https://cal.com/your-name"
-                        />
-                        <Field.Description>
-                          <Trans message="Optional. Add a booking or contact-page link, or leave empty to hide Message." />
-                        </Field.Description>
-                        <Field.Error />
-                      </HookForm.Field>
-                    )}
                   </Field.Group>
                 </BuilderCollapsibleContent>
               </BuilderCollapsible>

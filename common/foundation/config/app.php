@@ -7,7 +7,7 @@ return [
     'outgoing_email_integrated' => env('OUTGOING_EMAIL_ENABLED', false),
     'workspaces_integrated' => env('WORKSPACES_ENABLED', false),
     'notifications_integrated' => env('NOTIFICATIONS_ENABLED', false),
-    'native_messaging_integrated' => env('NATIVE_MESSAGING_ENABLED', false),
+    'native_messaging_integrated' => env('NATIVE_MESSAGING_ENABLED', true),
     'notif_subs_integrated' => env('NOTIF_SUBS_ENABLED', false),
     'api_integrated' => env('API_INTEGRATED', false),
     'enable_custom_domains' => env('ENABLE_CUSTOM_DOMAINS', false),

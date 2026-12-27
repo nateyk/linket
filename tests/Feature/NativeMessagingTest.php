@@ -1,9 +1,12 @@
 <?php
 
 use App\Models\User;
+use App\Messaging\Events\MessagingMessageCreated;
+use App\Messaging\Notifications\MessagingMessageReceivedNotification;
 use App\Stores\Models\Store;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Event;
 
 uses(DatabaseTransactions::class);
 
@@ -26,6 +29,10 @@ function messagingStore(User $creator, array $attributes = []): Store
 
 test('a customer can start a conversation and duplicate client ids are idempotent', function () {
     config()->set('app.native_messaging_integrated', true);
+    config()->set('app.notifications_integrated', true);
+    config()->set('app.websockets_integrated', false);
+    config()->set('broadcasting.default', 'log');
+    Event::fake([MessagingMessageCreated::class]);
     $creator = User::factory()->create();
     $customer = User::factory()->create();
     $store = messagingStore($creator);
@@ -50,6 +57,11 @@ test('a customer can start a conversation and duplicate client ids are idempoten
     $this->assertDatabaseHas('messaging_conversations', [
         'id' => $conversationId,
         'creator_unread_count' => 1,
+    ]);
+    Event::assertNotDispatched(MessagingMessageCreated::class);
+    $this->assertDatabaseHas('notifications', [
+        'notifiable_id' => $creator->id,
+        'type' => MessagingMessageReceivedNotification::class,
     ]);
 });
 test('a creator can reply, read state is scoped by role, and another user cannot access the thread', function () {
