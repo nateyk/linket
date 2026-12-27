@@ -7,7 +7,7 @@ vi.mock('@common/admin/subscriptions/products-queries', () => ({
   listProductsOptions: () => ({queryKey: ['homepage-prices']}),
 }));
 vi.mock('@tanstack/react-query', () => ({
-  useSuspenseQuery: () => ({data: {data: [{id: 2, active: true, free: false, hidden: false, prices: [
+  useQuery: () => ({data: {data: [{id: 2, active: true, free: false, hidden: false, prices: [
     {id: 8, amount: 500, currency: 'ETB', interval: 'month', interval_count: 1},
     {id: 9, amount: 5000, currency: 'ETB', interval: 'year', interval_count: 1},
   ]}]}}),
