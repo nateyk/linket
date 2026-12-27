@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {render, within} from '@testing-library/react';
+import {fireEvent, render, waitFor, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {queryClient} from '@common/http/query-client';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
@@ -223,6 +223,52 @@ describe('creator profile on mobile', () => {
     expect(section('Profile')).toBeNull();
     expect(section('About')).toBeNull();
   });
+
+  test.each(['native', 'cancel', 'clipboard', 'manual'])(
+    'shares the public creator link through %s',
+    async mode => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      const prompt = vi.spyOn(window, 'prompt').mockReturnValue(null);
+      if (mode === 'cancel') {
+        share.mockRejectedValue(Object.assign(new Error('Cancelled'), {name: 'AbortError'}));
+      }
+      if (mode === 'manual') {
+        share.mockRejectedValue(new Error('Unsupported'));
+        writeText.mockRejectedValue(new Error('Clipboard unavailable'));
+      }
+      const previous = Object.getOwnPropertyDescriptor(navigator, 'share');
+      const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+      try {
+        Object.defineProperty(navigator, 'share', {configurable: true, value: mode === 'clipboard' ? undefined : share});
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}});
+        renderProfile();
+        const catalog = within(section('Products')!);
+        fireEvent.click(catalog.getByRole('button', {name: 'Share'}));
+        const url = 'https://link.et/test';
+        if (mode !== 'clipboard') {
+          await waitFor(() => expect(share).toHaveBeenCalledWith({title: 'Nathanael', url}));
+        }
+        if (mode === 'manual') {
+          await waitFor(() => expect(prompt).toHaveBeenCalledWith('Copy link', url));
+        } else if (mode === 'clipboard') {
+          expect(await catalog.findByText('Link copied')).toBeTruthy();
+          expect(writeText).toHaveBeenCalledWith(url);
+          await waitFor(() => expect(catalog.queryByText('Link copied')).toBeNull(), {timeout: 5000});
+        } else {
+          expect(writeText).not.toHaveBeenCalled();
+          expect(prompt).not.toHaveBeenCalled();
+        }
+      } finally {
+        prompt.mockRestore();
+        if (previous) Object.defineProperty(navigator, 'share', previous);
+        else Reflect.deleteProperty(navigator, 'share');
+        if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+        else Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    },
+    10000,
+  );
 
   test('Products has a sticky creator header, no count, and the original bottom nav', () => {
     renderProfile();
