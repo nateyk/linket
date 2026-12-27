@@ -1,10 +1,13 @@
 import {auth, useAuth} from '@common/auth/use-auth';
 import {queryClient} from '@common/http/query-client';
+import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
+import {Empty} from '@shadcn/empty/empty';
 import {Input} from '@shadcn/forms/input/input';
 import {Textarea} from '@shadcn/forms/textarea/textarea';
+import {Item} from '@shadcn/item/item';
 import {Separator} from '@shadcn/separator';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Spinner} from '@shadcn/spinner/spinner';
@@ -38,11 +41,7 @@ import type {PortalSection} from '@app/digital-products/public/portal-section';
 export function Component() {
   return <MessagingWorkspace role="customer" />;
 }
-export function MessagingWorkspace({
-  role,
-}: {
-  role: 'customer' | 'creator';
-}) {
+export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
   const isCustomer = role === 'customer';
   const {isLoggedIn} = useAuth();
   const navigate = useNavigate();
@@ -144,45 +143,21 @@ export function MessagingWorkspace({
   if (!isLoggedIn) return null;
 
   const onPortalSectionChange = (section: PortalSection) => {
-    navigate(section === 'overview' ? '/myportal' : `/myportal?section=${section}`);
+    navigate(
+      section === 'overview' ? '/myportal' : `/myportal?section=${section}`,
+    );
   };
 
-  const mainContent = (
-    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col gap-4 p-4 sm:p-6 lg:p-8">
-      <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="lg:hidden"
-          onClick={() => navigate(isCustomer ? '/myportal' : '/dashboard')}
-          aria-label={trans({message: 'Back to portal'})}
-        >
-          <ArrowLeftIcon aria-hidden="true" />
-        </Button>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            <Trans message="Messages" />
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            <Trans
-              message={
-                isCustomer
-                  ? 'Private conversations with creators.'
-                  : 'Reply to customer conversations.'
-              }
-            />
-          </p>
-        </div>
-      </div>
-
-      <Card.Root className="grid min-h-[min(680px,calc(100dvh-11rem))] flex-1 overflow-hidden py-0 lg:grid-cols-[19rem_minmax(0,1fr)]">
-        <section
-          className={cn(
-            'flex min-h-0 flex-col border-e border-border',
-            conversationId && 'hidden lg:flex',
-          )}
-          aria-label={trans({message: 'Conversations'})}
-        >
+  const conversationWorkspace = (
+    <Card.Root className="grid min-h-[min(680px,calc(100dvh-11rem))] flex-1 overflow-hidden py-0 shadow-none lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <section
+        className={cn(
+          'flex min-h-0 flex-col border-e border-border',
+          conversationId && 'hidden lg:flex',
+        )}
+        aria-label={trans({message: 'Conversations'})}
+      >
+        {isCustomer && (
           <div className="border-b border-border p-3">
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -195,11 +170,13 @@ export function MessagingWorkspace({
               />
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {conversationsQuery.isLoading ? (
-              <ConversationListSkeleton />
-            ) : conversationsQuery.data?.data.length ? (
-              conversationsQuery.data.data.map(conversation => (
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {conversationsQuery.isLoading ? (
+            <ConversationListSkeleton />
+          ) : conversationsQuery.data?.data.length ? (
+            <div className="flex flex-col gap-2 p-3">
+              {conversationsQuery.data.data.map(conversation => (
                 <ConversationListItem
                   key={conversation.id}
                   conversation={conversation}
@@ -213,157 +190,245 @@ export function MessagingWorkspace({
                     )
                   }
                 />
-              ))
-            ) : (
-              <div className="flex min-h-48 flex-col items-center justify-center gap-2 px-5 text-center text-sm text-muted-foreground">
-                <MessageSquareIcon className="size-8" aria-hidden="true" />
-                <Trans message="No conversations yet." />
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section
-          className={cn(
-            'min-w-0 flex-col',
-            conversationId || hasDraft ? 'flex' : 'hidden lg:flex',
+              ))}
+            </div>
+          ) : (
+            <Empty.Root className="min-h-64 rounded-none border-0 p-8">
+              <Empty.Header>
+                <Empty.Media variant="icon">
+                  <MessageSquareIcon />
+                </Empty.Media>
+                <Empty.Title>
+                  <Trans message="No conversations yet" />
+                </Empty.Title>
+                <Empty.Description>
+                  <Trans message="Your conversations with customers will appear here." />
+                </Empty.Description>
+              </Empty.Header>
+            </Empty.Root>
           )}
-        >
-          {activeConversation || hasDraft ? (
-            <>
-              <header className="flex min-h-16 items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="lg:hidden"
-                  onClick={() =>
-                    navigate(
-                      isCustomer ? '/myportal/messages' : '/dashboard/messages',
-                    )
-                  }
-                  aria-label={trans({message: 'Back to conversations'})}
-                >
-                  <ArrowLeftIcon aria-hidden="true" />
-                </Button>
-                {activeConversation ? (
-                  <Avatar.Root className="size-9 shrink-0">
-                    {(isCustomer
-                      ? activeConversation.creator.image
-                      : activeConversation.customer.image) ? (
-                      <Avatar.Image
-                        src={
-                          isCustomer
-                            ? activeConversation.creator.image!
-                            : activeConversation.customer.image!
-                        }
-                        alt=""
-                      />
-                    ) : null}
-                    <Avatar.ColorFallback>
-                      {(isCustomer
-                        ? activeConversation.creator.name
-                        : activeConversation.customer.name) ||
-                        activeConversation.store.name}
-                    </Avatar.ColorFallback>
-                  </Avatar.Root>
-                ) : null}
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">
-                    {(isCustomer
-                      ? activeConversation?.creator.name
-                      : activeConversation?.customer.name) ||
-                      activeConversation?.store.name ||
-                      trans({message: 'New conversation'})}
-                  </p>
-                  {activeConversation ? (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {activeConversation.store.name}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      <Trans message="Your message is ready to send." />
-                    </p>
-                  )}
-                </div>
-              </header>
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-                {activeConversation ? (
-                  messagesQuery.isLoading ? (
-                    <MessageListSkeleton />
-                  ) : messages.length ? (
-                    <MessageList messages={messages} />
-                  ) : (
-                    <div className="flex h-full min-h-40 items-center justify-center text-center text-sm text-muted-foreground">
-                      <Trans message="Start the conversation." />
-                    </div>
+        </div>
+      </section>
+
+      <section
+        className={cn(
+          'min-w-0 flex-col',
+          conversationId || hasDraft ? 'flex' : 'hidden lg:flex',
+        )}
+      >
+        {activeConversation || hasDraft ? (
+          <>
+            <header className="flex min-h-16 items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="lg:hidden"
+                onClick={() =>
+                  navigate(
+                    isCustomer ? '/myportal/messages' : '/dashboard/messages',
                   )
+                }
+                aria-label={trans({message: 'Back to conversations'})}
+              >
+                <ArrowLeftIcon aria-hidden="true" />
+              </Button>
+              {activeConversation ? (
+                <Avatar.Root className="size-9 shrink-0">
+                  {(
+                    isCustomer
+                      ? activeConversation.creator.image
+                      : activeConversation.customer.image
+                  ) ? (
+                    <Avatar.Image
+                      src={
+                        isCustomer
+                          ? activeConversation.creator.image!
+                          : activeConversation.customer.image!
+                      }
+                      alt=""
+                    />
+                  ) : null}
+                  <Avatar.ColorFallback>
+                    {(isCustomer
+                      ? activeConversation.creator.name
+                      : activeConversation.customer.name) ||
+                      activeConversation.store.name}
+                  </Avatar.ColorFallback>
+                </Avatar.Root>
+              ) : null}
+              <div className="min-w-0">
+                <p className="truncate font-semibold">
+                  {(isCustomer
+                    ? activeConversation?.creator.name
+                    : activeConversation?.customer.name) ||
+                    activeConversation?.store.name ||
+                    trans({message: 'New conversation'})}
+                </p>
+                {activeConversation ? (
+                  <p className="truncate text-xs text-muted-foreground">
+                    {activeConversation.store.name}
+                  </p>
                 ) : (
-                  <div className="flex h-full min-h-40 items-center justify-center text-center text-sm text-muted-foreground">
-                    <Trans message="Sign in to continue sending this message." />
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    <Trans message="Your message is ready to send." />
+                  </p>
                 )}
               </div>
-              <Separator />
-              <form
-                className="flex items-end gap-2 p-3 sm:p-4"
-                onSubmit={event => {
-                  event.preventDefault();
-                  const value = draft.trim();
-                  if (value) sendMutation.mutate(value);
-                }}
-              >
-                <Textarea
-                  value={draft}
-                  onChange={event => setDraft(event.target.value)}
-                  onKeyDown={event => {
-                    if (
-                      event.key === 'Enter' &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing
-                    ) {
-                      event.preventDefault();
-                      const value = draft.trim();
-                      if (value) sendMutation.mutate(value);
-                    }
-                  }}
-                  rows={2}
-                  maxLength={5000}
-                  placeholder={trans({message: 'Write a message...'})}
-                  aria-label={trans({message: 'Write a message'})}
-                  disabled={sendMutation.isPending}
-                  className="max-h-32 min-h-11 resize-y"
-                />
-                <Button
-                  type="submit"
-                  size="icon"
-                  disabled={!draft.trim() || sendMutation.isPending}
-                  aria-label={trans({message: 'Send message'})}
-                >
-                  {sendMutation.isPending ? (
-                    <Spinner />
-                  ) : (
-                    <SendIcon aria-hidden="true" />
-                  )}
-                </Button>
-              </form>
-            </>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground">
-              <MessageSquareIcon className="size-10" aria-hidden="true" />
-              <h2 className="text-lg font-semibold text-foreground">
-                <Trans message="Select a conversation" />
-              </h2>
-              <p className="max-w-sm text-sm">
-                <Trans message="Choose a conversation to read messages and reply." />
-              </p>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+              {activeConversation ? (
+                messagesQuery.isLoading ? (
+                  <MessageListSkeleton />
+                ) : messages.length ? (
+                  <MessageList messages={messages} />
+                ) : (
+                  <Empty.Root className="h-full min-h-40 rounded-none border-0 p-8">
+                    <Empty.Header>
+                      <Empty.Media variant="icon">
+                        <MessageSquareIcon />
+                      </Empty.Media>
+                      <Empty.Title>
+                        <Trans message="Start the conversation" />
+                      </Empty.Title>
+                      <Empty.Description>
+                        <Trans message="Send a message to begin the conversation." />
+                      </Empty.Description>
+                    </Empty.Header>
+                  </Empty.Root>
+                )
+              ) : (
+                <Empty.Root className="h-full min-h-40 rounded-none border-0 p-8">
+                  <Empty.Header>
+                    <Empty.Media variant="icon">
+                      <MessageSquareIcon />
+                    </Empty.Media>
+                    <Empty.Title>
+                      <Trans message="Continue your message" />
+                    </Empty.Title>
+                    <Empty.Description>
+                      <Trans message="Sign in to continue sending this message." />
+                    </Empty.Description>
+                  </Empty.Header>
+                </Empty.Root>
+              )}
             </div>
-          )}
-        </section>
-      </Card.Root>
+            <Separator />
+            <form
+              className="flex items-end gap-2 p-3 sm:p-4"
+              onSubmit={event => {
+                event.preventDefault();
+                const value = draft.trim();
+                if (value) sendMutation.mutate(value);
+              }}
+            >
+              <Textarea
+                value={draft}
+                onChange={event => setDraft(event.target.value)}
+                onKeyDown={event => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    const value = draft.trim();
+                    if (value) sendMutation.mutate(value);
+                  }
+                }}
+                rows={2}
+                maxLength={5000}
+                placeholder={trans({message: 'Write a message...'})}
+                aria-label={trans({message: 'Write a message'})}
+                disabled={sendMutation.isPending}
+                className="max-h-32 min-h-11 resize-y"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                disabled={!draft.trim() || sendMutation.isPending}
+                aria-label={trans({message: 'Send message'})}
+              >
+                {sendMutation.isPending ? (
+                  <Spinner />
+                ) : (
+                  <SendIcon aria-hidden="true" />
+                )}
+              </Button>
+            </form>
+          </>
+        ) : (
+          <Empty.Root className="h-full min-h-64 rounded-none border-0 p-8">
+            <Empty.Header>
+              <Empty.Media variant="icon">
+                <MessageSquareIcon />
+              </Empty.Media>
+              <Empty.Title>
+                <Trans message="Select a conversation" />
+              </Empty.Title>
+              <Empty.Description>
+                <Trans message="Choose a conversation to read messages and reply." />
+              </Empty.Description>
+            </Empty.Header>
+          </Empty.Root>
+        )}
+      </section>
+    </Card.Root>
+  );
+
+  const portalContent = (
+    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col gap-4 p-4 sm:p-6 lg:p-8">
+      <div className="flex items-center gap-3">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="lg:hidden"
+          onClick={() => navigate('/myportal')}
+          aria-label={trans({message: 'Back to portal'})}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+        </Button>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            <Trans message="Messages" />
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            <Trans message="Private conversations with creators." />
+          </p>
+        </div>
+      </div>
+      {conversationWorkspace}
     </main>
   );
 
-  if (!isCustomer) return mainContent;
+  if (!isCustomer) {
+    return (
+      <DashboardLayout.MainSection>
+        <DashboardLayout.SectionHeader>
+          <DashboardLayout.SidebarToggle />
+          <DashboardLayout.SectionTitle>
+            <Trans message="Messages" />
+          </DashboardLayout.SectionTitle>
+        </DashboardLayout.SectionHeader>
+        <DashboardLayout.SectionContent className="min-h-0">
+          <DashboardLayout.SectionContentHeader>
+            <div className="relative w-full max-w-sm">
+              <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                placeholder={trans({message: 'Search conversations'})}
+                className="ps-9"
+                aria-label={trans({message: 'Search conversations'})}
+              />
+            </div>
+          </DashboardLayout.SectionContentHeader>
+          <DashboardLayout.SectionScrollContainer className="min-h-0">
+            {conversationWorkspace}
+          </DashboardLayout.SectionScrollContainer>
+        </DashboardLayout.SectionContent>
+      </DashboardLayout.MainSection>
+    );
+  }
 
   return (
     <PortalLibraryLayout
@@ -380,7 +445,7 @@ export function MessagingWorkspace({
         activeSection="overview"
         onSectionChange={onPortalSectionChange}
       />
-      {mainContent}
+      {portalContent}
     </PortalLibraryLayout>
   );
 }
@@ -400,34 +465,32 @@ function ConversationListItem({
     role === 'customer' ? conversation.creator : conversation.customer;
   const displayName = person.name || conversation.store.name;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'flex w-full items-start gap-3 border-b border-border px-4 py-3 text-start transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-        active && 'bg-muted',
-      )}
+    <Item.Root
+      variant={active ? 'muted' : 'outline'}
+      size="sm"
+      render={<button type="button" onClick={onClick} />}
+      className="cursor-pointer text-start hover:bg-muted/60"
     >
-      <Avatar.Root className="size-9 shrink-0">
-        {person.image ? (
-          <Avatar.Image src={person.image} alt="" />
-        ) : null}
-        <Avatar.ColorFallback>{displayName}</Avatar.ColorFallback>
-      </Avatar.Root>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium">{displayName}</span>
+      <Item.Media className="size-9">
+        <Avatar.Root className="size-9 shrink-0">
+          {person.image ? <Avatar.Image src={person.image} alt="" /> : null}
+          <Avatar.ColorFallback>{displayName}</Avatar.ColorFallback>
+        </Avatar.Root>
+      </Item.Media>
+      <Item.Content>
+        <Item.Title className="flex items-center justify-between gap-2">
+          <span className="truncate">{displayName}</span>
           {conversation.unread_count > 0 ? (
-            <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
+            <span className="shrink-0 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
               {conversation.unread_count}
             </span>
           ) : null}
-        </span>
-        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+        </Item.Title>
+        <Item.Description className="truncate">
           {conversation.last_message?.body || conversation.store.name}
-        </span>
-      </span>
-    </button>
+        </Item.Description>
+      </Item.Content>
+    </Item.Root>
   );
 }
 
@@ -454,9 +517,7 @@ function MessageList({messages}: {messages: MessagingMessage[]}) {
                 dateTime={item.created_at}
                 className={cn(
                   'mt-1 block text-[11px]',
-                  mine
-                    ? 'text-primary-foreground/70'
-                    : 'text-muted-foreground',
+                  mine ? 'text-primary-foreground/70' : 'text-muted-foreground',
                 )}
               >
                 {new Intl.DateTimeFormat(undefined, {
@@ -497,4 +558,3 @@ function MessageListSkeleton() {
     </div>
   );
 }
-
