@@ -7,6 +7,12 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 uses(DatabaseTransactions::class);
 
+beforeEach(function (): void {
+    $this->withSession(['_token' => 'messaging-test-token'])
+        ->withHeader('Referer', config('app.url'))
+        ->withHeader('X-CSRF-TOKEN', 'messaging-test-token');
+});
+
 function messagingStore(User $creator, array $attributes = []): Store
 {
     $workspace = (new CreateWorkspace())->createPersonalWorkspace($creator);
@@ -24,10 +30,9 @@ test('a customer can start a conversation and duplicate client ids are idempoten
     $customer = User::factory()->create();
     $store = messagingStore($creator);
 
-    $this->withHeader('Referer', 'http://localhost')
-        ->actingAs($customer)
+    $this->actingAs($customer)
         ->postJson('/api/v1/messaging/conversations', ['store_id' => $store->id])
-        ->assertOk()
+        ->assertCreated()
         ->assertJsonPath('data.store.id', $store->id);
 
     $conversationId = (int) $this->getJson('/api/v1/messaging/conversations')
@@ -36,7 +41,7 @@ test('a customer can start a conversation and duplicate client ids are idempoten
 
     $payload = ['body' => 'Hello from the customer.', 'client_id' => '11111111-1111-4111-8111-111111111111'];
     $this->postJson("/api/v1/messaging/conversations/{$conversationId}/messages", $payload)
-        ->assertOk()
+        ->assertCreated()
         ->assertJsonPath('data.body', $payload['body']);
     $this->postJson("/api/v1/messaging/conversations/{$conversationId}/messages", $payload)
         ->assertOk();
@@ -56,12 +61,14 @@ test('a creator can reply, read state is scoped by role, and another user cannot
     $store = messagingStore($creator);
     messagingStore($otherCreator);
 
-    $this->actingAs($customer)->postJson('/api/v1/messaging/conversations', ['store_id' => $store->id]);
-    $conversationId = (int) $this->getJson('/api/v1/messaging/conversations')->json('data.0.id');
+    $this->actingAs($customer)
+        ->postJson('/api/v1/messaging/conversations', ['store_id' => $store->id])
+        ->assertCreated();
+    $conversationId = (int) $this->getJson('/api/v1/messaging/conversations')->assertOk()->json('data.0.id');
     $this->postJson("/api/v1/messaging/conversations/{$conversationId}/messages", [
         'body' => 'Can you help?',
         'client_id' => '22222222-2222-4222-8222-222222222222',
-    ])->assertOk();
+    ])->assertCreated();
 
     $this->actingAs($otherCustomer)
         ->getJson("/api/v1/messaging/conversations/{$conversationId}")
@@ -75,7 +82,7 @@ test('a creator can reply, read state is scoped by role, and another user cannot
             'body' => 'Absolutely.',
             'client_id' => '33333333-3333-4333-8333-333333333333',
         ])
-        ->assertOk();
+        ->assertCreated();
 
     $this->getJson('/api/v1/messaging/unread-count')
         ->assertOk()
