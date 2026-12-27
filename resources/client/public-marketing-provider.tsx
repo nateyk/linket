@@ -10,6 +10,7 @@ import {domAnimation, LazyMotion} from 'framer-motion';
 import {NuqsAdapter} from 'nuqs/adapters/react-router/v7';
 import {lazy, Suspense, useEffect, useState, type ReactNode} from 'react';
 import {Outlet} from 'react-router';
+import {ErrorBoundary} from 'react-error-boundary';
 
 const siteConfig = deepMerge(BaseSiteConfig, SiteConfig);
 const RouteExtras = lazy(() => import('@app/public-marketing-extras'));
@@ -38,5 +39,9 @@ export function PublicMarketingRoot() {
     });
     return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
   }, []);
-  return <><Outlet />{ready && <Suspense fallback={null}><RouteExtras /></Suspense>}</>;
+  return <><Outlet />{ready && (
+    <ErrorBoundary fallback={null}>
+      <Suspense fallback={null}><RouteExtras /></Suspense>
+    </ErrorBoundary>
+  )}</>;
 }
