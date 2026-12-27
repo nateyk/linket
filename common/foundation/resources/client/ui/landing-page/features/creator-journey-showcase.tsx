@@ -1,4 +1,4 @@
-import {CreatorScreenshotFrame} from '@common/ui/landing-page/hero/creator-screenshot-frame';
+import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 import type {FeaturesGridConfig} from '@common/ui/landing-page/features/features-grid';
 import {Trans} from '@ui/i18n/trans';
 import {Tabs} from '@shadcn/tabs/tabs';
@@ -23,14 +23,20 @@ export function CreatorJourneyShowcase({config}: {config: FeaturesGridConfig}) {
         {features.map((feature, index) => <Tabs.Panel key={feature.title} value={index} className="creator-showcase-tab-panel">
           <h3><Trans message={feature.title} /></h3>
           <p><Trans message={feature.description} /></p>
-          <div className="creator-showcase-tab-art">
-            {feature.image?.src ? (
-              <CreatorScreenshotFrame
-                image={feature.image}
-                alt={`${feature.title} storefront preview`}
-              />
-            ) : null}
-          </div>
+          {feature.image?.src ? (
+            <div className="creator-showcase-tab-art">
+              <figure className="creator-journey-artwork">
+                <img
+                  src={getAssetUrl(feature.image.src)}
+                  alt=""
+                  width={feature.image.width}
+                  height={feature.image.height}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </figure>
+            </div>
+          ) : null}
         </Tabs.Panel>)}
       </Tabs.Root> : null}
     </section>

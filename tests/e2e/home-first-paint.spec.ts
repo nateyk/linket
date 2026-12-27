@@ -18,7 +18,14 @@ for (const [width, theme] of [[390, 'light'], [1440, 'dark']] as const) {
     try {
       await page.goto('/', {waitUntil: 'commit'});
       await expect(preview.locator('h1')).toBeVisible();
-      await expect(preview.locator('main > div').first()).toHaveCSS('display', 'grid');
+      const showcase = await preview.getAttribute('data-landing-design') === 'creator-showcase';
+      if (showcase) {
+        await expect(preview.locator('.creator-home-fallback')).toBeVisible();
+        await expect(preview.locator('.creator-home-fallback h2').first()).toBeVisible();
+        await expect(preview.locator('[data-slot="public-header"]')).toHaveCSS('position', 'sticky');
+      } else {
+        await expect(preview.locator('main > div').first()).toHaveCSS('display', 'grid');
+      }
       await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));
       expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     } finally {
@@ -26,5 +33,9 @@ for (const [width, theme] of [[390, 'light'], [1440, 'dark']] as const) {
     }
     await expect(preview).toHaveCount(0, {timeout: 30000});
     await expect(page.locator('#root h1').first()).toBeVisible();
+    const header = page.locator('[data-slot="public-header"]');
+    await expect(header).toHaveCSS('position', 'sticky');
+    await page.evaluate(() => window.scrollTo(0, Math.min(900, document.body.scrollHeight)));
+    await expect.poll(async () => Math.round((await header.boundingBox())?.y ?? -100)).toBe(0);
   });
 }

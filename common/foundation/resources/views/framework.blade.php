@@ -158,7 +158,16 @@
         @hasSection('initial-content')
             @yield('initial-content')
         @else
-        <div class="flex h-screen w-screen items-center justify-center">
+        <div data-app-loading class="flex h-screen w-screen flex-col items-center justify-center gap-4">
+            <style>
+                [data-app-loading] [data-app-retry] { display: none; }
+                [data-app-loading][data-app-load-failed] [data-app-retry] { display: block; }
+                [data-app-loading][data-app-load-failed] svg { display: none; }
+            </style>
+            <div data-app-retry class="space-y-4 px-6 text-center">
+                <p role="status">{{ __('The page is taking longer than expected.') }}</p>
+                <button type="button" class="rounded-card-sm border border-border px-4 py-2" onclick="window.location.reload()">{{ __('Retry') }}</button>
+            </div>
             <svg
                 viewBox="0 0 32 32"
                 fill="none"
@@ -186,6 +195,11 @@
                     class="progress-circle-fill"
                 ></circle>
             </svg>
+            <script>
+                setTimeout(() => {
+                    document.querySelector('[data-app-loading]')?.setAttribute('data-app-load-failed', '');
+                }, 15000);
+            </script>
         </div>
         @endif
     </div>

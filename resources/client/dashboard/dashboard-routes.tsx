@@ -384,7 +384,10 @@ export const dashboardRoutes: RouteObject[] = [
     handle: {linketRoutesType: 'dashboard'},
     loader: () => {
       // no need to wait for the query to complete
-      queryClient.ensureQueryData(usageOptions());
+      void queryClient.ensureQueryData(usageOptions()).catch(() => {
+        // The usage widget owns its error state; a background request must
+        // not become an unhandled rejection during dashboard startup.
+      });
     },
     children: [
       {

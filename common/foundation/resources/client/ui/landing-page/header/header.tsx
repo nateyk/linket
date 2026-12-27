@@ -107,7 +107,8 @@ export function Header() {
       if (stopped) return;
       const target = document.getElementById(id);
       if (target) {
-        const wanted = target.getBoundingClientRect().top + window.scrollY;
+        const scrollMargin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+        const wanted = target.getBoundingClientRect().top + window.scrollY - scrollMargin;
         if (Math.abs(window.scrollY - wanted) > 8) {
           target.scrollIntoView({block: 'start'});
           settledFrames = 0;

@@ -2,7 +2,7 @@ import {listProductsOptions} from '@common/admin/subscriptions/products-queries'
 import {BillingCycleRadio} from '@common/billing/pricing-table/billing-cycle-radio';
 import {UpsellBillingCycle} from '@common/billing/pricing-table/find-best-price';
 import {PricingTable} from '@common/billing/pricing-table/pricing-table';
-import {useSuspenseQuery} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {Trans} from '@ui/i18n/trans';
 import {useState} from 'react';
@@ -18,7 +18,7 @@ type Props = {
 };
 
 export function LandingPagePricing({config}: Props) {
-  const query = useSuspenseQuery({
+  const query = useQuery({
     ...listProductsOptions(),
     staleTime: Infinity,
     initialData: () => {
@@ -52,13 +52,22 @@ export function LandingPagePricing({config}: Props) {
           </p>
         ) : null}
       </div>
-      <BillingCycleRadio
-        products={query.data?.data}
-        selectedCycle={selectedCycle}
-        onChange={setSelectedCycle}
-        className="mb-8"
-      />
-      <PricingTable layout="landing" selectedCycle={selectedCycle} products={query.data?.data} />
+      {query.data ? (
+        <>
+          <BillingCycleRadio
+            products={query.data.data}
+            selectedCycle={selectedCycle}
+            onChange={setSelectedCycle}
+            className="mb-8"
+          />
+          <PricingTable layout="landing" selectedCycle={selectedCycle} products={query.data.data} />
+        </>
+      ) : (
+        <div className="space-y-3 text-center text-muted-foreground">
+          <p role="status">{query.isError ? <Trans message="Pricing is temporarily unavailable." /> : <Trans message="Loading pricing…" />}</p>
+          <a href="/pricing" className="text-primary underline underline-offset-4"><Trans message="View pricing" /></a>
+        </div>
+      )}
     </div>
   );
 }

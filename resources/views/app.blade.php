@@ -98,9 +98,15 @@
             @endif
           </div>
           @endif
-          <div class="mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-8 [&_h2]:text-2xl [&_h2]:font-bold [&_p]:mt-3 [&_nav]:mt-5 [&_nav]:flex [&_nav]:flex-wrap [&_nav]:gap-5 [&_a]:text-primary">
-            @include('seo.landing-page.creator-discovery')
-          </div>
+          @if ($showcase)
+            <div class="creator-home-fallback">
+              @include('seo.landing-page.content', ['previewBelowHero' => true])
+            </div>
+          @else
+            <div class="mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-8 [&_h2]:text-2xl [&_h2]:font-bold [&_p]:mt-3 [&_nav]:mt-5 [&_nav]:flex [&_nav]:flex-wrap [&_nav]:gap-5 [&_a]:text-primary">
+              @include('seo.landing-page.creator-discovery')
+            </div>
+          @endif
         </main>
       </div>
     @endsection

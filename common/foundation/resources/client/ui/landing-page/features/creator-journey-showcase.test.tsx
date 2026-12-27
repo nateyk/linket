@@ -17,5 +17,7 @@ it('renders labelled tabs and the first offer panel', () => {
   expect(html).toContain('role="tabpanel"');
   expect(html).toContain('Add an offer.');
   expect(html).toContain('Share');
-  expect(html).toContain('link.et/selamstudio');
+  expect(html).toContain('creator-journey-artwork');
+  expect(html).toContain('/uploads/storefront.png');
+  expect(html).not.toContain('link.et/selamstudio');
 });

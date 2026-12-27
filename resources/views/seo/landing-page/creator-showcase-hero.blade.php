@@ -24,15 +24,7 @@
   </div>
   <div class="creator-showcase-hero-frame">
     @if (!empty($hero['showcaseImage']['src']))
-      <figure class="overflow-hidden rounded-card border border-border bg-card text-card-foreground shadow-xl">
-        <div class="flex items-center gap-3 border-b border-border bg-muted/60 px-4 py-3 sm:px-5">
-          <div aria-hidden="true" class="hidden items-center gap-1.5 sm:flex">
-            @foreach ([35, 25, 15] as $opacity)
-              <span class="size-2.5 rounded-full bg-muted-foreground" style="opacity: {{ $opacity / 100 }}"></span>
-            @endforeach
-          </div>
-          <div class="mx-auto rounded-full border border-border bg-background px-4 py-1 text-xs text-muted-foreground sm:min-w-64">link.et/selamstudio</div>
-        </div>
+      <figure class="creator-hero-mat">
         <img
           src="{{ asset($hero['showcaseImage']['src']) }}"
           alt="{{ trim($hero['imageAlt'] ?? '') ?: __('Linket storefront preview') }}"
@@ -40,6 +32,7 @@
           @if (!empty($hero['showcaseImage']['height'])) height="{{ $hero['showcaseImage']['height'] }}" @endif
           fetchpriority="high" decoding="async" class="block h-auto w-full"
         >
+        <figcaption>{{ __('Storefront preview') }}</figcaption>
       </figure>
     @else
     <figure class="overflow-hidden rounded-card border border-border bg-card text-card-foreground shadow-xl">

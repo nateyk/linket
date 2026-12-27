@@ -14,8 +14,8 @@ export function useLandingPageData() {
 export const landingPageDataQueryOptions = queryOptions({
   staleTime: Infinity,
   queryKey: ['landingPage'],
-  queryFn: () =>
-    apiClient.get<LandingPageData>('/landing-page-data').then(r => r.data),
+  queryFn: ({signal}) =>
+    apiClient.get<LandingPageData>('/landing-page-data', {signal, timeout: 12000}).then(r => r.data),
   initialData: () => {
     const data = getBootstrapData().loaders?.landingPage;
     if (data) {
