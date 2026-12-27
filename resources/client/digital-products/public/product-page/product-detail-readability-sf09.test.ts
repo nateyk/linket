@@ -13,8 +13,8 @@ describe('SF-09 product detail reading hierarchy', () => {
     const summary = read('product-summary.tsx');
     const overview = read('product-overview.tsx');
     const faq = read('product-faq.tsx');
-    expect(summary).toContain('text-balance break-words [overflow-wrap:anywhere]');
-    expect(summary).toContain('leading-6 text-[var(--biolink-muted-text)] break-words');
+    expect(summary).toContain('text-pretty [overflow-wrap:anywhere]');
+    expect(summary).toContain('leading-[1.25]');
     expect(overview).toContain('whitespace-pre-line');
     expect(overview).toContain('[overflow-wrap:anywhere]');
     expect(faq).toContain('[overflow-wrap:anywhere]');

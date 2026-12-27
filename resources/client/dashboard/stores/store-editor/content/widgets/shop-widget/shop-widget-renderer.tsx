@@ -180,7 +180,7 @@ export function ShopWidgetRenderer({
         {heading}
         <div className={shopGridClassName}>
           {Array.from({length: storefrontSkeletonCount(biolink.public_item_count ?? (productIds.length || undefined))}, (_, key) => (
-            <StorefrontCardSkeleton key={key} />
+            <StorefrontCardSkeleton appearance={appearance ?? biolink.appearance?.config} key={key} />
           ))}
         </div>
       </section>

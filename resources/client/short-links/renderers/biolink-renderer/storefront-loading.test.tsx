@@ -17,6 +17,8 @@ describe('storefront loading', () => {
     const markup = renderToStaticMarkup(<StorefrontCardSkeleton />);
     expect(markup.match(/data-slot="skeleton"/g)).toHaveLength(4);
     expect(markup).toContain('aspect-video');
+    expect(markup).toContain('rounded-card-sm');
+    expect(markup).toContain('animate-none');
     expect(markup).toContain('rounded-button');
     expect(markup).toContain('aria-hidden="true"');
     expect(markup).toContain('motion-safe:animate-pulse');

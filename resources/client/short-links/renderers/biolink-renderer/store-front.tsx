@@ -94,7 +94,12 @@ function StoreTabs({
       ref={stripRef}
       className="sticky top-[var(--safe-top,env(safe-area-inset-top,0px))] z-10 flex-none bg-transparent"
     >
-      <Background appearance={appearance} viewportFixed omitNoiseDef />
+      <Background
+        appearance={appearance}
+        viewportFixed
+        omitNoiseDef
+        className="top-0 h-[calc(100%+1rem)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_1rem),transparent)]"
+      />
       {/* Extra bottom pad keeps Appearance hard/strong soft-pop casts
           inside the sticky strip when the track itself grows for shadow. */}
       <div className="flex min-w-0 justify-start overflow-x-auto overscroll-x-contain px-4 pt-2 pb-3 sm:px-4">

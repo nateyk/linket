@@ -87,10 +87,10 @@ describe('public course reading layout', () => {
       within(screen.getByRole('complementary')).getByText('3 lessons'),
     ).toBeTruthy();
     const tabs = screen.getByRole('tablist') as HTMLElement;
-    expect(tabs.getAttribute('data-variant')).toBe('line');
-    expect(tabs.parentElement?.parentElement?.className).toContain(
-      '--biolink-surface-filter',
-    );
+    expect(tabs.getAttribute('data-variant')).toBe('default');
+    expect(tabs.parentElement?.className).toContain('overflow-x-auto');
+    expect(tabs.parentElement?.parentElement?.className).toContain('sticky');
+    expect(within(tabs).getAllByRole('tab')[0].className).toContain('rounded-button');
 
     await user.click(screen.getByRole('tab', {name: 'Curriculum'}));
     const curriculum = within(screen.getByRole('tabpanel'));

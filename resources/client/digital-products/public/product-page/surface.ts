@@ -33,12 +33,12 @@ export const biolinkTabPanelClassName =
 export const biolinkAccordionRoot = 'min-w-0 gap-2';
 
 export const biolinkAccordionItem =
-  'min-w-0 rounded-card-sm border! border-[color:var(--biolink-border)] transition-colors data-open:border-[color:color-mix(in_srgb,var(--biolink-interaction-accent)_32%,var(--biolink-border))] motion-reduce:transition-none';
+  'min-w-0 overflow-hidden rounded-card-sm border! border-[color:var(--biolink-border)] transition-colors data-open:border-[color:color-mix(in_srgb,var(--biolink-interaction-accent)_32%,var(--biolink-border))] motion-reduce:transition-none';
 
 export const biolinkAccordionTrigger = cn(
   biolinkControlHoverClassName,
-  'min-h-11 min-w-0 cursor-pointer gap-3 rounded-t-[inherit] px-4 py-3 text-start text-[var(--biolink-text)] [overflow-wrap:anywhere] no-underline group-data-[variant=default]/accordion:hover:no-underline focus-visible:outline-[var(--biolink-focus)] **:data-[slot=accordion-trigger-icon]:text-current',
-  'aria-expanded:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_9%,transparent)] aria-expanded:hover:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_13%,transparent)] aria-expanded:active:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_19%,transparent)]',
+  'min-h-11 min-w-0 cursor-pointer gap-3 rounded-none focus-visible:outline-offset-[-3px] px-4 py-3 text-start text-[var(--biolink-text)] [overflow-wrap:anywhere] no-underline group-data-[variant=default]/accordion:hover:no-underline focus-visible:outline-[var(--biolink-focus)] **:data-[slot=accordion-trigger-icon]:text-current',
+  'aria-expanded:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_5%,transparent)] aria-expanded:hover:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_9%,transparent)] aria-expanded:active:bg-[color-mix(in_srgb,var(--biolink-interaction-accent)_13%,transparent)]',
 );
 
 export const biolinkAccordionContent =
