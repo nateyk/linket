@@ -30,7 +30,7 @@ export const workspacesBaseKey = ['workspaces'];
 export const listWorkspacesOptions = () => {
   return queryOptions({
     queryKey: workspacesBaseKey,
-    queryFn: () => listWorkspaces(),
+    queryFn: ({signal}) => listWorkspaces({signal, timeout: 12000}),
     initialData: () => {
       const bootstrapWorkspaces = getBootstrapData().workspaces;
       if (bootstrapWorkspaces) {
