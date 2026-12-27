@@ -8,7 +8,6 @@ import {
   HomeIcon,
   LayoutTemplateIcon,
   LinkIcon,
-  MessageSquareIcon,
   MousePointerClickIcon,
   PackageIcon,
   PictureInPicture2Icon,
@@ -16,6 +15,7 @@ import {
   SearchIcon,
   ShoppingBagIcon,
 } from 'lucide-react';
+import {MessagesSquareIcon} from '@ui/icons/lucide/messages-square-icon';
 import {ReactElement, SVGProps} from 'react';
 
 export const sharedDashboardIcons: Record<
@@ -45,7 +45,7 @@ export const dashboardSidebarIcons: Record<
   '/dashboard/services': <BriefcaseBusinessIcon />,
   '/dashboard/orders': <ShoppingBagIcon />,
   '/dashboard/withdrawals': <HandCoinsIcon />,
-  '/dashboard/messages': <MessageSquareIcon />,
+  '/dashboard/messages': <MessagesSquareIcon />,
   '/dashboard/sales-payouts': <ShoppingBagIcon />,
   '/dashboard/sales-payments': <ShoppingBagIcon />,
 };
