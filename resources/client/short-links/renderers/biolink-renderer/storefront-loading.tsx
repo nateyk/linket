@@ -85,6 +85,9 @@ export function StorefrontHydrationFallback() {
 
   const appearance = store.appearance?.config ?? null;
   const profile = getCreatorProfileConfig(store);
+  const showsMessagingAction =
+    store.native_messaging_enabled === true &&
+    profile.allow_customer_messages !== false;
   const productCount = store.public_item_count ?? 0;
   const serviceCount = (store as typeof store & {public_service_count?: number}).public_service_count ?? 0;
   const requested = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('section');
@@ -109,7 +112,7 @@ export function StorefrontHydrationFallback() {
               </div>
             </div>
             <div className="mt-4 flex flex-col gap-4">
-              {profile.contact_url && <Skeleton className={cn(placeholderClassName, 'h-11 w-full rounded-button @4xl:w-40')} />}
+              {showsMessagingAction && <Skeleton className={cn(placeholderClassName, 'h-11 w-full rounded-button @4xl:w-40')} />}
               {profile.bio && <div className="flex flex-col gap-2"><Skeleton className={cn(placeholderClassName, 'h-4 w-full rounded-card-xs')} /><Skeleton className={cn(placeholderClassName, 'h-4 w-2/3 rounded-card-xs')} /></div>}
               {profile.skills.length > 0 && <div className="flex flex-wrap gap-1.5">{profile.skills.slice(0, 4).map((skill, index) => <Skeleton key={`${skill}-${index}`} className={cn(placeholderClassName, 'h-6 w-14 rounded-badge')} />)}</div>}
             </div>

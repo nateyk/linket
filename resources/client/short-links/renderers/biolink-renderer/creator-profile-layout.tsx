@@ -43,7 +43,6 @@ import {
   Share2Icon,
   CheckIcon,
   BriefcaseBusinessIcon,
-  MailIcon,
   UserIcon,
   PackageIcon,
   InfoIcon,
@@ -694,7 +693,6 @@ const CreatorCard = memo(function CreatorCard({
     (biolink as Biolink & {native_messaging_enabled?: boolean})
       .native_messaging_enabled === true &&
     profile.allow_customer_messages !== false;
-  const showContactAction = nativeMessagingEnabled || !!profile.contact_url;
   // The API normally returns a boolean; never treat a string "false" as verified.
   const isVerified =
     biolink.is_verified === true ||
@@ -794,36 +792,15 @@ const CreatorCard = memo(function CreatorCard({
         </div>
 
         <div className="mt-4 flex flex-col gap-4">
-          {showContactAction && (
+          {nativeMessagingEnabled && (
             <div className="flex justify-start">
-              {nativeMessagingEnabled ? (
-                <MessagingContactDialog
-                  storeId={Number(biolink.id)}
-                  creatorName={profile.display_name}
-                  buttonClassName={buttonAppearance.className}
-                  buttonStyle={buttonAppearance.style}
-                  availableForWork={profile.available_for_work}
-                />
-              ) : (
-                <LinkButton
-                  to={normalizeContactUrl(profile.contact_url)}
-                  target="_blank"
-                  rel="noreferrer"
-                  variant="ghost"
-                  className={cn(
-                    buttonAppearance.className,
-                    'w-full h-auto min-h-11 whitespace-normal [overflow-wrap:anywhere] @4xl:w-auto @4xl:min-w-40 @4xl:max-w-56',
-                  )}
-                  style={buttonAppearance.style}
-                >
-                  <MailIcon data-icon="inline-start" />
-                  {profile.available_for_work ? (
-                    <Trans message="Contact for work" />
-                  ) : (
-                    <Trans message="Contact me" />
-                  )}
-                </LinkButton>
-              )}
+              <MessagingContactDialog
+                storeId={Number(biolink.id)}
+                creatorName={profile.display_name}
+                buttonClassName={buttonAppearance.className}
+                buttonStyle={buttonAppearance.style}
+                availableForWork={profile.available_for_work}
+              />
             </div>
           )}
 
@@ -1125,13 +1102,6 @@ function buildSocialUrl(type: SocialsType, value: string): string {
   if (type === SocialsType.Mail) return `mailto:${value}`;
   if (type === SocialsType.Whatsapp) {
     return `https://api.whatsapp.com/send?phone=${value}`;
-  }
-  return value;
-}
-
-function normalizeContactUrl(value: string): string {
-  if (value.includes('@') && !value.includes(':')) {
-    return `mailto:${value}`;
   }
   return value;
 }

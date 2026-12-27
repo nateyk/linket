@@ -44,6 +44,7 @@ vi.mock('react-router', () => ({
   Link: ({children, ...rest}: {children: React.ReactNode}) => (
     <a {...rest}>{children}</a>
   ),
+  useNavigate: () => vi.fn(),
 }));
 
 vi.mock('@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer', () => ({
@@ -86,6 +87,7 @@ function makeBiolink(overrides: Record<string, unknown> = {}) {
     id: 1,
     builder_mode: 'creator_profile',
     public_item_count: 2,
+    native_messaging_enabled: true,
     profile_config: {
       display_name: 'Nathanael',
       profile_title: 'Creative director',
@@ -94,6 +96,7 @@ function makeBiolink(overrides: Record<string, unknown> = {}) {
       avatar_url: '',
       cover_url: '',
       available_for_work: true,
+      allow_customer_messages: true,
       skills: ['Design', 'Photography'],
       contact_url: 'mailto:hi@example.com',
       social_links: {x: 'someone'},
@@ -737,7 +740,7 @@ describe('public creator card responsive readability (SF-06)', () => {
     expect(message!.className).toContain('w-full');
     expect(message!.className).toContain('min-h-11');
     // The mock router writes "to" rather than resolving it into "href".
-    expect(message!.getAttribute('to')).toBe('mailto:hi@example.com');
+    expect(message!.getAttribute('to')).toBe('#message-creator');
 
     // The mocked router exposes a raw `to` attribute, not a real href:
     // select by accessible label rather than role="link" in this DOM fixture.
@@ -746,6 +749,24 @@ describe('public creator card responsive readability (SF-06)', () => {
     );
     expect(instagram.className).toContain('pointer-coarse:min-h-11');
     expect(instagram.className).toContain('pointer-coarse:min-w-11');
+  });
+
+  test('does not render the legacy contact link when messaging is disabled for a creator', () => {
+    const biolink = makeBiolink() as unknown as {
+      profile_config: Record<string, unknown>;
+    };
+    biolink.profile_config.allow_customer_messages = false;
+
+    render(
+      <CreatorProfileLayout
+        biolink={biolink as never}
+        appearance={null}
+        content={[]}
+      />,
+    );
+
+    expect(within(mobileBranch()).queryByText('Contact for work')).toBeNull();
+    expect(mobileBranch().querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
   test('phone preview skips mounting duplicate hidden desktop grid', () => {

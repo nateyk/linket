@@ -41,10 +41,12 @@ const store = {
   model_type: 'biolink',
   builder_mode: 'creator_profile',
   name: 'Test creator',
+  native_messaging_enabled: true,
   public_item_count: 4,
   public_service_count: 2,
   profile_config: {
     profile_title: 'Designer',
+    allow_customer_messages: true,
     contact_url: 'https://example.test/contact',
     bio: 'Design and education',
     skills: ['Design', 'Writing'],
@@ -96,10 +98,26 @@ describe('bootstrapped storefront hydration', () => {
   });
 
   test('does not invent cards or optional profile content for an empty catalog', () => {
-    const html = renderFallback({...store, public_item_count: 0, public_service_count: 0, profile_config: {}});
+    const html = renderFallback({
+      ...store,
+      native_messaging_enabled: false,
+      public_item_count: 0,
+      public_service_count: 0,
+      profile_config: {},
+    });
     expect(html).not.toContain('storefront-card-skeleton');
     expect(html).not.toContain('rounded-badge');
     expect(html).not.toContain('h-11 w-full rounded-button');
+  });
+
+  test('only reserves the messaging action when the creator allows messages', () => {
+    expect(renderFallback()).toContain('h-11 w-full rounded-button');
+    expect(
+      renderFallback({
+        ...store,
+        profile_config: {...store.profile_config, allow_customer_messages: false},
+      }),
+    ).not.toContain('h-11 w-full rounded-button');
   });
 
   test.each([

@@ -17,7 +17,7 @@ class MessagingService
 
     public function assertStoreCanReceiveInquiries(Store $store): void
     {
-        abort_unless(config('app.native_messaging_integrated', false), 404);
+        abort_unless(config('app.native_messaging_integrated', true), 404);
 
         abort_unless(
             ($store->profile_config['allow_customer_messages'] ?? true) === true,
