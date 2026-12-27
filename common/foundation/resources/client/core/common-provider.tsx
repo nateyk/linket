@@ -18,6 +18,7 @@ import {DialogStoreOutlet} from '@ui/overlays/store/dialog-store-outlet';
 import {TopProgressBar} from '@ui/progress/top-progress-bar';
 import {ToastContainer} from '@ui/toast/toast-container';
 import deepMerge from 'deepmerge';
+import {isAxiosError} from 'axios';
 import {domAnimation, LazyMotion} from 'framer-motion';
 import {NuqsAdapter} from 'nuqs/adapters/react-router/v7';
 import {Fragment, type ReactNode, useEffect, useState} from 'react';
@@ -91,7 +92,23 @@ export function RootErrorElement() {
     bar.hide();
   }, [bar]);
 
-  console.error(error);
+  useEffect(() => {
+    console.error(error);
+    // React Router handles loader errors itself, so React's root error
+    // callbacks do not necessarily see them. Report only a sanitized
+    // category and HTTP status, never Axios config, URLs or response bodies.
+    if (!getBootstrapData().settings.logging.sentry_public || !import.meta.env.PROD) return;
+    const status = isAxiosError(error) ? error.response?.status : undefined;
+    if (status && status < 500) return;
+    if (apiErrorStatusIs(error, 404) || apiErrorStatusIs(error, 401) || apiErrorStatusIs(error, 403)) return;
+    const category = isAxiosError(error) ? (status ? 'server' : 'network') : 'route';
+    void import('@sentry/react').then(Sentry => {
+      Sentry.captureMessage('Application route failed to load', {
+        level: 'error',
+        tags: {category, http_status: status ? String(status) : 'none'},
+      });
+    }).catch(() => {});
+  }, [error]);
 
   if (apiErrorStatusIs(error, 404)) {
     return <NotFoundPage />;
