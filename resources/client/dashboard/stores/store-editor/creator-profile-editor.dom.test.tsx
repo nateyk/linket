@@ -189,7 +189,6 @@ test('section triggers are named by their title alone (A-09)', () => {
 
   expect(screen.getByRole('button', {name: 'Profile'})).toBeTruthy();
   expect(screen.getByRole('button', {name: 'Social links'})).toBeTruthy();
-  expect(screen.getByRole('button', {name: 'Actions'})).toBeTruthy();
 });
 
 test('products trigger reads its count as a description phrase (A-09)', async () => {
@@ -378,7 +377,7 @@ test('opening the About tab on a pristine form keeps it clean (rebase vs mount r
 test('content sections use compact, theme-aware collapsible cards', () => {
   renderProfileEditor();
   const sections = document.querySelectorAll('[data-slot="collapsible"]');
-  expect(sections).toHaveLength(4);
+  expect(sections).toHaveLength(3);
   for (const section of sections) {
     expect(section.classList.contains('rounded-card-sm')).toBe(true);
     expect(section.classList.contains('border-border')).toBe(true);
@@ -392,14 +391,14 @@ test('opening a new section closes the previous section', () => {
   renderProfileEditor();
   fireEvent.click(triggerByName('Profile'));
   expect(triggerByName('Profile').getAttribute('aria-expanded')).toBe('true');
-  fireEvent.click(triggerByName('Actions'));
+  fireEvent.click(triggerByName('Social links'));
   expect(triggerByName('Profile').getAttribute('aria-expanded')).toBe('false');
-  expect(triggerByName('Actions').getAttribute('aria-expanded')).toBe('true');
+  expect(triggerByName('Social links').getAttribute('aria-expanded')).toBe('true');
 });
 
 test('content collapsible controls can close without changing saved profile data', async () => {
   renderProfileEditor();
-  for (const name of ['Profile', 'Social links', 'Actions', 'Products']) {
+  for (const name of ['Profile', 'Social links', 'Products']) {
     const button = await screen.findByRole('button', {name});
     expect(button.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(button);
@@ -412,7 +411,7 @@ test('content collapsible controls can close without changing saved profile data
 
 test('content sections start collapsed (nothing open by default)', () => {
   renderProfileEditor();
-  for (const name of ['Profile', 'Social links', 'Actions', 'Products']) {
+  for (const name of ['Profile', 'Social links', 'Products']) {
     expect(triggerByName(name).getAttribute('aria-expanded')).toBe('false');
   }
 });
