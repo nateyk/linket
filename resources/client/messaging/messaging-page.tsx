@@ -52,7 +52,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
   const [draft, setDraft] = useState('');
   const [draftStoreId, setDraftStoreId] = useState<number | null>(null);
   const [draftStoreName, setDraftStoreName] = useState<string>();
-  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const composerRef = useRef<HTMLInputElement>(null);
   const hasDraft = isCustomer && draftStoreId !== null && !conversationId;
 
   useEffect(() => {
