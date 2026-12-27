@@ -62,13 +62,11 @@ describe('product page mounting', () => {
     );
   });
 
-  test('summary renders the deck between the heading and the meta row', () => {
+  test('keeps the description in Overview and metadata below the title', () => {
     const source = read('product-summary.tsx');
-    expect(source).toContain('productDeck(product.description)');
-    expect(source.indexOf('</h1>')).toBeLessThan(source.indexOf('{deck && ('));
-    expect(source.indexOf('{deck && (')).toBeLessThan(
-      source.indexOf('<CreatorIdentity'),
-    );
+    expect(source).not.toContain('product.description');
+    expect(source).toContain('</h1>');
+    expect(source.indexOf('</h1>')).toBeLessThan(source.indexOf('<CreatorIdentity'));
   });
 
   test('FAQ states the single factual refund stance — never a guarantee', () => {

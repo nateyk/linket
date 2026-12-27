@@ -2,7 +2,7 @@ import {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-confi
 import {brandingLogoUrl} from '@common/ui/navigation/navbar/branding-logo-url';
 import {
   biolinkSurfaceEdgeClassName,
-  biolinkActionBarSurfaceClassName,
+  biolinkSurfaceClassName,
   biolinkBackLinkClassName,
   biolinkDialogCloseClassName,
   biolinkDialogSurfaceClassName,
@@ -384,7 +384,7 @@ export function PublicDigitalProductPage({
       wide
     >
       <div
-        className="flex w-full flex-col gap-4 pb-24 sm:gap-5 lg:pb-0"
+        className="flex w-full flex-col gap-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:gap-5 lg:pb-0"
         // The buyer dialog is a true modal (Dialog.Root defaults to
         // modal, re-stated below): while it is open the page behind must
         // never be focusable or operable — belt-and-suspenders alongside
@@ -406,9 +406,7 @@ export function PublicDigitalProductPage({
         <div
           className={cn(
             'grid min-w-0 items-start gap-5 lg:gap-6',
-            isCourse
-              ? 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,30%)]'
-              : 'lg:grid-cols-[minmax(0,1fr)_24rem]',
+            'lg:grid-cols-[minmax(0,1fr)_clamp(18rem,30%,22rem)]',
           )}
         >
           <div className="min-w-0 lg:col-start-1 lg:row-start-1">
@@ -444,15 +442,16 @@ export function PublicDigitalProductPage({
           </aside>
 
           <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2">
-            <ProductTabs sections={tabSections} />
+            <ProductTabs appearance={data.appearance} sections={tabSections} />
           </div>
         </div>
         </ProductSamplePlayer>
 
         <div
           className={cn(
-            biolinkActionBarSurfaceClassName,
-            'fixed inset-x-0 bottom-0 z-30 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[transform,visibility] duration-150 ease-in-out motion-reduce:transition-none lg:hidden',
+            biolinkSurfaceClassName,
+            resolveBiolinkContainerRadius(data.appearance).className,
+            'fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl p-3 transition-[transform,visibility] duration-150 ease-in-out motion-reduce:transition-none lg:hidden',
             freeCheckoutComplete
               ? 'invisible translate-y-full'
               : !railInView || checkoutCancelled || checkoutFailed
@@ -472,7 +471,7 @@ export function PublicDigitalProductPage({
             </span>
             <Button
               variant="ghost"
-              className={cn('shrink-0', buttonAppearance.className)}
+              className={cn('h-auto min-h-11 max-w-2/3 whitespace-normal', buttonAppearance.className)}
               style={buttonAppearance.style}
               size="lg"
               disabled={submitting || data.product.can_buy === false || freeCheckoutComplete}
@@ -1189,7 +1188,7 @@ function PublicProductShell({
         <main
           className={cn(
             'relative mx-auto flex w-full flex-col gap-4',
-            wide ? 'max-w-5xl' : 'max-w-xl',
+            wide ? 'max-w-6xl' : 'max-w-xl',
           )}
         >
           <BackToBio backUrl={backUrl}>

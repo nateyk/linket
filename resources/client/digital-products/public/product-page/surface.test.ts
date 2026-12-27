@@ -4,8 +4,6 @@ import {describe, expect, test} from 'vitest';
 import {biolinkBackLinkClassName, biolinkSurfaceClassName} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {
   biolinkAccordionTrigger,
-  biolinkLineTabClassName,
-  biolinkLineTabsScrollClassName,
   biolinkSurfaceCard,
 } from './surface';
 
@@ -65,14 +63,14 @@ describe('product page surface chrome', () => {
 });
 
 describe('product page tabs', () => {
-  test('uses the shared storefront line tabs with a sticky, scrollable strip', () => {
-    expect(tabs).toContain('variant="line"');
-    expect(tabs).toContain('indicatorClass="hidden"');
-    expect(biolinkLineTabClassName).toContain('data-active:after:opacity-100');
-    expect(biolinkLineTabClassName).toContain('--biolink-interaction-accent');
-    expect(tabs).toContain('biolinkLineTabsListClassName');
+  test('uses creator button settings in a sticky, scrollable strip', () => {
+    expect(tabs).toContain('resolveBiolinkSegmentedTabsAppearance');
+    expect(tabs).toContain('indicatorClass={segmented.indicatorClassName}');
+    expect(tabs).toContain('className={segmented.tabClassName}');
     expect(tabs).toContain('sticky top-0');
-    expect(biolinkLineTabsScrollClassName).toContain('overflow-x-auto');
+    expect(tabs).toContain('overflow-x-auto');
+    expect(summary).not.toContain('productDeck');
+    expect(page).toContain('bottom-[max(0.75rem,env(safe-area-inset-bottom))]');
   });
 });
 

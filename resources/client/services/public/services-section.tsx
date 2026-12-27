@@ -79,7 +79,7 @@ export function ServicesSection({
       {loadState === 'loading' ? (
         <div className={gridClassName}>
           {Array.from({length: storefrontSkeletonCount((biolink as Biolink & {public_service_count?: number}).public_service_count)}, (_, key) => (
-            <StorefrontCardSkeleton key={key} service />
+            <StorefrontCardSkeleton appearance={appearance ?? biolink.appearance?.config} key={key} service />
           ))}
         </div>
       ) : loadState === 'error' ? (

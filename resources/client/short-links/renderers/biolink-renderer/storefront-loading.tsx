@@ -1,3 +1,4 @@
+import type {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {cn} from '@ui/utils/cn';
 import {biolinkSurfaceClassName, resolveBiolinkContainerRadius, resolveBiolinkPublicAppearanceStyle} from './biolink-appearance';
@@ -28,17 +29,21 @@ const placeholderClassName =
   'animate-none motion-safe:animate-pulse bg-[color-mix(in_srgb,var(--biolink-text)_12%,var(--biolink-surface))]';
 
 /** Match the public ProductCard anatomy without inventing content or actions. */
-export function StorefrontCardSkeleton({service = false}: {service?: boolean}) {
+export function StorefrontCardSkeleton({service = false, appearance}: {
+  service?: boolean;
+  appearance?: BiolinkAppearanceConfig | null;
+}) {
   return (
     <div
       aria-hidden="true"
       data-slot="storefront-card-skeleton"
       className={cn(
         biolinkSurfaceClassName,
+        resolveBiolinkContainerRadius(appearance ?? null).className,
         'flex h-full w-full flex-col overflow-hidden',
       )}
     >
-      <Skeleton className={cn(placeholderClassName, 'aspect-video w-full rounded-none')} />
+      <Skeleton className={cn('aspect-video w-full animate-none rounded-none bg-[color-mix(in_srgb,var(--biolink-text)_6%,var(--biolink-surface))]')} />
       <div className={cn('flex flex-1 flex-col p-4', service ? 'gap-4' : 'gap-3')}>
         <Skeleton className={cn(placeholderClassName, 'h-5 w-3/4 rounded-card-xs sm:h-6')} />
         <div className="mt-auto flex items-end justify-between gap-3">
@@ -46,7 +51,7 @@ export function StorefrontCardSkeleton({service = false}: {service?: boolean}) {
             {service && <Skeleton className={cn(placeholderClassName, 'h-3 w-14 rounded-card-xs')} />}
             <Skeleton className={cn(placeholderClassName, 'h-5 w-20 rounded-card-xs sm:h-6')} />
           </div>
-          <Skeleton className={cn(placeholderClassName, 'h-9 w-16 shrink-0 rounded-button pointer-coarse:h-11')} />
+          <Skeleton className={cn(placeholderClassName, 'h-9 w-20 shrink-0 rounded-button pointer-coarse:h-11')} />
         </div>
       </div>
     </div>
@@ -114,7 +119,7 @@ export function StorefrontHydrationFallback() {
           <div aria-hidden="true" className="min-w-0">
             <Skeleton className={cn(placeholderClassName, 'mb-4 h-6 w-28 rounded-card-xs')} />
             <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4 sm:gap-5">
-              {Array.from({length: storefrontSkeletonCount(catalog === 'services' ? serviceCount : productCount)}, (_, key) => <StorefrontCardSkeleton key={key} service={catalog === 'services'} />)}
+              {Array.from({length: storefrontSkeletonCount(catalog === 'services' ? serviceCount : productCount)}, (_, key) => <StorefrontCardSkeleton key={key} appearance={appearance} service={catalog === 'services'} />)}
             </div>
           </div>
         )}
