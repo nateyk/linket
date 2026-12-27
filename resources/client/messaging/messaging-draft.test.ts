@@ -18,14 +18,14 @@ describe('messaging draft continuation', () => {
     });
   });
 
-  test('rejects malformed or empty drafts', () => {
+  test('rejects malformed drafts but preserves an empty store intent', () => {
     sessionStorage.setItem('linket.messaging.draft', '{"storeId":"42"}');
     expect(readMessagingDraft()).toBeNull();
 
     sessionStorage.setItem(
       'linket.messaging.draft',
-      JSON.stringify({storeId: 42, body: '  '}),
+      JSON.stringify({storeId: 42, body: ''}),
     );
-    expect(readMessagingDraft()).toBeNull();
+    expect(readMessagingDraft()).toEqual({storeId: 42, body: ''});
   });
 });

@@ -20,7 +20,7 @@ import {
   SearchIcon,
   SendIcon,
 } from 'lucide-react';
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {useNavigate, useParams} from 'react-router';
 import {useMutation, useQuery} from '@tanstack/react-query';
 import {
@@ -51,6 +51,9 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [draftStoreId, setDraftStoreId] = useState<number | null>(null);
+  const [draftStoreName, setDraftStoreName] = useState<string>();
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const hasDraft = isCustomer && draftStoreId !== null && !conversationId;
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -62,8 +65,13 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
     if (stored) {
       setDraft(stored.body);
       setDraftStoreId(stored.storeId);
+      setDraftStoreName(stored.creatorName);
     }
   }, [isCustomer, isLoggedIn, navigate]);
+
+  useEffect(() => {
+    if (hasDraft) composerRef.current?.focus();
+  }, [hasDraft]);
 
   const conversationsQuery = useQuery({
     queryKey: ['messaging', 'conversations', auth.user?.id, search],
@@ -124,6 +132,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
       if (isCustomer) clearMessagingDraft();
       setDraft('');
       setDraftStoreId(null);
+      setDraftStoreName(undefined);
       void queryClient.invalidateQueries({queryKey: ['messaging']});
       if (!conversationId) {
         navigate(
@@ -138,8 +147,6 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
     () => [...(messagesQuery.data?.data ?? [])].reverse(),
     [messagesQuery.data],
   );
-  const hasDraft = isCustomer && !!draftStoreId && !conversationId;
-
   if (!isLoggedIn) return null;
 
   const onPortalSectionChange = (section: PortalSection) => {
@@ -262,6 +269,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
                     ? activeConversation?.creator.name
                     : activeConversation?.customer.name) ||
                     activeConversation?.store.name ||
+                    draftStoreName ||
                     trans({message: 'New conversation'})}
                 </p>
                 {activeConversation ? (
@@ -270,7 +278,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    <Trans message="Your message is ready to send." />
+                    <Trans message="Write a message to start a new conversation." />
                   </p>
                 )}
               </div>
@@ -303,10 +311,10 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
                       <MessageSquareIcon />
                     </Empty.Media>
                     <Empty.Title>
-                      <Trans message="Continue your message" />
+                      <Trans message="Start a private conversation" />
                     </Empty.Title>
                     <Empty.Description>
-                      <Trans message="Sign in to continue sending this message." />
+                      <Trans message="Write a message below to contact this creator." />
                     </Empty.Description>
                   </Empty.Header>
                 </Empty.Root>
@@ -322,6 +330,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
               }}
             >
               <Textarea
+                ref={composerRef}
                 value={draft}
                 onChange={event => setDraft(event.target.value)}
                 onKeyDown={event => {

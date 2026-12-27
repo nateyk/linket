@@ -11,7 +11,7 @@ import {
 } from '@app/dashboard/stores/store-editor/content/widgets/socials-widget/socials-list';
 import {ShopWidgetRenderer} from '@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer';
 import {ServicesSection} from '@app/services/public/services-section';
-import {MessagingContactDialog} from '@app/messaging/messaging-contact-dialog';
+import {MessagingContactAction} from '@app/messaging/messaging-contact-dialog';
 import {
   biolinkAvatarClassName,
   biolinkControlHoverClassName,
@@ -794,7 +794,7 @@ const CreatorCard = memo(function CreatorCard({
         <div className="mt-4 flex flex-col gap-4">
           {nativeMessagingEnabled && (
             <div className="flex justify-start">
-              <MessagingContactDialog
+              <MessagingContactAction
                 storeId={Number(biolink.id)}
                 creatorName={profile.display_name}
                 buttonClassName={buttonAppearance.className}
