@@ -188,25 +188,39 @@ async function mountApplication() {
       : import('@app/public-help-app').then(module => module.PublicHelpApp)
     : import('@app/full-application').then(module => module.FullApplication);
 
-  let options: RootOptions | undefined;
+  // Monitoring is optional. A slow or failed telemetry chunk must never
+  // prevent the main application or the server-rendered homepage from loading.
   const sentryDsn = data.settings.logging.sentry_public;
-  if (sentryDsn && import.meta.env.PROD) {
-    const Sentry = await import('@sentry/react');
-    Sentry.init({
-      dsn: sentryDsn,
-      integrations: [Sentry.browserTracingIntegration()],
-      tracesSampleRate: 0.2,
-      ignoreErrors: ignoredSentryErrors,
-      release: data.sentry_release,
-    });
-    options = {
-      onUncaughtError: Sentry.reactErrorHandler((error, errorInfo) => {
-        console.warn('Uncaught error', error, errorInfo.componentStack);
-      }),
-      onCaughtError: Sentry.reactErrorHandler(),
-      onRecoverableError: Sentry.reactErrorHandler(),
-    };
-  }
+  const monitoring = sentryDsn && import.meta.env.PROD
+    ? import('@sentry/react').then(Sentry => {
+        Sentry.init({
+          dsn: sentryDsn,
+          integrations: [Sentry.browserTracingIntegration()],
+          tracesSampleRate: 0.2,
+          ignoreErrors: ignoredSentryErrors,
+          release: data.sentry_release,
+        });
+        return Sentry;
+      }).catch(error => {
+        console.warn('Monitoring initialization failed', error);
+        return undefined;
+      })
+    : Promise.resolve(undefined);
+  const options: RootOptions = {
+    onUncaughtError(error, errorInfo) {
+      console.warn('Uncaught error', error, errorInfo.componentStack);
+      void monitoring.then(Sentry => Sentry?.reactErrorHandler()(error, errorInfo));
+    },
+    onCaughtError(error, errorInfo) {
+      void monitoring.then(Sentry => {
+        if (Sentry) Sentry.reactErrorHandler()(error, errorInfo);
+        else console.error('Caught error', error);
+      });
+    },
+    onRecoverableError(error, errorInfo) {
+      void monitoring.then(Sentry => Sentry?.reactErrorHandler()(error, errorInfo));
+    },
+  };
 
   const Application = await application;
 
@@ -215,4 +229,9 @@ async function mountApplication() {
   createRoot(rootEl, options).render(<Application />);
 }
 
-void mountApplication();
+void mountApplication().catch(error => {
+  // Preserve any server-rendered content. The boot fallback offers a retry
+  // when there is no server preview instead of leaving an endless spinner.
+  console.error('Application startup failed', error);
+  document.querySelector<HTMLElement>('[data-app-loading]')?.setAttribute('data-app-load-failed', '');
+});
