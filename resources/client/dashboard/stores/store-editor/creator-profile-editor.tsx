@@ -571,6 +571,22 @@ export function CreatorProfileEditor({
                         <Switch />
                       </Field.Root>
                     </HookForm.Field>
+                    <HookForm.Field name="allow_customer_messages">
+                      <Field.Root orientation="horizontal">
+                        <div
+                          data-slot="field-content"
+                          className="flex min-w-0 flex-1 flex-col gap-1"
+                        >
+                          <Field.Label>
+                            <Trans message="Allow customers to message me" />
+                          </Field.Label>
+                          <Field.Description>
+                            <Trans message="Customers can start a private conversation from your storefront." />
+                          </Field.Description>
+                        </div>
+                        <Switch />
+                      </Field.Root>
+                    </HookForm.Field>
                   </Field.Group>
                 </BuilderCollapsibleContent>
               </BuilderCollapsible>
@@ -978,6 +994,7 @@ function normalizeProfileValues(
     seo_noindex: values.seo_noindex ?? false,
     cover_url: values.cover_url || '',
     available_for_work: values.available_for_work ?? false,
+    allow_customer_messages: values.allow_customer_messages ?? true,
     skills: (values.skills || '')
       .split(',')
       .map(skill => skill.trim())

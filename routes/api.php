@@ -66,6 +66,9 @@ use App\Stores\Controllers\StoreContentOrderController;
 use App\Stores\Controllers\CreatorProfileController as StoreCreatorProfileController;
 use App\Stores\Controllers\StoreAppearanceController;
 use App\Stores\Controllers\StoreWidgetsController;
+use App\Messaging\Controllers\MessagingConversationsController;
+use App\Messaging\Controllers\MessagingMessagesController;
+use App\Messaging\Controllers\MessagingUnreadCountController;
 
 Route::group(['prefix' => 'v1'], function() {
     Route::post('creator-conversion/consent', \App\Analytics\Controllers\CreatorConversionConsentController::class)
@@ -140,6 +143,22 @@ Route::group(['prefix' => 'v1'], function() {
 
         // CREATOR SETUP (personal dashboard preference)
         Route::middleware('auth')->group(function () {
+            Route::prefix('messaging')->group(function () {
+                Route::get('conversations', [MessagingConversationsController::class, 'index']);
+                Route::post('conversations', [MessagingConversationsController::class, 'store'])
+                    ->middleware('throttle:10,1');
+                Route::get('conversations/{conversation}', [MessagingConversationsController::class, 'show'])
+                    ->whereNumber('conversation');
+                Route::get('conversations/{conversation}/messages', [MessagingMessagesController::class, 'index'])
+                    ->whereNumber('conversation');
+                Route::post('conversations/{conversation}/messages', [MessagingMessagesController::class, 'store'])
+                    ->whereNumber('conversation')
+                    ->middleware('throttle:30,1');
+                Route::post('conversations/{conversation}/read', [MessagingMessagesController::class, 'markRead'])
+                    ->whereNumber('conversation');
+                Route::get('unread-count', MessagingUnreadCountController::class);
+            });
+
             Route::get('creator-setup/preference', [CreatorSetupPreferenceController::class, 'show']);
             Route::post('creator-setup/dismiss', [CreatorSetupPreferenceController::class, 'dismiss'])
                 ->middleware('throttle:30,1');

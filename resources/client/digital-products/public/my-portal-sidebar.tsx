@@ -16,6 +16,7 @@ import {
   LogInIcon,
   LogOutIcon,
   MailIcon,
+  MessageSquareIcon,
   SettingsIcon,
   UserPlusIcon,
   XIcon,
@@ -165,6 +166,17 @@ export function PortalSidebar({
                   </Sidebar.MenuButton>
                 </Sidebar.MenuItem>
               ) : null}
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton
+                  render={<Link to="/myportal/messages" />}
+                  icon={<MessageSquareIcon aria-hidden />}
+                  aria-current={
+                    pathname.startsWith('/myportal/messages') ? 'page' : undefined
+                  }
+                >
+                  <Trans message="Messages" />
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton
                   render={<Link to="/myportal/tickets" />}

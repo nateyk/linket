@@ -12,6 +12,7 @@ const storedConfig: CreatorProfileConfig = {
   avatar_url: '',
   cover_url: '',
   available_for_work: false,
+  allow_customer_messages: true,
   skills: ['Design', 'Photo'],
   follow_url: '',
   contact_url: '',

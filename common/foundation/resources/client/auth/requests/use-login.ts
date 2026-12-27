@@ -33,7 +33,9 @@ export function useHandleLoginSuccess() {
 
   return useCallback(
     (response: LoginResponse) => {
-      let redirectUri = response.url?.intended ?? getRedirectUri();
+      let redirectUri = hasMessagingDraft()
+        ? '/myportal/messages'
+        : (response.url?.intended ?? getRedirectUri());
       if (redirectUri.includes('/oauth/')) {
         window.location.href = redirectUri;
       } else {
@@ -49,4 +51,12 @@ export function useHandleLoginSuccess() {
     },
     [navigate, getRedirectUri],
   );
+}
+
+function hasMessagingDraft(): boolean {
+  try {
+    return !!sessionStorage.getItem('linket.messaging.draft');
+  } catch {
+    return false;
+  }
 }

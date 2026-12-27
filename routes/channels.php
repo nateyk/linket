@@ -19,3 +19,10 @@ Broadcast::channel('App.User.{id}', function ($user, $id) {
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });
+
+Broadcast::channel('messaging.conversations.{conversation}', function ($user, $conversation) {
+    $model = \App\Messaging\Models\MessagingConversation::query()->find($conversation);
+
+    return $model
+        && app(\App\Messaging\Services\MessagingService::class)->canAccess($user, $model);
+});

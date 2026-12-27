@@ -27,6 +27,7 @@ export type Biolink = {
   public_item_count?: number;
   is_verified?: string | boolean;
   model_type: 'biolink';
+  native_messaging_enabled?: boolean;
   /** @nullable */
   created_at?: string | null;
   /** @nullable */

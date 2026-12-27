@@ -15,6 +15,7 @@ import {
   LogInIcon,
   LogOutIcon,
   MailIcon,
+  MessageSquareIcon,
   SettingsIcon,
   UserIcon,
   UserPlusIcon,
@@ -148,6 +149,10 @@ function PortalAccountTab({
         <Dropdown.Item onClick={() => navigate('/myportal/tickets')}>
           <LifeBuoyIcon />
           <Trans message="Tickets" />
+        </Dropdown.Item>
+        <Dropdown.Item onClick={() => navigate('/myportal/messages')}>
+          <MessageSquareIcon />
+          <Trans message="Messages" />
         </Dropdown.Item>
         <Dropdown.Item onClick={() => onSectionChange('settings')}>
           <SettingsIcon />

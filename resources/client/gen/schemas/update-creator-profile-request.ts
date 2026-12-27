@@ -36,6 +36,7 @@ export type UpdateCreatorProfileRequest = {
    */
   cover_url?: string | null;
   available_for_work: boolean;
+  allow_customer_messages?: boolean;
   /**
    * @maxLength 2048
    * @nullable

@@ -67,6 +67,7 @@ class CrupdateBiolink extends CrupdateLinkeable
                     'avatar_url' => $creator?->image ?: asset('images/linket-default-avatar-v1.svg'),
                     'cover_url' => asset('images/linket-default-cover-v1.svg'),
                     'available_for_work' => false,
+                    'allow_customer_messages' => true,
                     'skills' => [],
                     'follow_url' => null,
                     'contact_url' => null,

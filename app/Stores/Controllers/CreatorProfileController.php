@@ -31,7 +31,9 @@ class CreatorProfileController extends Controller
 
         abort_unless($store->isCreatorProfile(), 422, __('Upgrade this page to a creator profile before editing it.'));
 
-        $validated = $request->validated();
+        $validated = $request->validated() + Arr::only($store->profile_config ?? [], [
+            'allow_customer_messages',
+        ]);
         $validated['about_html'] = $request->exists('about_html')
             ? app(SanitizeCreatorAbout::class)->execute($validated['about_html'] ?? null)
             : ($store->profile_config['about_html'] ?? '');

@@ -429,6 +429,14 @@ export const dashboardRoutes: RouteObject[] = [
         ],
       },
       {
+        path: 'messages',
+        lazy: () => import('@app/messaging/creator-messaging-page'),
+      },
+      {
+        path: 'messages/:conversationId',
+        lazy: () => import('@app/messaging/creator-messaging-page'),
+      },
+      {
         path: 'items',
         lazy: () =>
           import('@app/dashboard/digital-products/digital-products-page'),

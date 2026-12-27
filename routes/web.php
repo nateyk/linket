@@ -58,6 +58,8 @@ Route::get('billing/chapa/receipts/{payment}', [ChapaBillingHistoryController::c
     ->middleware(['auth', 'throttle:20,1'])
     ->name('billing.chapa.receipt');
 Route::get('myportal', [HomeController::class, 'render'])->name('myportal');
+Route::get('myportal/messages/{conversationId?}', [HomeController::class, 'render'])
+    ->whereNumber('conversationId');
 Route::get('myportal/purchases', [HomeController::class, 'render']);
 Route::get('myportal/courses/{courseId}', [HomeController::class, 'render'])->whereNumber('courseId');
 Route::get('myportal/courses/{courseId}/lessons/{lessonId}', [HomeController::class, 'render'])
@@ -85,6 +87,8 @@ Route::get('my-order/courses/{courseId}/lessons/{lessonId}', fn (string $courseI
     ->whereNumber('lessonId');
 
 Route::get('dashboard/my-products/{product}/course/analytics', [HomeController::class, 'render'])->middleware(['auth', 'verified']);
+Route::get('dashboard/messages/{conversationId?}', [HomeController::class, 'render'])
+    ->whereNumber('conversationId');
 
 // Keep client-side dashboard/admin URLs from being captured by the public
 // `{storeSlug}/services` routes below.

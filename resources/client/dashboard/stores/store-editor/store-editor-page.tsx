@@ -329,7 +329,7 @@ function useStoreEditorSave() {
         ...state.profileConfig,
         skills: state.profileConfig.skills.slice(0, 8),
         featured_product_ids: featuredProductIds,
-      } as Parameters<typeof updateStoreCreatorProfile>[1]);
+      } as unknown as Parameters<typeof updateStoreCreatorProfile>[1]);
     },
     onMutate: () => {
       setSaveError(null);

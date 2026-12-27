@@ -43,6 +43,7 @@ class BiolinkResource extends LinkeableResource
              *   avatar_url?: string|null,
              *   cover_url?: string|null,
              *   available_for_work?: bool,
+             *   allow_customer_messages?: bool,
              *   skills?: array<string>,
              *   follow_url?: string|null,
              *   contact_url?: string|null,
@@ -70,6 +71,7 @@ class BiolinkResource extends LinkeableResource
 
             /** @var 'biolink' */
             'model_type' => $this->model_type,
+            'native_messaging_enabled' => (bool) config('app.native_messaging_integrated', false),
 
             'created_at' => $this->when(
                 $fieldsPreset === 'show' || $fieldsPreset === 'datatable',
