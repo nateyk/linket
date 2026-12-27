@@ -33,7 +33,8 @@ export function useHandleLoginSuccess() {
 
   return useCallback(
     (response: LoginResponse) => {
-      let redirectUri = hasMessagingDraft()
+      const hasPendingMessagingIntent = hasMessagingDraft();
+      let redirectUri = hasPendingMessagingIntent
         ? '/myportal/messages'
         : (response.url?.intended ?? getRedirectUri());
       if (redirectUri.includes('/oauth/')) {
@@ -41,7 +42,9 @@ export function useHandleLoginSuccess() {
       } else {
         setBootstrapData(response.bootstrapData);
         // get redirect uri after setting bootstrap data so it includes the new url from bootstrap data
-        redirectUri = response.url?.intended ?? getRedirectUri();
+        redirectUri = hasPendingMessagingIntent
+          ? '/myportal/messages'
+          : (response.url?.intended ?? getRedirectUri());
         const relativeRedirectUri = redirectUri.replace(
           getBootstrapData().settings.base_url,
           '',

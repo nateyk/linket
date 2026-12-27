@@ -3,6 +3,7 @@ const MESSAGING_DRAFT_KEY = 'linket.messaging.draft';
 export interface MessagingDraft {
   storeId: number;
   body: string;
+  creatorName?: string;
 }
 export function saveMessagingDraft(draft: MessagingDraft) {
   try {
@@ -20,12 +21,23 @@ export function readMessagingDraft(): MessagingDraft | null {
     const draft = JSON.parse(value) as Partial<MessagingDraft>;
     if (
       typeof draft.storeId !== 'number' ||
-      typeof draft.body !== 'string' ||
-      !draft.body.trim()
+      typeof draft.body !== 'string'
     ) {
       return null;
     }
-    return {storeId: draft.storeId, body: draft.body};
+    if (
+      draft.creatorName !== undefined &&
+      typeof draft.creatorName !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      storeId: draft.storeId,
+      body: draft.body,
+      ...(draft.creatorName !== undefined
+        ? {creatorName: draft.creatorName}
+        : {}),
+    };
   } catch {
     return null;
   }

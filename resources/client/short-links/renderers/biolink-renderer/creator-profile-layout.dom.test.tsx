@@ -740,7 +740,7 @@ describe('public creator card responsive readability (SF-06)', () => {
     expect(message!.className).toContain('w-full');
     expect(message!.className).toContain('min-h-11');
     // The mock router writes "to" rather than resolving it into "href".
-    expect(message!.getAttribute('to')).toBe('#message-creator');
+    expect(message!.getAttribute('to')).toBe('/login');
 
     // The mocked router exposes a raw `to` attribute, not a real href:
     // select by accessible label rather than role="link" in this DOM fixture.
