@@ -20,6 +20,7 @@ export type BiolinkProfileConfig = {
   /** @nullable */
   cover_url?: string | null;
   available_for_work?: boolean;
+  allow_customer_messages?: boolean;
   skills?: string[];
   /** @nullable */
   follow_url?: string | null;

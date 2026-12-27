@@ -6,7 +6,7 @@ import {Sidebar} from '@common/ui/dashboard/sidebar';
 import {Logo} from '@common/ui/navigation/navbar/logo';
 import {WorkspaceSelector} from '@common/workspace/workspace-selector';
 import {Trans} from '@ui/i18n/trans';
-import {StoreIcon} from 'lucide-react';
+import {MessageSquareIcon, StoreIcon} from 'lucide-react';
 import {use} from 'react';
 
 // stores alias – canonical storefront icon, keep deprecated biolinks
@@ -55,6 +55,16 @@ export function AppDashboardSidebar() {
               filter={item => item.action !== '/dashboard/my-courses'}
               end={item => item.action === '/dashboard'}
             />
+            <Sidebar.Menu>
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton
+                  render={<NavLink to="/dashboard/messages" />}
+                  icon={<MessageSquareIcon />}
+                >
+                  <Trans message="Messages" />
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+            </Sidebar.Menu>
             {!hasDigitalProducts && (
               <Sidebar.Menu>
                 <Sidebar.MenuItem>

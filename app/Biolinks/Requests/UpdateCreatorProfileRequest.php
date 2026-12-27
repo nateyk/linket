@@ -55,6 +55,7 @@ class UpdateCreatorProfileRequest extends FormRequest
             'avatar_url' => ['nullable', 'string', 'max:2048', $this->profileImageRule(...)],
             'cover_url' => ['nullable', 'string', 'max:2048', $this->profileImageRule(...)],
             'available_for_work' => ['required', 'boolean'],
+            'allow_customer_messages' => ['sometimes', 'boolean'],
             'skills' => ['present', 'array', 'max:8'],
             'skills.*' => ['required', 'string', 'max:32', 'distinct:ignore_case'],
             'follow_url' => ['nullable', 'url:http,https', 'max:2048'],

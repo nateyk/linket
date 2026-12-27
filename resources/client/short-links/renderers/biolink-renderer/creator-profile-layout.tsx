@@ -11,6 +11,7 @@ import {
 } from '@app/dashboard/stores/store-editor/content/widgets/socials-widget/socials-list';
 import {ShopWidgetRenderer} from '@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer';
 import {ServicesSection} from '@app/services/public/services-section';
+import {MessagingContactDialog} from '@app/messaging/messaging-contact-dialog';
 import {
   biolinkAvatarClassName,
   biolinkControlHoverClassName,
@@ -630,7 +631,11 @@ const CreatorCard = memo(function CreatorCard({
   );
   const visibleSkills = profile.skills.slice(0, 8);
   const visibleSocialLinks = socialLinks;
-  const showContactAction = !!profile.contact_url;
+  const nativeMessagingEnabled =
+    (biolink as Biolink & {native_messaging_enabled?: boolean})
+      .native_messaging_enabled === true &&
+    profile.allow_customer_messages !== false;
+  const showContactAction = nativeMessagingEnabled || !!profile.contact_url;
   // The API normally returns a boolean; never treat a string "false" as verified.
   const isVerified =
     biolink.is_verified === true ||
@@ -732,24 +737,34 @@ const CreatorCard = memo(function CreatorCard({
         <div className="mt-4 flex flex-col gap-4">
           {showContactAction && (
             <div className="flex justify-start">
-              <LinkButton
-                to={normalizeContactUrl(profile.contact_url)}
-                target="_blank"
-                rel="noreferrer"
-                variant="ghost"
-                className={cn(
-                  buttonAppearance.className,
-                  'w-full h-auto min-h-11 whitespace-normal [overflow-wrap:anywhere] @4xl:w-auto @4xl:min-w-40 @4xl:max-w-56',
-                )}
-                style={buttonAppearance.style}
-              >
-                <MailIcon data-icon="inline-start" />
-                {profile.available_for_work ? (
-                  <Trans message="Contact for work" />
-                ) : (
-                  <Trans message="Contact me" />
-                )}
-              </LinkButton>
+              {nativeMessagingEnabled ? (
+                <MessagingContactDialog
+                  storeId={Number(biolink.id)}
+                  creatorName={profile.display_name}
+                  buttonClassName={buttonAppearance.className}
+                  buttonStyle={buttonAppearance.style}
+                  availableForWork={profile.available_for_work}
+                />
+              ) : (
+                <LinkButton
+                  to={normalizeContactUrl(profile.contact_url)}
+                  target="_blank"
+                  rel="noreferrer"
+                  variant="ghost"
+                  className={cn(
+                    buttonAppearance.className,
+                    'w-full h-auto min-h-11 whitespace-normal [overflow-wrap:anywhere] @4xl:w-auto @4xl:min-w-40 @4xl:max-w-56',
+                  )}
+                  style={buttonAppearance.style}
+                >
+                  <MailIcon data-icon="inline-start" />
+                  {profile.available_for_work ? (
+                    <Trans message="Contact for work" />
+                  ) : (
+                    <Trans message="Contact me" />
+                  )}
+                </LinkButton>
+              )}
             </div>
           )}
 

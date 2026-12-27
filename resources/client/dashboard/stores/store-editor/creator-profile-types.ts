@@ -18,6 +18,7 @@ export interface CreatorProfileConfig {
   avatar_url: string;
   cover_url: string;
   available_for_work: boolean;
+  allow_customer_messages: boolean;
   skills: string[];
   follow_url: string;
   contact_url: string;
@@ -51,6 +52,8 @@ export function getCreatorProfileConfig(
     ),
     cover_url: normalizeMediaUrl(biolink.profile_config?.cover_url || ''),
     available_for_work: biolink.profile_config?.available_for_work ?? false,
+    allow_customer_messages:
+      biolink.profile_config?.allow_customer_messages ?? true,
     skills: (biolink.profile_config?.skills || []).slice(0, 8),
     follow_url: biolink.profile_config?.follow_url || '',
     contact_url: biolink.profile_config?.contact_url || '',

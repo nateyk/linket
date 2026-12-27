@@ -360,6 +360,14 @@ export const appRouter = createBrowserRouter(
           lazy: () => import('@app/digital-products/public/order-lookup-page'),
         },
         {
+          path: 'myportal/messages',
+          lazy: () => import('@app/messaging/messaging-page'),
+        },
+        {
+          path: 'myportal/messages/:conversationId',
+          lazy: () => import('@app/messaging/messaging-page'),
+        },
+        {
           path: 'myportal/purchases',
           lazy: () => import('@app/digital-products/public/order-lookup-page'),
         },

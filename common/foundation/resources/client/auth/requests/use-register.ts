@@ -42,9 +42,19 @@ export function useRegister(form: UseFormReturn<RegisterPayload>) {
       if (response.status === 'needs_email_verification') {
         navigate('/');
       } else {
-        navigate(getRedirectUri(), {replace: true});
+        navigate(hasMessagingDraft() ? '/myportal/messages' : getRedirectUri(), {
+          replace: true,
+        });
       }
     },
     onError: r => onFormQueryError(r, form),
   });
+}
+
+function hasMessagingDraft(): boolean {
+  try {
+    return !!sessionStorage.getItem('linket.messaging.draft');
+  } catch {
+    return false;
+  }
 }

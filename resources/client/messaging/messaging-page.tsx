@@ -1,0 +1,500 @@
+import {auth, useAuth} from '@common/auth/use-auth';
+import {queryClient} from '@common/http/query-client';
+import {Avatar} from '@shadcn/avatar/avatar';
+import {Button} from '@shadcn/button/button';
+import {Card} from '@shadcn/card/card';
+import {Input} from '@shadcn/forms/input/input';
+import {Textarea} from '@shadcn/forms/textarea/textarea';
+import {Separator} from '@shadcn/separator';
+import {Skeleton} from '@shadcn/skeleton/skeleton';
+import {Spinner} from '@shadcn/spinner/spinner';
+import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
+import {cn} from '@ui/utils/cn';
+import {
+  ArrowLeftIcon,
+  MessageSquareIcon,
+  SearchIcon,
+  SendIcon,
+} from 'lucide-react';
+import {useEffect, useMemo, useState} from 'react';
+import {useNavigate, useParams} from 'react-router';
+import {useMutation, useQuery} from '@tanstack/react-query';
+import {
+  createMessagingConversation,
+  getMessagingConversation,
+  listMessagingConversations,
+  listMessagingMessages,
+  markMessagingConversationRead,
+  sendMessagingMessage,
+} from './messaging-api';
+import {clearMessagingDraft, readMessagingDraft} from './messaging-draft';
+import type {MessagingConversation, MessagingMessage} from './messaging-types';
+import {echoStore} from '@app/dashboard/websockets/echo-store';
+import {PortalLibraryLayout} from '@app/digital-products/public/portal-library-layout';
+import {PortalSidebar} from '@app/digital-products/public/my-portal-sidebar';
+import type {PortalSection} from '@app/digital-products/public/portal-section';
+
+export function Component() {
+  return <MessagingWorkspace role="customer" />;
+}
+export function MessagingWorkspace({
+  role,
+}: {
+  role: 'customer' | 'creator';
+}) {
+  const isCustomer = role === 'customer';
+  const {isLoggedIn} = useAuth();
+  const navigate = useNavigate();
+  const {conversationId: rawConversationId} = useParams();
+  const conversationId = rawConversationId ? Number(rawConversationId) : null;
+  const {trans} = useTrans();
+  const [search, setSearch] = useState('');
+  const [draft, setDraft] = useState('');
+  const [draftStoreId, setDraftStoreId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      navigate('/login', {replace: true});
+      return;
+    }
+    if (!isCustomer) return;
+    const stored = readMessagingDraft();
+    if (stored) {
+      setDraft(stored.body);
+      setDraftStoreId(stored.storeId);
+    }
+  }, [isCustomer, isLoggedIn, navigate]);
+
+  const conversationsQuery = useQuery({
+    queryKey: ['messaging', 'conversations', auth.user?.id, search],
+    queryFn: () => listMessagingConversations(search),
+    enabled: isLoggedIn,
+    refetchInterval: 30_000,
+  });
+  const activeFromList = conversationsQuery.data?.data.find(
+    item => item.id === conversationId,
+  );
+  const conversationQuery = useQuery({
+    queryKey: ['messaging', 'conversation', conversationId],
+    queryFn: () => getMessagingConversation(conversationId!),
+    enabled: isLoggedIn && !!conversationId && !activeFromList,
+  });
+  const activeConversation = activeFromList ?? conversationQuery.data;
+  const messagesQuery = useQuery({
+    queryKey: ['messaging', 'messages', conversationId],
+    queryFn: () => listMessagingMessages(conversationId!),
+    enabled: isLoggedIn && !!conversationId,
+    refetchInterval: 15_000,
+  });
+
+  useEffect(() => {
+    if (!conversationId || !messagesQuery.isSuccess) return;
+    void markMessagingConversationRead(conversationId).then(() => {
+      queryClient.invalidateQueries({queryKey: ['messaging', 'conversations']});
+    });
+  }, [conversationId, messagesQuery.isSuccess]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    return echoStore().listen({
+      channel: `messaging.conversations.${conversationId}`,
+      events: ['message.created'],
+      callback: () => {
+        void queryClient.invalidateQueries({
+          queryKey: ['messaging', 'messages', conversationId],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ['messaging', 'conversations'],
+        });
+      },
+    });
+  }, [conversationId]);
+
+  const sendMutation = useMutation({
+    mutationFn: async (body: string) => {
+      let id = conversationId;
+      if (isCustomer && !id && draftStoreId) {
+        const conversation = await createMessagingConversation(draftStoreId);
+        id = conversation.id;
+      }
+      if (!id) throw new Error('A conversation is required.');
+      return {id, response: await sendMessagingMessage(id, body)};
+    },
+    onSuccess: ({id}) => {
+      if (isCustomer) clearMessagingDraft();
+      setDraft('');
+      setDraftStoreId(null);
+      void queryClient.invalidateQueries({queryKey: ['messaging']});
+      if (!conversationId) {
+        navigate(
+          (isCustomer ? '/myportal/messages/' : '/dashboard/messages/') + id,
+          {replace: true},
+        );
+      }
+    },
+  });
+
+  const messages = useMemo(
+    () => [...(messagesQuery.data?.data ?? [])].reverse(),
+    [messagesQuery.data],
+  );
+  const hasDraft = isCustomer && !!draftStoreId && !conversationId;
+
+  if (!isLoggedIn) return null;
+
+  const onPortalSectionChange = (section: PortalSection) => {
+    navigate(section === 'overview' ? '/myportal' : `/myportal?section=${section}`);
+  };
+
+  const mainContent = (
+    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col gap-4 p-4 sm:p-6 lg:p-8">
+      <div className="flex items-center gap-3">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="lg:hidden"
+          onClick={() => navigate(isCustomer ? '/myportal' : '/dashboard')}
+          aria-label={trans({message: 'Back to portal'})}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+        </Button>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            <Trans message="Messages" />
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            <Trans
+              message={
+                isCustomer
+                  ? 'Private conversations with creators.'
+                  : 'Reply to customer conversations.'
+              }
+            />
+          </p>
+        </div>
+      </div>
+
+      <Card.Root className="grid min-h-[min(680px,calc(100dvh-11rem))] flex-1 overflow-hidden py-0 lg:grid-cols-[19rem_minmax(0,1fr)]">
+        <section
+          className={cn(
+            'flex min-h-0 flex-col border-e border-border',
+            conversationId && 'hidden lg:flex',
+          )}
+          aria-label={trans({message: 'Conversations'})}
+        >
+          <div className="border-b border-border p-3">
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                placeholder={trans({message: 'Search conversations'})}
+                className="ps-9"
+                aria-label={trans({message: 'Search conversations'})}
+              />
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {conversationsQuery.isLoading ? (
+              <ConversationListSkeleton />
+            ) : conversationsQuery.data?.data.length ? (
+              conversationsQuery.data.data.map(conversation => (
+                <ConversationListItem
+                  key={conversation.id}
+                  conversation={conversation}
+                  role={role}
+                  active={conversation.id === conversationId}
+                  onClick={() =>
+                    navigate(
+                      (isCustomer
+                        ? '/myportal/messages/'
+                        : '/dashboard/messages/') + conversation.id,
+                    )
+                  }
+                />
+              ))
+            ) : (
+              <div className="flex min-h-48 flex-col items-center justify-center gap-2 px-5 text-center text-sm text-muted-foreground">
+                <MessageSquareIcon className="size-8" aria-hidden="true" />
+                <Trans message="No conversations yet." />
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section
+          className={cn(
+            'min-w-0 flex-col',
+            conversationId || hasDraft ? 'flex' : 'hidden lg:flex',
+          )}
+        >
+          {activeConversation || hasDraft ? (
+            <>
+              <header className="flex min-h-16 items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="lg:hidden"
+                  onClick={() =>
+                    navigate(
+                      isCustomer ? '/myportal/messages' : '/dashboard/messages',
+                    )
+                  }
+                  aria-label={trans({message: 'Back to conversations'})}
+                >
+                  <ArrowLeftIcon aria-hidden="true" />
+                </Button>
+                {activeConversation ? (
+                  <Avatar.Root className="size-9 shrink-0">
+                    {(isCustomer
+                      ? activeConversation.creator.image
+                      : activeConversation.customer.image) ? (
+                      <Avatar.Image
+                        src={
+                          isCustomer
+                            ? activeConversation.creator.image!
+                            : activeConversation.customer.image!
+                        }
+                        alt=""
+                      />
+                    ) : null}
+                    <Avatar.ColorFallback>
+                      {(isCustomer
+                        ? activeConversation.creator.name
+                        : activeConversation.customer.name) ||
+                        activeConversation.store.name}
+                    </Avatar.ColorFallback>
+                  </Avatar.Root>
+                ) : null}
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">
+                    {(isCustomer
+                      ? activeConversation?.creator.name
+                      : activeConversation?.customer.name) ||
+                      activeConversation?.store.name ||
+                      trans({message: 'New conversation'})}
+                  </p>
+                  {activeConversation ? (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {activeConversation.store.name}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      <Trans message="Your message is ready to send." />
+                    </p>
+                  )}
+                </div>
+              </header>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+                {activeConversation ? (
+                  messagesQuery.isLoading ? (
+                    <MessageListSkeleton />
+                  ) : messages.length ? (
+                    <MessageList messages={messages} />
+                  ) : (
+                    <div className="flex h-full min-h-40 items-center justify-center text-center text-sm text-muted-foreground">
+                      <Trans message="Start the conversation." />
+                    </div>
+                  )
+                ) : (
+                  <div className="flex h-full min-h-40 items-center justify-center text-center text-sm text-muted-foreground">
+                    <Trans message="Sign in to continue sending this message." />
+                  </div>
+                )}
+              </div>
+              <Separator />
+              <form
+                className="flex items-end gap-2 p-3 sm:p-4"
+                onSubmit={event => {
+                  event.preventDefault();
+                  const value = draft.trim();
+                  if (value) sendMutation.mutate(value);
+                }}
+              >
+                <Textarea
+                  value={draft}
+                  onChange={event => setDraft(event.target.value)}
+                  onKeyDown={event => {
+                    if (
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      const value = draft.trim();
+                      if (value) sendMutation.mutate(value);
+                    }
+                  }}
+                  rows={2}
+                  maxLength={5000}
+                  placeholder={trans({message: 'Write a message...'})}
+                  aria-label={trans({message: 'Write a message'})}
+                  disabled={sendMutation.isPending}
+                  className="max-h-32 min-h-11 resize-y"
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={!draft.trim() || sendMutation.isPending}
+                  aria-label={trans({message: 'Send message'})}
+                >
+                  {sendMutation.isPending ? (
+                    <Spinner />
+                  ) : (
+                    <SendIcon aria-hidden="true" />
+                  )}
+                </Button>
+              </form>
+            </>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground">
+              <MessageSquareIcon className="size-10" aria-hidden="true" />
+              <h2 className="text-lg font-semibold text-foreground">
+                <Trans message="Select a conversation" />
+              </h2>
+              <p className="max-w-sm text-sm">
+                <Trans message="Choose a conversation to read messages and reply." />
+              </p>
+            </div>
+          )}
+        </section>
+      </Card.Root>
+    </main>
+  );
+
+  if (!isCustomer) return mainContent;
+
+  return (
+    <PortalLibraryLayout
+      nav={{
+        mode: 'auth',
+        email: auth.user?.email || undefined,
+        activeSection: 'overview',
+        onSectionChange: onPortalSectionChange,
+      }}
+    >
+      <PortalSidebar
+        mode="auth"
+        email={auth.user?.email || undefined}
+        activeSection="overview"
+        onSectionChange={onPortalSectionChange}
+      />
+      {mainContent}
+    </PortalLibraryLayout>
+  );
+}
+
+function ConversationListItem({
+  conversation,
+  role,
+  active,
+  onClick,
+}: {
+  conversation: MessagingConversation;
+  role: 'customer' | 'creator';
+  active: boolean;
+  onClick: () => void;
+}) {
+  const person =
+    role === 'customer' ? conversation.creator : conversation.customer;
+  const displayName = person.name || conversation.store.name;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'flex w-full items-start gap-3 border-b border-border px-4 py-3 text-start transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+        active && 'bg-muted',
+      )}
+    >
+      <Avatar.Root className="size-9 shrink-0">
+        {person.image ? (
+          <Avatar.Image src={person.image} alt="" />
+        ) : null}
+        <Avatar.ColorFallback>{displayName}</Avatar.ColorFallback>
+      </Avatar.Root>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span className="truncate text-sm font-medium">{displayName}</span>
+          {conversation.unread_count > 0 ? (
+            <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
+              {conversation.unread_count}
+            </span>
+          ) : null}
+        </span>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+          {conversation.last_message?.body || conversation.store.name}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function MessageList({messages}: {messages: MessagingMessage[]}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {messages.map(item => {
+        const mine = item.sender.id === auth.user?.id;
+        return (
+          <div
+            key={item.id}
+            className={cn('flex', mine ? 'justify-end' : 'justify-start')}
+          >
+            <div
+              className={cn(
+                'max-w-[min(80%,38rem)] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap',
+                mine
+                  ? 'rounded-ee-md bg-primary text-primary-foreground'
+                  : 'rounded-es-md bg-muted text-foreground',
+              )}
+            >
+              {item.body}
+              <time
+                dateTime={item.created_at}
+                className={cn(
+                  'mt-1 block text-[11px]',
+                  mine
+                    ? 'text-primary-foreground/70'
+                    : 'text-muted-foreground',
+                )}
+              >
+                {new Intl.DateTimeFormat(undefined, {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                }).format(new Date(item.created_at))}
+              </time>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ConversationListSkeleton() {
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      {Array.from({length: 5}).map((_, index) => (
+        <div key={index} className="flex gap-3">
+          <Skeleton className="size-9 rounded-full" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-3 w-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MessageListSkeleton() {
+  return (
+    <div className="flex flex-col gap-3">
+      <Skeleton className="h-14 w-3/5 self-start rounded-2xl" />
+      <Skeleton className="h-20 w-2/3 self-end rounded-2xl" />
+      <Skeleton className="h-12 w-1/2 self-start rounded-2xl" />
+    </div>
+  );
+}
+

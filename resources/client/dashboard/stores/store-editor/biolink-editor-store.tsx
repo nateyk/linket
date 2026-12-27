@@ -262,6 +262,7 @@ function sameProfileConfigs(
     first.seo_noindex !== second.seo_noindex ||
     first.cover_url !== second.cover_url ||
     first.available_for_work !== second.available_for_work ||
+    first.allow_customer_messages !== second.allow_customer_messages ||
     first.follow_url !== second.follow_url ||
     first.contact_url !== second.contact_url
   ) {
