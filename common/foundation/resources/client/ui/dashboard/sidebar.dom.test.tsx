@@ -1,8 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
-import {render} from '@testing-library/react';
+import {render, screen} from '@testing-library/react';
 import {expect, test} from 'vitest';
+import {MemoryRouter, NavLink} from 'react-router';
 
 import {DashboardLayout} from './dashboard-layout';
 import {Sidebar} from './sidebar';
@@ -61,4 +62,37 @@ test('layout shell tracks the dynamic viewport without clipping positioned child
   );
   expect(content).toBeTruthy();
   expect(content!.className).not.toContain('overflow-hidden');
+});
+
+test('menu buttons keep active state stronger than hover and expose focus visibly', () => {
+  render(
+    <DashboardLayout.Root name="test">
+      <DashboardLayout.Content>
+        <MemoryRouter initialEntries={['/dashboard/messages']}>
+          <Sidebar.Root side="left">
+            <Sidebar.Menu>
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton render={<NavLink to="/dashboard/pixels" />}>
+                  Tracking pixels
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton render={<NavLink to="/dashboard/messages" />}>
+                  Messages
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+            </Sidebar.Menu>
+          </Sidebar.Root>
+        </MemoryRouter>
+      </DashboardLayout.Content>
+    </DashboardLayout.Root>,
+  );
+
+  const trackingPixels = screen.getByRole('link', {name: 'Tracking pixels'});
+  const messages = screen.getByRole('link', {name: 'Messages'});
+
+  expect(trackingPixels.className).toContain('hover:bg-sidebar-accent/60');
+  expect(trackingPixels.className).toContain('focus-visible:outline-2');
+  expect(messages.getAttribute('aria-current')).toBe('page');
+  expect(messages.className).toContain('aria-[current=page]:hover:bg-sidebar-accent');
 });
