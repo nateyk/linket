@@ -4,6 +4,25 @@ import {biolinkSurfaceClassName, resolveBiolinkContainerRadius, resolveBiolinkPu
 import {getCreatorProfileConfig, isCreatorProfileBiolink} from '@app/dashboard/stores/store-editor/creator-profile-types';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {FullPageLoader} from '@ui/progress/full-page-loader';
+import {Trans} from '@ui/i18n/trans';
+import {useEffect, useState} from 'react';
+
+function DashboardHydrationFallback() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 15000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!slow) return <FullPageLoader screen />;
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+      <p role="status"><Trans message="The page is taking longer than expected." /></p>
+      <button type="button" className="rounded-card-sm border border-border px-4 py-2" onClick={() => window.location.reload()}>
+        <Trans message="Retry" />
+      </button>
+    </div>
+  );
+}
 
 const placeholderClassName =
   'animate-none motion-safe:animate-pulse bg-[color-mix(in_srgb,var(--biolink-text)_12%,var(--biolink-surface))]';
@@ -54,7 +73,9 @@ export function StorefrontHydrationFallback() {
     loaders?.digitalProductOrderSuccessPage ||
     loaders?.servicePage
   ) {
-    return <FullPageLoader screen />;
+    return typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard')
+      ? <DashboardHydrationFallback />
+      : <FullPageLoader screen />;
   }
 
   const appearance = store.appearance?.config ?? null;
