@@ -1,5 +1,6 @@
   @php
     $seen = $anchors = $links = [];
+    $previewBelowHero = $previewBelowHero ?? false;
   @endphp
   @foreach ($sections ?? [] as $index => $section)
     @php
@@ -7,7 +8,13 @@
       $normalized = \Normalizer::normalize(mb_strtolower($label), \Normalizer::FORM_KD);
       $normalized = preg_replace('/[\x{0300}-\x{036f}]/u', '', $normalized);
       $slug = trim(preg_replace('/[^a-z0-9]+/', '-', $normalized), '-');
-      $anchor = $section['name'] === 'pricing' ? '' : $slug;
+      $anchor = match (true) {
+          $section['name'] === 'pricing' => '',
+          $section['name'] === 'creator-stories' => 'real-creators-real-storefronts',
+          $section['name'] === 'features-grid' && ($section['presentation'] ?? '') === 'journey' => 'from-your-first-idea-to-your-first-sale',
+          default => $slug,
+      };
+      $slug = $anchor;
       for ($suffix = 2; $anchor !== '' && isset($seen[$anchor]); $suffix++) {
           $anchor = $slug.'-'.$suffix;
       }
@@ -35,6 +42,7 @@
       }
     @endphp
   @endforeach
+  @unless ($previewBelowHero)
   <nav aria-label="Main">
     @foreach (config('feature-page-links') as $group)
       @foreach ($group as $feature)
@@ -51,8 +59,9 @@
     <a href="/contact">Contact</a>
   </nav>
   <main>
+  @endunless
   @foreach ($sections ?? [] as $index => $section)
-    @continue($section['name'] === 'footer')
+    @continue($section['name'] === 'footer' || ($previewBelowHero && str_starts_with($section['name'], 'hero-')))
     @php
       $anchor = $anchors[$index];
     @endphp
@@ -89,6 +98,11 @@
                   <li>
                     <h3>{{ $feature['title'] }}</h3>
                     <p>{{ $feature['description'] }}</p>
+                    @if ($previewBelowHero && !empty($feature['image']['src']))
+                      <img src="{{ $imageUrl($feature['image']['src']) }}" alt="" loading="lazy" decoding="async"
+                        @if (!empty($feature['image']['width'])) width="{{ $feature['image']['width'] }}" @endif
+                        @if (!empty($feature['image']['height'])) height="{{ $feature['image']['height'] }}" @endif>
+                    @endif
                   </li>
                 @endforeach
               </ul>
@@ -142,7 +156,9 @@
     </div>
   @endforeach
     @include('seo.landing-page.creator-discovery')
+  @unless ($previewBelowHero)
   </main>
+  @endunless
   @foreach ($sections ?? [] as $index => $section)
     @if ($section['name'] === 'footer')
       <div @if ($anchors[$index] !== '') id="{{ $anchors[$index] }}" @endif>
