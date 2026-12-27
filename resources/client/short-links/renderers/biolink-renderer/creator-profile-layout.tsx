@@ -40,6 +40,8 @@ import {cn} from '@ui/utils/cn';
 import {isAbsoluteUrl} from '@ui/utils/urls/is-absolute-url';
 import {
   BadgeCheckIcon,
+  Share2Icon,
+  CheckIcon,
   BriefcaseBusinessIcon,
   MailIcon,
   UserIcon,
@@ -143,28 +145,81 @@ function requestedSection(): string | null {
     : null;
 }
 
-/**
- * A small section title only on mobile Products and Services.
- * The original fixed bottom navigator remains the sole section switcher.
- * Repaint the creator's own background just like the desktop sticky tabs.
- */
 function MobileCatalogHeading({
   title,
   appearance,
+  profile,
+  url,
 }: {
   title: string;
   appearance: BiolinkAppearanceConfig | null;
+  profile: CreatorProfileConfig;
+  url?: string | null;
 }) {
+  const {trans} = useTrans();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  async function shareStore() {
+    if (!url) return;
+    const href = new URL(url, window.location.origin).href;
+    if (navigator.share) {
+      try {
+        await navigator.share({title: profile.display_name, url: href});
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(href);
+      setCopied(true);
+    } catch {
+      window.prompt(trans(message('Copy link')), href);
+    }
+  }
+
   return (
     <div
       data-testid="mobile-catalog-heading"
       className="sticky top-[var(--safe-top,env(safe-area-inset-top,0px))] z-10 -mx-4 mb-3 isolate sm:-mx-6"
     >
-      <Background appearance={appearance} viewportFixed omitNoiseDef />
-      <div className="relative flex min-h-10 items-center border-b border-[var(--biolink-border)] px-4 py-2 sm:px-6">
-        <h2 className="truncate text-sm font-semibold leading-5 text-[var(--biolink-text)]">
-          {title}
-        </h2>
+      <Background
+        appearance={appearance}
+        viewportFixed
+        omitNoiseDef
+        className="top-0 h-[calc(100%+1rem)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_1rem),transparent)]"
+      />
+      <h2 className="sr-only">{title}</h2>
+      <div className="relative flex items-center gap-3 px-4 py-2 text-[var(--biolink-text)] sm:px-6">
+        {url && (
+          <button
+            type="button"
+            aria-label={trans(message('Share'))}
+            onClick={shareStore}
+            className={cn(biolinkSurfaceClassName, biolinkControlHoverClassName, 'grid size-11 shrink-0 place-items-center rounded-button focus-visible:outline-2 focus-visible:outline-[var(--biolink-focus)]')}
+          >
+            {copied ? <CheckIcon aria-hidden="true" size={18} /> : <Share2Icon aria-hidden="true" size={18} />}
+            <span role="status" className="sr-only">{copied && <Trans message="Link copied" />}</span>
+          </button>
+        )}
+        <Avatar.Root className={cn(biolinkAvatarClassName, 'size-10 shrink-0')}>
+          <Avatar.Image src={profile.avatar_url} alt="" decoding="async" />
+          <Avatar.ColorFallback aria-hidden="true">{profile.display_name}</Avatar.ColorFallback>
+        </Avatar.Root>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{profile.display_name}</p>
+          {profile.available_for_work && (
+            <p className="flex items-center gap-1.5 text-xs">
+              <span className="size-2 shrink-0 rounded-full bg-[var(--biolink-positive)]" />
+              <Trans message="Available for work" />
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -296,6 +351,8 @@ function MobileCreatorProfile({
           className="min-w-0 pb-20 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <MobileCatalogHeading
+            profile={profile}
+            url={biolink.short_url}
             title={trans(message('Products'))}
             appearance={appearance}
           />
@@ -314,6 +371,8 @@ function MobileCreatorProfile({
           className="min-w-0 pb-20 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <MobileCatalogHeading
+            profile={profile}
+            url={biolink.short_url}
             title={trans(message('Services'))}
             appearance={appearance}
           />

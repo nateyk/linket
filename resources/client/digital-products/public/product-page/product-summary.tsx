@@ -1,5 +1,4 @@
 import {Trans} from '@ui/i18n/trans';
-import {cn} from '@ui/utils/cn';
 import type {ReactNode} from 'react';
 import {
   FileDownIcon,
@@ -13,7 +12,6 @@ import type {
 import type {ProductReviewsSummary} from '../product-reviews-block';
 import {RatingStars} from '../product-rating-stars';
 import {CreatorIdentity} from './creator-identity';
-import {productDeck} from './product-description';
 
 export function ProductSummary({
   product,
@@ -41,10 +39,6 @@ export function ProductSummary({
       </StatChip>
     ) : null;
 
-  // Creator-authored description, distilled to a lead line. Renders nothing
-  // when the description is empty so there is no blank box under the H1.
-  const deck = productDeck(product.description);
-
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {isCourse && (
@@ -52,20 +46,9 @@ export function ProductSummary({
           <Trans message="Course" />
         </p>
       )}
-      <h1
-        className={cn(
-          'max-w-3xl leading-tight font-semibold tracking-tight text-balance break-words [overflow-wrap:anywhere]',
-          isCourse ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl',
-        )}
-      >
+      <h1 className="min-w-0 text-2xl leading-[1.25] font-semibold tracking-tight text-pretty [overflow-wrap:anywhere] sm:text-3xl">
         {product.title}
       </h1>
-
-      {deck && (
-        <p className="max-w-[70ch] text-base leading-6 text-[var(--biolink-muted-text)] break-words [overflow-wrap:anywhere]">
-          {deck}
-        </p>
-      )}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {showRating && (

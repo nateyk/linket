@@ -81,6 +81,7 @@ const ABOUT_HTML = '<p>About this creator</p>';
 
 function makeBiolink(overrides: Record<string, unknown> = {}) {
   return {
+    short_url: 'https://link.et/test',
     ...overrides,
     id: 1,
     builder_mode: 'creator_profile',
@@ -223,7 +224,7 @@ describe('creator profile on mobile', () => {
     expect(section('About')).toBeNull();
   });
 
-  test('Products has a compact sticky title, no count, and the original bottom nav', () => {
+  test('Products has a sticky creator header, no count, and the original bottom nav', () => {
     renderProfile();
 
     const title = within(section('Products')!).getByRole('heading', {
@@ -234,7 +235,9 @@ describe('creator profile on mobile', () => {
     expect(header).toBeTruthy();
     expect(header!.className).toContain('sticky');
     expect(header!.className).toContain('top-[var(--safe-top');
-    expect(title.className).toContain('text-sm');
+    expect(title.className).toContain('sr-only');
+    expect(within(section('Products')!).getByRole('button', {name: 'Share'})).toBeTruthy();
+    expect(within(section('Products')!).getByText('Available for work')).toBeTruthy();
     expect(within(section('Products')!).queryByText(/items? for sale/)).toBeNull();
     expect(within(section('Products')!).getAllByRole('heading', {name: 'Products'})).toHaveLength(1);
 
@@ -246,7 +249,7 @@ describe('creator profile on mobile', () => {
     expect(within(mobileBranch()).queryByTestId('mobile-storefront-section-nav')).toBeNull();
   });
 
-  test('Services gets the same compact sticky title, without a duplicate heading', async () => {
+  test('Services gets the same sticky creator header, without a duplicate heading', async () => {
     const user = userEvent.setup();
     render(
       <CreatorProfileLayout

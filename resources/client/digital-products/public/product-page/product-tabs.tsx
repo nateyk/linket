@@ -1,12 +1,9 @@
+import {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
+import {resolveBiolinkSegmentedTabsAppearance} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Tabs} from '@shadcn/tabs/tabs';
 import {useTrans} from '@ui/i18n/use-trans';
 import type {ReactNode} from 'react';
-import {
-  biolinkLineTabClassName,
-  biolinkLineTabsScrollClassName,
-  biolinkTabPanelClassName,
-  biolinkLineTabsListClassName,
-} from './surface';
+import {biolinkTabPanelClassName} from './surface';
 
 export type ProductTabSection = {
   value: string;
@@ -14,7 +11,11 @@ export type ProductTabSection = {
   content: ReactNode;
 };
 
-export function ProductTabs({sections}: {sections: ProductTabSection[]}) {
+export function ProductTabs({sections, appearance}: {
+  sections: ProductTabSection[];
+  appearance?: BiolinkAppearanceConfig | null;
+}) {
+  const segmented = resolveBiolinkSegmentedTabsAppearance(appearance ?? null);
   const {trans} = useTrans();
 
   if (sections.length === 0) return null;
@@ -22,19 +23,19 @@ export function ProductTabs({sections}: {sections: ProductTabSection[]}) {
 
   return (
     <Tabs.Root defaultValue={sections[0].value} className="min-w-0 gap-4">
-      <div className="sticky top-0 z-20 min-w-0 rounded-card-xs bg-[var(--biolink-overlay-surface)] backdrop-filter-[var(--biolink-surface-filter,none)]">
-        <div className={biolinkLineTabsScrollClassName}>
+      <div className="sticky top-0 z-20 min-w-0">
+        <div className="overflow-x-auto overscroll-x-contain p-1">
           <Tabs.List
             aria-label={trans({message: 'Product information'})}
-            variant="line"
-            indicatorClass="hidden"
-            className={biolinkLineTabsListClassName}
+            style={segmented.style}
+            indicatorClass={segmented.indicatorClassName}
+            className={segmented.listClassName + ' w-max max-w-none'}
           >
             {sections.map(section => (
               <Tabs.Tab
                 key={section.value}
                 value={section.value}
-                className={biolinkLineTabClassName}
+                className={segmented.tabClassName}
               >
                 {section.label}
               </Tabs.Tab>
