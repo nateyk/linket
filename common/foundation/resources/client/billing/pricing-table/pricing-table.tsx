@@ -126,6 +126,7 @@ function PlanList({plans, selectedPeriod, layout}: PlanListProps) {
         return (
           <Card.Root
             key={plan.id}
+            data-landing-tier={isLanding ? (plan.free ? 'free' : isPro ? 'pro' : undefined) : undefined}
             className={cn(
               'relative isolate flex h-full min-w-0 flex-col gap-0 overflow-hidden rounded-card border border-border bg-card py-0 shadow-none ring-0',
               isPro && 'border-primary/60',

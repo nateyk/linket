@@ -41,11 +41,11 @@
 }
 
 .creator-showcase-hero h1 {
-  margin: 20px auto 0;
+  margin: clamp(16px, 2vw, 24px) auto 0;
   max-width: 820px;
   font-size: clamp(42px, 6.2vw, 76px);
   font-weight: 900;
-  line-height: .98;
+  line-height: 1.04;
   letter-spacing: -.065em;
   text-transform: uppercase;
   text-wrap: balance;
@@ -64,8 +64,8 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
-  margin-top: 20px;
+  gap: 12px;
+  margin-top: clamp(22px, 3vw, 32px);
 }
 
 .creator-showcase-actions > a {
@@ -270,7 +270,7 @@
 
 .creator-showcase-feature-list > div { border-top: 1px solid var(--be-border); padding-top: 14px; }
 .creator-showcase-feature-list h3 { font-weight: 650; }
-.creator-showcase-feature-list p { margin-top: 5px; color: var(--be-muted-foreground); font-size: 14px; line-height: 1.55; }
+.creator-showcase-feature-list p { margin-top: 8px; color: color-mix(in srgb, var(--be-foreground) 82%, var(--be-background)); font-size: 16px; line-height: 1.65; }
 .creator-showcase-checkout .creator-showcase-storefront-frame { max-width: 760px; }
 
 .creator-showcase-final {
@@ -497,3 +497,89 @@
 .creator-home-fallback a { color: var(--be-primary); text-decoration: underline; text-underline-offset: 3px; }
 .creator-home-fallback nav { display: flex; flex-wrap: wrap; gap: 12px 20px; }
 .creator-home-fallback img { max-width: 100%; height: auto; }
+
+.creator-showcase-feature-list h3 { font-size: 18px; line-height: 1.35; }
+.creator-dashboard-preview {
+  max-width: 780px;
+  margin: 36px auto 0;
+  padding: clamp(18px, 3vw, 32px);
+  background: var(--be-card);
+  border: 1px solid var(--be-border);
+  border-radius: 18px;
+  font-size: 14px;
+  color: var(--be-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.creator-dashboard-preview strong { color: var(--be-foreground); font-weight: 650; }
+.creator-dashboard-preview figcaption, .creator-dashboard-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+}
+.creator-dashboard-preview figcaption strong { font-size: 18px; }
+.creator-dashboard-summary {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  align-items: center;
+  border-block: 1px solid var(--be-border);
+  margin-block: 20px;
+  padding-block: 20px;
+  gap: 20px;
+}
+.creator-dashboard-summary strong {
+  display: block;
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: -.045em;
+}
+.creator-dashboard-summary svg { width: 100%; display: block; margin-bottom: 8px; color: var(--be-primary); }
+.creator-dashboard-order strong { margin-inline-end: auto; }
+@media (max-width: 600px) {
+  .creator-dashboard-summary { grid-template-columns: 1fr; }
+  .creator-dashboard-order > span:first-child { width: 100%; }
+}
+[data-landing-design='creator-showcase'] [data-showcase-section='features-grid'] li img {
+  padding: clamp(6px, 1vw, 12px);
+}
+@keyframes creator-step-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .creator-showcase-tab-panel:not([hidden]) .creator-journey-artwork {
+    animation: creator-step-in 240ms ease-out;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-landing-design='creator-showcase'] [data-showcase-section='features-grid'] li img {
+    transition: transform 200ms ease-out;
+  }
+  [data-landing-design='creator-showcase'] [data-showcase-section='features-grid'] li:hover img {
+    transform: scale(1.045);
+  }
+}
+[data-landing-design='creator-showcase'] [data-landing-tier] h3 { font-size: 22px; }
+[data-landing-design='creator-showcase'] [data-landing-tier='pro'] {
+  border-color: var(--be-primary);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--be-primary) 10%, transparent);
+}
+[data-landing-design='creator-showcase'] [data-landing-tier='pro'] h3 { color: var(--be-primary); }
+.creator-showcase-faq [data-slot='accordion-item'] button {
+  padding-block: 21px;
+  font-size: clamp(16px, 1.5vw, 19px);
+  line-height: 1.45;
+  font-weight: 600;
+}
+[data-landing-design='creator-showcase'] footer nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+[data-landing-design='creator-showcase'] footer nav:first-of-type a { font-weight: 600; }
+[data-landing-design='creator-showcase'] footer nav a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

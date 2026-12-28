@@ -125,7 +125,7 @@ function Section({config, index, showcase}: SectionProps) {
       return <FeatureWithScreenshot config={config} showcase={showcase} />;
     case 'features-grid':
       if (showcase && config.presentation === 'journey') return <CreatorJourneyShowcase config={config} />;
-      return <FeaturesGrid config={config} />;
+      return <FeaturesGrid config={config} showcase={showcase} />;
     case 'creator-stories':
       return <CreatorStories config={config} />;
     case 'faq':

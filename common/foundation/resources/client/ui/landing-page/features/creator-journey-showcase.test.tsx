@@ -2,9 +2,15 @@ import {CreatorJourneyShowcase} from '@common/ui/landing-page/features/creator-j
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it, vi} from 'vitest';
 
+const viewport = vi.hoisted(() => ({wide: false}));
+vi.mock('@ui/utils/hooks/use-media-query', () => ({
+  useMediaQuery: () => viewport.wide,
+}));
+
 vi.mock('@ui/i18n/trans', () => ({Trans: ({message}: {message: string}) => message}));
 
-it('renders labelled tabs and the first offer panel', () => {
+it.each([false, true])('renders the journey for wide viewport %s', wide => {
+  viewport.wide = wide;
   const html = renderToStaticMarkup(<CreatorJourneyShowcase config={{
     name: 'features-grid', presentation: 'journey', title: 'How it works',
     features: [
@@ -13,6 +19,7 @@ it('renders labelled tabs and the first offer panel', () => {
     ],
   }} />);
   expect(html).toContain('role="tablist"');
+  expect(html).toContain(wide ? 'data-orientation="vertical"' : 'data-orientation="horizontal"');
   expect(html).toContain('aria-selected="true"');
   expect(html).toContain('role="tabpanel"');
   expect(html).toContain('Add an offer.');

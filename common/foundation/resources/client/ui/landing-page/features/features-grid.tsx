@@ -24,8 +24,9 @@ export type FeaturesGridConfig = {
 
 type FeaturesGridProps = {
   config: FeaturesGridConfig;
+  showcase?: boolean;
 };
-export default function FeaturesGrid({config}: FeaturesGridProps) {
+export default function FeaturesGrid({config, showcase}: FeaturesGridProps) {
   if (config.presentation === 'journey') {
     return <CreatorJourney config={config} />;
   }
@@ -58,6 +59,9 @@ export default function FeaturesGrid({config}: FeaturesGridProps) {
             </p>
           ) : null}
         </div>
+        {showcase && config.features?.some(feature => feature.icon === 'insights') ? (
+          <DashboardPreview />
+        ) : null}
         <div
           className={cn(
             'mx-auto mt-10 sm:mt-12',
@@ -264,5 +268,37 @@ function CreatorProductCatalog({config}: FeaturesGridProps) {
         </ul>
       </div>
     </section>
+  );
+}
+
+export function DashboardPreview() {
+  return (
+    <figure className="creator-dashboard-preview">
+      <figcaption>
+        <strong><Trans message="Sales overview" /></strong>
+        <span><Trans message="Sample data" /></span>
+      </figcaption>
+      <div className="creator-dashboard-summary">
+        <div>
+          <Trans message="Total sales" />
+          <strong>1,250.00 Br</strong>
+          <Trans message="5 orders" />
+        </div>
+        <div>
+          <svg viewBox="0 0 350 100" role="img" aria-label="0, 1, 0, 2, 1, 0, 1">
+            {[0, 1, 0, 2, 1, 0, 1].map((orders, day) => (
+              <rect key={day} x={day * 50 + 7} y={96 - orders * 44}
+                width="36" height={4 + orders * 44} rx="3" fill="currentColor" />
+            ))}
+          </svg>
+          <Trans message="Daily orders · Last 7 days" />
+        </div>
+      </div>
+      <div className="creator-dashboard-order">
+        <span><Trans message="Latest order" /></span>
+        <strong>Arden Brand Kit</strong>
+        <span>250.00 Br</span>
+      </div>
+    </figure>
   );
 }
