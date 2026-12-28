@@ -21,7 +21,17 @@ test.describe('account purchases browser acceptance', () => {
     await expect(page.getByText('No orders yet')).toBeVisible({timeout: 30_000});
     await expect(page.getByRole('heading', {name: 'Orders', exact: true})).toBeVisible();
     await page.screenshot({path: testInfo.outputPath('purchases-desktop.png')});
-    await page.getByRole('button', {name: /E2E HC Buyer/i}).click();
+    const darkToggle = page.getByRole('button', {name: 'Switch to dark mode'});
+    if (await darkToggle.isVisible()) {
+      await darkToggle.click();
+    } else {
+      await page.context().addCookies([{name: 'be-color-scheme', value: 'dark', url: new URL(page.url()).origin}]);
+      await page.reload();
+    }
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    await expect(page.getByText('No orders yet')).toBeVisible();
+    await page.screenshot({path: testInfo.outputPath('purchases-desktop-dark.png')});
+    await page.getByRole('banner').getByRole('button', {name: /e2e-hc-buyer/i}).click();
     await expect(page.getByRole('menuitem', {name: 'Purchases', exact: true})).toBeVisible();
     await page.getByRole('menuitem', {name: 'Purchases', exact: true}).click();
     await expect(page).toHaveURL(/\/account\/purchases$/);
@@ -33,6 +43,13 @@ test.describe('account purchases browser acceptance', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.screenshot({path: testInfo.outputPath('purchases-mobile-' + width + '.png')});
     }
+    const mobileToggle = page.getByRole('button', {name: 'Expand sidebar'});
+    if (await mobileToggle.isVisible()) await mobileToggle.click();
+    const coursesLink = page.getByRole('link', {name: 'Courses', exact: true});
+    await expect(coursesLink).toBeVisible();
+    await coursesLink.click();
+    await expect(page).toHaveURL(/\/account\/purchases\?section=courses/);
+    await expect(page.getByRole('heading', {name: 'My courses', exact: true})).toBeVisible();
     expect(recoveryCalls).toEqual([]);
   });
 });

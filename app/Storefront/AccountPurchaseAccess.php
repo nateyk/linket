@@ -35,19 +35,7 @@ final class AccountPurchaseAccess
                 return;
             }
             $email = strtolower(trim((string) $current->email));
-            if (User::query()->whereRaw('LOWER(TRIM(email)) = ?', [$email])->count() !== 1) {
-                return;
-            }
-            $secondaryOwner = User::findBySecondaryEmail($email);
-            if ($secondaryOwner && (int) $secondaryOwner->id !== (int) $current->id) {
-                return;
-            }
-            // An address associated with a different account's historical
-            // order is ambiguous; do not silently assign remaining guest orders.
-            if (StorefrontOrder::query()
-                ->whereRaw('LOWER(TRIM(buyer_email)) = ?', [$email])
-                ->whereNotNull('buyer_user_id')
-                ->where('buyer_user_id', '!=', $current->id)->exists()) {
+            if (!$this->canClaimEmail($current, $email)) {
                 return;
             }
             StorefrontOrder::query()
@@ -56,6 +44,25 @@ final class AccountPurchaseAccess
                 ->whereIn('status', ['paid', 'completed', 'fulfilled'])
                 ->update(['buyer_user_id' => $current->id]);
         }, 3);
+    }
+
+    private function canClaimEmail(User $user, string $email): bool
+    {
+        if (User::query()->whereRaw('LOWER(TRIM(email)) = ?', [$email])->count() !== 1) {
+            return false;
+        }
+
+        $secondaryOwner = User::findBySecondaryEmail($email);
+        if ($secondaryOwner && (int) $secondaryOwner->id !== (int) $user->id) {
+            return false;
+        }
+
+        // Another account's historical order makes the address ambiguous.
+        return !StorefrontOrder::query()
+            ->whereRaw('LOWER(TRIM(buyer_email)) = ?', [$email])
+            ->whereNotNull('buyer_user_id')
+            ->where('buyer_user_id', '!=', $user->id)
+            ->exists();
     }
 
     public function orders(User $user, bool $paidOnly = true): Builder

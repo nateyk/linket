@@ -143,7 +143,8 @@ test.describe('isolated buyer journey', () => {
     expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
 
     await page.goto('/account/purchases?section=orders');
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?return_to=/);
+    expect(new URL(page.url()).searchParams.get('return_to')).toBe('/account/purchases?section=orders');
     await page.goto('/myportal?recovery=1');
     await expect(page).toHaveURL(/\/myportal\?recovery=1/);
     await expect(page.locator('#purchase-recovery-email')).toBeVisible({timeout: 15000});

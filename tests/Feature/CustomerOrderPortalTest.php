@@ -420,6 +420,7 @@ class CustomerOrderPortalTest extends TestCase
         $order = $this->createPaidOrder($email);
         $order->update(['buyer_user_id' => $owner->id]);
         $other = $this->accountBuyer($email);
+        $unassigned = $this->createPaidOrder($email);
         $session = $this->portalSessionFor($email);
 
         $this->stateful()->actingAs($other, 'web')->withUnencryptedCookies([OrderRecoveryService::COOKIE => $session['cookie']])
@@ -428,6 +429,7 @@ class CustomerOrderPortalTest extends TestCase
         $this->postJson('/api/v1/account/purchases/'.$order->uuid.'/resend-receipt')->assertNotFound();
         $this->getJson('/api/v1/public/my-portal/purchases')->assertOk()->assertJsonMissing(['id' => $order->uuid]);
         $this->assertSame($owner->id, $order->fresh()->buyer_user_id);
+        $this->assertNull($unassigned->fresh()->buyer_user_id);
     }
 
     public function testNativeSanctumTokenCanReadOnlyItsAccountPurchases(): void
@@ -471,6 +473,46 @@ class CustomerOrderPortalTest extends TestCase
         $this->stateful()->actingAs($buyer, 'web')->getJson('/api/v1/account/purchases/library')
             ->assertOk()->assertJsonMissing(['id' => $order->uuid]);
         $this->assertNull($order->fresh()->buyer_user_id);
+    }
+
+    public function testVerifiedAccountCanDownloadAndResendItsReceiptAndSubmitReview(): void
+    {
+        settings()->save(['storefront.reviews_enabled' => true]);
+        Queue::fake();
+        $buyer = $this->accountBuyer('owned-receipt-'.Str::random(8).'@example.test');
+        $order = $this->createPaidOrder($buyer->email);
+        $order->update(['buyer_user_id' => $buyer->id]);
+
+        $this->stateful()->actingAs($buyer, 'web');
+        $this->get(route('account.purchases.receipt', ['order' => $order->uuid], absolute: false))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get(route('myportal.purchase.receipt', ['order' => $order->uuid], absolute: false))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->postJson('/api/v1/account/purchases/'.$order->uuid.'/resend-receipt')
+            ->assertOk();
+        Queue::assertPushed(\App\Storefront\Jobs\SendStorefrontReceipt::class);
+        $this->assertDatabaseHas('digital_product_order_recovery_deliveries', [
+            'storefront_order_id' => $order->id,
+            'digital_product_order_recovery_id' => null,
+            'event' => 'receipt_email',
+        ]);
+        $this->postJson('/api/v1/account/purchases/'.$order->uuid.'/review', ['stars' => 5])
+            ->assertOk()->assertJsonPath('review.stars', 5);
+    }
+
+    public function testOwnedCourseDirectLinkWorksButOtherCoursesAndPreviewAreDenied(): void
+    {
+        $buyer = $this->accountBuyer('owned-course-'.Str::random(8).'@example.test');
+        $order = $this->createPaidCourseOrder($buyer->email);
+        $order->update(['buyer_user_id' => $buyer->id]);
+        $other = $this->createPaidCourseOrder('unrelated-'.Str::random(8).'@example.test');
+        $courseId = $order->product->course->id;
+
+        $this->stateful()->actingAs($buyer, 'web')
+            ->getJson('/api/v1/account/purchases/courses/'.$courseId)
+            ->assertOk()->assertJsonPath('data.id', $courseId);
+        $this->getJson('/api/v1/account/purchases/courses/'.$other->product->course->id)->assertNotFound();
+        $this->getJson('/api/v1/account/purchases/courses/'.$courseId.'?preview=1')->assertForbidden();
     }
 
     private function accountBuyer(string $email, bool $verified = true): User
