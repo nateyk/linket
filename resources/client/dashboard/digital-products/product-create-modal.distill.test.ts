@@ -29,7 +29,7 @@ describe('create modal distill: one decision per step', () => {
 
   test('dialog uses one concise description and no second wizard decision', () => {
     const dialog = read('create-product-dialog.tsx');
-    expect(dialog).toContain('<Dialog.Description>');
+    expect(dialog).toContain('<Dialog.Description className="sr-only">');
     expect(dialog).toContain('Choose a type to open its editor.');
     expect(dialog).not.toContain('WizardStepDots');
     expect(dialog).not.toContain('WizardStepBody');

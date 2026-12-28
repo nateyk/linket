@@ -57,6 +57,8 @@ import {useTrans} from '@ui/i18n/use-trans';
 import {
   AtSignIcon,
   CameraIcon,
+  MessagesSquareIcon,
+  BriefcaseBusinessIcon,
   ImagePlusIcon,
   PackageCheckIcon,
   PackageIcon,
@@ -544,7 +546,8 @@ export function CreatorProfileEditor({
                     </HookForm.Field>
 
                     <HookForm.Field name="available_for_work">
-                      <Field.Root orientation="horizontal">
+                      <Field.Root orientation="horizontal" className="items-center gap-3">
+                        <BriefcaseBusinessIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
                         <div
                           data-slot="field-content"
                           className="flex min-w-0 flex-1 flex-col gap-1"
@@ -557,7 +560,8 @@ export function CreatorProfileEditor({
                       </Field.Root>
                     </HookForm.Field>
                     <HookForm.Field name="allow_customer_messages">
-                      <Field.Root orientation="horizontal">
+                      <Field.Root orientation="horizontal" className="items-center gap-3">
+                        <MessagesSquareIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
                         <div
                           data-slot="field-content"
                           className="flex min-w-0 flex-1 flex-col gap-1"

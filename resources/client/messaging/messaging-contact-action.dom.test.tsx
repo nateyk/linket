@@ -64,6 +64,7 @@ describe('messaging contact action', () => {
 
     const action = screen.getByLabelText('Message me');
     expect(action.tagName).toBe('A');
+    expect(action.querySelector('svg')?.getAttribute('class')).toContain('size-4');
     expect(screen.queryByText('Message me')).toBeNull();
   });
 });

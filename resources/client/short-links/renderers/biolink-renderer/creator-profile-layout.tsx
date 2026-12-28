@@ -192,7 +192,7 @@ function MobileCatalogHeading({
         appearance={appearance}
         viewportFixed
         omitNoiseDef
-        className="top-0 h-[calc(100%+1rem)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_1rem),transparent)]"
+        className="top-0 pointer-events-none h-[calc(100%+1rem)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_1.5rem),rgb(0_0_0/0.92)_calc(100%_-_1.15rem),rgb(0_0_0/0.5)_calc(100%_-_0.65rem),rgb(0_0_0/0.1)_calc(100%_-_0.2rem),transparent)]"
       />
       <h2 className="sr-only">{title}</h2>
       <div className="relative flex items-center gap-3 px-4 py-2 text-[var(--biolink-text)] sm:px-6">
@@ -806,14 +806,14 @@ const CreatorCard = memo(function CreatorCard({
                 (biolink as Biolink & {is_following?: boolean}).is_following ===
                 true
               }
-              className={cn(buttonAppearance.className, 'min-w-28')}
+              className={cn(buttonAppearance.className, 'h-10 min-w-28 gap-2')}
               style={buttonAppearance.style}
             />
             {nativeMessagingEnabled && (
               <MessagingContactAction
                 storeId={Number(biolink.id)}
                 creatorName={profile.display_name}
-                buttonClassName={buttonAppearance.className}
+                buttonClassName={cn(buttonAppearance.className, 'size-10 p-0')}
                 buttonStyle={buttonAppearance.style}
                 availableForWork={profile.available_for_work}
                 iconOnly

@@ -155,7 +155,7 @@ describe('Linket landing Header', () => {
         '/hc',
         '/blog',
         '/pricing',
-        '/features/about-linket',
+        '/myportal',
         '/contact',
       ]);
       expect(within(nav).queryByRole('list', {name: 'More'})).toBeNull();
@@ -272,8 +272,9 @@ describe('Linket landing Header', () => {
     const mobileNav = screen.getByRole('navigation', {
       name: 'Mobile navigation',
     });
-    expect(within(mobileNav).getByRole('link', {name: 'About Linket'}).getAttribute('href')).toBe(
-      '/features/about-linket',
+    expect(within(mobileNav).queryByRole('link', {name: 'About Linket'})).toBeNull();
+    expect(within(mobileNav).getByRole('link', {name: 'My Portal'}).getAttribute('href')).toBe(
+      '/myportal',
     );
     expect(mobileNav).toBeTruthy();
 

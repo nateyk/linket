@@ -113,9 +113,9 @@ export function buildHeaderNavItems(): HeaderNavGroup[] {
       isRoute: true,
     },
     {
-      id: 'about',
-      label: message('About Linket'),
-      href: '/features/about-linket',
+      id: 'my-portal',
+      label: message('My Portal'),
+      href: '/myportal',
       isRoute: true,
     },
     {

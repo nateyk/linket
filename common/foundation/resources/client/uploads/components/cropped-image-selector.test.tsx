@@ -92,7 +92,7 @@ describe('cropped image selector', () => {
     expect(selectorSource).toContain('flex-none grow-0');
     expect(selectorSource).toContain('gap-2');
     expect(selectorSource).toContain('max-h-[calc(100dvh-1rem)]');
-    expect(selectorSource).toContain('Dialog.Description className="sr-only"');
+    expect(selectorSource).toContain('Dialog.Description className="text-sm leading-5 text-muted-foreground"');
   });
 
   test('crop dialog actions remain on a single compact row when they fit', () => {

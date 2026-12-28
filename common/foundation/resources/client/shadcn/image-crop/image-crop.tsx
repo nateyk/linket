@@ -412,6 +412,7 @@ export function ImageCropContent({className, ...props}: ImageCropContentProps) {
             minZoom={minZoom}
             aspect={lockedAspect}
             cropSize={cropSize}
+            style={{cropAreaStyle: {border: '2px solid white', boxShadow: '0 0 0 9999px rgb(0 0 0 / 55%)'}}}
             showGrid
             onCropChange={setCrop}
             onZoomChange={setZoom}
@@ -445,6 +446,10 @@ export interface ImageCropZoomControlsProps {
  * prominent Zoom Out / Zoom In icon buttons, accessible Slider, and
  * tabular percentage readout.
  */
+export function cropZoomPercent(zoom: number, minimum: number) {
+  return Math.round((zoom / minimum) * 100);
+}
+
 export function ImageCropZoomControls({
   zoom,
   minZoom = 1,
@@ -466,7 +471,7 @@ export function ImageCropZoomControls({
         type="button"
         variant="ghost"
         size="icon-xs"
-        className="size-7 shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
+        className="size-10 shrink-0 rounded-full border border-border bg-background text-foreground hover:bg-muted pointer-coarse:size-11"
         aria-label={trans(message('Zoom out'))}
         disabled={disabled || safeZoom <= minZoom + 0.001}
         onClick={() => onZoomChange(clamp(safeZoom - buttonStep))}
@@ -495,13 +500,13 @@ export function ImageCropZoomControls({
           <Slider.Label className="sr-only">
             <Trans message="Zoom" />
           </Slider.Label>
-          <Slider.Control className="min-w-0 flex-1 py-1 pointer-coarse:py-3">
+          <Slider.Control className="min-w-0 flex-1 cursor-pointer py-4">
             <Slider.Track className="bg-foreground/12 data-horizontal:h-1.5">
               <Slider.Indicator />
             </Slider.Track>
             <Slider.Thumb
               aria-label={trans(message('Zoom'))}
-              className="size-3.5 border-2 border-card bg-primary shadow-xs ring-1 ring-primary/25"
+              className="size-5 border-[3px] border-card bg-primary shadow-sm ring-1 ring-primary/40 focus-visible:ring-2"
             />
           </Slider.Control>
         </Slider>
@@ -511,7 +516,7 @@ export function ImageCropZoomControls({
         type="button"
         variant="ghost"
         size="icon-xs"
-        className="size-7 shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
+        className="size-10 shrink-0 rounded-full border border-border bg-background text-foreground hover:bg-muted pointer-coarse:size-11"
         aria-label={trans(message('Zoom in'))}
         disabled={disabled || safeZoom >= maxZoom - 0.001}
         onClick={() => onZoomChange(clamp(safeZoom + buttonStep))}
@@ -521,9 +526,9 @@ export function ImageCropZoomControls({
 
       <span
         aria-hidden="true"
-        className="w-9 shrink-0 select-none text-end text-xs text-muted-foreground tabular-nums"
+        className="w-12 shrink-0 select-none text-end text-xs text-muted-foreground tabular-nums"
       >
-        {Math.round(safeZoom * 100)}%
+        {cropZoomPercent(safeZoom, minZoom)}%
       </span>
     </div>
   );
