@@ -26,6 +26,24 @@ export const loginOptions = () =>
         .then(r => r.data),
   });
 
+export type EmailLoginResponse = LoginResponse | {two_factor: true};
+
+export const requestEmailLoginCodeOptions = () =>
+  mutationOptions({
+    mutationFn: (payload: {email: string}) =>
+      apiClient
+        .post<{message: string}>('/auth/email/login-code', payload)
+        .then(r => r.data),
+  });
+
+export const emailLoginOptions = () =>
+  mutationOptions({
+    mutationFn: (payload: {email: string; code: string; remember: boolean}) =>
+      apiClient
+        .post<EmailLoginResponse>('/auth/email/login', payload)
+        .then(r => r.data),
+  });
+
 // SOCIAL LOGIN
 
 export const connectSocialWithPasswordOptions = () =>

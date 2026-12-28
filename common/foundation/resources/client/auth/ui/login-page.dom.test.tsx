@@ -26,6 +26,7 @@ vi.mock('../requests/use-login', () => ({
     isPending: false,
     mutate: vi.fn(),
   }),
+  useHandleLoginSuccess: () => vi.fn(),
 }));
 
 vi.mock('@common/auth/use-auth', () => ({
@@ -91,4 +92,19 @@ test('password field includes an accessible show/hide visibility toggle', () => 
 
   fireEvent.click(screen.getByRole('button', {name: 'Hide password'}));
   expect(passwordInput.type).toBe('password');
+});
+
+test('offers the existing account login flow by email code', () => {
+  renderLogin();
+
+  fireEvent.click(screen.getByRole('button', {name: 'Continue with email'}));
+
+  expect(screen.getByRole('heading', {name: 'Continue with email'})).toBeTruthy();
+  expect(screen.getByLabelText('Email Address').getAttribute('id')).toBe(
+    'email-login-email',
+  );
+  expect(screen.queryByLabelText('Password')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', {name: 'Use password instead'}));
+  expect(screen.getByLabelText('Password')).toBeTruthy();
 });

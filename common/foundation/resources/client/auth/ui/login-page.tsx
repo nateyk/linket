@@ -27,6 +27,7 @@ import {StaticPageTitle} from '../../seo/static-page-title';
 import {useLogin} from '../requests/use-login';
 import {AuthLayoutV2} from './auth-layout/auth-layout-v2';
 import {SocialAuthSection} from './social-auth-section';
+import {EmailLoginSection} from './email-login-section';
 import './login-fields.css';
 
 interface Props {
@@ -43,6 +44,7 @@ export function LoginPage({
   const {pathname} = useLocation();
   const {trans} = useTrans();
   const [showPassword, setShowPassword] = useState(false);
+  const [useEmailLogin, setUseEmailLogin] = useState(false);
 
   const isWorkspaceLogin = pathname.includes('workspace');
   const searchParamsEmail = searchParams.get('email') || undefined;
@@ -103,112 +105,131 @@ export function LoginPage({
       </div>
 
       <div className="flex flex-col gap-5">
-        <HookForm.Root
-          form={form}
-          onSubmit={payload => {
-            login.mutate(payload, {
-              onSuccess: response => {
-                if (response.two_factor) {
-                  onTwoFactorChallenge();
-                }
-              },
-            });
-          }}
-        >
-          <Field.Group className="gap-4">
-            <HookForm.Field
-              name="email"
-              className="gap-1.5"
-              invalid={!!form.formState.errors.email || undefined}
-              disabled={!!searchParamsEmail}
+        {useEmailLogin ? (
+          <EmailLoginSection
+            email={searchParamsEmail}
+            onUsePassword={() => setUseEmailLogin(false)}
+            onTwoFactorChallenge={onTwoFactorChallenge}
+          />
+        ) : (
+          <>
+            <HookForm.Root
+              form={form}
+              onSubmit={payload => {
+                login.mutate(payload, {
+                  onSuccess: response => {
+                    if (response.two_factor) {
+                      onTwoFactorChallenge();
+                    }
+                  },
+                });
+              }}
             >
-              <Field.Label htmlFor="login-email">
-                <Trans message="Email Address" />
-              </Field.Label>
-              <Input
-                id="login-email"
-                type="email"
-                placeholder="you@example.com"
-                autoComplete="email"
-                className="login-field h-10"
-                required
-              />
-              {form.formState.errors.email?.message ? (
-                <Field.Error>
-                  <InvalidCredentialsMessage />
-                </Field.Error>
-              ) : (
-                <Field.Error />
-              )}
-            </HookForm.Field>
-
-            <HookForm.Field
-              name="password"
-              className="gap-1.5"
-              invalid={!!form.formState.errors.password || undefined}
-            >
-              <Field.Label htmlFor="login-password">
-                <Trans message="Password" />
-              </Field.Label>
-              <InputGroup className="login-field h-10">
-                <InputGroupInput
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  required
-                />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    aria-label={trans(
-                      showPassword
-                        ? message('Hide password')
-                        : message('Show password'),
-                    )}
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword(value => !value)}
-                  >
-                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
-              <Field.Error />
-            </HookForm.Field>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <HookForm.Field name="remember">
-                <Field.Root orientation="horizontal">
-                  <Checkbox id="login-remember" />
-                  <Field.Label
-                    htmlFor="login-remember"
-                    className="font-normal text-muted-foreground"
-                  >
-                    <Trans message="Remember me" />
+              <Field.Group className="gap-4">
+                <HookForm.Field
+                  name="email"
+                  className="gap-1.5"
+                  invalid={!!form.formState.errors.email || undefined}
+                  disabled={!!searchParamsEmail}
+                >
+                  <Field.Label htmlFor="login-email">
+                    <Trans message="Email Address" />
                   </Field.Label>
-                </Field.Root>
-              </HookForm.Field>
-              <Link
-                className="inline-flex min-h-6 items-center text-sm font-medium text-primary hover:underline"
-                to="/forgot-password"
-              >
-                <Trans message="Forgot password?" />
-              </Link>
-            </div>
+                  <Input
+                    id="login-email"
+                    type="email"
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    className="login-field h-10"
+                    required
+                  />
+                  {form.formState.errors.email?.message ? (
+                    <Field.Error>
+                      <InvalidCredentialsMessage />
+                    </Field.Error>
+                  ) : (
+                    <Field.Error />
+                  )}
+                </HookForm.Field>
 
+                <HookForm.Field
+                  name="password"
+                  className="gap-1.5"
+                  invalid={!!form.formState.errors.password || undefined}
+                >
+                  <Field.Label htmlFor="login-password">
+                    <Trans message="Password" />
+                  </Field.Label>
+                  <InputGroup className="login-field h-10">
+                    <InputGroupInput
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      autoComplete="current-password"
+                      required
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        size="icon-xs"
+                        aria-label={trans(
+                          showPassword
+                            ? message('Hide password')
+                            : message('Show password'),
+                        )}
+                        aria-pressed={showPassword}
+                        onClick={() => setShowPassword(value => !value)}
+                      >
+                        {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  <Field.Error />
+                </HookForm.Field>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <HookForm.Field name="remember">
+                    <Field.Root orientation="horizontal">
+                      <Checkbox id="login-remember" />
+                      <Field.Label
+                        htmlFor="login-remember"
+                        className="font-normal text-muted-foreground"
+                      >
+                        <Trans message="Remember me" />
+                      </Field.Label>
+                    </Field.Root>
+                  </HookForm.Field>
+                  <Link
+                    className="inline-flex min-h-6 items-center text-sm font-medium text-primary hover:underline"
+                    to="/forgot-password"
+                  >
+                    <Trans message="Forgot password?" />
+                  </Link>
+                </div>
+
+                <Button
+                  className="w-full"
+                  size="lg"
+                  type="submit"
+                  variant="default"
+                  color="primary"
+                  disabled={login.isPending}
+                >
+                  {login.isPending && <Spinner data-icon="inline-start" />}
+                  <Trans message="Login" />
+                </Button>
+              </Field.Group>
+            </HookForm.Root>
             <Button
-              className="w-full"
+              type="button"
+              variant="outline"
               size="lg"
-              type="submit"
-              variant="default"
-              color="primary"
-              disabled={login.isPending}
+              className="w-full"
+              onClick={() => setUseEmailLogin(true)}
             >
-              {login.isPending && <Spinner data-icon="inline-start" />}
-              <Trans message="Login" />
+              <Trans message="Continue with email" />
             </Button>
-          </Field.Group>
-        </HookForm.Root>
+          </>
+        )}
         <SocialAuthSection dividerMessage={<Trans message="or" />} />
       </div>
 
