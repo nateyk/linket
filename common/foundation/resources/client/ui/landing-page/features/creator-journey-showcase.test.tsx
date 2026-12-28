@@ -30,3 +30,20 @@ it.each([false, true])('renders the journey for wide viewport %s', wide => {
   expect(html).toContain('/uploads/storefront.png');
   expect(html).not.toContain('link.et/selamstudio');
 });
+
+it('keeps a text-only step usable without artwork or a heading', () => {
+  const html = renderToStaticMarkup(<CreatorJourneyShowcase config={{
+    name: 'features-grid', presentation: 'journey', badge: 'Steps',
+    features: [{title: 'Share', description: 'Send the link.'}],
+  }} />);
+  expect(html).toContain('Send the link.');
+  expect(html).not.toContain('creator-journey-artwork');
+});
+
+it('omits empty tab controls when no steps are configured', () => {
+  const html = renderToStaticMarkup(<CreatorJourneyShowcase config={{
+    name: 'features-grid', presentation: 'journey', description: 'Getting started',
+  }} />);
+  expect(html).toContain('Getting started');
+  expect(html).not.toContain('role="tablist"');
+});
