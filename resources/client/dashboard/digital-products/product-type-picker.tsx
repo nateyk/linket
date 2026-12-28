@@ -90,7 +90,7 @@ export function ProductTypePicker({
             className={cn(
               'flex min-h-16 min-w-0 cursor-pointer items-center gap-3 rounded-card border px-3 py-3 text-start whitespace-normal outline-none transition-[border-color,background-color] motion-reduce:transition-none has-[:focus-visible]:border-transparent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-ring',
               selected
-                ? 'border-primary bg-primary/5'
+                ? 'border-primary/60 bg-primary/5'
                 : 'border-border/75 bg-card hover:border-foreground/20 hover:bg-muted/30',
             )}
           >
