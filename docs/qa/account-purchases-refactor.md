@@ -1,6 +1,6 @@
 # Account purchases: route and authorization contract
 
-The account surface is not a creator workspace. It uses the same authenticated header, sidebar primitives and responsive drawer as account settings.
+The account surface is not a creator workspace. It uses the same authenticated header, sidebar primitives and responsive drawer as account settings. The Purchases sidebar contains only Overview, Orders, Courses, Downloads and Audio, with a return to Dashboard; Account Settings, Following, Messages and Tickets remain in their existing account/navigation surfaces and are not duplicated here.
 
 | Destination | Contract |
 | --- | --- |

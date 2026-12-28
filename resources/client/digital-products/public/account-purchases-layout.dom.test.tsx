@@ -38,10 +38,11 @@ test.each([
     const link = screen.getByRole('link', {name: label});
     expect(link.getAttribute('aria-current')).toBe(label === active ? 'page' : null);
   }
-  expect(screen.getByRole('link', {name: 'Account settings'}).getAttribute('href')).toBe('/account-settings/general');
-  expect(screen.getByRole('link', {name: 'Following'}).getAttribute('href')).toBe('/myportal?section=following');
-  expect(screen.getByRole('link', {name: 'Messages'}).getAttribute('href')).toBe('/myportal/messages');
-  expect(screen.getByRole('link', {name: 'Tickets'}).getAttribute('href')).toBe('/myportal/tickets');
+  expect(screen.getByRole('link', {name: 'Purchases'}).getAttribute('href')).toBe('/dashboard');
+  for (const label of ['Account settings', 'Following', 'Messages', 'Tickets']) {
+    expect(screen.queryByRole('link', {name: label})).toBeNull();
+  }
+  expect(screen.getAllByRole('link')).toHaveLength(6);
   expect(screen.getByRole('button', {name: 'Account menu'})).toBeTruthy();
   expect(screen.getByText('Buyer content')).toBeTruthy();
 });

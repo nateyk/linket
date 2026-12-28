@@ -2,7 +2,7 @@ import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Sidebar} from '@common/ui/dashboard/sidebar';
 import {Navbar} from '@common/ui/navigation/navbar/navbar';
 import {Trans} from '@ui/i18n/trans';
-import {SettingsIcon, HeartIcon, LifeBuoyIcon, MessageSquareIcon, ChevronLeftIcon} from 'lucide-react';
+import {ChevronLeftIcon} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {Link, useLocation} from 'react-router';
 import {portalLibraryItems} from './portal-nav-items';
@@ -29,13 +29,12 @@ export function AccountPurchasesLayout({children}: {children: ReactNode}) {
       <DashboardLayout.Content>
         <Sidebar.Root collapsible="icon" width="w-54">
           <Sidebar.Header>
-            <Sidebar.MenuButton render={<Link to="/account-settings/general" />} icon={<ChevronLeftIcon />} className="text-base font-semibold">
+            <Sidebar.MenuButton render={<Link to="/dashboard" />} icon={<ChevronLeftIcon />} className="text-base font-semibold">
               <Trans message="Purchases" />
             </Sidebar.MenuButton>
           </Sidebar.Header>
           <Sidebar.Content>
             <Sidebar.Group>
-              <Sidebar.GroupLabel><Trans message="Purchases" /></Sidebar.GroupLabel>
               <Sidebar.GroupContent>
                 <Sidebar.Menu>
                   {items.map(item => {
@@ -51,17 +50,6 @@ export function AccountPurchasesLayout({children}: {children: ReactNode}) {
                       </Sidebar.MenuItem>
                     );
                   })}
-                </Sidebar.Menu>
-              </Sidebar.GroupContent>
-            </Sidebar.Group>
-            <Sidebar.Group>
-              <Sidebar.GroupLabel><Trans message="Account" /></Sidebar.GroupLabel>
-              <Sidebar.GroupContent>
-                <Sidebar.Menu>
-                  <Sidebar.MenuItem><Sidebar.MenuButton render={<Link to="/account-settings/general" />} icon={<SettingsIcon />}><Trans message="Account settings" /></Sidebar.MenuButton></Sidebar.MenuItem>
-                  <Sidebar.MenuItem><Sidebar.MenuButton render={<Link to="/myportal?section=following" />} icon={<HeartIcon />}><Trans message="Following" /></Sidebar.MenuButton></Sidebar.MenuItem>
-                  <Sidebar.MenuItem><Sidebar.MenuButton render={<Link to="/myportal/messages" />} icon={<MessageSquareIcon />}><Trans message="Messages" /></Sidebar.MenuButton></Sidebar.MenuItem>
-                  <Sidebar.MenuItem><Sidebar.MenuButton render={<Link to="/myportal/tickets" />} icon={<LifeBuoyIcon />}><Trans message="Tickets" /></Sidebar.MenuButton></Sidebar.MenuItem>
                 </Sidebar.Menu>
               </Sidebar.GroupContent>
             </Sidebar.Group>
