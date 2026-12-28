@@ -124,8 +124,8 @@ test('shell pages render the portal bottom nav on compact widths', async () => {
   const nav = await screen.findByRole('navigation', {
     name: 'Portal navigation',
   });
-  // Six tabs: the five library destinations plus Account.
-  expect(nav.querySelectorAll('button')).toHaveLength(6);
+  // Seven tabs: the six library destinations plus Account.
+  expect(nav.querySelectorAll('button')).toHaveLength(7);
   expect(screen.getByRole('button', {name: 'Portal'})).toBeTruthy();
   // The accessible name matches the localized compact label.
   expect(screen.getByRole('button', {name: 'Audio'})).toBeTruthy();

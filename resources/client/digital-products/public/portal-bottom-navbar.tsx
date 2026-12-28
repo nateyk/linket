@@ -39,7 +39,7 @@ export type PortalBottomNavProps = {
  * `bg-background`, safe-area padding, 12px labels, active tab
  * `font-semibold text-foreground` — but portal sections are `?section=`
  * query params, so items call `onSectionChange` instead of linking.
- * Six tabs max: the five library destinations plus Account. Tickets is
+ * Seven tabs max: the six library destinations plus Account. Tickets is
  * reachable through the Account menu.
  */
 export function PortalBottomNavbar({
