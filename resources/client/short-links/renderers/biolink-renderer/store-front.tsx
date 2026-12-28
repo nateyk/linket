@@ -98,7 +98,7 @@ function StoreTabs({
         appearance={appearance}
         viewportFixed
         omitNoiseDef
-        className="top-0 h-[calc(100%+1rem)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_1rem),transparent)]"
+        className="top-0 pointer-events-none h-[calc(100%+1rem)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_1.5rem),rgb(0_0_0/0.92)_calc(100%_-_1.15rem),rgb(0_0_0/0.5)_calc(100%_-_0.65rem),rgb(0_0_0/0.1)_calc(100%_-_0.2rem),transparent)]"
       />
       {/* Extra bottom pad keeps Appearance hard/strong soft-pop casts
           inside the sticky strip when the track itself grows for shadow. */}

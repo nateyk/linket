@@ -4,6 +4,7 @@ import {describe, expect, test} from 'vitest';
 import {
   aspectFitCropSize,
   coverZoomForCrop,
+  cropZoomPercent,
 } from '@shadcn/image-crop/image-crop';
 
 describe('crop window math', () => {
@@ -133,7 +134,7 @@ describe('reusable image crop composer', () => {
     expect(cropSource).toContain('ZoomOutIcon');
     expect(cropSource).toContain('ZoomInIcon');
     expect(cropSource).toContain('<Slider');
-    expect(cropSource).toContain('size-3.5');
+    expect(cropSource).toContain('size-5 border-[3px]');
     expect(cropSource).toContain('bg-primary');
     expect(cropSource).toContain('Math.min(maxZoom');
     // ratio always locked to the caller aspect, remount is keyed to the
@@ -177,4 +178,9 @@ describe('zoom slider isolation', () => {
     expect(cropSource).toContain('value={undefined}');
     expect(cropSource).toContain('Number.isFinite(zoom)');
   });
+});
+
+test('the fitted crop reads 100% even for portrait photos in a wide cover', () => {
+  expect(cropZoomPercent(2.06, 2.06)).toBe(100);
+  expect(cropZoomPercent(3, 2)).toBe(150);
 });

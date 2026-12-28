@@ -11,11 +11,13 @@ import {Item} from '@shadcn/item/item';
 import {Separator} from '@shadcn/separator';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Spinner} from '@shadcn/spinner/spinner';
+import {Tooltip} from '@shadcn/tooltip/tooltip';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
 import {
   ArrowLeftIcon,
+  InfoIcon,
   MessageSquareIcon,
   SearchIcon,
   SendIcon,
@@ -156,10 +158,10 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
   };
 
   const conversationWorkspace = (
-    <Card.Root className="grid min-h-[min(680px,calc(100dvh-11rem))] flex-1 overflow-hidden py-0 shadow-none lg:grid-cols-[19rem_minmax(0,1fr)]">
+    <Card.Root className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden py-0 shadow-none lg:grid-cols-[19rem_minmax(0,1fr)]">
       <section
         className={cn(
-          'flex min-h-0 flex-col border-e border-border',
+          'flex min-h-0 min-w-0 flex-col border-border lg:border-e',
           conversationId && 'hidden lg:flex',
         )}
         aria-label={trans({message: 'Conversations'})}
@@ -219,7 +221,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
 
       <section
         className={cn(
-          'min-w-0 flex-col',
+          'min-h-0 min-w-0 flex-col',
           conversationId || hasDraft ? 'flex' : 'hidden lg:flex',
         )}
       >
@@ -366,7 +368,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
             </form>
           </>
         ) : (
-          <Empty.Root className="h-full min-h-64 rounded-none border-0 p-8">
+          <Empty.Root className="h-full min-h-0 overflow-auto rounded-none border-0 p-5">
             <Empty.Header>
               <Empty.Media variant="icon">
                 <MessageSquareIcon />
@@ -385,7 +387,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
   );
 
   const portalContent = (
-    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col gap-4 p-4 sm:p-6 lg:p-8">
+    <main className="mx-auto flex h-[calc(100dvh-4rem)] min-h-80 w-full max-w-7xl flex-col gap-4 p-4 sm:p-6 lg:p-8">
       <div className="flex items-center gap-3">
         <Button
           variant="ghost"
@@ -414,14 +416,26 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
       <DashboardLayout.MainSection>
         <DashboardLayout.SectionHeader>
           <DashboardLayout.SidebarToggle />
-          <div className="min-w-0 flex-1">
-            <DashboardLayout.SectionTitle>
-              <Trans message="Messages" />
-            </DashboardLayout.SectionTitle>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              <Trans message="Reply to customer conversations." />
-            </p>
-          </div>
+          <DashboardLayout.SectionTitle render={<h1 />}>
+            <Trans message="Messages" />
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 text-muted-foreground"
+                    aria-label={trans({message: 'Reply to customer conversations.'})}
+                  />
+                }
+              >
+                <InfoIcon className="size-4" />
+              </Tooltip.Trigger>
+              <Tooltip.Content>
+                <Trans message="Reply to customer conversations." />
+              </Tooltip.Content>
+            </Tooltip.Root>
+          </DashboardLayout.SectionTitle>
         </DashboardLayout.SectionHeader>
         <DashboardLayout.SectionContent className="min-h-0">
           <DashboardLayout.SectionContentHeader>
@@ -436,7 +450,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
               />
             </div>
           </DashboardLayout.SectionContentHeader>
-          <DashboardLayout.SectionScrollContainer className="min-h-0">
+          <DashboardLayout.SectionScrollContainer className="flex min-h-0 flex-col overflow-hidden py-px">
             {conversationWorkspace}
           </DashboardLayout.SectionScrollContainer>
         </DashboardLayout.SectionContent>
@@ -520,7 +534,7 @@ function MessageList({messages}: {messages: MessagingMessage[]}) {
           >
             <div
               className={cn(
-                'max-w-[min(80%,38rem)] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap',
+                'min-w-0 [overflow-wrap:anywhere] max-w-[min(80%,38rem)] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap',
                 mine
                   ? 'rounded-ee-md bg-primary text-primary-foreground'
                   : 'rounded-es-md bg-muted text-foreground',

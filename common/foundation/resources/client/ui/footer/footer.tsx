@@ -63,12 +63,20 @@ function Menus({showcase}: {showcase?: boolean}) {
       item => !isGenericSocialHomepage(item.action),
     ) ?? [];
 
-  if (!primaryItems.length && !secondaryItems.length) return null;
+  const showAbout = ![...primaryItems, ...secondaryItems].some(
+    item => item.action === '/features/about-linket',
+  );
+  if (!showcase && !primaryItems.length && !secondaryItems.length) return null;
 
   if (showcase) {
     return <>
-      {primaryItems.length > 0 ? <nav aria-label="Footer navigation" className="space-y-2">
+      {primaryItems.length > 0 || showAbout ? <nav aria-label="Footer navigation" className="space-y-2">
         <p className="font-semibold text-foreground"><Trans message="Explore" /></p>
+        {showAbout && (
+          <a href="/features/about-linket" className="block text-muted-foreground hover:text-foreground">
+            <Trans message="About Linket" />
+          </a>
+        )}
         {primaryItems.map(item => <UnstyledCustomMenuItem key={item.id} item={item} className="block text-muted-foreground hover:text-foreground" />)}
       </nav> : <div />}
       {secondaryItems.length > 0 ? <nav aria-label="More links" className="space-y-2">

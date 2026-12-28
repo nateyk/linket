@@ -44,7 +44,7 @@ export function CreateProductDialog({
               <Dialog.Title className="text-lg leading-6 font-semibold tracking-tight">
                 <Trans message="What are you selling?" />
               </Dialog.Title>
-              <Dialog.Description>
+              <Dialog.Description className="sr-only">
                 <Trans message="Choose a type to open its editor." />
               </Dialog.Description>
             </div>

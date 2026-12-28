@@ -236,7 +236,8 @@ export function CroppedImageSelector({
       {displayValue ? (
         <div
           className={cn(
-            'group relative overflow-hidden',
+            'group relative',
+            shape !== 'circle' && 'overflow-hidden',
             shellRadius,
             className,
           )}
@@ -250,7 +251,7 @@ export function CroppedImageSelector({
           <div
             className={cn(
               'absolute opacity-100',
-              shape === 'circle' ? 'right-1 bottom-1' : 'top-2 right-2',
+              shape === 'circle' ? 'start-full bottom-0 ms-2' : 'top-2 right-2',
             )}
           >
             <Dropdown.Root>
@@ -401,7 +402,7 @@ export function CroppedImageSelector({
                   <Dialog.Title>
                     {label ? label : <Trans message="Crop image" />}
                   </Dialog.Title>
-                  <Dialog.Description className="sr-only">
+                  <Dialog.Description className="text-sm leading-5 text-muted-foreground">
                     <Trans message="Drag to reposition the image. Adjust Zoom, then apply the crop." />
                   </Dialog.Description>
                 </Dialog.Header>

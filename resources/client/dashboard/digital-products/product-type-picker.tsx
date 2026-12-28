@@ -88,9 +88,9 @@ export function ProductTypePicker({
           <label
             key={option.id}
             className={cn(
-              'flex min-h-16 min-w-0 cursor-pointer items-center gap-2.5 rounded-card-sm border px-3 py-3 text-start whitespace-normal outline-none transition-[border-color,background-color] motion-reduce:transition-none has-[:focus-visible]:border-transparent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-ring',
+              'flex min-h-16 min-w-0 cursor-pointer items-center gap-3 rounded-card border px-3 py-3 text-start whitespace-normal outline-none transition-[border-color,background-color] motion-reduce:transition-none has-[:focus-visible]:border-transparent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-ring',
               selected
-                ? 'border-primary/60 bg-primary/5'
+                ? 'border-primary bg-primary/5'
                 : 'border-border/75 bg-card hover:border-foreground/20 hover:bg-muted/30',
             )}
           >
@@ -98,21 +98,21 @@ export function ProductTypePicker({
               aria-hidden="true"
               data-slot="product-type-icon"
               className={cn(
-                'flex size-7 shrink-0 items-center justify-center',
+                'flex size-10 shrink-0 items-center justify-center rounded-xl bg-current/10 sm:size-11',
                 option.iconColor,
               )}
             >
               <Icon className="size-5" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span data-slot="product-type-title" className="text-sm leading-5 font-semibold text-foreground">
+              <span data-slot="product-type-title" className="text-base leading-5 font-semibold tracking-tight text-foreground">
                 {option.title}
               </span>
-              <span data-slot="product-type-description" className="text-xs leading-4 text-muted-foreground">
+              <span data-slot="product-type-description" className={selected && detail ? "sr-only" : "text-xs leading-4 text-muted-foreground"}>
                 {option.description}
               </span>
               {detail && (
-                <span data-slot="product-type-detail" className="text-xs leading-4 text-muted-foreground">
+                <span data-slot="product-type-detail" className={selected ? "text-xs leading-4 text-primary" : "sr-only"}>
                   {detail}
                 </span>
               )}

@@ -741,8 +741,8 @@ describe('public creator card responsive readability (SF-06)', () => {
 
     const message = within(mobileBranch()).getByLabelText('Contact for work');
     expect(message).toBeTruthy();
-    expect(message.className).toContain('min-w-9');
-    expect(message.className).toContain('min-h-9');
+    expect(message.className).toContain('size-10');
+    expect(message.querySelector('svg')?.getAttribute('class')).toContain('size-4');
     // The mock router writes "to" rather than resolving it into "href".
     expect(message!.getAttribute('to')).toBe('/login');
 

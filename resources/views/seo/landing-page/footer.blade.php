@@ -3,6 +3,7 @@
   unset($publicSettings['landingPage']);
 @endphp
 <footer>
+  <a href="/features/about-linket">{{ __('About Linket') }}</a>
   @foreach (['footer', 'footer-secondary'] as $position)
     @php
       $menus = collect(settings('menus') ?? []);
@@ -10,6 +11,7 @@
           ?? $menus->first(fn ($entry) => in_array($position, $entry['positions'] ?? [], true));
     @endphp
     @foreach ($menu['items'] ?? [] as $item)
+      @continue(($item['action'] ?? '') === '/features/about-linket')
       @continue(!empty($item['roles']) || !empty($item['permissions']) || !in_array($item['subscriptionStatus'] ?? '', ['', 'unsubscribed'], true))
       @php
         $matches = collect($item['settings'] ?? [])->every(

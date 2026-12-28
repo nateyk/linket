@@ -9,13 +9,13 @@ import {
   LayoutTemplateIcon,
   LinkIcon,
   MousePointerClickIcon,
+  MessagesSquareIcon,
   PackageIcon,
   PictureInPicture2Icon,
   QrCodeIcon,
   SearchIcon,
   ShoppingBagIcon,
 } from 'lucide-react';
-import {MessagesSquareIcon} from '@ui/icons/lucide/messages-square-icon';
 import {ReactElement, SVGProps} from 'react';
 
 export const sharedDashboardIcons: Record<
@@ -45,7 +45,7 @@ export const dashboardSidebarIcons: Record<
   '/dashboard/services': <BriefcaseBusinessIcon />,
   '/dashboard/orders': <ShoppingBagIcon />,
   '/dashboard/withdrawals': <HandCoinsIcon />,
-  '/dashboard/messages': <MessagesSquareIcon />,
+  '/dashboard/messages': <MessagesSquareIcon className="size-4 shrink-0" aria-hidden="true" />,
   '/dashboard/sales-payouts': <ShoppingBagIcon />,
   '/dashboard/sales-payments': <ShoppingBagIcon />,
 };

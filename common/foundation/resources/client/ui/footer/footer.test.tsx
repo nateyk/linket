@@ -55,6 +55,7 @@ test('showcase footer groups primary and secondary navigation', () => {
     );
     expect(html).toContain('Linket logo');
     expect(html).toContain('Footer navigation');
+    expect(html.match(/href="\/features\/about-linket"/g)).toHaveLength(1);
     expect(html).toContain('More links');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('https://x.com/linket');

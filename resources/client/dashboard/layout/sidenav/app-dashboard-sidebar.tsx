@@ -6,7 +6,6 @@ import {Sidebar} from '@common/ui/dashboard/sidebar';
 import {Logo} from '@common/ui/navigation/navbar/logo';
 import {WorkspaceSelector} from '@common/workspace/workspace-selector';
 import {Trans} from '@ui/i18n/trans';
-import {MessagesSquareIcon} from '@ui/icons/lucide/messages-square-icon';
 import {StoreIcon} from 'lucide-react';
 import {use} from 'react';
 
@@ -60,7 +59,7 @@ export function AppDashboardSidebar() {
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton
                   render={<NavLink to="/dashboard/messages" />}
-                  icon={<MessagesSquareIcon />}
+                  icon={dashboardSidebarIcons['/dashboard/messages']}
                 >
                   <Trans message="Messages" />
                 </Sidebar.MenuButton>

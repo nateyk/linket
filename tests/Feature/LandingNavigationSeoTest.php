@@ -6,13 +6,13 @@ use Tests\TestCase;
 
 class LandingNavigationSeoTest extends TestCase
 {
-    public function test_initial_navigation_links_to_about(): void
+    public function test_initial_navigation_links_to_portal(): void
     {
         $html = view('seo.landing-page.content', ['sections' => []])->render();
         $document = new \DOMDocument();
         $document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
         $xpath = new \DOMXPath($document);
-        $this->assertGreaterThan(0, $xpath->query('//nav//a[@href="/features/about-linket"]')->length);
+        $this->assertGreaterThan(0, $xpath->query('//nav//a[@href="/myportal"]')->length);
     }
 
     public function test_footer_omits_generic_social_homepages_and_keeps_profiles(): void
@@ -28,6 +28,7 @@ class LandingNavigationSeoTest extends TestCase
         $html = view('seo.landing-page.footer')->render();
         $this->assertStringNotContainsString('Generic Facebook', $html);
         $this->assertStringNotContainsString('Generic Instagram', $html);
+        $this->assertStringContainsString('/features/about-linket', $html);
         $this->assertStringContainsString('https://x.com/linket', $html);
         $this->assertStringContainsString('/contact', $html);
     }
