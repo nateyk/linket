@@ -62,70 +62,26 @@ class EmailLoginController extends Controller
         $email = $this->normalizeEmail($data['email']);
         $requestedEmail = (string) $request->session()->get(self::EMAIL_SESSION_KEY);
 
-        if (!$requestedEmail || !hash_equals($requestedEmail, $email)) {
-            throw ValidationException::withMessages([
-                'code' => __('The sign-in code is invalid or has expired.'),
-            ]);
-        }
+        $this->ensureRequestedEmailMatches($requestedEmail, $email);
 
         $attemptKey = $this->verifyKey($request, $email);
-        if (RateLimiter::tooManyAttempts($attemptKey, self::VERIFY_LIMIT)) {
-            throw ValidationException::withMessages([
-                'code' => __('The sign-in code is invalid or has expired.'),
-            ]);
-        }
+        $this->ensureVerifyAttemptsAvailable($attemptKey);
 
-        $user = User::query()
-            ->whereRaw('LOWER(email) = ?', [$email])
-            ->first();
+        $user = $this->findActiveUser($email);
 
-        $valid = false;
-        if ($user && !$user->banned_at) {
-            $valid = DB::transaction(function () use ($user, $data): bool {
-                $otp = OtpCode::query()
-                    ->where('user_id', $user->id)
-                    ->where('type', OtpCode::TYPE_EMAIL_LOGIN)
-                    ->where('code', (string) $data['code'])
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$otp || $otp->isExpired()) {
-                    return false;
-                }
-
-                $otp->delete();
-
-                return true;
-            });
-        }
-
-        if (!$valid) {
+        if (!$this->consumeCode($user, (string) $data['code'])) {
             RateLimiter::hit($attemptKey, self::VERIFY_DECAY_SECONDS);
-            throw ValidationException::withMessages([
-                'code' => __('The sign-in code is invalid or has expired.'),
-            ]);
+            $this->throwInvalidCode();
         }
 
         RateLimiter::clear($attemptKey);
         $request->session()->forget(self::EMAIL_SESSION_KEY);
 
-        if ($user->two_factor_confirmed_at) {
-            $request->session()->put([
-                'login.id' => $user->getKey(),
-                'login.remember' => (bool) ($data['remember'] ?? true),
-            ]);
-
-            return response()->json(['two_factor' => true]);
-        }
-
-        Auth::login($user, (bool) ($data['remember'] ?? true));
-        $request->session()->regenerate();
-
-        return response()->json([
-            'bootstrapData' => app(BootstrapData::class)->init()->getEncoded(),
-            'two_factor' => false,
-            'url' => Session::get('url'),
-        ]);
+        return $this->completeLogin(
+            $request,
+            $user,
+            (bool) ($data['remember'] ?? true),
+        );
     }
 
     private function normalizeEmail(string $email): string
@@ -136,6 +92,86 @@ class EmailLoginController extends Controller
     private function genericMessage(): string
     {
         return __('If an account exists for that email, we will send a sign-in code shortly.');
+    }
+
+    private function ensureRequestedEmailMatches(
+        string $requestedEmail,
+        string $email,
+    ): void {
+        if (!$requestedEmail || !hash_equals($requestedEmail, $email)) {
+            $this->throwInvalidCode();
+        }
+    }
+
+    private function ensureVerifyAttemptsAvailable(string $attemptKey): void
+    {
+        if (RateLimiter::tooManyAttempts($attemptKey, self::VERIFY_LIMIT)) {
+            $this->throwInvalidCode();
+        }
+    }
+
+    private function findActiveUser(string $email): ?User
+    {
+        $user = User::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
+
+        return $user && !$user->banned_at ? $user : null;
+    }
+
+    private function consumeCode(?User $user, string $code): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($user, $code): bool {
+            $otp = OtpCode::query()
+                ->where('user_id', $user->id)
+                ->where('type', OtpCode::TYPE_EMAIL_LOGIN)
+                ->where('code', $code)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$otp || $otp->isExpired()) {
+                return false;
+            }
+
+            $otp->delete();
+
+            return true;
+        });
+    }
+
+    private function completeLogin(
+        Request $request,
+        User $user,
+        bool $remember,
+    ): JsonResponse {
+        if ($user->two_factor_confirmed_at) {
+            $request->session()->put([
+                'login.id' => $user->getKey(),
+                'login.remember' => $remember,
+            ]);
+
+            return response()->json(['two_factor' => true]);
+        }
+
+        Auth::login($user, $remember);
+        $request->session()->regenerate();
+
+        return response()->json([
+            'bootstrapData' => app(BootstrapData::class)->init()->getEncoded(),
+            'two_factor' => false,
+            'url' => Session::get('url'),
+        ]);
+    }
+
+    private function throwInvalidCode(): never
+    {
+        throw ValidationException::withMessages([
+            'code' => __('The sign-in code is invalid or has expired.'),
+        ]);
     }
 
     private function requestKey(Request $request, string $email): string
