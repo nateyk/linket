@@ -37,13 +37,13 @@ test('authenticated customers can follow and unfollow a creator idempotently', f
     $customer = User::factory()->create();
     $store = creatorStoreForFollowing($creator);
 
-    $this->actingAs($customer)
+    creatorFollowingStateful($this)->actingAs($customer)
         ->postJson("/api/v1/creators/{$store->id}/follow")
         ->assertOk()
         ->assertJsonPath('following', true)
         ->assertJsonPath('followers_count', 1);
 
-    $this->actingAs($customer)
+    creatorFollowingStateful($this)->actingAs($customer)
         ->postJson("/api/v1/creators/{$store->id}/follow")
         ->assertOk()
         ->assertJsonPath('following', true)
@@ -51,7 +51,7 @@ test('authenticated customers can follow and unfollow a creator idempotently', f
 
     $this->assertDatabaseCount('creator_followables', 1);
 
-    $this->actingAs($customer)
+    creatorFollowingStateful($this)->actingAs($customer)
         ->deleteJson("/api/v1/creators/{$store->id}/follow")
         ->assertOk()
         ->assertJsonPath('following', false)
@@ -62,7 +62,7 @@ test('a creator cannot follow their own storefront', function () {
     $creator = User::factory()->create();
     $store = creatorStoreForFollowing($creator);
 
-    $this->actingAs($creator)
+    creatorFollowingStateful($this)->actingAs($creator)
         ->postJson("/api/v1/creators/{$store->id}/follow")
         ->assertUnprocessable();
 
@@ -74,15 +74,24 @@ test('my portal following returns only active followed creator storefronts', fun
     $customer = User::factory()->create();
     $store = creatorStoreForFollowing($creator);
 
-    $this->actingAs($customer)
+    creatorFollowingStateful($this)->actingAs($customer)
         ->postJson("/api/v1/creators/{$store->id}/follow")
         ->assertOk();
 
-    $this->actingAs($customer)
+    creatorFollowingStateful($this)->actingAs($customer)
         ->getJson('/api/v1/me/following')
         ->assertOk()
         ->assertJsonPath('pagination.data.0.id', $store->id)
         ->assertJsonPath('pagination.data.0.user.name', 'Followed Creator')
         ->assertJsonPath('pagination.data.0.followers_count', 1);
 });
+
+function creatorFollowingStateful(object $testCase): object
+{
+    $csrfToken = 'creator-following-test-token';
+
+    return $testCase->withSession(['_token' => $csrfToken])
+        ->withHeader('Referer', config('app.url'))
+        ->withHeader('X-CSRF-TOKEN', $csrfToken);
+}
 
