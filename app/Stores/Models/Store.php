@@ -125,6 +125,9 @@ class Store extends Linkeable
             'is_following',
             auth()->check() && $this->isFollowedBy(auth()->user()),
         );
+        // This is a presentation-only attribute. Keep it out of Eloquent's
+        // dirty set so click tracking cannot attempt to persist it.
+        $this->syncOriginalAttribute('is_following');
     }
 
     public function getFinalDestinationUrl(): string
