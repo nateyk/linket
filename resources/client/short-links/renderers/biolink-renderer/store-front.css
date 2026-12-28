@@ -38,3 +38,17 @@
 .about-prose :is(p, ul, ol, li, hr):last-child {
   margin-bottom: 0;
 }
+
+/* Keep the full tab strip opaque; only its extension over scrolling content
+ * fades. The intermediate alpha stops soften both ends of the transition. */
+.storefront-sticky-background {
+  height: calc(100% + 24px);
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 24px),
+    rgb(0 0 0 / .85) calc(100% - 18px),
+    rgb(0 0 0 / .5) calc(100% - 12px),
+    rgb(0 0 0 / .15) calc(100% - 6px),
+    transparent
+  );
+}

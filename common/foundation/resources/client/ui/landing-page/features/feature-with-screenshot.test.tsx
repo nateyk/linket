@@ -104,6 +104,7 @@ describe('creator homepage product screenshot showcase', () => {
     );
 
     expect(html).toContain('data-slot="creator-storefront-artwork"');
+    expect(html).toContain('data-artwork-layout="cards"');
     expect(html).toContain('/images/phone.png');
     expect(html).toContain('/images/product-card.png');
     expect(html).toContain('/images/sales-card.png');
@@ -120,6 +121,7 @@ describe('creator homepage product screenshot showcase', () => {
     );
 
     expect(html).toContain('/images/desktop-store.png');
+    expect(html).toContain('data-artwork-layout="single"');
     expect(html).not.toContain('w-[46%]');
     expect(html).not.toContain('Illustrative sales dashboard');
     expect(html).not.toContain('Example storefront and illustrative sales data');

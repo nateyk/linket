@@ -21,7 +21,12 @@ vi.mock('@ui/i18n/use-trans', () => ({
 }));
 
 vi.mock('./biolink-background', () => ({
-  Background: () => <div data-testid="background" />,
+  Background: ({className, viewportFixed, omitNoiseDef}: {
+    className?: string; viewportFixed?: boolean; omitNoiseDef?: boolean;
+  }) => (
+    <div data-testid="background" className={className}
+      data-viewport-fixed={String(viewportFixed)} data-omit-noise-def={String(omitNoiseDef)} />
+  ),
 }));
 
 function renderStoreFront() {
@@ -37,6 +42,14 @@ function renderStoreFront() {
 }
 
 describe('storefront tab panels', () => {
+  test('sticky tab strip fades only its background extension and preserves the fixed background', () => {
+    renderStoreFront();
+    const background = screen.getByTestId('background');
+    expect(background.classList.contains('storefront-sticky-background')).toBe(true);
+    expect(background.getAttribute('data-viewport-fixed')).toBe('true');
+    expect(background.getAttribute('data-omit-noise-def')).toBe('true');
+  });
+
   test('the active panel carries an sr-only h2 of its tab label', () => {
     renderStoreFront();
 

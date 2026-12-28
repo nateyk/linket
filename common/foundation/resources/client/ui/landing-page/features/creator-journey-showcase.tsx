@@ -5,7 +5,7 @@ import {Trans} from '@ui/i18n/trans';
 import {Tabs} from '@shadcn/tabs/tabs';
 
 export function CreatorJourneyShowcase({config}: {config: FeaturesGridConfig}) {
-  const wide = useMediaQuery('(min-width: 761px)');
+  const wide = useMediaQuery('(min-width: 900px)');
   const features = config.features ?? [];
   return (
     <section className="creator-showcase-journey" aria-label={config.title}>
@@ -26,7 +26,6 @@ export function CreatorJourneyShowcase({config}: {config: FeaturesGridConfig}) {
           ))}
         </Tabs.List>
         {features.map((feature, index) => <Tabs.Panel key={feature.title} value={index} className="creator-showcase-tab-panel">
-          <p><Trans message={feature.description} /></p>
           {feature.image?.src ? (
             <div className="creator-showcase-tab-art">
               <figure className="creator-journey-artwork">
@@ -41,6 +40,7 @@ export function CreatorJourneyShowcase({config}: {config: FeaturesGridConfig}) {
               </figure>
             </div>
           ) : null}
+          <p><Trans message={feature.description} /></p>
         </Tabs.Panel>)}
       </Tabs.Root> : null}
     </section>

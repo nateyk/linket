@@ -20,7 +20,7 @@ import {cn} from '@ui/utils/cn';
 import {ignoreEventsFromPortal} from '@ui/utils/dom/ignore-events-from-portal';
 import {cva, type VariantProps} from 'class-variance-authority';
 import * as React from 'react';
-import {ComponentProps, createContext, ReactElement, use} from 'react';
+import {ComponentProps, createContext, ReactElement, type ReactNode, use} from 'react';
 import {Link, NavLink, useInRouterContext, useLocation} from 'react-router';
 
 type Collapsible = 'offcanvas' | 'icon' | 'none';
@@ -326,8 +326,10 @@ function SidebarMenuFromConfig({
   filter,
   activeOverride,
   defaultIcons,
+  children,
 }: {
   position: string;
+  children?: ReactNode;
   end?: (item: MenuItemConfig) => boolean;
   filter?: (item: MenuItemConfig) => boolean;
   activeOverride?: (item: MenuItemConfig) => boolean;
@@ -354,6 +356,7 @@ function SidebarMenuFromConfig({
             </Sidebar.MenuButton>
           </Sidebar.MenuItem>
         ))}
+      {children}
     </Sidebar.Menu>
   );
 }

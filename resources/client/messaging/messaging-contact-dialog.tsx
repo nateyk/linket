@@ -1,7 +1,7 @@
 import {auth} from '@common/auth/use-auth';
 import {LinkButton} from '@shadcn/button/button';
 import {Trans} from '@ui/i18n/trans';
-import {MessagesSquareIcon} from 'lucide-react';
+import {MessageSquareIcon} from 'lucide-react';
 import {cn} from '@ui/utils/cn';
 import type {CSSProperties} from 'react';
 import {saveMessagingDraft} from './messaging-draft';
@@ -42,7 +42,7 @@ export function MessagingContactAction({
         saveMessagingDraft({storeId, body: '', creatorName});
       }}
     >
-      <MessagesSquareIcon className="size-4 shrink-0" aria-hidden="true" />
+      <MessageSquareIcon className="size-4 shrink-0" aria-hidden="true" />
       {iconOnly ? null : <Trans message={label} />}
     </LinkButton>
   );

@@ -65,6 +65,7 @@ describe('messaging contact action', () => {
     const action = screen.getByLabelText('Message me');
     expect(action.tagName).toBe('A');
     expect(action.querySelector('svg')?.getAttribute('class')).toContain('size-4');
+    expect(action.querySelector('svg')?.classList.contains('lucide-message-square')).toBe(true);
     expect(screen.queryByText('Message me')).toBeNull();
   });
 });

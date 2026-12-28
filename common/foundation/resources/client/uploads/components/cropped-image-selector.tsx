@@ -251,7 +251,7 @@ export function CroppedImageSelector({
           <div
             className={cn(
               'absolute opacity-100',
-              shape === 'circle' ? 'start-full bottom-0 ms-2' : 'top-2 right-2',
+              shape === 'circle' ? 'end-2 bottom-2' : 'top-2 end-2',
             )}
           >
             <Dropdown.Root>

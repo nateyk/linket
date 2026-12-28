@@ -158,7 +158,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
   };
 
   const conversationWorkspace = (
-    <Card.Root className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden py-0 shadow-none lg:grid-cols-[19rem_minmax(0,1fr)]">
+    <Card.Root className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden rounded-card-sm border border-border py-0 shadow-none ring-0 lg:grid-cols-[19rem_minmax(0,1fr)]">
       <section
         className={cn(
           'flex min-h-0 min-w-0 flex-col border-border lg:border-e',
@@ -184,7 +184,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
           {conversationsQuery.isLoading ? (
             <ConversationListSkeleton />
           ) : conversationsQuery.data?.data.length ? (
-            <div className="flex flex-col gap-2 p-3">
+            <div className="flex flex-col gap-1 p-3">
               {conversationsQuery.data.data.map(conversation => (
                 <ConversationListItem
                   key={conversation.id}
@@ -494,10 +494,11 @@ function ConversationListItem({
   const displayName = person.name || conversation.store.name;
   return (
     <Item.Root
-      variant={active ? 'muted' : 'outline'}
+      variant={active ? 'muted' : 'default'}
       size="sm"
       render={<button type="button" onClick={onClick} />}
-      className="cursor-pointer text-start hover:bg-muted/60"
+      aria-pressed={active}
+      className="cursor-pointer flex-nowrap rounded-card-xs text-start hover:bg-muted/60"
     >
       <Item.Media className="size-9">
         <Avatar.Root className="size-9 shrink-0">

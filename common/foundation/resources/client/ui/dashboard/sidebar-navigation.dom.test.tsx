@@ -125,3 +125,27 @@ test('mobile sidebar works without a router and preserves expandable controls', 
   fireEvent.click(screen.getByRole('button', {name: 'Finish action'}));
   expect(drawer.getAttribute('data-open')).toBe('false');
 });
+
+test('supplemental dashboard links share the configured menu and close the mobile drawer', () => {
+  render(
+    <MemoryRouter initialEntries={['/admin/support']}>
+      <MobileSidebar>
+        <Sidebar.MenuFromConfig position="admin-sidebar">
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton render={<Link to="/dashboard/messages" />}>
+              Messages
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+        </Sidebar.MenuFromConfig>
+      </MobileSidebar>
+      <CurrentLocation />
+    </MemoryRouter>,
+  );
+  const nav = within(screen.getByRole('navigation', {name: 'Main navigation'}));
+  const messages = nav.getByRole('link', {name: 'Messages'});
+  expect(messages.closest('ul')).toBe(nav.getByRole('link', {name: 'Support'}).closest('ul'));
+  expect(messages.closest('ul')).toBe(nav.getByRole('link', {name: 'Help center'}).closest('ul'));
+  fireEvent.click(messages);
+  expect(screen.getByTestId('location').textContent).toBe('/dashboard/messages');
+  expect(screen.getByTestId('drawer').getAttribute('data-open')).toBe('false');
+});
