@@ -316,7 +316,7 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 
-test('creator homepage stages stay compact and reflow on desktop and mobile', async ({page}) => {
+test('creator homepage visual parity: stages stay compact and reflow on desktop and mobile', async ({page}) => {
   await page.setViewportSize({width: 1920, height: 1080});
   await page.goto('/');
   const journey = page.locator('.creator-showcase-journey');
@@ -332,7 +332,7 @@ test('creator homepage stages stay compact and reflow on desktop and mobile', as
     {width: 390, height: 844},
   ]) {
     await page.setViewportSize({width, height});
-    await expect(tabs).toHaveAttribute('data-orientation', width >= 900 ? 'vertical' : 'horizontal');
+    await expect(stage).toHaveAttribute('data-orientation', width >= 900 ? 'vertical' : 'horizontal');
     expect((await stage.boundingBox())!.width).toBeLessThanOrEqual(Math.min(780, width));
     expect((await storefront.boundingBox())!.width).toBeLessThanOrEqual(Math.min(720, width));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
