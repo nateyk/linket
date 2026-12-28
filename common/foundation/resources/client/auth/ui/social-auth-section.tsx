@@ -69,9 +69,13 @@ export function SocialAuthSection({
     if (e?.status === 'SUCCESS' || e?.status === 'ALREADY_LOGGED_IN') {
       const pendingFollow = readCreatorFollowIntent();
       void completeCreatorFollowIntent().finally(() => {
-        navigate(pendingFollow?.returnPath ?? getRedirectUri(), {
-          replace: true,
-        });
+        navigate(
+          pendingFollow?.returnPath ??
+            (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
+          {
+            replace: true,
+          },
+        );
       });
     }
   };
@@ -149,9 +153,11 @@ function RequestPasswordDialogContent({onClose}: {onClose: () => void}) {
         const pendingFollow = readCreatorFollowIntent();
         setBootstrapData(response.bootstrapData);
         void completeCreatorFollowIntent().finally(() => {
-          navigate(pendingFollow?.returnPath ?? getRedirectUri(), {
-            replace: true,
-          });
+          navigate(
+            pendingFollow?.returnPath ??
+              (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
+            {replace: true},
+          );
         });
         onClose();
       },
@@ -195,6 +201,14 @@ function RequestPasswordDialogContent({onClose}: {onClose: () => void}) {
       </Dialog.Content>
     </HookForm.Root>
   );
+}
+
+function hasMessagingDraft(): boolean {
+  try {
+    return !!sessionStorage.getItem('linket.messaging.draft');
+  } catch {
+    return false;
+  }
 }
 
 interface SocialLoginButtonProps {

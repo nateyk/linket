@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class OtpCode extends Model
 {
     const TYPE_EMAIL_VERIFICATION = 'email_verification';
+    const TYPE_EMAIL_LOGIN = 'email_login';
 
     protected $guarded = [];
 
@@ -23,14 +24,27 @@ class OtpCode extends Model
 
     public static function createForEmailVerification(int $userId)
     {
-        self::where('user_id', $userId)
-            ->where('type', static::TYPE_EMAIL_VERIFICATION)
-            ->delete();
+        return static::createForType($userId, static::TYPE_EMAIL_VERIFICATION, 30);
+    }
+
+    public static function createForEmailLogin(int $userId): static
+    {
+        return static::createForType($userId, static::TYPE_EMAIL_LOGIN);
+    }
+
+    public static function createForType(
+        int $userId,
+        string $type,
+        int $expiresInMinutes = 10,
+    ): static
+    {
+        self::where('user_id', $userId)->where('type', $type)->delete();
+
         return static::create([
             'user_id' => $userId,
-            'type' => static::TYPE_EMAIL_VERIFICATION,
-            'code' => random_int(100000, 999999),
-            'expires_at' => now()->addMinutes(30),
+            'type' => $type,
+            'code' => (string) random_int(100000, 999999),
+            'expires_at' => now()->addMinutes($expiresInMinutes),
         ]);
     }
 }

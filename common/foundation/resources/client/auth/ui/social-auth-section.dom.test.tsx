@@ -149,6 +149,22 @@ test('passes Terms acceptance to social signup and navigates after success', asy
   expect(mocks.navigate).toHaveBeenCalledWith('/dashboard', {replace: true});
 });
 
+test('returns a guest message continuation to My Portal after social sign-in', async () => {
+  sessionStorage.setItem(
+    'linket.messaging.draft',
+    JSON.stringify({storeId: 42, body: '', creatorName: 'Nathanael'}),
+  );
+
+  render(<SocialAuthSection dividerMessage="or" />);
+  fireEvent.click(screen.getByRole('button', {name: /Continue with google/i}));
+
+  await waitFor(() => {
+    expect(mocks.navigate).toHaveBeenCalledWith('/myportal/messages', {
+      replace: true,
+    });
+  });
+});
+
 test('keeps compact provider buttons disabled before Terms acceptance', () => {
   mocks.settings.social.compact_buttons = true;
 

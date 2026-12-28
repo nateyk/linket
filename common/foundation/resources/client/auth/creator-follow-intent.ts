@@ -2,6 +2,7 @@ import {apiClient} from '@common/http/query-client';
 
 const CREATOR_FOLLOW_INTENT_KEY = 'linket.creator-follow.intent';
 const INTENT_TTL_MS = 15 * 60 * 1000;
+let completionPromise: Promise<CreatorFollowIntent | null> | null = null;
 
 export interface CreatorFollowIntent {
   storeId: number;
@@ -66,6 +67,17 @@ export function readCreatorFollowIntent(): CreatorFollowIntent | null {
 }
 
 export async function completeCreatorFollowIntent(): Promise<
+  CreatorFollowIntent | null
+> {
+  if (completionPromise) return completionPromise;
+
+  completionPromise = completeCreatorFollowIntentOnce();
+  return completionPromise.finally(() => {
+    completionPromise = null;
+  });
+}
+
+async function completeCreatorFollowIntentOnce(): Promise<
   CreatorFollowIntent | null
 > {
   const intent = readCreatorFollowIntent();

@@ -2,6 +2,7 @@
 
 use Common\API\CanViewPublicApiDocs;
 use Common\Auth\Controllers\EmailVerificationController;
+use Common\Auth\Controllers\EmailLoginController;
 use Common\Auth\Controllers\SocialAuthController;
 use Common\Auth\Controllers\TwoFactorQrCodeController;
 use Common\Billing\Invoices\InvoiceController;
@@ -61,6 +62,8 @@ Route::group(['middleware' => 'web'], function () {
     Route::get('billing/invoices/{uuid}', [InvoiceController::class, 'show']);
 
     // AUTH
+    Route::post('auth/email/login-code', [EmailLoginController::class, 'requestCode'])->middleware(['throttle:6,1']);
+    Route::post('auth/email/login', [EmailLoginController::class, 'verifyCode'])->middleware(['throttle:6,1']);
     Route::post('auth/resend-email-verification', [EmailVerificationController::class, 'resendVerificationEmail'])->middleware(['throttle:6,1']);
     Route::post('auth/validate-email-verification-otp', [EmailVerificationController::class, 'validateOtp'])->middleware(['throttle:6,1'])->withoutMiddleware('verified');
 
