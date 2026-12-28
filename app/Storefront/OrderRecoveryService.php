@@ -35,7 +35,7 @@ class OrderRecoveryService
         RateLimiter::hit("digital-product-recovery:email:{$emailHash}", 900);
         RateLimiter::hit("digital-product-recovery:ip:{$ip}", 900);
 
-        if (!StorefrontOrder::query()->whereRaw('LOWER(buyer_email) = ?', [$email])->where('status', 'paid')->exists()) {
+        if (!$this->guestOrdersForEmail($email)->exists()) {
             return;
         }
 
@@ -162,11 +162,25 @@ class OrderRecoveryService
 
     public function paidOrders(DigitalProductOrderRecovery $recovery)
     {
-        return StorefrontOrder::query()
-            ->whereRaw('LOWER(buyer_email) = ?', [strtolower(trim((string) $recovery->email))])
-            ->where('status', 'paid')
+        return $this->guestOrdersForEmail((string) $recovery->email)
             ->with(['product.cover', 'product.course', 'entitlements.file', 'review.ratings'])
             ->latest('paid_at');
+    }
+
+    public function guestOrdersForEmail(string $email, bool $paidOnly = true): \Illuminate\Database\Eloquent\Builder
+    {
+        $email = $this->normalizeEmail($email);
+
+        // A new holder of an old email must not recover an order belonging
+        // to a different account. Existing scoped download signatures remain intact.
+        return StorefrontOrder::query()
+            ->whereRaw('LOWER(TRIM(buyer_email)) = ?', [$email])
+            ->when($paidOnly, fn ($query) => $query->where('status', 'paid'))
+            ->where(function ($query) use ($email) {
+                $query->whereNull('buyer_user_id')->orWhereHas('buyer', fn ($buyer) => $buyer
+                    ->whereNotNull('email_verified_at')
+                    ->whereRaw('LOWER(TRIM(email)) = ?', [$email]));
+            });
     }
 
     public function emailHash(string $email): string

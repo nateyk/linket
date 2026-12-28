@@ -1,3 +1,4 @@
+import {purchasePageHref} from '@app/digital-products/public/account-purchases-paths';
 import {Accordion} from '@shadcn/accordion/accordion';
 import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
@@ -134,7 +135,7 @@ function CurriculumLessonRow({
   return (
     <Link
       key={lesson.id}
-      to={`/myportal/courses/${courseId}/lessons/${lesson.id}`}
+      to={purchasePageHref(`/myportal/courses/${courseId}/lessons/${lesson.id}`)}
       aria-current={isActive ? 'page' : undefined}
       onClick={onLessonNavigate}
       className={cn(

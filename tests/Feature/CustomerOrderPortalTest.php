@@ -225,7 +225,7 @@ class CustomerOrderPortalTest extends TestCase
         $otherOrder = $this->createPaidOrder('other-receipt-buyer@example.test');
         $url = route('myportal.purchase.receipt', ['order' => $order->uuid], absolute: false);
 
-        $this->get($url)->assertRedirect(route('myportal'));
+        $this->get($url)->assertRedirect(route('myportal', ['recovery' => '1']));
         $session = $this->portalSessionFor($email);
         $this->withUnencryptedCookie(OrderRecoveryService::COOKIE, $session['cookie'])
             ->get(route('myportal.purchase.receipt', ['order' => $otherOrder->uuid], absolute: false))
@@ -364,6 +364,100 @@ class CustomerOrderPortalTest extends TestCase
     {
         $this->postJson('/api/v1/public/biolinks/1/digital-products/1/reviews')->assertMethodNotAllowed();
         $this->postJson('/api/v1/public/stores/1/digital-products/1/reviews')->assertMethodNotAllowed();
+    }
+
+    public function testVerifiedAccountOpensHistoricalOrdersAndCoursesWithoutPurchaseOtp(): void
+    {
+        settings()->save(['require_email_confirmation' => true]);
+        Queue::fake();
+        $email = 'account-purchases-'.Str::random(8).'@example.test';
+        $buyer = $this->accountBuyer($email);
+        $order = $this->createPaidOrder(strtoupper($email));
+        $course = $this->createPaidCourseOrder($email);
+        $other = $this->createPaidOrder('unrelated-'.Str::random(8).'@example.test');
+
+        $this->stateful()->actingAs($buyer, 'web')
+            ->getJson('/api/v1/account/purchases/library')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $order->uuid])
+            ->assertJsonFragment(['id' => $course->uuid])
+            ->assertJsonFragment(['course_id' => $course->product->course->id])
+            ->assertJsonMissing(['id' => $other->uuid]);
+
+        $this->assertSame($buyer->id, $order->fresh()->buyer_user_id);
+        $this->assertSame($buyer->id, $course->fresh()->buyer_user_id);
+        Queue::assertNotPushed(SendDigitalProductOrderRecoveryLink::class);
+        $this->assertDatabaseMissing('digital_product_order_recoveries', ['email_hash' => hash('sha256', strtolower($email))]);
+    }
+
+    public function testAccountLibraryRejectsGuestAndUnverifiedAccount(): void
+    {
+        $this->stateful()->getJson('/api/v1/account/purchases/library')->assertUnauthorized();
+        $buyer = $this->accountBuyer('unverified-'.Str::random(8).'@example.test', false);
+        $this->actingAs($buyer, 'web')->getJson('/api/v1/account/purchases/library')->assertForbidden();
+    }
+
+    public function testAccountOwnershipDoesNotTransferWhenEmailChangesOrRecoveryCookieBelongsToAnotherBuyer(): void
+    {
+        settings()->save(['require_email_confirmation' => true]);
+        $email = 'former-email-'.Str::random(8).'@example.test';
+        $buyer = $this->accountBuyer($email);
+        $order = $this->createPaidOrder($email);
+        $order->update(['buyer_user_id' => $buyer->id]);
+        $buyer->update(['email' => 'replacement-'.Str::random(8).'@example.test', 'email_verified_at' => now()]);
+        $other = $this->accountBuyer($email);
+        $session = $this->portalSessionFor($email);
+
+        $this->stateful()->actingAs($buyer, 'web')
+            ->getJson('/api/v1/account/purchases/library')->assertOk()->assertJsonFragment(['id' => $order->uuid]);
+
+        $this->actingAs($other, 'web')->withUnencryptedCookie(OrderRecoveryService::COOKIE, $session['cookie'])
+            ->getJson('/api/v1/account/purchases/library')->assertOk()->assertJsonMissing(['id' => $order->uuid]);
+        $this->get(route('account.purchases.receipt', ['order' => $order->uuid], absolute: false))->assertNotFound();
+        $this->postJson('/api/v1/account/purchases/'.$order->uuid.'/resend-receipt')->assertNotFound();
+        $this->assertSame($buyer->id, $order->fresh()->buyer_user_id);
+    }
+
+    public function testAccountOrdersShowPendingStatusButDoNotProvidePaidAccess(): void
+    {
+        $buyer = $this->accountBuyer('status-'.Str::random(8).'@example.test');
+        $order = $this->createPaidOrder($buyer->email);
+        $order->update(['buyer_user_id' => $buyer->id, 'status' => 'pending_payment', 'paid_at' => null]);
+
+        $this->stateful()->actingAs($buyer, 'web')->getJson('/api/v1/account/purchases/library')
+            ->assertOk()->assertJsonPath('orders.0.status', 'pending')
+            ->assertJsonPath('orders.0.receipt_url', null)
+            ->assertJsonPath('orders.0.downloads', []);
+        $this->get(route('account.purchases.receipt', ['order' => $order->uuid], absolute: false))->assertNotFound();
+    }
+
+    public function testVerifiedBuyerWithNoWorkspaceOrOrdersReceivesTrueEmptyLibrary(): void
+    {
+        $buyer = $this->accountBuyer('empty-'.Str::random(8).'@example.test');
+        $this->stateful()->actingAs($buyer, 'web')->getJson('/api/v1/account/purchases/library')
+            ->assertOk()->assertJsonPath('orders', [])->assertJsonPath('courses', []);
+    }
+
+    public function testDisabledEmailConfirmationDoesNotClaimUnlinkedHistoricalOrder(): void
+    {
+        settings()->save(['require_email_confirmation' => false]);
+        $buyer = $this->accountBuyer('confirmation-disabled-'.Str::random(8).'@example.test');
+        $order = $this->createPaidOrder($buyer->email);
+
+        $this->stateful()->actingAs($buyer, 'web')->getJson('/api/v1/account/purchases/library')
+            ->assertOk()->assertJsonMissing(['id' => $order->uuid]);
+        $this->assertNull($order->fresh()->buyer_user_id);
+    }
+
+    private function accountBuyer(string $email, bool $verified = true): User
+    {
+        return User::query()->forceCreate([
+            'name' => 'Purchase buyer',
+            'username' => 'buyer-'.Str::random(12),
+            'email' => $email,
+            'password' => bcrypt('password'),
+            'email_verified_at' => $verified ? now() : null,
+        ]);
     }
 
     private function createPaidOrder(string $buyerEmail): StorefrontOrder

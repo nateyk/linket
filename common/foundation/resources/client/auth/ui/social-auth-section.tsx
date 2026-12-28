@@ -1,3 +1,4 @@
+import {readPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {trackRegistrationStage} from '@common/analytics/creator-conversions';
 import {connectSocialWithPasswordOptions} from '@common/auth/auth-queries';
 import {
@@ -70,7 +71,7 @@ export function SocialAuthSection({
       const pendingFollow = readCreatorFollowIntent();
       void completeCreatorFollowIntent().finally(() => {
         navigate(
-          pendingFollow?.returnPath ??
+          readPurchaseReturn() ?? pendingFollow?.returnPath ??
             (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
           {
             replace: true,
@@ -154,7 +155,7 @@ function RequestPasswordDialogContent({onClose}: {onClose: () => void}) {
         setBootstrapData(response.bootstrapData);
         void completeCreatorFollowIntent().finally(() => {
           navigate(
-            pendingFollow?.returnPath ??
+            readPurchaseReturn() ?? pendingFollow?.returnPath ??
               (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
             {replace: true},
           );

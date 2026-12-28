@@ -49,6 +49,11 @@ Route::get('qr/{hashOrAlias}', [QrCodesController::class, 'redirectToDestination
 Route::get('contact', [HomeController::class, 'render']);
 Route::get('pages/{slugOrId}', [CustomPageController::class, 'show'])->name('public.custom-page');
 Route::get('forgot-password', [HomeController::class, 'render']);
+Route::get('account/purchases/orders/{order}/receipt', [CustomerOrderPortalController::class, 'receipt'])
+    ->whereUuid('order')
+    ->middleware(['auth', 'throttle:20,1'])
+    ->name('account.purchases.receipt');
+Route::get('account/purchases/{any?}', [HomeController::class, 'render'])->where('any', '.*');
 Route::get('myportal/orders/{order}/receipt', [CustomerOrderPortalController::class, 'receipt'])
     ->whereUuid('order')
     ->middleware('throttle:20,1')
@@ -60,6 +65,7 @@ Route::get('billing/chapa/receipts/{payment}', [ChapaBillingHistoryController::c
 Route::get('myportal', [HomeController::class, 'render'])->name('myportal');
 Route::get('myportal/messages/{conversationId?}', [HomeController::class, 'render'])
     ->whereNumber('conversationId');
+Route::get('myportal/orders', [HomeController::class, 'render']);
 Route::get('myportal/purchases', [HomeController::class, 'render']);
 Route::get('myportal/courses/{courseId}', [HomeController::class, 'render'])->whereNumber('courseId');
 Route::get('myportal/courses/{courseId}/lessons/{lessonId}', [HomeController::class, 'render'])

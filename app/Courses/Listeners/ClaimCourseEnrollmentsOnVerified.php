@@ -13,7 +13,7 @@ class ClaimCourseEnrollmentsOnVerified
         $user = $event->user;
 
         try {
-            app(CourseClaimService::class)->claimForUser($user);
+            app(CourseClaimService::class)->claimForUser($user, verifiedEvent: true);
         } catch (\Throwable $e) {
             Log::warning('course.claim_failed', [
                 'user_id' => $user->id ?? null,

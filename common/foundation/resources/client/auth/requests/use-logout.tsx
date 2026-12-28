@@ -1,3 +1,4 @@
+import {clearPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {apiClient} from '@common/http/query-client';
 import {useMutation} from '@tanstack/react-query';
 import {Trans} from '@ui/i18n/trans';
@@ -15,6 +16,8 @@ export function useLogout() {
     mutationFn: () => (isAppearanceEditorActive ? noopLogout() : logout()),
     onSuccess: () => {
       // reload the page to clear query data and reset cookies
+      clearPurchaseReturn();
+      try { sessionStorage.removeItem('my-portal-email'); } catch {}
       window.location.href = '/login';
     },
     onError: err =>

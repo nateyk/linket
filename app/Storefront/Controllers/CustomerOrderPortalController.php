@@ -16,6 +16,9 @@ use App\Storefront\Models\DigitalProductOrderRecoveryDelivery;
 use App\Storefront\Models\ProductReview;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\OrderRecoveryService;
+use App\Storefront\AccountPurchaseAccess;
+use App\Courses\Controllers\StudentCoursesController;
+use Illuminate\Database\Eloquent\Builder;
 use App\Storefront\Jobs\SendStorefrontReviewNotification;
 use App\Storefront\Jobs\SendStorefrontReceipt;
 use Illuminate\Http\RedirectResponse;
@@ -66,6 +69,51 @@ class CustomerOrderPortalController extends Controller
         ));
     }
 
+    public function accountLibrary(Request $request)
+    {
+        $access = app(AccountPurchaseAccess::class);
+        $user = $access->user($request);
+        app(\App\Courses\Services\CourseClaimService::class)->claimForUser($user);
+        $orders = $access->orders($user, paidOnly: false)->get();
+        $courses = app(StudentCoursesController::class)->myCourses($request)->getData(true)['data'];
+
+        return response()->json([
+            'courses' => $courses,
+            'orders' => $orders->map(fn (StorefrontOrder $order) => $this->orderData($order, account: true))->values(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function accountCourse(Request $request, Course $course)
+    {
+        $this->requireAccountEnrollment($request, $course);
+
+        return app(StudentCoursesController::class)->show($request, $course);
+    }
+
+    public function accountLesson(Request $request, Course $course, Lesson $lesson)
+    {
+        $this->requireAccountEnrollment($request, $course);
+
+        return app(StudentCoursesController::class)->lesson($request, $course, $lesson);
+    }
+
+    public function accountCompleteLesson(Request $request, Course $course, Lesson $lesson)
+    {
+        $this->requireAccountEnrollment($request, $course);
+        abort_unless((int) $lesson->course_id === (int) $course->id, 404);
+
+        return app(\App\Courses\Controllers\LessonProgressController::class)->complete($request, $lesson);
+    }
+
+    private function requireAccountEnrollment(Request $request, Course $course): void
+    {
+        $user = app(AccountPurchaseAccess::class)->user($request);
+        abort_if($request->boolean('preview'), 403);
+        // A direct link must work without first loading the library.
+        app(\App\Courses\Services\CourseClaimService::class)->claimForUser($user);
+        abort_unless(app(EnrollmentService::class)->isEnrolled($course, $user->id), 404);
+    }
+
     public function purchases(Request $request): array
     {
         $orders = app(OrderRecoveryService::class)->paidOrders($this->recovery($request))->get();
@@ -91,6 +139,7 @@ class CustomerOrderPortalController extends Controller
 
         $enrollments = Enrollment::query()
             ->where('portal_email_hash', $hash)
+            ->whereIn('storefront_order_id', $orders->pluck('id'))
             ->where('status', 'active')
             ->with([
                 'course.product.cover',
@@ -222,7 +271,7 @@ class CustomerOrderPortalController extends Controller
 
     public function download(Request $request, string $order, DownloadEntitlement $entitlement): array
     {
-        $storefrontOrder = app(OrderRecoveryService::class)->paidOrders($this->recovery($request))
+        $storefrontOrder = $this->paidOrderQuery($request)
             ->where('uuid', $order)
             ->firstOrFail();
 
@@ -237,15 +286,23 @@ class CustomerOrderPortalController extends Controller
 
     public function receipt(Request $request, string $order): Response|RedirectResponse
     {
-        $recovery = app(OrderRecoveryService::class)->current($request);
-        if (!$recovery) {
-            return redirect()->route('myportal')->header('Cache-Control', 'no-store, private');
+        $purchase = null;
+        if (!$this->isAccountRequest($request) && $request->user('web')?->email_verified_at) {
+            // Historic receipt bookmarks also work for the owning account.
+            $access = app(AccountPurchaseAccess::class);
+            $purchase = $access->orders($access->user($request))->with(['items', 'creator'])
+                ->where('uuid', $order)->first();
         }
 
-        $purchase = app(OrderRecoveryService::class)->paidOrders($recovery)
-            ->with(['items', 'creator'])
-            ->where('uuid', $order)
-            ->firstOrFail();
+        if (!$purchase) {
+            if (!$this->isAccountRequest($request) && !app(OrderRecoveryService::class)->current($request)) {
+                return redirect()->route('myportal', ['recovery' => '1'])->header('Cache-Control', 'no-store, private');
+            }
+            $purchase = $this->paidOrderQuery($request)
+                ->with(['items', 'creator'])
+                ->where('uuid', $order)
+                ->firstOrFail();
+        }
 
         $items = $purchase->items->map(static fn ($item): array => [
             'description' => $item->title,
@@ -281,20 +338,29 @@ class CustomerOrderPortalController extends Controller
 
     public function resendReceipt(Request $request, string $order): array
     {
-        $recovery = $this->recovery($request);
-        $storefrontOrder = app(OrderRecoveryService::class)->paidOrders($recovery)
-            ->where('uuid', $order)
-            ->firstOrFail();
-        $key = "customer-order-portal:receipt:{$recovery->id}:{$storefrontOrder->id}";
+        $account = $this->isAccountRequest($request);
+        $recovery = $account ? null : $this->recovery($request);
+        $storefrontOrder = $this->paidOrderQuery($request)->where('uuid', $order)->firstOrFail();
+        if ($account) {
+            $buyer = app(AccountPurchaseAccess::class)->user($request);
+            abort_unless(
+                app(OrderRecoveryService::class)->emailHash((string) $buyer->email)
+                    === app(OrderRecoveryService::class)->emailHash((string) $storefrontOrder->buyer_email),
+                403,
+                __('Use purchase recovery to resend a receipt to a different email.'),
+            );
+        }
+        $key = "customer-order-portal:receipt:{$storefrontOrder->id}";
 
         abort_if(RateLimiter::tooManyAttempts($key, 1), 429, __('Please wait before requesting another receipt.'));
         RateLimiter::hit($key, 600);
 
+        $email = $recovery?->email ?? $storefrontOrder->buyer_email;
         $delivery = DigitalProductOrderRecoveryDelivery::create([
-            'digital_product_order_recovery_id' => $recovery->id,
+            'digital_product_order_recovery_id' => $recovery?->id,
             'storefront_order_id' => $storefrontOrder->id,
-            'email_hash' => $recovery->email_hash,
-            'masked_email' => app(OrderRecoveryService::class)->maskEmail($recovery->email),
+            'email_hash' => app(OrderRecoveryService::class)->emailHash((string) $email),
+            'masked_email' => app(OrderRecoveryService::class)->maskEmail((string) $email),
             'event' => 'receipt_email',
             'status' => 'queued',
         ]);
@@ -311,11 +377,10 @@ class CustomerOrderPortalController extends Controller
             'title' => ['nullable', 'string', 'max:120'],
             'review' => ['nullable', 'string', 'max:5000'],
         ]);
-        $recovery = $this->recovery($request);
         $created = false;
 
-        $review = DB::transaction(function () use ($recovery, $order, $data, &$created) {
-            $storefrontOrder = app(OrderRecoveryService::class)->paidOrders($recovery)
+        $review = DB::transaction(function () use ($request, $order, $data, &$created) {
+            $storefrontOrder = $this->paidOrderQuery($request)
                 ->where('uuid', $order)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -371,11 +436,27 @@ class CustomerOrderPortalController extends Controller
         return $recovery;
     }
 
-    private function orderData(StorefrontOrder $order): array
+    private function isAccountRequest(Request $request): bool
+    {
+        return $request->routeIs('account.purchases.*');
+    }
+
+    private function paidOrderQuery(Request $request): Builder
+    {
+        if ($this->isAccountRequest($request)) {
+            $access = app(AccountPurchaseAccess::class);
+            return $access->orders($access->user($request));
+        }
+
+        return app(OrderRecoveryService::class)->paidOrders($this->recovery($request));
+    }
+
+    private function orderData(StorefrontOrder $order, bool $account = false): array
     {
         $product = $order->product;
         $productType = $product?->type;
-        $courseId = $productType === 'course' ? $product?->course?->id : null;
+        $paid = $order->isPaid();
+        $courseId = $paid && $productType === 'course' ? $product?->course?->id : null;
 
         return [
             'id' => $order->uuid,
@@ -386,14 +467,15 @@ class CustomerOrderPortalController extends Controller
             'currency' => $order->currency,
             'gross_amount_cents' => $order->gross_amount_cents,
             'paid_at' => $order->paid_at?->toIso8601String(),
-            'receipt_url' => route('myportal.purchase.receipt', ['order' => $order->uuid], absolute: false),
+            'status' => $order->statusLabel(),
+            'receipt_url' => $paid ? route($account ? 'account.purchases.receipt' : 'myportal.purchase.receipt', ['order' => $order->uuid], absolute: false) : null,
             'receipt_sent_at' => $order->receipt_sent_at?->toIso8601String(),
             'review' => $order->review ? [
                 'stars' => $order->review->ratings->firstWhere('key', 'overall')?->value,
                 'title' => $order->review->title,
                 'review' => $order->review->review,
             ] : null,
-            'downloads' => $order->entitlements
+            'downloads' => ($paid ? $order->entitlements : collect())
                 ->map(fn (DownloadEntitlement $entitlement) => [
                     'id' => $entitlement->id,
                     'name' => $entitlement->file?->getNameWithExtension(),

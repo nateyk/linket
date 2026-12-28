@@ -8,6 +8,7 @@ export interface OrderConfirmationEmailProps {
   orderId: string;
   amountLabel: string;
   storeName?: string;
+  purchasesUrl?: string;
   downloads: Array<{ name: string; url: string }>;
   expiresAtLabel?: string;
   downloadLimitLabel?: string;
@@ -22,6 +23,7 @@ export default function OrderConfirmationEmail({
   orderId,
   amountLabel,
   storeName,
+  purchasesUrl,
   downloads = [],
   expiresAtLabel,
   downloadLimitLabel,
@@ -47,6 +49,11 @@ export default function OrderConfirmationEmail({
         <LinketButton href={primaryUrl} buttonBorderRadiusPx={buttonBorderRadiusPx}>
           Download files
         </LinketButton>
+      ) : null}
+      {purchasesUrl ? (
+        <Text className="mt-4 mb-2 text-sm">
+          <Link href={purchasesUrl} className="text-brand no-underline">Open Purchases</Link>
+        </Text>
       ) : null}
       {safeDownloads.length > 0 ? (
         <>
@@ -76,6 +83,7 @@ OrderConfirmationEmail.PreviewProps = {
   orderId: 'ord_demo_123',
   amountLabel: '250.00 ETB',
   storeName: 'Ada Studio',
+  purchasesUrl: 'https://example.com/account/purchases?section=orders',
   downloads: [
     { name: 'checklist.pdf', url: 'https://example.com/download/1' },
     { name: 'bonus.zip', url: 'https://example.com/download/2' },

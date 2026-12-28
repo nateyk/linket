@@ -1,3 +1,4 @@
+import {purchasePageHref} from '@app/digital-products/public/account-purchases-paths';
 import {fetchPortalCourseLearn} from '@app/digital-products/public/my-portal-api';
 import {StaticPageTitle} from '@common/seo/static-page-title';
 import {MyPortalShell} from '@app/digital-products/public/my-portal-shell';
@@ -122,7 +123,7 @@ export function Component() {
         </Alert.Root>
         <Button
           className="w-fit"
-          render={<Link to="/myportal?section=courses" />}
+          render={<Link to={purchasePageHref("/myportal?section=courses")} />}
         >
           <Trans message="Back to My courses" />
         </Button>
@@ -145,8 +146,8 @@ export function Component() {
         );
       })?.id;
   const continueTo = continueLessonId
-    ? `/myportal/courses/${course.id}/lessons/${continueLessonId}`
-    : `/myportal/courses/${course.id}`;
+    ? purchasePageHref(`/myportal/courses/${course.id}/lessons/${continueLessonId}`)
+    : purchasePageHref(`/myportal/courses/${course.id}`);
   const description = courseDescriptionText(course.product.description ?? '');
   const outcomes = [
     ...new Set(
@@ -215,7 +216,7 @@ export function Component() {
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-4">
           <Link
-            to="/myportal?section=courses"
+            to={purchasePageHref("/myportal?section=courses")}
             className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />

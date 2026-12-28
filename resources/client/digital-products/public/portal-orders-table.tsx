@@ -25,12 +25,13 @@ import {PortalPaymentDisputeDialog} from './portal-payment-dispute-dialog';
 export type PortalOrdersTableOrder = {
   id: string;
   product_title: string | null;
+  status?: string;
   product_type?: string | null;
   course_id?: number | null;
   currency: string;
   gross_amount_cents: number;
   paid_at: string | null;
-  receipt_url?: string;
+  receipt_url?: string | null;
   review: {
     stars: number | null;
     title: string | null;
@@ -38,6 +39,20 @@ export type PortalOrdersTableOrder = {
   } | null;
   is_demo?: boolean;
 };
+
+function OrderStatus({status}: {status?: string}) {
+  switch (status) {
+    case 'pending': return <Trans message="Pending" />;
+    case 'verifying': return <Trans message="Verifying" />;
+    case 'failed': return <Trans message="Failed" />;
+    case 'cancelled': return <Trans message="Cancelled" />;
+    case 'refunded': return <Trans message="Refunded" />;
+    case 'manual_review': return <Trans message="Under review" />;
+    case 'completed':
+    case undefined: return <Trans message="Paid" />;
+    default: return <Trans message="Unavailable" />;
+  }
+}
 
 function ProductTypeLabel({type}: {type?: string | null}) {
   if (type === 'course') {
@@ -145,7 +160,7 @@ export function PortalOrdersTable({
                     </span>
                   ) : null}
                   <span className="md:hidden">
-                    <Trans message="Paid" />
+                    <OrderStatus status={order.status} />
                   </span>
                 </div>
                 <PortalOrderCourseLink order={order} />
@@ -155,7 +170,7 @@ export function PortalOrdersTable({
               </td>
               <td className="hidden px-3 py-3 md:table-cell">
                 <Badge variant="secondary">
-                  <Trans message="Paid" />
+                  <OrderStatus status={order.status} />
                 </Badge>
               </td>
               <td className="px-2 py-3 text-end font-medium break-words tabular-nums">
@@ -225,7 +240,7 @@ function OrderActions({
         )}
       </Dropdown.Trigger>
       <Dropdown.Content align="end">
-        {onReview && !order.is_demo ? (
+        {onReview && !order.is_demo && (!order.status || order.status === 'completed') ? (
           <Dropdown.Item onClick={onReview}>
             <StarIcon />
             {order.review ? (
@@ -241,10 +256,10 @@ function OrderActions({
             <Trans message="Download receipt" />
           </Dropdown.LinkItem>
         )}
-        <Dropdown.Item disabled={busy} onClick={onResend}>
+        {(!order.status || order.status === 'completed') && <Dropdown.Item disabled={busy} onClick={onResend}>
           <MailIcon />
           <Trans message="Resend receipt" />
-        </Dropdown.Item>
+        </Dropdown.Item>}
         {!order.is_demo ? (
           <Dropdown.Item onClick={onReport}>
             <FlagIcon />

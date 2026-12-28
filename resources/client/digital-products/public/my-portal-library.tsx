@@ -1,3 +1,4 @@
+import {accountPurchasesPath, purchaseActionBase, purchaseApiBase} from './account-purchases-paths';
 import {Alert} from '@shadcn/alert/alert';
 import {Button, LinkButton} from '@shadcn/button/button';
 import {Spinner} from '@shadcn/spinner/spinner';
@@ -57,7 +58,7 @@ function purchaseAccessProblem(reason: unknown) {
   return status === 401 || status === 403 ? 'verification' : 'unavailable';
 }
 
-export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
+export function MyPortalLibrary({mode, account = false}: {mode: 'auth' | 'guest'; account?: boolean}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeSection = parsePortalSection(searchParams.get('section'));
   const setActiveSection = (section: PortalSection) => {
@@ -81,69 +82,44 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
   const [busy, setBusy] = useState<string>();
   const [reviewOrderId, setReviewOrderId] = useState<string>();
   const reviewsEnabled = useSettings()?.storefront?.reviews_enabled !== false;
-  const portalEmail = (() => {
+  const portalEmail = mode === 'auth' ? undefined : (() => {
     try {
       return sessionStorage.getItem(PORTAL_EMAIL_KEY) ?? undefined;
     } catch {
       return undefined;
     }
   })();
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setCourseFailed(false);
     setPurchasesProblem(undefined);
     try {
-      if (mode === 'guest') {
-        const response = await apiClient.get('/api/v1/public/my-portal/library');
-        const payload = response.data;
+      if (mode === 'auth') {
+        const {data} = await apiClient.get(purchaseApiBase(true) + '/library', {signal});
+        if (signal?.aborted) return;
+        setCourses(data.courses ?? []);
+        setOrders(data.orders ?? []);
+      } else {
+        const {data: payload} = await apiClient.get('/api/v1/public/my-portal/library', {signal});
+        if (signal?.aborted) return;
         setCourses(payload?.courses ?? payload?.data?.courses ?? []);
         setOrders(payload?.orders ?? payload?.data?.orders ?? []);
-      } else {
-        const [coursesResult, purchasesResult] = await Promise.allSettled([
-          apiClient.get('/api/v1/my-courses'),
-          apiClient.get('/api/v1/public/my-portal/library'),
-        ]);
-        const accountCourses: EnrolledCourse[] =
-          coursesResult.status === 'fulfilled'
-            ? coursesResult.value.data.data ?? []
-            : [];
-        const coursesById = new Map(
-          accountCourses.map(course => [course.course_id, course]),
-        );
-        if (purchasesResult.status === 'fulfilled') {
-          const payload = purchasesResult.value.data;
-          setOrders(payload?.orders ?? payload?.data?.orders ?? []);
-          const libraryCourses: EnrolledCourse[] =
-            payload?.courses ?? payload?.data?.courses ?? [];
-          for (const course of libraryCourses) {
-            if (!coursesById.has(course.course_id)) {
-              coursesById.set(course.course_id, course);
-            }
-          }
-        } else {
-          setOrders([]);
-          setPurchasesProblem(purchaseAccessProblem(purchasesResult.reason));
-        }
-        setCourses([...coursesById.values()]);
-        setCourseFailed(
-          coursesResult.status === 'rejected' && coursesById.size === 0,
-        );
       }
     } catch (reason) {
-      if (mode === 'guest') {
-        setOrders([]);
-        setCourses([]);
-        setPurchasesProblem(purchaseAccessProblem(reason));
-      } else {
-        setCourseFailed(true);
-      }
+      if (signal?.aborted) return;
+      setOrders([]);
+      setCourses([]);
+      setPurchasesProblem(purchaseAccessProblem(reason));
+      setCourseFailed(mode === 'auth');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [mode]);
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   const withCsrf = async (): Promise<Record<string, string>> => {
@@ -166,7 +142,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
     try {
       const headers = await withCsrf();
       const response = await apiClient.post(
-        `/api/v1/public/my-portal/purchases/${order.id}/downloads/${entitlement.id}`,
+        `${purchaseActionBase(mode === 'auth')}/${order.id}/downloads/${entitlement.id}`,
         {},
         {headers},
       );
@@ -199,7 +175,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
     try {
       const headers = await withCsrf();
       const response = await apiClient.post(
-        `/api/v1/public/my-portal/purchases/${order.id}/resend-receipt`,
+        `${purchaseActionBase(mode === 'auth')}/${order.id}/resend-receipt`,
         {},
         {headers},
       );
@@ -224,16 +200,17 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
 
   const realDownloadOrders = orders.filter(
     order =>
+      (!order.status || order.status === 'completed') &&
       order.product_type !== 'course' &&
       order.product_type !== 'audio' &&
       !order.course_id,
   );
   const realAudioOrders = orders.filter(
-    order => order.product_type === 'audio',
+    order => (!order.status || order.status === 'completed') && order.product_type === 'audio',
   );
   // Full empty library → sample layout; any real purchase replaces demos.
   const usingDemoLibrary =
-    !loading &&
+    mode === 'guest' && !loading &&
     !courses.length &&
     !orders.length &&
     !courseFailed &&
@@ -253,7 +230,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
 
   const sectionTitle =
     activeSection === 'overview' ? (
-      <Trans message="My Portal" />
+      account ? <Trans message="Purchases" /> : <Trans message="My Portal" />
     ) : activeSection === 'courses' ? (
       <Trans message="My courses" />
     ) : activeSection === 'downloads' ? (
@@ -276,12 +253,13 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
   // rendering Overview (D10). Placed after the hooks above so hook order
   // stays stable; the library load may fire once before the redirect.
   if (activeSection === null) {
-    return <Navigate to="/myportal" replace />;
+    return <Navigate to={account ? accountPurchasesPath : "/myportal"} replace />;
   }
 
   if (loading) {
     return (
       <PortalLibraryLayout
+        account={account}
         nav={{
           mode,
           email: portalEmail || auth.user?.email || undefined,
@@ -289,12 +267,12 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
           onSectionChange: setActiveSection,
         }}
       >
-        <PortalSidebar
+        {!account && <PortalSidebar
           mode={mode}
           email={portalEmail || auth.user?.email || undefined}
           activeSection={activeSection}
           onSectionChange={setActiveSection}
-        />
+        />}
         <PortalSectionLayout title={sectionTitle}>
           <div className="flex min-h-40 items-center justify-center">
             <Spinner />
@@ -314,6 +292,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
 
   return (
     <PortalLibraryLayout
+      account={account}
       nav={{
         mode,
         email: portalEmail || auth.user?.email || undefined,
@@ -321,12 +300,12 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
         onSectionChange: setActiveSection,
       }}
     >
-      <PortalSidebar
+      {!account && <PortalSidebar
         mode={mode}
         email={portalEmail || auth.user?.email || undefined}
         activeSection={activeSection}
         onSectionChange={setActiveSection}
-      />
+      />}
       <PortalSectionLayout title={sectionTitle}>
         <div className="flex flex-col gap-6">
           {purchasesProblem && activeSection !== 'settings' ? (
@@ -348,6 +327,9 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
             </Alert>
           ) : null}
 
+          {account && !purchasesProblem && activeSection === 'overview' && (
+            <Link to="/myportal?recovery=1" className="text-sm text-primary underline"><Trans message="Recover purchases made with another email" /></Link>
+          )}
           {activeSection === 'overview' ? (
             <PortalOverview
               firstName={
@@ -499,6 +481,7 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
             <PortalReviewDialog
               key={reviewingOrder.id}
               order={reviewingOrder}
+              account={account}
               onClose={() => setReviewOrderId(undefined)}
               onSaved={review =>
                 setOrders(current =>
@@ -526,6 +509,7 @@ function PurchaseAccessAlert({
 }) {
   const {pathname, search, hash} = useLocation();
   const requiresVerification = problem === 'verification';
+  const account = pathname.startsWith(accountPurchasesPath);
 
   return (
     <Alert
@@ -535,7 +519,7 @@ function PurchaseAccessAlert({
       <ShieldCheckIcon />
       <Alert.Title>
         {requiresVerification ? (
-          <Trans message="Verify your purchase email" />
+          <Trans message={account ? "Verify your account email" : "Verify your purchase email"} />
         ) : (
           <Trans message="Purchases unavailable" />
         )}
@@ -544,7 +528,9 @@ function PurchaseAccessAlert({
         {requiresVerification ? (
           <>
             <p>
-              {hasCourses ? (
+              {account ? (
+                <Trans message="Verify your account email to access your purchases." />
+              ) : hasCourses ? (
                 <Trans message="Your listed courses are available. Verify the email you used at checkout to find additional purchases." />
               ) : (
                 <Trans message="Verify the email you used at checkout to see your purchases in this browser." />
@@ -554,10 +540,10 @@ function PurchaseAccessAlert({
               className="mt-3"
               size="sm"
               variant="outline"
-              to={{pathname, search, hash}}
-              state={{forceRecovery: true}}
+              to={account ? '/verify-email' : {pathname, search, hash}}
+              state={account ? undefined : {forceRecovery: true}}
             >
-              <Trans message="Verify purchase email" />
+              <Trans message={account ? "Verify account email" : "Verify purchase email"} />
             </LinkButton>
           </>
         ) : (

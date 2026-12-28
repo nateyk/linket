@@ -49,7 +49,7 @@ describe('my portal download and audio detail', () => {
     expect(downloadPage).toContain('Download all');
     expect(downloadPage).toContain('Resend receipt');
     expect(actions).toContain(
-      '/api/v1/public/my-portal/purchases/${order.id}/downloads/',
+      '${purchaseActionBase(isAccountPurchaseSurface())}/${order.id}/downloads/',
     );
     expect(downloadPage).not.toContain('@app/account-settings');
     expect(downloadPage).not.toContain('License key');

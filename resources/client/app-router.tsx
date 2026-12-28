@@ -1,3 +1,4 @@
+import {accountPurchasesPath, clearPurchaseReturn, legacyPurchaseDestination, rememberPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {
   listWebhookAttemptsOptions,
   retrieveWebhookAttemptOptions,
@@ -37,7 +38,7 @@ import {
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {StorefrontHydrationFallback} from '@app/short-links/renderers/biolink-renderer/storefront-loading';
 import {useEffect} from 'react';
-import {createBrowserRouter, redirect, useLocation} from 'react-router';
+import {createBrowserRouter, redirect, useLocation, type LoaderFunctionArgs} from 'react-router';
 import {Fragment} from 'react/jsx-runtime';
 
 // Legacy dashboard aliases — canonical is `/dashboard/stores`, legacy `/dashboard/biolinks` 308.
@@ -79,6 +80,24 @@ const legacyPortalRedirects = [
     },
   },
 ] as const;
+
+function legacyPurchaseLoader({request}: LoaderFunctionArgs) {
+  const destination = legacyPurchaseDestination(new URL(request.url));
+  return destination ? redirect(destination) : null;
+}
+
+function accountPurchaseLoader({request}: LoaderFunctionArgs) {
+  const url = new URL(request.url);
+  if (!auth.isLoggedIn) {
+    rememberPurchaseReturn(url.pathname + url.search + url.hash);
+    return redirect('/login');
+  }
+  const section = url.searchParams.get('section');
+  if (section === 'following') return redirect('/myportal?section=following');
+  if (section === 'settings') return redirect('/account-settings/general');
+  if (auth.user?.email_verified_at) clearPurchaseReturn();
+  return null;
+}
 
 function CreatorConversionRoot() {
   const {pathname} = useLocation();
@@ -356,7 +375,41 @@ export const appRouter = createBrowserRouter(
         },
 
         {
+          path: accountPurchasesPath,
+          loader: accountPurchaseLoader,
+          lazy: () => import('@app/digital-products/public/order-lookup-page'),
+        },
+        {
+          path: accountPurchasesPath + '/courses/:courseId',
+          loader: accountPurchaseLoader,
+          lazy: () => import('@app/dashboard/my-learning/course-learn-page'),
+        },
+        {
+          path: accountPurchasesPath + '/courses/:courseId/lessons/:lessonId',
+          loader: accountPurchaseLoader,
+          lazy: () => import('@app/dashboard/my-learning/lesson-player-page'),
+        },
+        {
+          path: accountPurchasesPath + '/downloads/:orderId',
+          loader: accountPurchaseLoader,
+          lazy: () => import('@app/digital-products/public/portal-download-detail-page'),
+        },
+        {
+          path: accountPurchasesPath + '/audio/:orderId',
+          loader: accountPurchaseLoader,
+          lazy: () => import('@app/digital-products/public/portal-audio-player-page'),
+        },
+        {
+          path: 'myportal/orders',
+          loader: ({request}: LoaderFunctionArgs) => {
+            const url = new URL(request.url);
+            url.searchParams.set('section', 'orders');
+            return redirect((url.searchParams.get('recovery') === '1' ? '/myportal' : accountPurchasesPath) + url.search);
+          },
+        },
+        {
           path: 'myportal',
+          loader: legacyPurchaseLoader,
           lazy: () => import('@app/digital-products/public/order-lookup-page'),
         },
         {
@@ -369,18 +422,22 @@ export const appRouter = createBrowserRouter(
         },
         {
           path: 'myportal/purchases',
+          loader: legacyPurchaseLoader,
           lazy: () => import('@app/digital-products/public/order-lookup-page'),
         },
         {
           path: 'myportal/courses/:courseId',
+          loader: legacyPurchaseLoader,
           lazy: () => import('@app/dashboard/my-learning/course-learn-page'),
         },
         {
           path: 'myportal/courses/:courseId/lessons/:lessonId',
+          loader: legacyPurchaseLoader,
           lazy: () => import('@app/dashboard/my-learning/lesson-player-page'),
         },
         {
           path: 'myportal/downloads/:orderId',
+          loader: legacyPurchaseLoader,
           lazy: () =>
             import(
               '@app/digital-products/public/portal-download-detail-page'
@@ -388,6 +445,7 @@ export const appRouter = createBrowserRouter(
         },
         {
           path: 'myportal/audio/:orderId',
+          loader: legacyPurchaseLoader,
           lazy: () =>
             import('@app/digital-products/public/portal-audio-player-page'),
         },

@@ -50,7 +50,7 @@ class SendDigitalProductOrderRecoveryLink implements ShouldQueue, ShouldBeEncryp
             $rendered = app(ReactEmailRenderer::class)->render('portal-sign-in', [
                 'otp' => $this->code,
                 'expiresInMinutes' => 10,
-                'portalUrl' => url('/myportal'),
+                'portalUrl' => url('/myportal?recovery=1'),
                 'siteName' => $siteName,
             ]);
 
