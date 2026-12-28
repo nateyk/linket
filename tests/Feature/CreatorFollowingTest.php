@@ -82,7 +82,7 @@ test('my portal following returns only active followed creator storefronts', fun
         ->getJson('/api/v1/me/following')
         ->assertOk()
         ->assertJsonPath('pagination.data.0.id', $store->id)
-        ->assertJsonPath('pagination.data.0.user.name', 'Followed Creator')
+        ->assertJsonPath('pagination.data.0.user.id', $creator->id)
         ->assertJsonPath('pagination.data.0.followers_count', 1);
 });
 
