@@ -441,6 +441,10 @@ test('filled cover and avatar tiles stay on dashboard chrome', () => {
   const avatarTile = avatarField.querySelector('div.group.relative')!;
   expect(avatarTile.classList.contains('size-22')).toBe(true);
   expect(avatarTile.classList.contains('max-w-22')).toBe(true);
+  const photoMenu = within(avatarTile as HTMLElement).getByRole('button', {name: 'Profile photo'});
+  expect(photoMenu.closest('.absolute')?.classList.contains('end-2')).toBe(true);
+  expect(photoMenu.closest('.absolute')?.classList.contains('bottom-2')).toBe(true);
+  expect(photoMenu.closest('.absolute')?.classList.contains('start-full')).toBe(false);
 
   // Dashboard chrome: no storefront surface token anywhere in the tiles.
   expect(coverField.innerHTML).not.toContain('--biolink-');
@@ -577,4 +581,20 @@ test('search title updates the sharing preview and clears back to the public nam
   fireEvent.change(title, {target: {value: ''}});
   expect(panel.textContent).not.toContain('My course library');
   expect(panel.textContent).toContain(title.placeholder);
+});
+
+test('profile availability and messaging switches have distinct accessible names and toggle independently', () => {
+  renderProfileEditor('content', {...REAL_BIOLINK, profile_config: {
+    ...REAL_BIOLINK.profile_config, allow_customer_messages: true,
+  }});
+  fireEvent.click(triggerByName('Profile'));
+  const availability = screen.getByRole('switch', {name: 'Available for work'});
+  const messages = screen.getByRole('switch', {name: 'Customer messages'});
+  expect(availability.getAttribute('aria-checked')).toBe('true');
+  expect(messages.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(messages);
+  expect(messages.getAttribute('aria-checked')).toBe('false');
+  expect(availability.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(availability);
+  expect(availability.getAttribute('aria-checked')).toBe('false');
 });

@@ -57,7 +57,7 @@ import {useTrans} from '@ui/i18n/use-trans';
 import {
   AtSignIcon,
   CameraIcon,
-  MessagesSquareIcon,
+  MessageSquareIcon,
   BriefcaseBusinessIcon,
   ImagePlusIcon,
   PackageCheckIcon,
@@ -545,37 +545,37 @@ export function CreatorProfileEditor({
                       <Field.Error />
                     </HookForm.Field>
 
-                    <HookForm.Field name="available_for_work">
-                      <Field.Root orientation="horizontal" className="items-center gap-3">
-                        <BriefcaseBusinessIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-                        <div
-                          data-slot="field-content"
-                          className="flex min-w-0 flex-1 flex-col gap-1"
-                        >
-                          <Field.Label>
+                    <div className="flex flex-col">
+                      <HookForm.Field
+                        name="available_for_work"
+                        orientation="horizontal"
+                        className="min-w-0 items-start gap-3 py-3"
+                      >
+                        <BriefcaseBusinessIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        <div data-slot="field-content" className="min-w-0 flex-1">
+                          <Field.Label className="text-sm leading-5">
                             <Trans message="Available for work" />
                           </Field.Label>
                         </div>
                         <Switch />
-                      </Field.Root>
-                    </HookForm.Field>
-                    <HookForm.Field name="allow_customer_messages">
-                      <Field.Root orientation="horizontal" className="items-center gap-3">
-                        <MessagesSquareIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-                        <div
-                          data-slot="field-content"
-                          className="flex min-w-0 flex-1 flex-col gap-1"
-                        >
-                          <Field.Label>
-                            <Trans message="Allow customers to message me" />
+                      </HookForm.Field>
+                      <HookForm.Field
+                        name="allow_customer_messages"
+                        orientation="horizontal"
+                        className="min-w-0 items-start gap-3 border-t border-border pt-3 pb-2"
+                      >
+                        <MessageSquareIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        <div data-slot="field-content" className="flex min-w-0 flex-1 flex-col gap-1">
+                          <Field.Label className="text-sm leading-5">
+                            <Trans message="Customer messages" />
                           </Field.Label>
                           <Field.Description>
-                            <Trans message="Customers can start a private conversation from your storefront." />
+                            <Trans message="Let customers message you from your storefront." />
                           </Field.Description>
                         </div>
                         <Switch />
-                      </Field.Root>
-                    </HookForm.Field>
+                      </HookForm.Field>
+                    </div>
                   </Field.Group>
                 </BuilderCollapsibleContent>
               </BuilderCollapsible>

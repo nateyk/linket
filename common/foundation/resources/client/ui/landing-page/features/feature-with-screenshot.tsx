@@ -247,10 +247,12 @@ function StorefrontArtwork({config, wide}: Props & {wide?: boolean}) {
   return (
     <div
       data-slot="creator-storefront-artwork"
+      data-artwork-layout={hasCards || mobile?.src ? 'cards' : 'single'}
       className={cn('relative isolate mx-auto w-full', wide ? 'max-w-4xl' : 'max-w-2xl')}
     >
       <div
         aria-hidden="true"
+        data-artwork-glow
         className="pointer-events-none absolute inset-[12%_8%] -z-10 rounded-full bg-primary/15 blur-3xl dark:bg-primary/20"
       />
       <div className={cn('relative', hasCards && 'mx-auto w-[46%]')}>

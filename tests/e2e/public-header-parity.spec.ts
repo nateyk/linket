@@ -314,3 +314,40 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+
+test('creator homepage stages stay compact and reflow on desktop and mobile', async ({page}) => {
+  await page.setViewportSize({width: 1920, height: 1080});
+  await page.goto('/');
+  const journey = page.locator('.creator-showcase-journey');
+  const tabs = journey.getByRole('tablist');
+  const stage = journey.locator('.creator-showcase-tab-root');
+  const storefront = page.locator('.creator-showcase-storefront-frame').first();
+  await expect(journey).toBeVisible();
+  await expect(storefront).toBeVisible();
+
+  for (const {width, height} of [
+    {width: 1920, height: 1080},
+    {width: 1280, height: 720},
+    {width: 390, height: 844},
+  ]) {
+    await page.setViewportSize({width, height});
+    await expect(tabs).toHaveAttribute('data-orientation', width >= 900 ? 'vertical' : 'horizontal');
+    expect((await stage.boundingBox())!.width).toBeLessThanOrEqual(Math.min(780, width));
+    expect((await storefront.boundingBox())!.width).toBeLessThanOrEqual(Math.min(720, width));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const artwork = storefront.locator('[data-artwork-layout="single"] > div > img');
+    if (width >= 900 && await artwork.count()) {
+      await artwork.scrollIntoViewIfNeeded();
+      await expect.poll(async () => (await artwork.boundingBox())!.height)
+        .toBeLessThanOrEqual(Math.min(440, Math.max(300, height * .55)) + 1);
+    }
+    const next = tabs.getByRole('tab').nth(1);
+    await next.click();
+    await expect(next).toHaveAttribute('aria-selected', 'true');
+    await expect(journey.getByRole('tabpanel')).toBeVisible();
+    const first = tabs.getByRole('tab').first();
+    await first.click();
+    await expect(first).toHaveAttribute('aria-selected', 'true');
+  }
+});

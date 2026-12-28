@@ -31,6 +31,9 @@ export function AppDashboardSidebar() {
   const hasDigitalProducts = primaryMenu?.items.some(
     item => item.action === '/dashboard/items',
   );
+  const hasMessages = primaryMenu?.items.some(
+    item => item.action === '/dashboard/messages',
+  );
   const hasSecondaryItems = !!secondaryMenu?.items.length;
 
   return (
@@ -54,19 +57,18 @@ export function AppDashboardSidebar() {
               defaultIcons={dashboardSidebarIcons}
               filter={item => item.action !== '/dashboard/my-courses'}
               end={item => item.action === '/dashboard'}
-            />
-            <Sidebar.Menu>
-              <Sidebar.MenuItem>
-                <Sidebar.MenuButton
-                  render={<NavLink to="/dashboard/messages" />}
-                  icon={dashboardSidebarIcons['/dashboard/messages']}
-                >
-                  <Trans message="Messages" />
-                </Sidebar.MenuButton>
-              </Sidebar.MenuItem>
-            </Sidebar.Menu>
-            {!hasDigitalProducts && (
-              <Sidebar.Menu>
+            >
+              {!hasMessages && (
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton
+                    render={<NavLink to="/dashboard/messages" />}
+                    icon={dashboardSidebarIcons['/dashboard/messages']}
+                  >
+                    <Trans message="Messages" />
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              )}
+              {!hasDigitalProducts && (
                 <Sidebar.MenuItem>
                   <Sidebar.MenuButton
                     render={<NavLink to="/dashboard/items" />}
@@ -75,8 +77,8 @@ export function AppDashboardSidebar() {
                     <Trans message="My Items" />
                   </Sidebar.MenuButton>
                 </Sidebar.MenuItem>
-              </Sidebar.Menu>
-            )}
+              )}
+            </Sidebar.MenuFromConfig>
           </Sidebar.GroupContent>
         </Sidebar.Group>
 
