@@ -1,0 +1,166 @@
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
+
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page
+    .getByRole('textbox', {name: 'Email Address'})
+    .fill(
+      process.env.LINKET_E2E_CREATOR_EMAIL ?? 'e2e-buyer-creator@example.test',
+    );
+  await page
+    .getByRole('textbox', {name: 'Password'})
+    .fill(process.env.LINKET_E2E_CREATOR_PASSWORD ?? 'E2eBuyerCreator!23');
+  await page.getByRole('button', {name: 'Login', exact: true}).click();
+  await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 30_000});
+}
+
+async function evidence(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, {
+    body: await page.screenshot({animations: 'disabled'}),
+    contentType: 'image/png',
+  });
+}
+
+async function noDocumentOverflow(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(1);
+}
+
+/** Measure the resolved token pair in the browser, including transparent
+ * ancestors. The canvas handles oklch and color-mix without guessing values. */
+async function textContrast(locator: Locator) {
+  return locator.evaluate(node => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d', {willReadFrequently: true})!;
+    const layers: string[] = [];
+    for (let el: Element | null = node; el; el = el.parentElement) {
+      layers.unshift(getComputedStyle(el).backgroundColor);
+    }
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, 1, 1);
+    for (const color of layers) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    }
+    const luminance = () => {
+      const [r, g, b] = Array.from(context.getImageData(0, 0, 1, 1).data)
+        .slice(0, 3)
+        .map(value => {
+          const channel = value / 255;
+          return channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const background = luminance();
+    context.fillStyle = getComputedStyle(node).color;
+    context.fillRect(0, 0, 1, 1);
+    const foreground = luminance();
+    return (
+      (Math.max(background, foreground) + 0.05) /
+      (Math.min(background, foreground) + 0.05)
+    );
+  });
+}
+
+test('shared dashboard shell, account settings and settled mobile navigation', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    process.env.LINKET_ISOLATED_E2E !== '1' ||
+      process.env.E2E_BASE_URL !== 'http://127.0.0.1:8081',
+    'Use only isolated loopback browser QA and synthetic accounts',
+  );
+  test.setTimeout(120_000);
+  await page.setViewportSize({width: 1440, height: 900});
+  await signIn(page);
+
+  for (const path of [
+    '/dashboard',
+    '/dashboard/stores',
+    '/dashboard/items',
+    '/dashboard/services',
+    '/dashboard/orders',
+    '/dashboard/insights',
+    '/account-settings/general',
+  ]) {
+    await page.goto(path);
+    const title = page.locator('[data-slot="section-title"]:visible').first();
+    await expect(title).toBeVisible({timeout: 25_000});
+    await noDocumentOverflow(page);
+    expect(
+      await textContrast(title),
+      path + ' light heading',
+    ).toBeGreaterThanOrEqual(4.5);
+    await evidence(page, testInfo, 'desktop-' + path.replaceAll('/', '-'));
+  }
+
+  const profile = page.getByRole('button', {
+    name: 'Profile image',
+    exact: true,
+  });
+  await expect(profile).toBeVisible();
+  const size = await profile.boundingBox();
+  expect(size).not.toBeNull();
+  expect(Math.abs(size!.width - size!.height)).toBeLessThanOrEqual(1);
+
+  // Exercise the real theme switch (not just rewriting the html class).
+  // Wait for the application state and current DOM token values to settle.
+  const darkToggle = page.getByRole('button', {name: 'Switch to dark mode'});
+  const lightToggle = page.getByRole('button', {name: 'Switch to light mode'});
+  if (await darkToggle.isVisible()) await darkToggle.click();
+  await expect(lightToggle).toBeVisible();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  const desktopNav = page.getByRole('navigation', {name: 'Main navigation'});
+  const security = desktopNav.getByRole('link', {
+    name: 'Security',
+    exact: true,
+  });
+  await expect(security).toBeVisible();
+  await expect.poll(() => textContrast(security)).toBeGreaterThanOrEqual(4.5);
+  await evidence(page, testInfo, 'account-settings-dark-desktop');
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({width, height: 844});
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    const toggle = page.getByRole('button', {name: 'Expand sidebar'});
+    await expect(toggle).toBeVisible();
+    await noDocumentOverflow(page);
+    await evidence(page, testInfo, 'account-settings-dark-' + width);
+    await toggle.click();
+    const drawer = page.getByRole('dialog', {name: 'Main navigation'});
+    await expect(drawer).toBeVisible();
+    const drawerSecurity = drawer.getByRole('link', {
+      name: 'Security',
+      exact: true,
+    });
+    await expect(drawerSecurity).toBeVisible();
+    // The drawer has a 450ms entrance transition; don't capture it mid-slide.
+    await expect
+      .poll(async () => Math.abs((await drawer.boundingBox())?.x ?? -999))
+      .toBeLessThanOrEqual(1);
+    await expect
+      .poll(() => textContrast(drawerSecurity))
+      .toBeGreaterThanOrEqual(4.5);
+    await evidence(page, testInfo, 'account-navigation-dark-' + width);
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  }
+});

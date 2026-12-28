@@ -45,6 +45,7 @@ export function MobileBottomNavbar() {
 
   return (
     <nav
+      data-slot="mobile-bottom-navbar"
       aria-label={trans(message('Mobile navigation'))}
       className="relative z-20 flex w-full min-w-0 shrink-0 items-stretch justify-between gap-0.5 overflow-x-auto border-t border-border bg-background px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
@@ -60,10 +61,7 @@ function MobileNavItem({item}: {item: MenuItemConfig}) {
   const {trans} = useTrans();
   const shortLabel = mobileNavLabel(item);
   const icon = (
-    <MenuItemIcon
-      item={item}
-      defaultIcons={dashboardSidebarIcons as any}
-    />
+    <MenuItemIcon item={item} defaultIcons={dashboardSidebarIcons as any} />
   );
 
   return (
@@ -76,14 +74,19 @@ function MobileNavItem({item}: {item: MenuItemConfig}) {
       // nested route marks one section current instead of also claiming home.
       className={({isActive}) =>
         cn(
-          'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 min-h-11 py-1.5 text-muted-foreground',
+          'flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-muted-foreground',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
           '[&_svg]:size-5',
           isActive && 'font-semibold text-foreground',
         )
       }
     >
-      <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center">{icon}</span>
+      <span
+        aria-hidden="true"
+        className="flex size-5 shrink-0 items-center justify-center"
+      >
+        {icon}
+      </span>
       <span className="w-full truncate text-center mobile-nav-label">
         <Trans message={shortLabel} />
       </span>
@@ -99,7 +102,7 @@ function AccountButton() {
     <NavbarAuthMenu>
       <Dropdown.Trigger
         className={cn(
-          'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 min-h-11 rounded-button py-1.5 text-muted-foreground',
+          'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-button py-1.5 text-muted-foreground',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
           '[&_svg]:size-5',
         )}

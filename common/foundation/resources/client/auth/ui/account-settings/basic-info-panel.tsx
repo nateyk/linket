@@ -14,6 +14,8 @@ import {toast} from '@shadcn/toast/toast';
 import {useMutation} from '@tanstack/react-query';
 import {Avatar} from '@ui/avatar/avatar';
 import {Trans} from '@ui/i18n/trans';
+import {message} from '@ui/i18n/message';
+import {useTrans} from '@ui/i18n/use-trans';
 import {AtSignIcon} from 'lucide-react';
 import {useId, useState} from 'react';
 import {useForm} from 'react-hook-form';
@@ -68,17 +70,15 @@ export function BasicInfoPanel({user}: Props) {
     >
       <HookForm.Root
         form={form}
-        className="flex flex-col items-center gap-10 md:flex-row md:gap-15"
+        className="flex flex-col gap-6 lg:flex-row lg:items-start"
         onSubmit={handleUpdateDetails}
         id={formId}
       >
-        <FileUploadProvider>
-          <AvatarSelector user={user} />
-        </FileUploadProvider>
-        <div className="w-full flex-auto">
+        <AvatarSelector user={user} />
+        <div className="min-w-0 flex-1">
           <div className="mb-4 flex items-center gap-1 text-muted-foreground">
-            <AtSignIcon className="size-5" />
-            {user.email}
+            <AtSignIcon className="size-5 shrink-0" />
+            <span className="min-w-0 wrap-anywhere">{user.email}</span>
           </div>
           <HookForm.Field name="name">
             <Field.Label>
@@ -101,26 +101,30 @@ interface AvatarManagerProps {
   };
 }
 function AvatarSelector({user}: AvatarManagerProps) {
+  const {trans} = useTrans();
   const [value, setValue] = useState(user.image);
   const updateAvatar = useMutation(updateDetailsOptions(user.id));
   return (
     <FileUploadProvider>
-      <CroppedAvatar
-        value={value ?? null}
-        uploadType={UploadType.avatars}
-        aspect={1}
-        className="size-22.5"
-        placeholderIcon={
-          <Avatar label={user.name} size="size-full text-2xl" circle />
-        }
-        onChange={(_, entry) => {
-          setValue(entry?.url);
-          updateAvatar.mutate({
-            image: entry?.url ?? null,
-            image_entry_id: entry?.id ?? null,
-          });
-        }}
-      />
+      <div className="flex w-full flex-col items-start gap-3 lg:w-56 lg:shrink-0">
+        <CroppedAvatar
+          value={value ?? null}
+          uploadType={UploadType.avatars}
+          aspect={1}
+          className="size-22.5 shrink-0"
+          label={trans(message('Profile image'))}
+          placeholderIcon={
+            <Avatar label={user.name} size="size-full text-2xl" circle />
+          }
+          onChange={(_, entry) => {
+            setValue(entry?.url);
+            updateAvatar.mutate({
+              image: entry?.url ?? null,
+              image_entry_id: entry?.id ?? null,
+            });
+          }}
+        />
+      </div>
     </FileUploadProvider>
   );
 }

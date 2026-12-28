@@ -10,7 +10,7 @@ function EmptyRoot({className, ...props}: React.ComponentProps<'div'>) {
     <div
       data-slot="empty"
       className={cn(
-        'flex w-full min-w-0 flex-col items-center justify-center gap-4 rounded-card border-dashed p-12 text-center text-balance',
+        'flex w-full min-w-0 flex-col items-center justify-center gap-4 rounded-card border-dashed px-4 py-8 text-center text-balance sm:p-12',
         className,
       )}
       {...props}

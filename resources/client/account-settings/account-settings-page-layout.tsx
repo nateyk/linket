@@ -20,9 +20,9 @@ export function AccountSettingsPageLayout({
         </DashboardLayout.SectionTitle>
         {headerRightContent}
       </DashboardLayout.SectionHeader>
-      <div className="w-full flex-auto overflow-y-auto">
-        <div className="mx-auto w-full max-w-6xl p-6">{children}</div>
-      </div>
+      <DashboardLayout.SectionContent>
+        <div className="mx-auto w-full max-w-6xl min-w-0">{children}</div>
+      </DashboardLayout.SectionContent>
     </DashboardLayout.MainSection>
   );
 }

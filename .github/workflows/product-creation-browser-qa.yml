@@ -4,6 +4,12 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'tests/e2e/dashboard-shared-ui.spec.ts'
+      - 'common/foundation/resources/client/ui/dashboard/**'
+      - 'common/foundation/resources/client/shadcn/**'
+      - 'common/foundation/resources/client/auth/ui/account-settings/**'
+      - 'resources/client/account-settings/**'
+      - 'resources/client/dashboard/layout/**'
       - 'tests/e2e/product-creation-responsive.spec.ts'
       - 'tests/e2e/product-creation-contrast-locales.spec.ts'
       - 'tests/e2e/product-creation-focus-visible.spec.ts'
@@ -221,6 +227,13 @@ jobs:
           npx playwright test tests/e2e/product-creation-responsive.spec.ts \
             --project=chromium --workers=1 --retries=0 \
             --grep-invert 'smoke: isolated creator can authenticate' --output=test-results/editors --trace=retain-on-failure
+
+      - name: Verify shared dashboard shell and account UI
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/dashboard-shared-ui
+        run: |
+          npx playwright test tests/e2e/dashboard-shared-ui.spec.ts \
+            --project=chromium --workers=1 --retries=0 --output=test-results/dashboard-shared-ui --trace=retain-on-failure
 
       - name: Verify keyboard focus visibility and unobscured Preview actions
         shell: bash

@@ -16,10 +16,13 @@ import {Sidebar} from './sidebar';
 vi.mock('@shadcn/drawer/drawer', () => ({
   Drawer: {
     Root: ({open, children}: {open: boolean; children: ReactNode}) => (
-      <div data-testid="drawer" data-open={String(open)}>{children}</div>
+      <div data-testid="drawer" data-open={String(open)}>
+        {children}
+      </div>
     ),
     Portal: ({children}: {children: ReactNode}) => <>{children}</>,
     Backdrop: () => null,
+    Title: ({children}: {children: ReactNode}) => <h2>{children}</h2>,
     Content: ({children}: {children: ReactNode}) => <>{children}</>,
   },
 }));
@@ -35,18 +38,24 @@ vi.mock('@common/menus/use-custom-menu', () => ({
 
 function MobileSidebar({children}: {children: ReactNode}) {
   const [status, setStatus] = useState<DashboardSidebarStatus>('expanded');
-  const sidebar = {status, setStatus, toggleStatus: () => {
-    setStatus(current => current === 'expanded' ? 'collapsed' : 'expanded');
-  }};
+  const sidebar = {
+    status,
+    setStatus,
+    toggleStatus: () => {
+      setStatus(current => (current === 'expanded' ? 'collapsed' : 'expanded'));
+    },
+  };
 
   return (
-    <DashboardLayoutContext.Provider value={{
-      name: 'sidebar-navigation-test',
-      isMobileMode: true,
-      leftSidebar: sidebar,
-      rightSidebar: sidebar,
-      defaultSectionVariant: 'floating',
-    }}>
+    <DashboardLayoutContext.Provider
+      value={{
+        name: 'sidebar-navigation-test',
+        isMobileMode: true,
+        leftSidebar: sidebar,
+        rightSidebar: sidebar,
+        defaultSectionVariant: 'floating',
+      }}
+    >
       <Sidebar.Root>{children}</Sidebar.Root>
       <button onClick={() => setStatus('expanded')}>Reopen navigation</button>
     </DashboardLayoutContext.Provider>
@@ -55,7 +64,12 @@ function MobileSidebar({children}: {children: ReactNode}) {
 
 function CurrentLocation() {
   const location = useLocation();
-  return <output data-testid="location">{location.pathname}{location.search}</output>;
+  return (
+    <output data-testid="location">
+      {location.pathname}
+      {location.search}
+    </output>
+  );
 }
 
 test('mobile sidebar closes after a committed route change, not on initial render', () => {
@@ -76,7 +90,9 @@ test('mobile sidebar closes after a committed route change, not on initial rende
   const support = nav.getByRole('link', {name: 'Support'});
   expect(drawer.getAttribute('data-open')).toBe('true');
   expect(support.getAttribute('aria-current')).toBe('page');
-  expect(nav.getByRole('link', {name: 'Help center'}).getAttribute('aria-current')).toBeNull();
+  expect(
+    nav.getByRole('link', {name: 'Help center'}).getAttribute('aria-current'),
+  ).toBeNull();
 
   fireEvent.click(support);
   expect(screen.getByTestId('location').textContent).toBe('/admin/support');
@@ -103,7 +119,9 @@ test('mobile sidebar does not dismiss for an intercepted navigation link', () =>
   );
 
   fireEvent.click(screen.getByRole('link', {name: 'Intercepted link'}));
-  expect(screen.getByTestId('location').textContent).toBe('/agent/conversations');
+  expect(screen.getByTestId('location').textContent).toBe(
+    '/agent/conversations',
+  );
   expect(screen.getByTestId('drawer').getAttribute('data-open')).toBe('true');
 });
 
@@ -143,9 +161,15 @@ test('supplemental dashboard links share the configured menu and close the mobil
   );
   const nav = within(screen.getByRole('navigation', {name: 'Main navigation'}));
   const messages = nav.getByRole('link', {name: 'Messages'});
-  expect(messages.closest('ul')).toBe(nav.getByRole('link', {name: 'Support'}).closest('ul'));
-  expect(messages.closest('ul')).toBe(nav.getByRole('link', {name: 'Help center'}).closest('ul'));
+  expect(messages.closest('ul')).toBe(
+    nav.getByRole('link', {name: 'Support'}).closest('ul'),
+  );
+  expect(messages.closest('ul')).toBe(
+    nav.getByRole('link', {name: 'Help center'}).closest('ul'),
+  );
   fireEvent.click(messages);
-  expect(screen.getByTestId('location').textContent).toBe('/dashboard/messages');
+  expect(screen.getByTestId('location').textContent).toBe(
+    '/dashboard/messages',
+  );
   expect(screen.getByTestId('drawer').getAttribute('data-open')).toBe('false');
 });

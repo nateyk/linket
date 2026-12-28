@@ -53,9 +53,9 @@ function AppNavbar() {
   const {leftSidebar} = use(DashboardLayoutContext);
 
   return (
-    <DashboardLayout.Navbar className="h-11.5">
+    <DashboardLayout.Navbar>
       <Navbar.Logo />
-      <Navbar.Content className="ml-auto">
+      <Navbar.Content className="ms-auto">
         {leftSidebar.status === 'collapsed' && billing?.enable && (
           <UpgradeButton variant="outline" color="primary" />
         )}
@@ -164,7 +164,10 @@ function AccountSettingsSidebar() {
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
               <Sidebar.MenuItem>
-                <Sidebar.MenuButton render={<NavLink to="/account-settings/receiving-accounts" />} icon={<WalletCardsIcon />}>
+                <Sidebar.MenuButton
+                  render={<NavLink to="/account-settings/receiving-accounts" />}
+                  icon={<WalletCardsIcon />}
+                >
                   <Trans message="Payout accounts" />
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
