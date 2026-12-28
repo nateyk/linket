@@ -321,7 +321,8 @@
   padding-block: clamp(40px, 4vw, 64px);
 }
 
-[data-landing-design='creator-showcase'] [data-showcase-section='features-grid'] > section > div,
+/* The standard product grid is wider than the dedicated creator journey. */
+[data-landing-design='creator-showcase'] [data-showcase-section='features-grid'] > section:not(.creator-showcase-journey) > div,
 [data-landing-design='creator-showcase'] [data-showcase-section='pricing'] > div,
 [data-landing-design='creator-showcase'] [data-showcase-section='faq'] > div > div {
   max-width: 1120px;
