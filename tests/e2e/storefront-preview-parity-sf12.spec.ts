@@ -1,5 +1,5 @@
 import Color from 'colorjs.io';
-import {expect, test, type FrameLocator, type Page, type TestInfo} from '@playwright/test';
+import {expect, test, type FrameLocator, type Locator, type Page, type TestInfo} from '@playwright/test';
 
 /**
  * SF-12: the real public storefront route is also the editor's iframe route.
@@ -35,30 +35,26 @@ function expectSameColor(actual: string, expected: string) {
   ).toBeLessThan(0.02);
 }
 
-async function publicTextColor(page: Page) {
-  const root = page.locator(themeRootSelector).first();
+async function readTextColor(root: Locator) {
   await expect(root).toBeVisible();
-  // Visible SSR/hydration markup can precede the computed theme token.
-  // Wait for the actual token; the exact expected color is still asserted.
-  await expect.poll(() => root.evaluate(element =>
-    getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
-  )).not.toBe('');
-  return root.evaluate(element =>
-    getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
-  );
+  // Capture the same sample that passes polling. A second evaluation can
+  // race hydration/DOM replacement and observe a temporarily empty token.
+  let color = '';
+  await expect.poll(async () => {
+    color = await root.evaluate(element =>
+      getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
+    );
+    return color;
+  }).not.toBe('');
+  return color;
 }
 
-async function previewTextColor(frame: FrameLocator) {
-  const root = frame.locator(themeRootSelector).first();
-  await expect(root).toBeVisible();
-  // Visible SSR/hydration markup can precede the computed theme token.
-  // Wait for the actual token; the exact expected color is still asserted.
-  await expect.poll(() => root.evaluate(element =>
-    getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
-  )).not.toBe('');
-  return root.evaluate(element =>
-    getComputedStyle(element).getPropertyValue('--biolink-text').trim(),
-  );
+function publicTextColor(page: Page) {
+  return readTextColor(page.locator(themeRootSelector).first());
+}
+
+function previewTextColor(frame: FrameLocator) {
+  return readTextColor(frame.locator(themeRootSelector).first());
 }
 
 async function mountRealPreviewFrame(page: Page, slug: string) {
