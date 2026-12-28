@@ -32,7 +32,6 @@
           @if (!empty($hero['showcaseImage']['height'])) height="{{ $hero['showcaseImage']['height'] }}" @endif
           fetchpriority="high" decoding="async" class="block h-auto w-full"
         >
-        <figcaption>{{ __('Storefront preview') }}</figcaption>
       </figure>
     @else
     <figure class="overflow-hidden rounded-card border border-border bg-card text-card-foreground shadow-xl">

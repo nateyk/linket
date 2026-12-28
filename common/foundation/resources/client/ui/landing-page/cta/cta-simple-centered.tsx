@@ -1,5 +1,5 @@
 import {Buttons} from '@common/ui/landing-page/hero/shared';
-import {LandingPageButtonConfig} from '@common/ui/landing-page/landing-page-config';
+import type {LandingPageButtonConfig, LandingPageImageConfig} from '@common/ui/landing-page/landing-page-config';
 import {Trans} from '@ui/i18n/trans';
 import clsx from 'clsx';
 
@@ -8,6 +8,7 @@ export type CtaSimpleCenteredConfig = {
   title?: string;
   description?: string;
   buttons?: LandingPageButtonConfig[];
+  showcaseImage?: LandingPageImageConfig;
   forceDarkMode?: boolean;
   presentation?: 'standard' | 'starfield';
 };

@@ -1,5 +1,4 @@
 import type {LandingPageImageConfig} from '@common/ui/landing-page/landing-page-config';
-import {Trans} from '@ui/i18n/trans';
 import {getAssetUrl} from '@ui/utils/urls/get-asset-url';
 
 export function CreatorScreenshotFrame({
@@ -22,7 +21,6 @@ export function CreatorScreenshotFrame({
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
       />
-      <figcaption><Trans message="Storefront preview" /></figcaption>
     </figure>
   );
 }

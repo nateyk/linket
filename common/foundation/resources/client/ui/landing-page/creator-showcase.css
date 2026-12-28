@@ -86,7 +86,7 @@
   margin: clamp(28px, 4vw, 56px) auto 0;
 }
 
-.creator-showcase-hero-frame { margin-top: clamp(28px, 3vw, 44px); }
+.creator-showcase-hero-frame { max-width: 840px; margin-top: clamp(28px, 3vw, 44px); }
 
 .creator-showcase-tab-art { max-width: 820px; }
 .creator-showcase-tab-art figure > img { max-height: 560px; object-fit: contain; }
@@ -386,11 +386,13 @@
 
 /* Treat the storefront image as a finished product photograph, not a browser. */
 .creator-showcase-hero-frame .creator-hero-mat {
-  padding: clamp(8px, 1.5vw, 18px);
-  background: var(--be-card);
-  border: 1px solid var(--be-border);
-  border-radius: clamp(14px, 2vw, 22px);
-  box-shadow: 0 18px 44px color-mix(in srgb, var(--be-foreground) 12%, transparent);
+  margin: 0;
+  padding: clamp(4px, .7vw, 8px);
+  background: color-mix(in srgb, var(--be-card) 52%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--be-foreground) 12%, transparent);
+  border-radius: clamp(12px, 1.6vw, 20px);
+  box-shadow: inset 0 1px #ffffff40, 0 10px 30px #10182812;
 }
 .creator-hero-mat > img {
   display: block;
@@ -398,37 +400,87 @@
   height: auto;
   border-radius: clamp(7px, 1vw, 12px);
 }
-.creator-hero-mat figcaption {
-  margin-top: 10px;
-  padding-inline: 4px;
-  color: var(--be-muted-foreground);
-  font-size: 12px;
-  text-align: center;
-}
 
-/* Existing illustrations are the focal point: no browser bar, URL or fake controls. */
+
+/* Show the sequence alongside its active illustration. */
 .creator-showcase-tab-art .creator-journey-artwork {
+  margin: 0;
   display: grid;
   place-items: center;
-  margin: 0;
-  padding: clamp(18px, 4vw, 48px);
-  border-radius: 16px;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--be-primary) 8%, transparent), transparent 70%);
+  border: none;
   box-shadow: none;
-  background: var(--be-card);
-  border: 1px solid var(--be-border);
 }
 .creator-journey-artwork > img {
   display: block;
-  width: 100%;
-  max-width: 560px;
-  height: auto;
+  width: min(100%, 440px);
+  aspect-ratio: 3 / 2;
   object-fit: contain;
 }
-.creator-showcase-tabs button { min-height: 44px; white-space: normal; }
-@media (max-width: 700px) {
-  .creator-showcase-tab-art .creator-journey-artwork { padding: 12px; }
-  .creator-showcase-tabs { width: 100%; max-width: 440px; }
-  .creator-showcase-tabs button { flex: 1; min-width: 0; }
+.creator-showcase-journey .creator-showcase-tabs {
+  width: 100%;
+  height: auto;
+  padding: 0;
+  background: transparent;
+}
+.creator-showcase-journey .creator-showcase-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: auto;
+  min-height: 56px;
+  padding: 14px 4px;
+  white-space: normal;
+  font-size: clamp(16px, 1.6vw, 22px);
+  border-radius: 0;
+  border-bottom: 1px solid var(--be-border);
+  background: transparent;
+  box-shadow: none;
+}
+.creator-step-index {
+  color: var(--be-muted-foreground);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.creator-showcase-journey button[aria-selected='true'] {
+  border-bottom-color: var(--be-primary);
+}
+.creator-showcase-tabs [aria-selected='true'] .creator-step-index {
+  color: var(--be-primary);
+}
+.creator-showcase-journey .creator-showcase-tab-panel {
+  margin: 0;
+  min-width: 0;
+}
+.creator-showcase-tab-panel > .creator-showcase-tab-art { margin-top: 0; }
+@media (min-width: 761px) {
+  .creator-showcase-journey .creator-showcase-tab-root {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 6%;
+    align-items: center;
+    max-width: 960px;
+    margin: 40px auto 0;
+    width: 100%;
+  }
+  .creator-showcase-journey .creator-showcase-tabs {
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    margin: 0;
+  }
+  .creator-showcase-tabs button { justify-content: flex-start; text-align: left; }
+}
+@media (max-width: 760px) {
+  .creator-showcase-journey .creator-showcase-tabs { margin: 24px auto 18px; }
+  .creator-showcase-journey .creator-showcase-tabs button {
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Server-rendered content remains readable when a client chunk cannot load. */

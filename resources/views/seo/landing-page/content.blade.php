@@ -131,6 +131,11 @@
           @include ('seo.landing-page.faq')
         @elseif ($section['name'] === 'cta-simple-centered')
           <section>
+            @if (($section['presentation'] ?? '') === 'starfield' && !empty($section['showcaseImage']['src']))
+              <div class="creator-showcase-final-frame" aria-hidden="true">
+                <img src="{{ asset($section['showcaseImage']['src']) }}" alt="" loading="lazy" decoding="async" class="block h-auto w-full">
+              </div>
+            @endif
             <h2>{{ $section['title'] }}</h2>
             <p>{{ $section['description'] }}</p>
             @if (isset($section['buttons']))

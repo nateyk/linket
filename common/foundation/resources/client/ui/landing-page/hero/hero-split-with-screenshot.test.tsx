@@ -81,7 +81,7 @@ describe('Linket homepage hero background', () => {
     expect(html).toContain('width="1920"');
     expect(html).toContain('height="1298"');
     expect(html).toContain('creator-hero-mat');
-    expect(html).toContain('Storefront preview');
+    expect(html).not.toContain('<figcaption');
     expect(html).not.toContain('link.et/selamstudio');
     expect(html).not.toContain('Mela Studio on Linket');
   });

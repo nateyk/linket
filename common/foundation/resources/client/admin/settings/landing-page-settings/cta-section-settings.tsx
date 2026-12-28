@@ -1,3 +1,4 @@
+import {LandingPageImageSelector} from '@common/admin/settings/landing-page-settings/landing-page-image-selector';
 import {MenuItemForm} from '@common/admin/menus/menu-item-form';
 import {AdminSettings} from '@common/admin/settings/admin-settings';
 import {Button} from '@shadcn/button/button';
@@ -38,6 +39,7 @@ type Props = {
 export function CtaSectionSettings({index}: Props) {
   const prefix =
     `client.landingPage.sections.${index}` as `client.landingPage.sections.${number}`;
+  const presentation = useWatch({name: `${prefix}.presentation`});
   const buttons = useFieldArray<AdminSettings>({
     name: `${prefix}.buttons`,
   });
@@ -129,6 +131,13 @@ export function CtaSectionSettings({index}: Props) {
 
       <Field.Separator />
 
+      {presentation === 'starfield' && (
+        <LandingPageImageSelector
+          formPrefix={prefix}
+          imagePath={`${prefix}.showcaseImage`}
+          label={<Trans message="Final storefront image (optional)" />}
+        />
+      )}
       <HookForm.Field name={`${prefix}.presentation`}>
         <Field.Label>
           <Trans message="CTA background" />
