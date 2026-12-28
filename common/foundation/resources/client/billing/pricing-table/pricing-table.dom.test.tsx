@@ -156,3 +156,20 @@ test('monthly pricing prefers a one-month price even if annual comes first', () 
   expect(findBestPrice('monthly', plans)?.id).toBe(8);
   expect(findBestPrice('yearly', plans)?.id).toBe(9);
 });
+
+test('landing pricing distinguishes Free, Pro and a custom paid tier', () => {
+  const {container} = render(
+    <PricingTable
+      layout="landing"
+      selectedCycle="monthly"
+      products={[
+        makePlan({name: 'Free', free: true}),
+        makePlan({id: 2, uuid: 'pro', name: 'Pro', free: false, recommended: true}),
+        makePlan({id: 3, uuid: 'custom', name: 'Custom', free: false, recommended: false}),
+      ]}
+    />,
+  );
+  expect(container.querySelector('[data-landing-tier="free"]')?.textContent).toContain('Free');
+  expect(container.querySelector('[data-landing-tier="pro"]')?.textContent).toContain('Pro');
+  expect(container.querySelectorAll('[data-landing-tier]')).toHaveLength(2);
+});

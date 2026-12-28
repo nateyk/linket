@@ -18,7 +18,7 @@ vi.mock('@common/ui/landing-page/hero/hero-with-background-image', () => ({HeroW
 vi.mock('@common/ui/landing-page/features/feature-with-screenshot', () => ({
   FeatureWithScreenshot: ({showcase}: {showcase: boolean}) => <div>Feature showcase {String(showcase)}</div>,
 }));
-vi.mock('@common/ui/landing-page/features/features-grid', () => ({default: () => <div>Feature grid</div>}));
+vi.mock('@common/ui/landing-page/features/features-grid', () => ({default: ({showcase}: {showcase: boolean}) => <div>Feature grid {String(showcase)}</div>}));
 vi.mock('@common/ui/landing-page/features/creator-journey-showcase', () => ({CreatorJourneyShowcase: () => <div>Journey showcase</div>}));
 vi.mock('@common/ui/landing-page/creator-stories/creator-stories', () => ({CreatorStories: () => <div>Stories</div>}));
 vi.mock('@common/ui/landing-page/faq/landing-page-faq', () => ({LandingPageFaq: () => <div>FAQ</div>}));
@@ -40,12 +40,14 @@ it('selects the creator showcase and keeps stable section anchors and footer ord
     {name: 'feature-with-screenshot', title: 'Café'},
     {name: 'feature-with-screenshot', title: 'Cafe'},
     {name: 'cta-simple-centered', presentation: 'starfield', title: 'Start'},
+    {name: 'features-grid', title: 'Business tools'},
     {name: 'pricing'},
     {name: 'footer'},
   ] as unknown as SectionConfig[];
   const html = renderPage(sections);
   expect(html).toContain('data-landing-design="creator-showcase"');
   expect(html).toContain('Journey showcase');
+  expect(html).toContain('Feature grid true');
   expect(html).toContain('Feature showcase true');
   expect(html).toContain('Creator CTA');
   expect(html).toContain('id="cafe"');
