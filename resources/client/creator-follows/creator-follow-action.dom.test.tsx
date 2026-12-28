@@ -91,6 +91,15 @@ afterEach(() => {
 });
 
 describe('CreatorFollowAction', () => {
+  test('keeps follower counts out of the follow button', () => {
+    renderAction();
+
+    const button = screen.getByRole('button', {name: 'Follow Nathanael'});
+
+    expect(button.textContent).toContain('Follow');
+    expect(button.textContent).not.toContain('3');
+  });
+
   test('stores a same-origin intent and sends guests to login', () => {
     window.history.replaceState({}, '', '/nathanael?section=about#follow');
     renderAction();
@@ -120,4 +129,5 @@ describe('CreatorFollowAction', () => {
     expect(await screen.findByRole('button', {name: 'Follow Nathanael'})).toBeTruthy();
   });
 });
+
 

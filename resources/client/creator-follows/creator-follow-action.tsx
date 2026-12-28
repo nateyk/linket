@@ -68,7 +68,6 @@ export function CreatorFollowAction({
 
   const status = statusQuery.data;
   const following = status?.following ?? isFollowing;
-  const count = status?.followers_count ?? followersCount;
   const isBusy =
     statusQuery.isLoading || followMutation.isPending || unfollowMutation.isPending;
   const isSelf = !!creatorUserId && creatorUserId === getCurrentUserId();
@@ -115,15 +114,6 @@ export function CreatorFollowAction({
           <PlusIcon data-icon="inline-start" aria-hidden="true" />
         )}
         <span>{label}</span>
-        <span className="text-xs tabular-nums opacity-80" aria-hidden="true">
-          {formatFollowerCount(count)}
-        </span>
-        <span className="sr-only">
-          <Trans
-            message=":count followers"
-            values={{count: formatFollowerCount(count)}}
-          />
-        </span>
       </Button>
       {error ? (
         <p role="alert" className="max-w-56 text-xs text-destructive">
@@ -152,10 +142,6 @@ function setOptimisticStatus(
   return previous;
 }
 
-function formatFollowerCount(count: number): string {
-  return new Intl.NumberFormat().format(Math.max(0, count));
-}
-
 function getCurrentUserId(): number | undefined {
   try {
     return auth.user?.id;
@@ -163,4 +149,5 @@ function getCurrentUserId(): number | undefined {
     return undefined;
   }
 }
+
 
