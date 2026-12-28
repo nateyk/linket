@@ -3,11 +3,14 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, test, vi} from 'vitest';
 import {Footer} from './footer';
 
-const menus = vi.hoisted(() => ({primary: false}));
+const menus = vi.hoisted(() => ({primary: false, empty: false, about: false}));
 vi.mock('@common/menus/use-custom-menu', () => ({
   useCustomMenu: (position: string) => ({
     items:
-      position === 'footer'
+      menus.empty ? [] :
+      menus.about && position === 'footer-secondary'
+        ? [{id: 'about', action: '/features/about-linket', label: 'About Linket'}]
+        : position === 'footer'
         ? menus.primary ? [{id: 'privacy', action: '/privacy', label: 'Privacy'}] : []
         : [
             {id: 'generic', action: 'https://facebook.com', label: 'Generic'},
@@ -61,5 +64,32 @@ test('showcase footer groups primary and secondary navigation', () => {
     expect(html).toContain('https://x.com/linket');
   } finally {
     menus.primary = false;
+  }
+});
+
+test.each([
+  {empty: true, about: false, primary: false},
+  {empty: false, about: true, primary: false},
+  {empty: false, about: true, primary: true},
+])('keeps exactly one About link in the showcase footer: %j', options => {
+  Object.assign(menus, options);
+  try {
+    const html = renderToStaticMarkup(
+      <ColorSchemeContext.Provider value={{colorScheme: 'light', setColorScheme: vi.fn()}}>
+        <Footer showcase />
+      </ColorSchemeContext.Provider>,
+    );
+    expect(html.match(/href="\/features\/about-linket"/g)).toHaveLength(1);
+    expect(html).not.toContain('href="/myportal"');
+    if (options.empty) {
+      const standard = renderToStaticMarkup(
+        <ColorSchemeContext.Provider value={{colorScheme: 'light', setColorScheme: vi.fn()}}>
+          <Footer />
+        </ColorSchemeContext.Provider>,
+      );
+      expect(standard).not.toContain('<nav');
+    }
+  } finally {
+    Object.assign(menus, {primary: false, empty: false, about: false});
   }
 });
