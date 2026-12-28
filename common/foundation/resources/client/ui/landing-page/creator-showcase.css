@@ -454,6 +454,9 @@
   margin: 0;
   min-width: 0;
 }
+/* Base UI keeps the exiting tab panel mounted while it is inert. It must not
+   take up a second grid row or cause mobile layout shifts during the fade. */
+.creator-showcase-journey .creator-showcase-tab-panel[inert] { display: none; }
 .creator-showcase-tab-panel > .creator-showcase-tab-art { margin-top: 0; }
 @media (min-width: 900px) {
   .creator-showcase-journey .creator-showcase-tab-root {
@@ -489,7 +492,7 @@
   .creator-showcase-journey .creator-showcase-tabs button:not([aria-selected='true']):hover {
     background: var(--be-muted);
   }
-  .creator-showcase-journey .creator-showcase-tab-panel:not([hidden]) {
+  .creator-showcase-journey .creator-showcase-tab-panel:not([hidden]):not([inert]) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -609,7 +612,7 @@
   to { opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .creator-showcase-tab-panel:not([hidden]) .creator-journey-artwork {
+  .creator-showcase-tab-panel:not([hidden]):not([inert]) .creator-journey-artwork {
     animation: creator-step-in 240ms ease-out;
   }
 }

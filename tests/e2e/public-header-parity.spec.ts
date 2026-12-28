@@ -345,9 +345,13 @@ test('creator homepage visual parity: stages stay compact and reflow on desktop 
     const next = tabs.getByRole('tab').nth(1);
     await next.click();
     await expect(next).toHaveAttribute('aria-selected', 'true');
-    await expect(journey.getByRole('tabpanel')).toBeVisible();
+    const visiblePanel = journey.locator('[role="tabpanel"]:visible');
+    await expect(visiblePanel).toHaveCount(1);
+    await expect(visiblePanel).toHaveAttribute('aria-labelledby', (await next.getAttribute('id'))!);
     const first = tabs.getByRole('tab').first();
     await first.click();
     await expect(first).toHaveAttribute('aria-selected', 'true');
+    await expect(visiblePanel).toHaveCount(1);
+    await expect(visiblePanel).toHaveAttribute('aria-labelledby', (await first.getAttribute('id'))!);
   }
 });
