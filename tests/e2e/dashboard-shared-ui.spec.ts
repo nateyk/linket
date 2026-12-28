@@ -78,18 +78,32 @@ async function textContrast(locator: Locator) {
   });
 }
 
-test('shared dashboard shell, account settings and settled mobile navigation', async ({
-  page,
-}, testInfo) => {
-  test.skip(
-    process.env.LINKET_ISOLATED_E2E !== '1' ||
-      process.env.E2E_BASE_URL !== 'http://127.0.0.1:8081',
-    'Use only isolated loopback browser QA and synthetic accounts',
-  );
-  test.setTimeout(120_000);
-  await page.setViewportSize({width: 1440, height: 900});
-  await signIn(page);
+/** Ignore lazy content below the viewport, but wait for visible loading states
+ * before capturing evidence. This keeps the screenshot useful for visual review. */
+async function waitForVisibleContent(page: Page) {
+  const loading = page
+    .locator('[data-slot="skeleton"]:visible')
+    .or(
+      page
+        .getByText(/^Loading (?:data|setup progress)/i)
+        .filter({visible: true}),
+    );
+  await expect
+    .poll(
+      () =>
+        loading.evaluateAll(
+          nodes =>
+            nodes.filter(node => {
+              const {top, bottom} = node.getBoundingClientRect();
+              return top < innerHeight && bottom > 0;
+            }).length,
+        ),
+      {timeout: 25_000},
+    )
+    .toBe(0);
+}
 
+async function verifyDesktopRoutes(page: Page, testInfo: TestInfo) {
   for (const path of [
     '/dashboard',
     '/dashboard/stores',
@@ -107,9 +121,12 @@ test('shared dashboard shell, account settings and settled mobile navigation', a
       await textContrast(title),
       path + ' light heading',
     ).toBeGreaterThanOrEqual(4.5);
+    await waitForVisibleContent(page);
     await evidence(page, testInfo, 'desktop-' + path.replaceAll('/', '-'));
   }
+}
 
+async function verifyProfileAndDarkTheme(page: Page, testInfo: TestInfo) {
   const profile = page.getByRole('button', {
     name: 'Profile image',
     exact: true,
@@ -134,7 +151,9 @@ test('shared dashboard shell, account settings and settled mobile navigation', a
   await expect(security).toBeVisible();
   await expect.poll(() => textContrast(security)).toBeGreaterThanOrEqual(4.5);
   await evidence(page, testInfo, 'account-settings-dark-desktop');
+}
 
+async function verifyMobileDrawers(page: Page, testInfo: TestInfo) {
   for (const width of [390, 320]) {
     await page.setViewportSize({width, height: 844});
     await page.reload();
@@ -163,4 +182,21 @@ test('shared dashboard shell, account settings and settled mobile navigation', a
     await expect(drawer).toBeHidden();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   }
+}
+
+test('shared dashboard shell, account settings and settled mobile navigation', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    process.env.LINKET_ISOLATED_E2E !== '1' ||
+      process.env.E2E_BASE_URL !== 'http://127.0.0.1:8081',
+    'Use only isolated loopback browser QA and synthetic accounts',
+  );
+  test.setTimeout(120_000);
+  await page.setViewportSize({width: 1440, height: 900});
+  await signIn(page);
+
+  await verifyDesktopRoutes(page, testInfo);
+  await verifyProfileAndDarkTheme(page, testInfo);
+  await verifyMobileDrawers(page, testInfo);
 });
