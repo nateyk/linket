@@ -29,10 +29,10 @@ class EmailLoginController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
         ]);
-        $email = $this->normalizeEmail($data['email']);
+        $email = Str::lower(trim($data['email']));
 
         $request->session()->put(self::EMAIL_SESSION_KEY, $email);
-        $key = $this->requestKey($request, $email);
+        $key = $this->requestKey($request);
 
         if (RateLimiter::tooManyAttempts($key, self::REQUEST_LIMIT)) {
             return ['message' => $this->genericMessage()];
@@ -59,22 +59,19 @@ class EmailLoginController extends Controller
             'code' => ['required', 'digits:6'],
             'remember' => ['sometimes', 'boolean'],
         ]);
-        $email = $this->normalizeEmail($data['email']);
-        $requestedEmail = (string) $request->session()->get(self::EMAIL_SESSION_KEY);
 
-        $this->ensureRequestedEmailMatches($requestedEmail, $email);
+        $this->ensureRequestedEmailMatches($request, $data);
 
-        $attemptKey = $this->verifyKey($request, $email);
-        $this->ensureVerifyAttemptsAvailable($attemptKey);
+        $this->ensureVerifyAttemptsAvailable($request);
 
-        $user = $this->findActiveUser($email);
+        $user = $this->findActiveUser($request);
 
-        if (!$this->consumeCode($user, (string) $data['code'])) {
-            RateLimiter::hit($attemptKey, self::VERIFY_DECAY_SECONDS);
+        if (!$this->consumeCode($user, $data)) {
+            RateLimiter::hit($this->verifyKey($request), self::VERIFY_DECAY_SECONDS);
             $this->throwInvalidCode();
         }
 
-        RateLimiter::clear($attemptKey);
+        RateLimiter::clear($this->verifyKey($request));
         $request->session()->forget(self::EMAIL_SESSION_KEY);
 
         return $this->completeLogin(
@@ -84,52 +81,52 @@ class EmailLoginController extends Controller
         );
     }
 
-    private function normalizeEmail(string $email): string
-    {
-        return Str::lower(trim($email));
-    }
-
     private function genericMessage(): string
     {
         return __('If an account exists for that email, we will send a sign-in code shortly.');
     }
 
     private function ensureRequestedEmailMatches(
-        string $requestedEmail,
-        string $email,
+        Request $request,
+        array $data,
     ): void {
+        $requestedEmail = (string) $request->session()->get(self::EMAIL_SESSION_KEY);
+        $email = Str::lower(trim($data['email']));
+
         if (!$requestedEmail || !hash_equals($requestedEmail, $email)) {
             $this->throwInvalidCode();
         }
     }
 
-    private function ensureVerifyAttemptsAvailable(string $attemptKey): void
+    private function ensureVerifyAttemptsAvailable(Request $request): void
     {
-        if (RateLimiter::tooManyAttempts($attemptKey, self::VERIFY_LIMIT)) {
+        if (RateLimiter::tooManyAttempts($this->verifyKey($request), self::VERIFY_LIMIT)) {
             $this->throwInvalidCode();
         }
     }
 
-    private function findActiveUser(string $email): ?User
+    private function findActiveUser(Request $request): ?User
     {
         $user = User::query()
-            ->whereRaw('LOWER(email) = ?', [$email])
+            ->whereRaw('LOWER(email) = ?', [
+                (string) $request->session()->get(self::EMAIL_SESSION_KEY),
+            ])
             ->first();
 
         return $user && !$user->banned_at ? $user : null;
     }
 
-    private function consumeCode(?User $user, string $code): bool
+    private function consumeCode(?User $user, array $data): bool
     {
         if (!$user) {
             return false;
         }
 
-        return DB::transaction(function () use ($user, $code): bool {
+        return DB::transaction(function () use ($user, $data): bool {
             $otp = OtpCode::query()
                 ->where('user_id', $user->id)
                 ->where('type', OtpCode::TYPE_EMAIL_LOGIN)
-                ->where('code', $code)
+                ->where('code', (string) $data['code'])
                 ->lockForUpdate()
                 ->first();
 
@@ -174,13 +171,19 @@ class EmailLoginController extends Controller
         ]);
     }
 
-    private function requestKey(Request $request, string $email): string
+    private function requestKey(Request $request): string
     {
-        return 'auth-email-login:request:'.hash('sha256', $email.'|'.$request->ip());
+        return 'auth-email-login:request:'.hash(
+            'sha256',
+            $request->session()->get(self::EMAIL_SESSION_KEY).'|'.$request->ip(),
+        );
     }
 
-    private function verifyKey(Request $request, string $email): string
+    private function verifyKey(Request $request): string
     {
-        return 'auth-email-login:verify:'.hash('sha256', $email.'|'.$request->ip());
+        return 'auth-email-login:verify:'.hash(
+            'sha256',
+            $request->session()->get(self::EMAIL_SESSION_KEY).'|'.$request->ip(),
+        );
     }
 }
