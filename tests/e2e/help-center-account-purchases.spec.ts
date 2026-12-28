@@ -1,3 +1,4 @@
+import process from 'node:process';
 import {expect, test} from '@playwright/test';
 import {loadIsolatedHcFixture, type HcTestAccount} from './help-center-isolated-helpers';
 

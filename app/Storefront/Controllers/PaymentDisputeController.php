@@ -22,7 +22,10 @@ class PaymentDisputeController extends BaseController
         $recovery = $account ? null : $this->recovery($request);
         $storefrontOrder = ($buyer
             ? app(AccountPurchaseAccess::class)->orders($buyer, paidOnly: false)
-            : app(OrderRecoveryService::class)->guestOrdersForEmail((string) $recovery->email, paidOnly: false))->where('uuid', $order)->firstOrFail();
+            : app(OrderRecoveryService::class)->guestOrdersForEmail((string) $recovery->email, paidOnly: false))->where('uuid', $order)->first();
+        // Preserve the legacy recovery API's forbidden status without leaking
+        // whether an order exists outside the recovered identity.
+        abort_unless($storefrontOrder, $account ? 404 : 403);
 
         $data = $request->validate([
             'reason' => ['required', 'string', Rule::in(StorefrontPaymentDispute::REASONS)],

@@ -34,7 +34,18 @@ export function rememberPurchaseReturn(value: string) {
   }
 }
 
+export function purchaseLoginLocation(target: string) {
+  const safe = safePurchaseReturn(target);
+  return safe ? '/login?' + new URLSearchParams({return_to: safe}).toString() : '/login';
+}
+
 export function readPurchaseReturn() {
+  // Direct document loads and storage-restricted browsers can use the safe
+  // query fallback. Unrelated routes cannot inject a stored redirect.
+  if (typeof window !== 'undefined' && ['/login', '/register', '/verify-email'].includes(window.location.pathname)) {
+    const direct = safePurchaseReturn(new URLSearchParams(window.location.search).get('return_to'));
+    if (direct) return direct;
+  }
   try {
     return safePurchaseReturn(sessionStorage.getItem(purchaseReturnKey));
   } catch {

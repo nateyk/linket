@@ -43,14 +43,15 @@ export function useRegister(form: UseFormReturn<RegisterPayload>) {
         .then(response => response.data),
     onSuccess: response => {
       trackRegistrationStage('completed');
+      const purchaseReturn = readPurchaseReturn();
       const pendingFollow = readCreatorFollowIntent();
       setBootstrapData(response.bootstrapData!);
       if (response.status === 'needs_email_verification') {
-        navigate(readPurchaseReturn() ?? '/');
+        navigate(purchaseReturn ?? '/');
       } else {
         void completeCreatorFollowIntent().finally(() => {
           navigate(
-            readPurchaseReturn() ?? pendingFollow?.returnPath ??
+            purchaseReturn ?? pendingFollow?.returnPath ??
               (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
             {replace: true},
           );

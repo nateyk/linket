@@ -1,4 +1,4 @@
-import {accountPurchasesPath, clearPurchaseReturn, legacyPurchaseDestination, rememberPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
+import {accountPurchasesPath, clearPurchaseReturn, legacyPurchaseDestination, purchaseLoginLocation, rememberPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {
   listWebhookAttemptsOptions,
   retrieveWebhookAttemptOptions,
@@ -89,8 +89,9 @@ function legacyPurchaseLoader({request}: LoaderFunctionArgs) {
 function accountPurchaseLoader({request}: LoaderFunctionArgs) {
   const url = new URL(request.url);
   if (!auth.isLoggedIn) {
-    rememberPurchaseReturn(url.pathname + url.search + url.hash);
-    return redirect('/login');
+    const target = url.pathname + url.search + url.hash;
+    rememberPurchaseReturn(target);
+    return redirect(purchaseLoginLocation(target));
   }
   const section = url.searchParams.get('section');
   if (section === 'following') return redirect('/myportal?section=following');

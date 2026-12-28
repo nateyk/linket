@@ -397,7 +397,7 @@ class CustomerOrderPortalTest extends TestCase
         $this->actingAs($buyer, 'web')->getJson('/api/v1/account/purchases/library')->assertForbidden();
     }
 
-    public function testAccountOwnershipDoesNotTransferWhenEmailChangesOrRecoveryCookieBelongsToAnotherBuyer(): void
+    public function testAccountOwnershipDoesNotTransferWhenEmailChanges(): void
     {
         settings()->save(['require_email_confirmation' => true]);
         $email = 'former-email-'.Str::random(8).'@example.test';
@@ -405,17 +405,41 @@ class CustomerOrderPortalTest extends TestCase
         $order = $this->createPaidOrder($email);
         $order->update(['buyer_user_id' => $buyer->id]);
         $buyer->update(['email' => 'replacement-'.Str::random(8).'@example.test', 'email_verified_at' => now()]);
-        $other = $this->accountBuyer($email);
-        $session = $this->portalSessionFor($email);
+        $this->accountBuyer($email);
 
         $this->stateful()->actingAs($buyer, 'web')
             ->getJson('/api/v1/account/purchases/library')->assertOk()->assertJsonFragment(['id' => $order->uuid]);
+        $this->assertSame($buyer->id, $order->fresh()->buyer_user_id);
+    }
 
-        $this->actingAs($other, 'web')->withUnencryptedCookie(OrderRecoveryService::COOKIE, $session['cookie'])
+    public function testAnotherAccountCannotUseHistoricalEmailOrRecoveryCookieToAccessOwnedPurchase(): void
+    {
+        settings()->save(['require_email_confirmation' => true]);
+        $email = 'recycled-email-'.Str::random(8).'@example.test';
+        $owner = $this->accountBuyer('replacement-'.Str::random(8).'@example.test');
+        $order = $this->createPaidOrder($email);
+        $order->update(['buyer_user_id' => $owner->id]);
+        $other = $this->accountBuyer($email);
+        $session = $this->portalSessionFor($email);
+
+        $this->stateful()->actingAs($other, 'web')->withUnencryptedCookies([OrderRecoveryService::COOKIE => $session['cookie']])
             ->getJson('/api/v1/account/purchases/library')->assertOk()->assertJsonMissing(['id' => $order->uuid]);
         $this->get(route('account.purchases.receipt', ['order' => $order->uuid], absolute: false))->assertNotFound();
         $this->postJson('/api/v1/account/purchases/'.$order->uuid.'/resend-receipt')->assertNotFound();
-        $this->assertSame($buyer->id, $order->fresh()->buyer_user_id);
+        $this->getJson('/api/v1/public/my-portal/purchases')->assertOk()->assertJsonMissing(['id' => $order->uuid]);
+        $this->assertSame($owner->id, $order->fresh()->buyer_user_id);
+    }
+
+    public function testNativeSanctumTokenCanReadOnlyItsAccountPurchases(): void
+    {
+        $buyer = $this->accountBuyer('mobile-buyer-'.Str::random(8).'@example.test');
+        $order = $this->createPaidOrder($buyer->email);
+        $order->update(['buyer_user_id' => $buyer->id]);
+        $other = $this->createPaidOrder('not-mobile-buyer-'.Str::random(8).'@example.test');
+        $token = $buyer->createToken('Synthetic native purchases test')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/v1/account/purchases/library')
+            ->assertOk()->assertJsonFragment(['id' => $order->uuid])->assertJsonMissing(['id' => $other->uuid]);
     }
 
     public function testAccountOrdersShowPendingStatusButDoNotProvidePaidAccess(): void

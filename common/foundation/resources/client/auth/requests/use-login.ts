@@ -38,9 +38,12 @@ export function useHandleLoginSuccess() {
 
   return useCallback(
     async (response: LoginResponse) => {
+      // GuestRoute may reach Purchases while bootstrap data updates and clear
+      // the stored intent. Snapshot it before that render can race this callback.
+      const purchaseReturn = readPurchaseReturn();
       const hasPendingMessagingIntent = hasMessagingDraft();
       const pendingFollow = readCreatorFollowIntent();
-      let redirectUri = readPurchaseReturn() ?? (pendingFollow?.returnPath
+      let redirectUri = purchaseReturn ?? (pendingFollow?.returnPath
         ? pendingFollow.returnPath
         : hasPendingMessagingIntent
           ? '/myportal/messages'
@@ -51,7 +54,7 @@ export function useHandleLoginSuccess() {
         setBootstrapData(response.bootstrapData);
         await completeCreatorFollowIntent();
         // get redirect uri after setting bootstrap data so it includes the new url from bootstrap data
-        redirectUri = readPurchaseReturn() ?? (pendingFollow?.returnPath
+        redirectUri = purchaseReturn ?? (pendingFollow?.returnPath
           ? pendingFollow.returnPath
           : hasPendingMessagingIntent
             ? '/myportal/messages'

@@ -60,6 +60,7 @@ export function SocialAuthSection({
 
   const handleSocialLogin = async (service: SocialService) => {
     if (isRegistration) trackRegistrationStage('started');
+    const purchaseReturn = readPurchaseReturn();
     const e = await loginWithSocial(
       service,
       requireTermsAcceptance && termsAccepted,
@@ -71,7 +72,7 @@ export function SocialAuthSection({
       const pendingFollow = readCreatorFollowIntent();
       void completeCreatorFollowIntent().finally(() => {
         navigate(
-          readPurchaseReturn() ?? pendingFollow?.returnPath ??
+          purchaseReturn ?? pendingFollow?.returnPath ??
             (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
           {
             replace: true,
@@ -151,11 +152,12 @@ function RequestPasswordDialogContent({onClose}: {onClose: () => void}) {
   const handleConnect = (payload: {password: string}) => {
     connect.mutate(payload, {
       onSuccess: response => {
+        const purchaseReturn = readPurchaseReturn();
         const pendingFollow = readCreatorFollowIntent();
         setBootstrapData(response.bootstrapData);
         void completeCreatorFollowIntent().finally(() => {
           navigate(
-            readPurchaseReturn() ?? pendingFollow?.returnPath ??
+            purchaseReturn ?? pendingFollow?.returnPath ??
               (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
             {replace: true},
           );

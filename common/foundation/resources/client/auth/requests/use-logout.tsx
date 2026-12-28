@@ -17,7 +17,11 @@ export function useLogout() {
     onSuccess: () => {
       // reload the page to clear query data and reset cookies
       clearPurchaseReturn();
-      try { sessionStorage.removeItem('my-portal-email'); } catch {}
+      try {
+        sessionStorage.removeItem('my-portal-email');
+      } catch {
+        // Storage can be unavailable in private browser contexts.
+      }
       window.location.href = '/login';
     },
     onError: err =>
