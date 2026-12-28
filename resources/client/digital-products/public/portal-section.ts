@@ -4,6 +4,7 @@ export const PORTAL_SECTIONS = [
   'downloads',
   'audio',
   'orders',
+  'following',
   'settings',
 ] as const;
 

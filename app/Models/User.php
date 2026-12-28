@@ -36,11 +36,13 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
+use Overtrue\LaravelFollow\Traits\Follower;
 
 class User extends BaseUser
 {
     use HasFactory,
         HasApiTokens,
+        Follower,
         CanBeAgent,
         CanHaveSecondaryEmails,
         HasCustomAttributes {

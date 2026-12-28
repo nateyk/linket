@@ -20,6 +20,10 @@ import {setBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {Trans} from '@ui/i18n/trans';
 import {GoogleIcon} from '@ui/icons/social/google';
 import {useSettings} from '@ui/settings/use-settings';
+import {
+  completeCreatorFollowIntent,
+  readCreatorFollowIntent,
+} from '../creator-follow-intent';
 import clsx from 'clsx';
 import {Fragment, ReactElement, ReactNode} from 'react';
 import {useForm} from 'react-hook-form';
@@ -63,7 +67,12 @@ export function SocialAuthSection({
       trackRegistrationStage('completed');
     }
     if (e?.status === 'SUCCESS' || e?.status === 'ALREADY_LOGGED_IN') {
-      navigate(getRedirectUri(), {replace: true});
+      const pendingFollow = readCreatorFollowIntent();
+      void completeCreatorFollowIntent().finally(() => {
+        navigate(pendingFollow?.returnPath ?? getRedirectUri(), {
+          replace: true,
+        });
+      });
     }
   };
 
@@ -137,8 +146,13 @@ function RequestPasswordDialogContent({onClose}: {onClose: () => void}) {
   const handleConnect = (payload: {password: string}) => {
     connect.mutate(payload, {
       onSuccess: response => {
+        const pendingFollow = readCreatorFollowIntent();
         setBootstrapData(response.bootstrapData);
-        navigate(getRedirectUri(), {replace: true});
+        void completeCreatorFollowIntent().finally(() => {
+          navigate(pendingFollow?.returnPath ?? getRedirectUri(), {
+            replace: true,
+          });
+        });
         onClose();
       },
       onError: r => onFormQueryError(r, form),

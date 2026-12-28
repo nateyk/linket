@@ -18,7 +18,9 @@ class BiolinksQueryBuilder extends BaseQueryBuilder
 
     protected function getBaseBuilder(): Builder
     {
-        return Biolink::query()->with(['user', 'domain']);
+        return Biolink::query()
+            ->with(['user', 'domain'])
+            ->withCount('creatorFollowers');
     }
 
     protected function applyFilter(Filter $filter): Builder

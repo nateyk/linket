@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dfc247aabbfd4f4c3eef75fa1a8fd992",
+    "content-hash": "6623ed04d62d247d9ccf302e00212f01",
     "packages": [
         {
             "name": "ably/ably-php",
@@ -8035,6 +8035,49 @@
                 }
             ],
             "time": "2026-10-31T15:12:58+00:00"
+        },
+        {
+            "name": "overtrue/laravel-follow",
+            "version": "6.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/overtrue/laravel-follow.git",
+                "reference": "4ce0e3cc7857b37b971946503b048ce79cf6de0d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/overtrue/laravel-follow/zipball/4ce0e3cc7857b37b971946503b048ce79cf6de0d",
+                "reference": "4ce0e3cc7857b37b971946503b048ce79cf6de0d",
+                "shasum": ""
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "php": "^8.3"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Overtrue\\LaravelFollow\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "overtrue",
+                    "email": "anzhengchao@gmail.com"
+                }
+            ],
+            "description": "User follow unfollow system for Laravel.",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Overtrue\\LaravelFollow\\FollowServiceProvider"
+                    ]
+                }
+            }
         },
         {
             "name": "ozdemirburak/iris",

@@ -12,6 +12,7 @@ import {
 import {ShopWidgetRenderer} from '@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer';
 import {ServicesSection} from '@app/services/public/services-section';
 import {MessagingContactAction} from '@app/messaging/messaging-contact-dialog';
+import {CreatorFollowAction} from '@app/creator-follows/creator-follow-action';
 import {
   biolinkAvatarClassName,
   biolinkControlHoverClassName,
@@ -792,17 +793,33 @@ const CreatorCard = memo(function CreatorCard({
         </div>
 
         <div className="mt-4 flex flex-col gap-4">
-          {nativeMessagingEnabled && (
-            <div className="flex justify-start">
+          <div className="flex flex-wrap items-start gap-2">
+            <CreatorFollowAction
+              storeId={Number(biolink.id)}
+              creatorName={profile.display_name}
+              creatorUserId={biolink.user?.id}
+              followersCount={
+                (biolink as Biolink & {followers_count?: number})
+                  .followers_count ?? 0
+              }
+              isFollowing={
+                (biolink as Biolink & {is_following?: boolean}).is_following ===
+                true
+              }
+              className={cn(buttonAppearance.className, 'min-w-28')}
+              style={buttonAppearance.style}
+            />
+            {nativeMessagingEnabled && (
               <MessagingContactAction
                 storeId={Number(biolink.id)}
                 creatorName={profile.display_name}
                 buttonClassName={buttonAppearance.className}
                 buttonStyle={buttonAppearance.style}
                 availableForWork={profile.available_for_work}
+                iconOnly
               />
-            </div>
-          )}
+            )}
+          </div>
 
           {profile.bio && (
             <p

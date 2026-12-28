@@ -28,6 +28,8 @@ export type Biolink = {
   is_verified?: string | boolean;
   model_type: 'biolink';
   native_messaging_enabled?: boolean;
+  followers_count?: number;
+  is_following?: boolean;
   /** @nullable */
   created_at?: string | null;
   /** @nullable */

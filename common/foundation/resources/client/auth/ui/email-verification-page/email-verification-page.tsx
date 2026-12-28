@@ -4,6 +4,10 @@ import {
   validateEmailVerificationOtpOptions,
 } from '@common/auth/auth-queries';
 import {useLogout} from '@common/auth/requests/use-logout';
+import {
+  completeCreatorFollowIntent,
+  readCreatorFollowIntent,
+} from '@common/auth/creator-follow-intent';
 import {auth} from '@common/auth/use-auth';
 import {onFormQueryError} from '@common/http/errors/on-form-query-error';
 import {showHttpErrorToast} from '@common/http/errors/show-http-error-toast';
@@ -31,8 +35,11 @@ export function Component() {
   const validateOtp = useMutation(validateEmailVerificationOtpOptions());
   const handleValidateOtp = (values: {code: string}) => {
     validateOtp.mutate(values, {
-      onSuccess: () => {
-        window.location.reload();
+        onSuccess: () => {
+          const pendingFollow = readCreatorFollowIntent();
+          void completeCreatorFollowIntent().finally(() => {
+            window.location.href = pendingFollow?.returnPath ?? window.location.href;
+          });
       },
       onError: err => onFormQueryError(err, form),
     });

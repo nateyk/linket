@@ -7,6 +7,10 @@ import {useParams} from 'react-router';
 import {onFormQueryError} from '../../http/errors/on-form-query-error';
 import {useNavigate} from '../../ui/navigation/use-navigate';
 import {useAuth} from '../use-auth';
+import {
+  completeCreatorFollowIntent,
+  readCreatorFollowIntent,
+} from '../creator-follow-intent';
 
 export interface RegisterPayload {
   email: string;
@@ -38,12 +42,17 @@ export function useRegister(form: UseFormReturn<RegisterPayload>) {
         .then(response => response.data),
     onSuccess: response => {
       trackRegistrationStage('completed');
+      const pendingFollow = readCreatorFollowIntent();
       setBootstrapData(response.bootstrapData!);
       if (response.status === 'needs_email_verification') {
         navigate('/');
       } else {
-        navigate(hasMessagingDraft() ? '/myportal/messages' : getRedirectUri(), {
-          replace: true,
+        void completeCreatorFollowIntent().finally(() => {
+          navigate(
+            pendingFollow?.returnPath ??
+              (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
+            {replace: true},
+          );
         });
       }
     },

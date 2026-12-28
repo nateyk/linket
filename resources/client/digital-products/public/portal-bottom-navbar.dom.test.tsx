@@ -93,13 +93,13 @@ function renderNav({
   return {onSectionChange, ...render(<RouterProvider router={router} />)};
 }
 
-test('bottom navbar is a labelled navigation landmark with six tabs', async () => {
+test('bottom navbar is a labelled navigation landmark with seven tabs', async () => {
   renderNav();
   const nav = await screen.findByRole('navigation', {
     name: 'Portal navigation',
   });
   const tabs = within(nav).getAllByRole('button');
-  expect(tabs).toHaveLength(6);
+  expect(tabs).toHaveLength(7);
   expect(within(nav).getByText('Portal')).toBeTruthy();
   expect(within(nav).getByText('Courses')).toBeTruthy();
   expect(within(nav).getByText('Files')).toBeTruthy();
