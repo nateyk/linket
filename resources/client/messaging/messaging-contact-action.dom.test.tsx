@@ -58,4 +58,12 @@ describe('messaging contact action', () => {
     });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  test('supports an accessible icon-only message action', () => {
+    render(<MessagingContactAction storeId={42} iconOnly />);
+
+    const action = screen.getByLabelText('Message me');
+    expect(action.tagName).toBe('A');
+    expect(screen.queryByText('Message me')).toBeNull();
+  });
 });

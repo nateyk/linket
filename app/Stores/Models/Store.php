@@ -27,12 +27,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 use Laravel\Scout\Searchable;
+use Overtrue\LaravelFollow\Followable as FollowableRecord;
+use Overtrue\LaravelFollow\Traits\Followable;
 
 class Store extends Linkeable
 {
     use Searchable,
         HasFactory,
         SoftDeletes,
+        Followable,
         HasShortUrlAttribute,
         BelongsToWorkspace;
 
@@ -118,6 +121,10 @@ class Store extends Linkeable
     public function loadRelationsForRendering(): void
     {
         $this->loadContent();
+        $this->setAttribute(
+            'is_following',
+            auth()->check() && $this->isFollowedBy(auth()->user()),
+        );
     }
 
     public function getFinalDestinationUrl(): string
@@ -234,6 +241,40 @@ class Store extends Linkeable
         return $this->morphMany(LinkeableRule::class, 'linkeable');
     }
 
+    /**
+     * Follow records for the canonical store plus the legacy Biolink alias.
+     * Public rendering can resolve the same database row through either model.
+     */
+    public function creatorFollowables(): HasMany
+    {
+        return $this->hasMany(FollowableRecord::class, 'followable_id')
+            ->whereIn('followable_type', ['store', 'biolink']);
+    }
+
+    public function creatorFollowers(): BelongsToMany
+    {
+        $table = config('follow.followables_table', 'creator_followables');
+
+        return $this->belongsToMany(
+            User::class,
+            $table,
+            'followable_id',
+            config('follow.user_foreign_key', 'user_id'),
+        )
+            ->whereIn("{$table}.followable_type", ['store', 'biolink'])
+            ->whereNotNull("{$table}.accepted_at")
+            ->withPivot(['accepted_at']);
+    }
+
+    public function isFollowedBy(User $user): bool
+    {
+        return $user->followings()
+            ->accepted()
+            ->where('followable_id', $this->getKey())
+            ->whereIn('followable_type', ['store', 'biolink'])
+            ->exists();
+    }
+
     public function pixels(): BelongsToMany
     {
         return $this->morphToMany(
@@ -280,6 +321,7 @@ class Store extends Linkeable
                 ->whereNull('digital_products.deleted_at'),
             'creatorServices' => fn(HasMany $query) => $query->where('status', 'published'),
         ]);
+        $this->loadCount('creatorFollowers');
 
         return $this;
     }

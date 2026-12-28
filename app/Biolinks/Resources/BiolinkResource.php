@@ -72,6 +72,8 @@ class BiolinkResource extends LinkeableResource
             /** @var 'biolink' */
             'model_type' => $this->model_type,
             'native_messaging_enabled' => (bool) config('app.native_messaging_integrated', true),
+            'followers_count' => (int) ($this->resource->creator_followers_count ?? 0),
+            'is_following' => (bool) ($this->resource->is_following ?? false),
 
             'created_at' => $this->when(
                 $fieldsPreset === 'show' || $fieldsPreset === 'datatable',

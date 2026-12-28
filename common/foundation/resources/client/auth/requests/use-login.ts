@@ -13,6 +13,10 @@ import {UseFormReturn} from 'react-hook-form';
 import {onFormQueryError} from '../../http/errors/on-form-query-error';
 import {useNavigate} from '../../ui/navigation/use-navigate';
 import {useAuth} from '../use-auth';
+import {
+  completeCreatorFollowIntent,
+  readCreatorFollowIntent,
+} from '../creator-follow-intent';
 
 export function useLogin(form: UseFormReturn<LoginPayload>) {
   const handleSuccess = useHandleLoginSuccess();
@@ -32,19 +36,25 @@ export function useHandleLoginSuccess() {
   const {getRedirectUri} = useAuth();
 
   return useCallback(
-    (response: LoginResponse) => {
+    async (response: LoginResponse) => {
       const hasPendingMessagingIntent = hasMessagingDraft();
-      let redirectUri = hasPendingMessagingIntent
-        ? '/myportal/messages'
-        : (response.url?.intended ?? getRedirectUri());
+      const pendingFollow = readCreatorFollowIntent();
+      let redirectUri = pendingFollow?.returnPath
+        ? pendingFollow.returnPath
+        : hasPendingMessagingIntent
+          ? '/myportal/messages'
+          : (response.url?.intended ?? getRedirectUri());
       if (redirectUri.includes('/oauth/')) {
         window.location.href = redirectUri;
       } else {
         setBootstrapData(response.bootstrapData);
+        await completeCreatorFollowIntent();
         // get redirect uri after setting bootstrap data so it includes the new url from bootstrap data
-        redirectUri = hasPendingMessagingIntent
-          ? '/myportal/messages'
-          : (response.url?.intended ?? getRedirectUri());
+        redirectUri = pendingFollow?.returnPath
+          ? pendingFollow.returnPath
+          : hasPendingMessagingIntent
+            ? '/myportal/messages'
+            : (response.url?.intended ?? getRedirectUri());
         const relativeRedirectUri = redirectUri.replace(
           getBootstrapData().settings.base_url,
           '',

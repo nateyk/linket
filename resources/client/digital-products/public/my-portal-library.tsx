@@ -42,6 +42,7 @@ import {PortalOverview} from './portal-overview';
 import {parsePortalSection, type PortalSection} from './portal-section';
 import {PortalSectionLayout} from './portal-section-layout';
 import {PortalReviewDialog} from './portal-review-dialog';
+import {MyPortalFollowing} from './my-portal-following';
 import {RecoveryRequest} from './portal-recovery';
 import {
   PORTAL_EMAIL_KEY,
@@ -261,6 +262,8 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
       <Trans message="Audio library" />
     ) : activeSection === 'orders' ? (
       <Trans message="Orders" />
+    ) : activeSection === 'following' ? (
+      <Trans message="Following" />
     ) : (
       <Trans message="Account settings" />
     );
@@ -477,6 +480,10 @@ export function MyPortalLibrary({mode}: {mode: 'auth' | 'guest'}) {
                 }
               />
             </section>
+          ) : null}
+
+          {activeSection === 'following' ? (
+            <MyPortalFollowing mode={mode} />
           ) : null}
 
           {activeSection === 'settings' ? (

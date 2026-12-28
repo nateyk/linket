@@ -65,6 +65,10 @@ vi.mock('@common/http/query-client', async () => {
   };
 });
 
+vi.mock('@app/creator-follows/creator-follow-action', () => ({
+  CreatorFollowAction: () => <div data-testid="creator-follow-action" />,
+}));
+
 // The shop card and the tab strip live in StoreFront; a marker is enough to
 // tell whether the mobile branch rendered either.
 vi.mock('./store-front', () => ({
@@ -735,10 +739,10 @@ describe('public creator card responsive readability (SF-06)', () => {
     const bio = within(mobileBranch()).getByText('Designs things.');
     expect(bio.className).toContain('text-base');
 
-    const message = within(mobileBranch()).getByText('Contact for work').closest('a');
+    const message = within(mobileBranch()).getByLabelText('Contact for work');
     expect(message).toBeTruthy();
-    expect(message!.className).toContain('w-full');
-    expect(message!.className).toContain('min-h-11');
+    expect(message.className).toContain('min-w-9');
+    expect(message.className).toContain('min-h-9');
     // The mock router writes "to" rather than resolving it into "href".
     expect(message!.getAttribute('to')).toBe('/login');
 

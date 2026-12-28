@@ -69,6 +69,7 @@ use App\Stores\Controllers\StoreWidgetsController;
 use App\Messaging\Controllers\MessagingConversationsController;
 use App\Messaging\Controllers\MessagingMessagesController;
 use App\Messaging\Controllers\MessagingUnreadCountController;
+use App\Following\Controllers\CreatorFollowingController;
 
 Route::group(['prefix' => 'v1'], function() {
     Route::post('creator-conversion/consent', \App\Analytics\Controllers\CreatorConversionConsentController::class)
@@ -109,6 +110,7 @@ Route::group(['prefix' => 'v1'], function() {
     Route::middleware('web')->withoutMiddleware(VerifyApiAccessMiddleware::class)->group(function () {
         Route::get('public/stores/{biolink}/services', [PublicServicesController::class, 'index']);
         Route::get('public/stores/{biolink}/services/{service}', [PublicServicesController::class, 'show']);
+        Route::get('public/stores/{store}/follow', [CreatorFollowingController::class, 'status']);
     });
     Route::post('links/check-password', LinkPasswordController::class)
         ->middleware(['web', 'throttle:60,1'])
@@ -143,6 +145,11 @@ Route::group(['prefix' => 'v1'], function() {
 
         // CREATOR SETUP (personal dashboard preference)
         Route::middleware('auth')->group(function () {
+            Route::get('me/following', [CreatorFollowingController::class, 'index']);
+            Route::post('creators/{store}/follow', [CreatorFollowingController::class, 'follow'])
+                ->middleware('throttle:20,1');
+            Route::delete('creators/{store}/follow', [CreatorFollowingController::class, 'unfollow'])
+                ->middleware('throttle:20,1');
             Route::prefix('messaging')->group(function () {
                 Route::get('conversations', [MessagingConversationsController::class, 'index']);
                 Route::post('conversations', [MessagingConversationsController::class, 'store'])

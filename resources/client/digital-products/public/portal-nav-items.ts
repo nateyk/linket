@@ -2,6 +2,7 @@ import {
   DownloadIcon,
   GraduationCapIcon,
   HeadphonesIcon,
+  HeartIcon,
   LayoutGridIcon,
   ReceiptIcon,
 } from 'lucide-react';
@@ -54,6 +55,12 @@ export function portalLibraryItems(): PortalLibraryNavItem[] {
       label: 'Orders',
       shortLabel: 'Orders',
       icon: ReceiptIcon,
+    },
+    {
+      section: 'following',
+      label: 'Following',
+      shortLabel: 'Following',
+      icon: HeartIcon,
     },
   ];
 }
