@@ -1,3 +1,4 @@
+import {dashboardReadQueryOptions} from '@app/dashboard/shared/dashboard-read-query-options';
 import {trackedEventsReportOptions} from '@app/dashboard/reports/tracked-events-queries';
 import {CreatorSetupChecklist} from './creator-setup-checklist';
 import type {GenerateTrackedEventsReport200Data} from '@app/gen/schemas/generate-tracked-events-report200-data';
@@ -8,7 +9,7 @@ import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {Badge} from '@shadcn/badge/badge';
-import {LinkButton} from '@shadcn/button/button';
+import {Button, LinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Chart} from '@shadcn/chart/chart';
 import {formatMoney, getSiteCurrency} from '@ui/i18n/format-money';
@@ -20,7 +21,7 @@ import {Empty} from '@shadcn/empty/empty';
 import {Progress} from '@shadcn/progress/progress';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Table} from '@shadcn/table/table';
-import {keepPreviousData, useQuery} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 import {DateRangeValue} from '@ui/forms/input-field/date/date-range-picker/date-range-value';
 import {DateRangePresets} from '@ui/forms/input-field/date/date-range-picker/dialog/date-range-presets';
 import {FormattedCurrency} from '@ui/i18n/formatted-currency';
@@ -169,7 +170,7 @@ function SalesTrend({
   onDateRangeChange: (dateRange: DateRangeValue) => void;
 }) {
   const {localeCode} = useSelectedLocale();
-  const {data, isLoading, isError} = useDashboardSales(dateRange);
+  const {data, isLoading, isError, refetch, isFetching} = useDashboardSales(dateRange);
   const currency = data?.summary?.currency ?? getSiteCurrency() ?? 'ETB';
   const trendData = buildSalesTrendSeries(data?.sales_trend ?? [], dateRange);
 
@@ -194,7 +195,7 @@ function SalesTrend({
         {isLoading ? (
           <Skeleton className="h-64 w-full rounded-card-sm" />
         ) : isError ? (
-          <SalesErrorState />
+          <SalesErrorState onRetry={refetch} isRetrying={isFetching} />
         ) : !trendData.length ? (
           <OverviewEmptyState
             icon={CircleDollarSignIcon}
@@ -364,7 +365,7 @@ function EngagementTrend({
   onDateRangeChange: (dateRange: DateRangeValue) => void;
 }) {
   const {localeCode} = useSelectedLocale();
-  const {report, contentRef, isLoading, isError} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, refetch, isFetching} = useAsyncChart({
     dateRange,
     metric: 'events',
   });
@@ -462,7 +463,7 @@ function EngagementTrend({
           </Chart.Container>
         )}
         {isLoading && <Chart.LoadingIndicator />}
-        {isError && <AnalyticsErrorState />}
+        {isError && <AnalyticsErrorState onRetry={refetch} isRetrying={isFetching} />}
         {isEmpty && (
           <OverviewEmptyState
             icon={ChartNoAxesCombinedIcon}
@@ -478,7 +479,7 @@ function EngagementTrend({
 }
 
 function TopLocations({dateRange}: {dateRange: DateRangeValue}) {
-  const {report, contentRef, isLoading, isError} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, refetch, isFetching} = useAsyncChart({
     dateRange,
     metric: 'countries',
   });
@@ -504,7 +505,7 @@ function TopLocations({dateRange}: {dateRange: DateRangeValue}) {
         {isLoading ? (
           <RankedListSkeleton />
         ) : isError ? (
-          <AnalyticsErrorState />
+          <AnalyticsErrorState onRetry={refetch} isRetrying={isFetching} />
         ) : locations.length ? (
           <ol className="flex flex-col gap-4">
             {locations.map((location, index) => (
@@ -552,7 +553,7 @@ function TopLocations({dateRange}: {dateRange: DateRangeValue}) {
 }
 
 function RecentOrders({dateRange}: {dateRange: DateRangeValue}) {
-  const {data: salesData, isLoading, isError} = useDashboardSales(dateRange);
+  const {data: salesData, isLoading, isError, refetch, isFetching} = useDashboardSales(dateRange);
   const {trans} = useTrans();
   const orders = salesData?.data.data?.slice(0, 5) ?? [];
 
@@ -596,7 +597,7 @@ function RecentOrders({dateRange}: {dateRange: DateRangeValue}) {
             ))}
           </div>
         ) : isError ? (
-          <SalesErrorState />
+          <SalesErrorState onRetry={refetch} isRetrying={isFetching} />
         ) : orders.length ? (
           <div
             role="region"
@@ -697,7 +698,7 @@ function RecentOrders({dateRange}: {dateRange: DateRangeValue}) {
 }
 
 function TopReferrers({dateRange}: {dateRange: DateRangeValue}) {
-  const {report, contentRef, isLoading, isError} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, refetch, isFetching} = useAsyncChart({
     dateRange,
     metric: 'referrers',
   });
@@ -723,7 +724,7 @@ function TopReferrers({dateRange}: {dateRange: DateRangeValue}) {
         {isLoading ? (
           <RankedListSkeleton />
         ) : isError ? (
-          <AnalyticsErrorState />
+          <AnalyticsErrorState onRetry={refetch} isRetrying={isFetching} />
         ) : referrers.length ? (
           <ol className="flex flex-col gap-4">
             {referrers.map((referrer, index) => (
@@ -895,23 +896,32 @@ function OverviewEmptyState({
   );
 }
 
-function AnalyticsErrorState() {
-  return (
-    <OverviewEmptyState
-      icon={CircleAlertIcon}
-      title={<Trans message="Unable to load analytics" />}
-      description={<Trans message="Refresh the page to try again." />}
-    />
-  );
+type WidgetRetryProps = {
+  onRetry: () => Promise<unknown>;
+  isRetrying: boolean;
+};
+
+function AnalyticsErrorState(props: WidgetRetryProps) {
+  return <WidgetErrorState {...props} title={<Trans message="Unable to load analytics" />} />;
 }
 
-function SalesErrorState() {
+function SalesErrorState(props: WidgetRetryProps) {
+  return <WidgetErrorState {...props} title={<Trans message="Unable to load orders" />} />;
+}
+
+function WidgetErrorState({title, onRetry, isRetrying}: WidgetRetryProps & {title: ReactNode}) {
   return (
-    <OverviewEmptyState
-      icon={CircleAlertIcon}
-      title={<Trans message="Unable to load orders" />}
-      description={<Trans message="Refresh the page to try again." />}
-    />
+    <Empty.Root className="min-h-52 border-0 p-6">
+      <Empty.Header>
+        <Empty.Media variant="icon"><CircleAlertIcon /></Empty.Media>
+        <Empty.Title className="text-base">{title}</Empty.Title>
+      </Empty.Header>
+      <Empty.Content>
+        <Button variant="outline" size="sm" disabled={isRetrying} onClick={() => void onRetry()}>
+          {isRetrying ? <Trans message="Retrying…" /> : <Trans message="Retry" />}
+        </Button>
+      </Empty.Content>
+    </Empty.Root>
   );
 }
 
@@ -920,10 +930,11 @@ function useDashboardSales(dateRange?: DateRangeValue) {
   const from = dateRange?.start.toString().slice(0, 10);
   const to = dateRange?.end.toString().slice(0, 10);
   return useQuery({
+    ...dashboardReadQueryOptions,
     queryKey: ['dashboard-sales-summary', workspaceId, from, to],
-    queryFn: async () => {
+    queryFn: async ({signal}) => {
       const response = await apiClient.get<SalesResponse>(
-        '/api/v1/storefront/direct-orders', {params: {gateway: 'chapa', from, to, per_page: 5}},
+        '/api/v1/storefront/direct-orders', {params: {gateway: 'chapa', from, to, per_page: 5}, signal, timeout: 15000},
       );
       return response.data;
     },
@@ -954,14 +965,18 @@ function useAsyncChart<Metric extends ReportMetric>({
   const query = useQuery({
     ...trackedEventsReportOptions(params),
     enabled: isEnabled,
-    staleTime: Infinity,
-    placeholderData: keepPreviousData,
+    staleTime: 60000,
   });
 
   const observerRef = useRef<IntersectionObserver>(null);
 
   const contentRef = useCallback((element: HTMLDivElement | null) => {
+    observerRef.current?.disconnect();
     if (element) {
+      if (typeof IntersectionObserver === 'undefined') {
+        setIsEnabled(true);
+        return;
+      }
       const observer = new IntersectionObserver(
         ([entry]) => {
           if (entry?.isIntersecting) {
@@ -985,6 +1000,8 @@ function useAsyncChart<Metric extends ReportMetric>({
       | undefined,
     isLoading: !isEnabled || query.isLoading,
     isError: query.isError,
+    refetch: query.refetch,
+    isFetching: query.isFetching,
     contentRef,
   };
 }

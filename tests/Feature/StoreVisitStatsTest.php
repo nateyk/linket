@@ -68,6 +68,13 @@ it('shows lifetime profile clicks and distinct non-crawler visitor IPs in list a
         ->assertJsonPath('data.clicks_count', 5)
         ->assertJsonPath('data.unique_visitors_count', 2);
 
+    $dashboard = $this->getJson('/api/v1/stores?fields_preset=dashboard-list&per_page=100');
+    $dashboard->assertOk();
+    $dashboardRow = collect($dashboard->json('data'))->firstWhere('id', $store->id);
+    expect($dashboardRow)->not->toBeNull()
+        ->and($dashboardRow['clicks_count'])->toBe(5)
+        ->and(array_key_exists('unique_visitors_count', $dashboardRow))->toBeFalse();
+
     // The compatibility endpoint must not silently revert to zero.
     $legacy = $this->getJson('/api/v1/biolinks');
     $legacy->assertOk();

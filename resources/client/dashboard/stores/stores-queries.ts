@@ -1,4 +1,5 @@
 import {DatatableRouteType} from '@app/dashboard/use-datatable-route-type';
+import {dashboardReadQueryOptions} from '@app/dashboard/shared/dashboard-read-query-options';
 import {trackCreatorEventOnce} from '@common/analytics/creator-conversions';
 import {
   changeStoreContentOrder,
@@ -30,17 +31,19 @@ export const storesBaseKey = ['stores'] as const;
 export const biolinksBaseKey = storesBaseKey;
 
 export const listCurrentUserStoresOptions = () => {
+  const workspaceId = useWorkspaceStore.getState().activeWorkspace?.id;
   return queryOptions({
-    queryKey: [...storesBaseKey, 'current-user'],
-    queryFn: () => listStores({fields_preset: 'minimal'}),
+    ...dashboardReadQueryOptions,
+    queryKey: [...storesBaseKey, 'current-user', workspaceId ?? null],
+    queryFn: ({signal}) => listStores({fields_preset: 'dashboard-list', workspace_id: workspaceId == null ? undefined : String(workspaceId)}, {signal, timeout: 15000}),
     initialData: () => {
       const bootstrapStores =
         ((getBootstrapData() as any).stores as any) ??
-        ((getBootstrapData() as any).biolinks as any) ??
-        [];
-      const filtered = (bootstrapStores as any[]).filter(
+        ((getBootstrapData() as any).biolinks as any);
+      if (!Array.isArray(bootstrapStores)) return undefined;
+      const filtered = bootstrapStores.filter(
         b =>
-          b.workspace_id === useWorkspaceStore.getState().activeWorkspace?.id,
+          b.workspace_id === workspaceId,
       );
       if (filtered) {
         return {data: filtered} as any;
@@ -54,24 +57,45 @@ export const listStoresOptions = (
   search?: FirstParam<typeof listStores>,
 ) => {
   const params = removeEmptyValuesFromObject({...search});
+  const workspaceId = useWorkspaceStore.getState().activeWorkspace?.id;
   if (routeType === 'admin') {
-    (params as any).workspace_id = 'all';
+    params.workspace_id = 'all';
+  } else if (workspaceId != null) {
+    // A retry must use the originating workspace, not a newly selected cookie.
+    params.workspace_id = String(workspaceId);
+  } else {
+    delete params.workspace_id;
   }
   return queryOptions({
-    queryKey: [...storesBaseKey, params],
-    queryFn: () => listStores(params as any),
-    // Public profile visits can happen in another tab; refresh counts on return.
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: 'always',
+    ...(routeType === 'dashboard' ? dashboardReadQueryOptions : {}),
+    queryKey: routeType === 'dashboard'
+      ? [...storesBaseKey, params, workspaceId ?? null]
+      : [...storesBaseKey, params],
+    queryFn: ({signal}) => listStores(params as any, {signal, timeout: routeType === 'dashboard' ? 10000 : 15000}),
+    // A single fresh request is shared by route prefetch and the page.
+    // Stale entries are refreshed on mount/focus rather than every transition.
+    staleTime: routeType === 'dashboard' ? 15000 : 30000,
+    refetchOnMount: routeType === 'dashboard' ? true : 'always',
+    refetchOnWindowFocus: routeType === 'dashboard' ? true : 'always',
+    retryOnMount: routeType !== 'dashboard',
   });
 };
+
+/** Match route prefetch and mounted list, including defaults and workspace. */
+export const dashboardStoresListOptions = (
+  search: Record<string, string | string[]> = {},
+) => listStoresOptions('dashboard', {
+  ...search,
+  fields_preset: 'dashboard-list',
+});
 
 export const retrieveStoreOptions = (
   id: FirstParam<typeof retrieveStore>,
 ) => {
   return queryOptions({
+    ...dashboardReadQueryOptions,
     queryKey: [...storesBaseKey, `${id}`],
-    queryFn: () => retrieveStore(id),
+    queryFn: ({signal}) => retrieveStore(id, {signal, timeout: 15000}),
   });
 };
 

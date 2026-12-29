@@ -1,3 +1,4 @@
+import process from 'node:process';
 import {
   expect,
   test,
@@ -199,4 +200,50 @@ test('shared dashboard shell, account settings and settled mobile navigation', a
   await verifyDesktopRoutes(page, testInfo);
   await verifyProfileAndDarkTheme(page, testInfo);
   await verifyMobileDrawers(page, testInfo);
+});
+
+test('stores renders its shell during a stalled API call and recovers in-place from a transient failure', async ({page}) => {
+  test.skip(
+    process.env.LINKET_ISOLATED_E2E !== '1' ||
+      process.env.E2E_BASE_URL !== 'http://127.0.0.1:8081',
+    'Use only isolated loopback browser QA and synthetic accounts',
+  );
+  test.setTimeout(90_000);
+  await page.setViewportSize({width: 1440, height: 900});
+  await signIn(page);
+
+  let requests = 0;
+  let shouldFail = true;
+  let releaseFirstRequest: () => void = () => {};
+  const firstRequest = new Promise<void>(resolve => { releaseFirstRequest = resolve; });
+  await page.route('**/api/v1/stores?*', async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('fields_preset') !== 'dashboard-list' || params.get('per_page') === '100') {
+      return route.continue();
+    }
+    requests++;
+    if (requests === 1) await firstRequest;
+    if (shouldFail) {
+      return route.fulfill({status: 503, contentType: 'application/json', body: '{"message":"Temporary synthetic outage"}'});
+    }
+    return route.continue();
+  });
+  try {
+    await page.goto('/dashboard/stores', {waitUntil: 'domcontentloaded'});
+    await expect(page.getByRole('heading', {name: 'My Store'})).toBeVisible();
+    await expect(page.getByText('Loading storefronts')).toBeAttached();
+    await expect.poll(() => requests).toBe(1);
+    await expect(page.getByText('No storefront yet')).toHaveCount(0);
+    await page.evaluate(() => { (window as any).__storesRetryMarker = 'original-document'; });
+    releaseFirstRequest();
+    await expect(page.getByText('There was an issue loading this page')).toBeVisible({timeout: 20_000});
+    await expect(page.getByRole('heading', {name: 'My Store'})).toBeVisible();
+    shouldFail = false;
+    await page.getByRole('button', {name: 'Retry', exact: true}).click();
+    await expect(page.getByRole('button', {name: /^Edit /}).first()).toBeVisible({timeout: 20_000});
+    expect(await page.evaluate(() => (window as any).__storesRetryMarker)).toBe('original-document');
+    await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+  } finally {
+    releaseFirstRequest();
+  }
 });

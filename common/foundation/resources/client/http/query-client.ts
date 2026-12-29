@@ -125,21 +125,17 @@ let csrfRefreshPromise: Promise<void> | null = null;
 let lastCsrfRefreshTime = 0;
 
 async function refreshCsrfToken(): Promise<void> {
-  const now = Date.now();
-  if (now - lastCsrfRefreshTime < CSRF_REFRESH_COOLDOWN_MS) {
-    return;
-  }
-
+  // A concurrent 419 must join the pending refresh, not fail because
+  // another request has just started it.
   if (csrfRefreshPromise) {
     return csrfRefreshPromise;
   }
-
-  lastCsrfRefreshTime = now;
 
   csrfRefreshPromise = axios
     .get('csrf-token', {withCredentials: true})
     .then(r => {
       mergeBootstrapData({csrf_token: r.data.csrf_token});
+      lastCsrfRefreshTime = Date.now();
     })
     .finally(() => {
       csrfRefreshPromise = null;
@@ -162,6 +158,7 @@ apiClient.interceptors.response.use(
     ) {
       const now = Date.now();
       if (
+        !csrfRefreshPromise &&
         now - lastCsrfRefreshTime < CSRF_REFRESH_COOLDOWN_MS &&
         lastCsrfRefreshTime > 0
       ) {

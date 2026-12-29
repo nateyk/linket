@@ -1,3 +1,4 @@
+import {dashboardReadQueryOptions} from '@app/dashboard/shared/dashboard-read-query-options';
 import {DatatableRouteType} from '@app/dashboard/use-datatable-route-type';
 import {
   generateTrackedEventsReport,
@@ -18,7 +19,7 @@ export const listTrackedEventsOptions = (
   }
   return queryOptions({
     queryKey: [...baseTrackedEventsKey, params],
-    queryFn: () => listTrackedEvents(params),
+    queryFn: ({signal}) => listTrackedEvents(params, {signal, timeout: 15000}),
   });
 };
 
@@ -26,7 +27,8 @@ export const trackedEventsReportOptions = (
   payload: FirstParam<typeof generateTrackedEventsReport>,
 ) => {
   return queryOptions({
+    ...dashboardReadQueryOptions,
     queryKey: [...baseTrackedEventsKey, 'report', payload],
-    queryFn: () => generateTrackedEventsReport(payload),
+    queryFn: ({signal}) => generateTrackedEventsReport(payload, {signal, timeout: 15000}),
   });
 };

@@ -5,7 +5,10 @@ import {
 } from '@app/dashboard/dashboard-routes';
 import {mergeBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import fs from 'node:fs';
-import {afterEach, describe, test, expect} from 'vitest';
+import {afterEach, describe, test, expect, vi} from 'vitest';
+import {queryClient} from '@common/http/query-client';
+import {useWorkspaceStore} from '@common/workspace/workspace-store';
+import {dashboardStoresListOptions} from '@app/dashboard/stores/stores-queries';
 
 describe('storefront-first IA hardening — creator hides legacy link tools (Task 9)', () => {
   const legacyPaths = [
@@ -103,6 +106,33 @@ describe('dashboard routes aliases', () => {
     const sharedAdmin = sharedDashboardRoutes('admin').map((r: any) => r.path);
     expect(sharedAdmin).toContain('stores/:storeId');
     expect(sharedAdmin).toContain('biolinks/:biolinkId');
+  });
+
+  test('stores prefetch does not block navigation, and uses the mounted page cache key', () => {
+    const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockReturnValue(new Promise(() => {}));
+    try {
+      const route = dashboardRoutes[0].children!.find(c => c.path === 'stores')!;
+      const result = (route.loader as (args: {request: Request}) => unknown)({request: new Request('http://localhost/dashboard/stores?page=2')});
+      expect(result).toBeNull();
+      expect(prefetch).toHaveBeenCalledTimes(1);
+      expect(prefetch.mock.calls[0]![0].queryKey).toEqual(dashboardStoresListOptions({page: '2'}).queryKey);
+    } finally {
+      prefetch.mockRestore();
+    }
+  });
+
+  test('dashboard list cache is isolated by workspace', () => {
+    const original = useWorkspaceStore.getState().activeWorkspace;
+    try {
+      useWorkspaceStore.setState({activeWorkspace: {id: 1} as any});
+      const first = dashboardStoresListOptions().queryKey;
+      expect(first[1]).toEqual(expect.objectContaining({workspace_id: '1'}));
+      useWorkspaceStore.setState({activeWorkspace: {id: 2} as any});
+      expect(dashboardStoresListOptions().queryKey).not.toEqual(first);
+      expect(dashboardStoresListOptions({workspace_id: 'all'}).queryKey[1]).toEqual(expect.objectContaining({workspace_id: '2'}));
+    } finally {
+      useWorkspaceStore.setState({activeWorkspace: original});
+    }
   });
 
   test('dashboard stores loader uses storesBaseKey', async () => {

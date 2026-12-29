@@ -9,7 +9,7 @@ import {useTrans} from '@ui/i18n/use-trans';
 import {ArrowBackIcon} from '@ui/icons/material/ArrowBack';
 import {cn} from '@ui/utils/cn';
 import {CircleQuestionMarkIcon, MapPinOffIcon} from 'lucide-react';
-import {Ref, useMemo, useRef} from 'react';
+import {Ref, ReactNode, useMemo, useRef} from 'react';
 import {useGoogleGeoChart} from './use-google-geo-chart';
 
 type DataItem = {
@@ -26,12 +26,14 @@ interface GeoChartData {
   datasetLabel: string;
   contentRef?: Ref<HTMLDivElement | null>;
   isLoading?: boolean;
+  error?: ReactNode;
   className?: string;
 }
 
 export function GeoChart({
   data: metricData,
   isLoading,
+  error,
   onCountrySelected,
   country,
   className,
@@ -40,7 +42,7 @@ export function GeoChart({
 }: GeoChartData) {
   const placeholderRef = useRef<HTMLDivElement>(null);
   const canSelectCountry = !!onCountrySelected && !country;
-  const data = metricData ?? [];
+  const data = useMemo(() => metricData ?? [], [metricData]);
 
   const mapData = useMemo(
     () =>
@@ -59,13 +61,13 @@ export function GeoChart({
   useGoogleGeoChart({
     placeholderRef,
     data: mapData,
-    enabled: !isLoading && mapData.length > 0,
+    enabled: !isLoading && !error && mapData.length > 0,
     country,
     onCountrySelected: canSelectCountry ? onCountrySelected : undefined,
     datasetLabel,
   });
 
-  const isEmpty = !isLoading && data.length === 0;
+  const isEmpty = !isLoading && !error && data.length === 0;
   const hasMap = mapData.length > 0;
   const unknownCount = data
     .filter(item => !mapData.includes(item))
@@ -91,7 +93,7 @@ export function GeoChart({
         ref={contentRef}
         className="relative min-w-0 overflow-hidden"
       >
-        {!isLoading && data.length > 0 && (
+        {!isLoading && !error && data.length > 0 && (
           <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(12rem,0.43fr)] lg:gap-6">
             {hasMap ? (
               <div className="relative aspect-[16/10] w-full min-w-0 overflow-hidden rounded-lg bg-muted/20 sm:aspect-[16/9] lg:aspect-auto lg:min-h-72">
@@ -184,6 +186,7 @@ export function GeoChart({
             <Chart.LoadingIndicator />
           </div>
         )}
+        {error && <div className="relative h-72">{error}</div>}
         {isEmpty && (
           <div className="relative h-72">
             <Chart.NoDataIndicator />

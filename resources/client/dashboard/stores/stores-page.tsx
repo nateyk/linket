@@ -1,5 +1,5 @@
 import {CreateBiolinkDialog} from '@app/dashboard/stores/store-editor/create-biolink-dialog';
-import {listStoresOptions} from '@app/dashboard/stores/stores-queries';
+import {dashboardStoresListOptions, listStoresOptions} from '@app/dashboard/stores/stores-queries';
 import {useDatatableRouteType} from '@app/dashboard/use-datatable-route-type';
 import {Biolink} from '@app/gen/schemas/biolink';
 import {Store} from '@app/gen/schemas/store';
@@ -15,7 +15,10 @@ import {Item} from '@shadcn/item/item';
 import {BackendPagination} from '@shadcn/table/utils/table-pagination';
 import {useTableQueryState} from '@shadcn/table/utils/use-table-query-state';
 import {Tooltip} from '@shadcn/tooltip/tooltip';
-import {useSuspenseQuery} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
+import {PageErrorMessage} from '@common/http/errors/page-error-message';
+import {Skeleton} from '@shadcn/skeleton/skeleton';
+import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {FormattedNumber} from '@ui/i18n/formatted-number';
 import {Trans} from '@ui/i18n/trans';
 import {message} from '@ui/i18n/message';
@@ -48,8 +51,14 @@ export function Component() {
     () => routeType === 'dashboard' && state?.openStoreCreation === true,
   );
 
-  const {queryState, setQueryState} = useTableQueryState({});
-  const query = useSuspenseQuery(listStoresOptions(routeType, queryState as any));
+  // Subscribe to workspace changes so we never reuse another workspace's list.
+  useWorkspaceStore(state => state.activeWorkspace?.id);
+  const {searchParams, setQueryState} = useTableQueryState({});
+  const query = useQuery(
+    routeType === 'dashboard'
+      ? dashboardStoresListOptions(searchParams)
+      : listStoresOptions(routeType, searchParams as any),
+  );
   const items = query.data?.data ?? [];
 
   return (
@@ -89,6 +98,25 @@ export function Component() {
 
       <DashboardLayout.SectionContent>
         <DashboardLayout.SectionScrollContainer className="mx-0 px-0">
+          {query.isPending && (
+            <div role="status" className="mx-auto flex w-full max-w-5xl flex-col gap-3" aria-busy="true">
+              <span className="sr-only"><Trans message="Loading storefronts" /></span>
+              {[0, 1, 2].map(index => (
+                <Skeleton key={index} className="h-16 w-full rounded-card" />
+              ))}
+            </div>
+          )}
+          {query.isError && !query.data && (
+            <PageErrorMessage onRetry={() => query.refetch()} />
+          )}
+          {query.isError && query.data && (
+            <div role="status" className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 py-2 text-sm text-muted-foreground">
+              <Trans message="Unable to refresh storefronts" />
+              <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
+                <Trans message="Retry" />
+              </Button>
+            </div>
+          )}
           {items.length > 0 && (
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
               <Item.Group>
@@ -107,11 +135,14 @@ export function Component() {
               </Item.Group>
             </div>
           )}
-          <BackendPagination
-            response={query.data}
-            onPageChange={page => setQueryState({page})}
-          />
-          {items.length === 0 && <EmptyState />}
+          {query.data && (
+            <BackendPagination
+              response={query.data}
+              onPageChange={page => setQueryState({page})}
+              disabled={query.isFetching}
+            />
+          )}
+          {query.isSuccess && items.length === 0 && <EmptyState />}
         </DashboardLayout.SectionScrollContainer>
       </DashboardLayout.SectionContent>
     </DashboardLayout.MainSection>

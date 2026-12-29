@@ -1,5 +1,5 @@
 import {
-  listStoresOptions,
+  dashboardStoresListOptions,
   retrieveBiolinkOptions,
   retrieveStoreOptions,
 } from '@app/dashboard/stores/stores-queries';
@@ -32,7 +32,7 @@ import {queryClient} from '@common/http/query-client';
 import {listWorkspacesOptions} from '@common/workspace/workspace-queries';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
-import {searchParamsFromUrl} from '@ui/utils/urls/search-params-from-url';
+import {searchParamsFromUrl, searchParamsToObject} from '@ui/utils/urls/search-params-from-url';
 import {creatorSupportRoutes} from '@app/dashboard/creator-support-routes';
 import {redirect, RouteObject} from 'react-router';
 
@@ -565,10 +565,14 @@ export const dashboardRoutes: RouteObject[] = [
       {
         path: 'stores',
         lazy: () => import('@app/dashboard/stores/stores-page'),
-        loader: ({request}) =>
-          queryClient.ensureQueryData(
-            listStoresOptions('dashboard', searchParamsFromUrl(request.url)),
-          ),
+        loader: ({request}) => {
+          // Fetch alongside the lazy route, without making a transient API
+          // failure replace the whole dashboard with the root error screen.
+          void queryClient.prefetchQuery(
+            dashboardStoresListOptions(searchParamsToObject(new URL(request.url).searchParams)),
+          );
+          return null;
+        },
       },
       // biolinks — legacy 308 alias
       {

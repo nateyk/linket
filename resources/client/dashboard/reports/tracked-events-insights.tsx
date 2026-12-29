@@ -7,6 +7,8 @@ import {BackendFilter} from '@common/datatable/filters/backend-filter';
 import {FilterList} from '@common/datatable/filters/filter-list/filter-list';
 import {RemoteFavicon} from '@common/ui/other/remote-favicon';
 import {Badge} from '@shadcn/badge/badge';
+import {Button} from '@shadcn/button/button';
+import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {Card} from '@shadcn/card/card';
 import {Chart} from '@shadcn/chart/chart';
 import {
@@ -14,7 +16,7 @@ import {
   generateTimeChartTooltip,
   useChartDataWithColors,
 } from '@shadcn/chart/chart-utils';
-import {keepPreviousData, useQuery} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 import {DateRangeValue} from '@ui/forms/input-field/date/date-range-picker/date-range-value';
 import {FormattedNumber} from '@ui/i18n/formatted-number';
 import {useSelectedLocale} from '@ui/i18n/selected-locale';
@@ -58,12 +60,12 @@ export function TrackedEventsInsights(props: TrackedEventsInsightsProps) {
 
 function EventsOverTimeChart(props: TrackedEventsInsightsProps) {
   const {localeCode} = useSelectedLocale();
-  const {report, contentRef, isLoading} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, isFetching, refetch} = useAsyncChart({
     ...props,
     metric: 'events',
   });
 
-  const isEmpty = !isLoading && !report?.data?.length;
+  const isEmpty = !isLoading && !isError && !report?.data?.length;
 
   return (
     <Card size="sm" className="min-w-0 xl:col-span-8 2xl:col-span-9">
@@ -79,7 +81,7 @@ function EventsOverTimeChart(props: TrackedEventsInsightsProps) {
         </Card.Description>
       </Card.Header>
       <Card.Content ref={contentRef} className="relative h-80 min-w-0">
-        {!isEmpty && (
+        {!isLoading && !isError && !isEmpty && (
           <Chart.Container className="size-full">
             <AreaChart data={report?.data} margin={{left: 0, right: 8}}>
               <linearGradient id="fillEngagements" x1="0" y1="0" x2="0" y2="1">
@@ -146,6 +148,7 @@ function EventsOverTimeChart(props: TrackedEventsInsightsProps) {
           </Chart.Container>
         )}
         {isLoading && <Chart.LoadingIndicator />}
+        {isError && <ReportLoadError onRetry={refetch} isRetrying={isFetching} />}
         {isEmpty && <Chart.NoDataIndicator />}
       </Card.Content>
     </Card>
@@ -153,7 +156,7 @@ function EventsOverTimeChart(props: TrackedEventsInsightsProps) {
 }
 
 function TopDevicesChart(props: TrackedEventsInsightsProps) {
-  const {report, contentRef, isLoading} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, isFetching, refetch} = useAsyncChart({
     ...props,
     metric: 'devices',
   });
@@ -177,31 +180,33 @@ function TopDevicesChart(props: TrackedEventsInsightsProps) {
         ref={contentRef}
         className="relative flex min-h-80 min-w-0 flex-col gap-4"
       >
-        <Chart.Container className="mx-auto h-56 w-full max-w-72">
-          <PieChart>
-            <Chart.Tooltip cursor={false} content={<Chart.TooltipContent />} />
-            <Pie
-              data={dataWithColors}
-              dataKey="value"
-              nameKey="label"
-              innerRadius={54}
-              outerRadius={78}
-              strokeWidth={4}
-              shape={({
-                index,
-                outerRadius = 0,
-                ...props
-              }: PieSectorShapeProps) =>
-                index === biggestSectorIndex ? (
-                  <Sector {...props} outerRadius={outerRadius + 10} />
-                ) : (
-                  <Sector {...props} outerRadius={outerRadius} />
-                )
-              }
-            />
-          </PieChart>
-        </Chart.Container>
-        {!!dataWithColors.length && (
+        {!isLoading && !isError && !!dataWithColors.length && (
+          <Chart.Container className="mx-auto h-56 w-full max-w-72">
+            <PieChart>
+              <Chart.Tooltip cursor={false} content={<Chart.TooltipContent />} />
+              <Pie
+                data={dataWithColors}
+                dataKey="value"
+                nameKey="label"
+                innerRadius={54}
+                outerRadius={78}
+                strokeWidth={4}
+                shape={({
+                  index,
+                  outerRadius = 0,
+                  ...props
+                }: PieSectorShapeProps) =>
+                  index === biggestSectorIndex ? (
+                    <Sector {...props} outerRadius={outerRadius + 10} />
+                  ) : (
+                    <Sector {...props} outerRadius={outerRadius} />
+                  )
+                }
+              />
+            </PieChart>
+          </Chart.Container>
+        )}
+        {!isLoading && !isError && !!dataWithColors.length && (
           <div className="grid gap-2">
             {dataWithColors.map(item => (
               <div
@@ -221,14 +226,15 @@ function TopDevicesChart(props: TrackedEventsInsightsProps) {
           </div>
         )}
         {isLoading && <Chart.LoadingIndicator />}
-        {!isLoading && !report?.data?.length && <Chart.NoDataIndicator />}
+        {isError && <ReportLoadError onRetry={refetch} isRetrying={isFetching} />}
+        {!isLoading && !isError && !report?.data?.length && <Chart.NoDataIndicator />}
       </Card.Content>
     </Card>
   );
 }
 
 function TopBrowsersChart(props: TrackedEventsInsightsProps) {
-  const {report, contentRef, isLoading} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, isFetching, refetch} = useAsyncChart({
     ...props,
     metric: 'browsers',
   });
@@ -241,40 +247,43 @@ function TopBrowsersChart(props: TrackedEventsInsightsProps) {
         </Card.Title>
       </Card.Header>
       <Card.Content ref={contentRef} className="relative h-72 min-w-0">
-        <Chart.Container className="h-full w-full">
-          <BarChart
-            accessibilityLayer
-            layout="vertical"
-            data={dataWithColors}
-            margin={{right: 12}}
-          >
-            <YAxis
-              dataKey="label"
-              type="category"
-              tickLine={false}
-              tickMargin={10}
-              axisLine={false}
-            />
-            <XAxis dataKey="value" type="number" hide />
-            <Chart.Tooltip
-              content={
-                <Chart.TooltipContent
-                  itemName={<Trans message="Engagements" />}
-                />
-              }
-            />
-            <Bar dataKey="value" radius={5} />
-          </BarChart>
-        </Chart.Container>
+        {!isLoading && !isError && !!dataWithColors.length && (
+          <Chart.Container className="h-full w-full">
+            <BarChart
+              accessibilityLayer
+              layout="vertical"
+              data={dataWithColors}
+              margin={{right: 12}}
+            >
+              <YAxis
+                dataKey="label"
+                type="category"
+                tickLine={false}
+                tickMargin={10}
+                axisLine={false}
+              />
+              <XAxis dataKey="value" type="number" hide />
+              <Chart.Tooltip
+                content={
+                  <Chart.TooltipContent
+                    itemName={<Trans message="Engagements" />}
+                  />
+                }
+              />
+              <Bar dataKey="value" radius={5} />
+            </BarChart>
+          </Chart.Container>
+        )}
         {isLoading && <Chart.LoadingIndicator />}
-        {!isLoading && !report?.data?.length && <Chart.NoDataIndicator />}
+        {isError && <ReportLoadError onRetry={refetch} isRetrying={isFetching} />}
+        {!isLoading && !isError && !report?.data?.length && <Chart.NoDataIndicator />}
       </Card.Content>
     </Card>
   );
 }
 
 function TopPlatformsChart(props: TrackedEventsInsightsProps) {
-  const {report, contentRef, isLoading} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, isFetching, refetch} = useAsyncChart({
     ...props,
     metric: 'platforms',
   });
@@ -287,40 +296,43 @@ function TopPlatformsChart(props: TrackedEventsInsightsProps) {
         </Card.Title>
       </Card.Header>
       <Card.Content ref={contentRef} className="relative h-72 min-w-0">
-        <Chart.Container className="h-full w-full">
-          <BarChart
-            accessibilityLayer
-            layout="vertical"
-            data={dataWithColors}
-            margin={{left: 14, right: 12}}
-          >
-            <YAxis
-              dataKey="label"
-              type="category"
-              tickLine={false}
-              tickMargin={10}
-              axisLine={false}
-            />
-            <XAxis dataKey="value" type="number" hide />
-            <Chart.Tooltip
-              content={
-                <Chart.TooltipContent
-                  itemName={<Trans message="Engagements" />}
-                />
-              }
-            />
-            <Bar dataKey="value" radius={5} />
-          </BarChart>
-        </Chart.Container>
+        {!isLoading && !isError && !!dataWithColors.length && (
+          <Chart.Container className="h-full w-full">
+            <BarChart
+              accessibilityLayer
+              layout="vertical"
+              data={dataWithColors}
+              margin={{left: 14, right: 12}}
+            >
+              <YAxis
+                dataKey="label"
+                type="category"
+                tickLine={false}
+                tickMargin={10}
+                axisLine={false}
+              />
+              <XAxis dataKey="value" type="number" hide />
+              <Chart.Tooltip
+                content={
+                  <Chart.TooltipContent
+                    itemName={<Trans message="Engagements" />}
+                  />
+                }
+              />
+              <Bar dataKey="value" radius={5} />
+            </BarChart>
+          </Chart.Container>
+        )}
         {isLoading && <Chart.LoadingIndicator />}
-        {!isLoading && !report?.data?.length && <Chart.NoDataIndicator />}
+        {isError && <ReportLoadError onRetry={refetch} isRetrying={isFetching} />}
+        {!isLoading && !isError && !report?.data?.length && <Chart.NoDataIndicator />}
       </Card.Content>
     </Card>
   );
 }
 
 function ReferrerChart(props: TrackedEventsInsightsProps) {
-  const {report, contentRef, isLoading} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, isFetching, refetch} = useAsyncChart({
     ...props,
     metric: 'referrers',
   });
@@ -336,7 +348,7 @@ function ReferrerChart(props: TrackedEventsInsightsProps) {
         ref={contentRef}
         className="compact-scrollbar relative min-h-80 min-w-0 overflow-y-auto overscroll-contain"
       >
-        {report?.data?.map((dataItem, index) => (
+        {!isLoading && !isError && report?.data?.map((dataItem, index) => (
           <div
             key={dataItem.label || index}
             className="mb-5 flex items-center justify-between gap-6 text-sm"
@@ -362,7 +374,8 @@ function ReferrerChart(props: TrackedEventsInsightsProps) {
           </div>
         ))}
         {isLoading && <Chart.LoadingIndicator />}
-        {!isLoading && !report?.data?.length && <Chart.NoDataIndicator />}
+        {isError && <ReportLoadError onRetry={refetch} isRetrying={isFetching} />}
+        {!isLoading && !isError && !report?.data?.length && <Chart.NoDataIndicator />}
       </Card.Content>
     </Card>
   );
@@ -410,7 +423,7 @@ function GeoChartWithCities(props: TrackedEventsInsightsProps) {
     [setParams],
   );
 
-  const {report, contentRef, isLoading} = useAsyncChart({
+  const {report, contentRef, isLoading, isError, isFetching, refetch} = useAsyncChart({
     ...props,
     metric: selectedCountry ? 'cities' : 'countries',
     country: selectedCountry,
@@ -424,6 +437,7 @@ function GeoChartWithCities(props: TrackedEventsInsightsProps) {
       datasetLabel={trans({message: 'Engagements'})}
       data={report?.data as any}
       isLoading={isLoading}
+      error={isError ? <ReportLoadError onRetry={refetch} isRetrying={isFetching} /> : undefined}
       contentRef={contentRef}
     />
   );
@@ -444,6 +458,7 @@ function useAsyncChart<Metric extends Reportmetric>({
   country,
 }: AsyncChartProps<Metric>) {
   const [isEnabled, setIsEnabled] = useState(false);
+  const workspaceId = useWorkspaceStore(state => String(state.activeWorkspace?.id ?? 'active-default'));
   const [searchParams] = useSearchParams();
 
   const params: Record<string, string> = {
@@ -465,16 +480,27 @@ function useAsyncChart<Metric extends Reportmetric>({
     }
   });
 
+  // Pin implicit creator scope to the selected workspace at request creation;
+  // preserve explicit admin and resource filters.
+  if (!params.workspace_id && workspaceId !== 'active-default') {
+    params.workspace_id = workspaceId;
+  }
+
+  const options = trackedEventsReportOptions(params);
   const query = useQuery({
-    ...trackedEventsReportOptions(params),
+    ...options,
     enabled: isEnabled,
-    staleTime: Infinity,
-    placeholderData: keepPreviousData,
+    staleTime: 60000,
   });
   const observerRef = useRef<IntersectionObserver>(null);
 
   const contentRef = useCallback((el: HTMLDivElement | null) => {
+    observerRef.current?.disconnect();
     if (el) {
+      if (typeof IntersectionObserver === 'undefined') {
+        setIsEnabled(true);
+        return;
+      }
       const observer = new IntersectionObserver(
         ([e]) => {
           if (e?.isIntersecting) {
@@ -494,7 +520,24 @@ function useAsyncChart<Metric extends Reportmetric>({
 
   return {
     report: query.data?.data?.[metric],
-    isLoading: query.isLoading,
+    isLoading: !isEnabled || query.isLoading,
+    isError: query.isError,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
     contentRef,
   };
+}
+
+function ReportLoadError({onRetry, isRetrying}: {
+  onRetry: () => Promise<unknown>;
+  isRetrying: boolean;
+}) {
+  return (
+    <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card px-4 text-center">
+      <p className="text-sm text-muted-foreground"><Trans message="Unable to load analytics" /></p>
+      <Button variant="outline" size="sm" disabled={isRetrying} onClick={() => void onRetry()}>
+        {isRetrying ? <Trans message="Retrying…" /> : <Trans message="Retry" />}
+      </Button>
+    </div>
+  );
 }
