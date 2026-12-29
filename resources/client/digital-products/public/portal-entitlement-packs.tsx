@@ -1,3 +1,4 @@
+import {purchasePageHref} from './account-purchases-paths';
 import {Button} from '@shadcn/button/button';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {FormattedDate} from '@ui/i18n/formatted-date';
@@ -106,8 +107,8 @@ export function PortalEntitlementPack({
               <Link
                 to={
                   variant === 'audio'
-                    ? `/myportal/audio/${order.id}`
-                    : `/myportal/downloads/${order.id}`
+                    ? purchasePageHref(`/myportal/audio/${order.id}`)
+                    : purchasePageHref(`/myportal/downloads/${order.id}`)
                 }
               />
             }

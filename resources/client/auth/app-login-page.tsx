@@ -1,3 +1,5 @@
+import {readPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
+import {Link} from 'react-router';
 import {GuestRoute} from '@common/auth/guards/guest-route';
 import {TwoFactorChallengePage} from '@common/auth/ui/account-settings/two-factor/two-factor-challenge-page';
 import {LoginPage} from '@common/auth/ui/login-page';
@@ -14,6 +16,11 @@ export function Component() {
     <TwoFactorChallengePage />
   ) : (
     <LoginPage onTwoFactorChallenge={() => setIsTwoFactor(true)}>
+      {readPurchaseReturn() && (
+        <Link to="/myportal?recovery=1" className="text-sm text-primary underline">
+          <Trans message="Recover purchases made with another email" />
+        </Link>
+      )}
       {site?.demo ? (
         <div className="fixed top-0 left-0 m-4 flex w-110 max-w-full flex-col gap-0.5 rounded-card border bg-card p-4 shadow-md">
           <div className="font-medium">

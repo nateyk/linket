@@ -50,7 +50,7 @@ describe('my portal course access', () => {
     expect(lessonPage).toContain('setTrial(false);');
     expect(lessonPage).not.toContain('else await load();');
     expect(lessonPage).toContain(
-      'else navigate(`/myportal/courses/${courseId}`);',
+      'else navigate(purchasePageHref(`/myportal/courses/${courseId}`));',
     );
     expect(coursePage).toContain("setError('Unable to load this course.')");
     expect(coursePage).toContain('const controller = new AbortController();');
@@ -71,7 +71,7 @@ describe('my portal course access', () => {
     expect(lessonPage).toContain(
       'isAxiosError(reason) && reason.response?.status === 403',
     );
-    expect(orderPage).toContain("apiClient.get('/api/v1/my-courses')");
+    expect(orderPage).toContain("apiClient.get(purchaseApiBase(true) + '/library'");
     expect(orderPage).toContain(
       '<Trans message="Unable to load your courses." />',
     );

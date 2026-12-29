@@ -123,9 +123,9 @@ test.describe('isolated buyer journey', () => {
     await expect(confirmation).toBeVisible({timeout: 30000});
     await expect(confirmation.getByText(fixture.product_title, {exact: true})).toBeVisible();
     await expect(confirmation.getByText('Total paid', {exact: true})).toBeVisible();
-    await expect(confirmation.getByRole('link', {name: 'Open My Portal'})).toHaveAttribute(
+    await expect(confirmation.getByRole('link', {name: 'Open Purchases'})).toHaveAttribute(
       'href',
-      '/myportal?section=orders',
+      '/account/purchases?section=orders',
     );
 
     await page.keyboard.press('Escape');
@@ -142,8 +142,11 @@ test.describe('isolated buyer journey', () => {
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
 
-    await page.goto('/my-protal');
-    await expect(page).toHaveURL(/\/myportal$/);
+    await page.goto('/account/purchases?section=orders');
+    await expect(page).toHaveURL(/\/login\?return_to=/);
+    expect(new URL(page.url()).searchParams.get('return_to')).toBe('/account/purchases?section=orders');
+    await page.goto('/myportal?recovery=1');
+    await expect(page).toHaveURL(/\/myportal\?recovery=1/);
     await expect(page.locator('#purchase-recovery-email')).toBeVisible({timeout: 15000});
     await page.locator('#purchase-recovery-email').fill(buyerEmail);
     await page.getByRole('button', {name: /Email me a sign-in code/i}).click();

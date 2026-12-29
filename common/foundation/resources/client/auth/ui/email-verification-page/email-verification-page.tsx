@@ -1,3 +1,4 @@
+import {readPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {retrieveUserOptions} from '@common/admin/users/users-queries';
 import {
   resendVerificationEmailOptions,
@@ -38,7 +39,7 @@ export function Component() {
         onSuccess: () => {
           const pendingFollow = readCreatorFollowIntent();
           void completeCreatorFollowIntent().finally(() => {
-            window.location.href = pendingFollow?.returnPath ?? window.location.href;
+            window.location.href = readPurchaseReturn() ?? pendingFollow?.returnPath ?? window.location.href;
           });
       },
       onError: err => onFormQueryError(err, form),

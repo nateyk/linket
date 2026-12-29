@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import {fireEvent, render, screen, within} from '@testing-library/react';
+import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {AxiosError} from 'axios';
 import type {ReactNode} from 'react';
 import {MemoryRouter} from 'react-router';
@@ -11,9 +11,9 @@ if (typeof Element.prototype.getAnimations !== 'function') {
   Element.prototype.getAnimations = () => [];
 }
 
-const get = vi.hoisted(() => vi.fn());
+const {get, post} = vi.hoisted(() => ({get: vi.fn(), post: vi.fn()}));
 
-vi.mock('@common/http/query-client', () => ({apiClient: {get}}));
+vi.mock('@common/http/query-client', () => ({apiClient: {get, post}}));
 vi.mock('@common/auth/use-auth', () => ({
   auth: {user: {name: 'Buyer'}, isLoggedIn: true},
 }));
@@ -60,54 +60,40 @@ const purchasedOrder = {
 };
 
 function renderPortal(section: string) {
+  window.history.replaceState({}, '', '/account/purchases?section=' + section);
   return render(
-    <MemoryRouter initialEntries={[`/myportal?section=${section}`]}>
-      <MyPortalLibrary mode="auth" />
+    <MemoryRouter initialEntries={[`/account/purchases?section=${section}`]}>
+      <MyPortalLibrary mode="auth" account />
     </MemoryRouter>,
   );
 }
 
-afterEach(() => get.mockReset());
+afterEach(() => { get.mockReset(); post.mockReset(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/'); });
 
 test('shows verified purchases beside account courses without replacing account progress', async () => {
-  get.mockImplementation(async (url: string) =>
-    url === '/api/v1/my-courses'
-      ? {data: {data: [accountCourse]}}
-      : {
-          data: {
-            orders: [purchasedOrder],
-            courses: [
-              {
-                ...accountCourse,
-                percent: 0,
-                lessons_done: 0,
-                next_lesson_id: 11,
-              },
-              purchasedCourse,
-            ],
-          },
-        },
-  );
+  get.mockResolvedValue({data: {orders: [purchasedOrder], courses: [accountCourse, purchasedCourse]}});
 
   renderPortal('courses');
 
   const courses = await screen.findAllByRole('article');
   expect(courses).toHaveLength(2);
+  expect(get).toHaveBeenCalledWith('/api/v1/account/purchases/library', expect.any(Object));
+  expect(get).toHaveBeenCalledTimes(1);
   expect(
     within(courses[0])
       .getByRole('link', {name: accountCourse.title})
       .getAttribute('href'),
-  ).toBe('/myportal/courses/1');
+  ).toBe('/account/purchases/courses/1');
   expect(
     within(courses[0])
       .getByRole('link', {name: 'Continue'})
       .getAttribute('href'),
-  ).toBe('/myportal/courses/1/lessons/12');
+  ).toBe('/account/purchases/courses/1/lessons/12');
   expect(
     within(courses[1])
       .getByRole('link', {name: 'Start course'})
       .getAttribute('href'),
-  ).toBe('/myportal/courses/2/lessons/21');
+  ).toBe('/account/purchases/courses/2/lessons/21');
 
   const inProgress = screen.getByRole('tab', {name: 'In progress'});
   fireEvent.click(inProgress);
@@ -135,7 +121,7 @@ test.each(['overview', 'orders'])(
       within(orderRow)
         .getByRole('link', {name: 'Open course'})
         .getAttribute('href'),
-    ).toBe('/myportal/courses/2');
+    ).toBe('/account/purchases/courses/2');
   },
 );
 
@@ -157,7 +143,7 @@ test('keeps secondary purchase actions in the order menu', async () => {
   }
 });
 
-test('offers purchase email verification while keeping account courses available', async () => {
+test('does not fall back to a guest cookie when account access is denied', async () => {
   const error = new AxiosError('Purchase email not verified');
   error.response = {status: 403, data: {}} as NonNullable<
     AxiosError['response']
@@ -172,11 +158,11 @@ test('offers purchase email verification while keeping account courses available
   renderPortal('courses');
 
   expect(
-    await screen.findByRole('link', {name: 'Verify purchase email'}),
+    await screen.findByRole('link', {name: 'Verify account email'}),
   ).toBeTruthy();
-  expect(
-    screen.getByRole('link', {name: 'Continue'}).getAttribute('href'),
-  ).toBe('/myportal/courses/1/lessons/12');
+  expect(screen.queryByRole('link', {name: 'Continue'})).toBeNull();
+  expect(get).toHaveBeenCalledWith('/api/v1/account/purchases/library', expect.any(Object));
+  expect(get).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(purchasedCourse.title)).toBeNull();
 });
 
@@ -193,10 +179,64 @@ test('does not imply an empty purchases library while email verification is pend
   renderPortal('overview');
 
   expect(
-    await screen.findByRole('link', {name: 'Verify purchase email'}),
+    await screen.findByRole('link', {name: 'Verify account email'}),
   ).toBeTruthy();
-  expect(screen.getByText('Verify your purchase email')).toBeTruthy();
+  expect(screen.getByText('Verify your account email')).toBeTruthy();
   expect(screen.queryByText('Recent orders')).toBeNull();
   expect(screen.queryByText('No files yet')).toBeNull();
   expect(screen.queryByText('No tracks yet')).toBeNull();
+});
+
+test('buyer with no purchases sees a real empty order history, not demo products', async () => {
+  get.mockResolvedValue({data: {courses: [], orders: []}});
+  renderPortal('orders');
+  expect(await screen.findByText('No orders yet')).toBeTruthy();
+  expect(screen.queryByText('Sample library layout')).toBeNull();
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+test('shows all order states and hides paid actions from unsettled orders', async () => {
+  const states = ['pending', 'verifying', 'failed', 'cancelled', 'refunded', 'manual_review', 'completed', 'unexpected'];
+  const labels = ['Pending', 'Verifying', 'Failed', 'Cancelled', 'Refunded', 'Under review', 'Paid', 'Unavailable'];
+  get.mockResolvedValue({data: {courses: [], orders: states.map((status, i) => ({
+    ...purchasedOrder,
+    id: 'state-' + i,
+    product_title: 'Order ' + i,
+    course_id: null,
+    status,
+    paid_at: status === 'completed' ? purchasedOrder.paid_at : null,
+    receipt_url: status === 'completed' ? '/account/purchases/orders/123/receipt' : null,
+  }))}});
+  renderPortal('orders');
+  await screen.findByText('Order 0');
+  for (const [i, label] of labels.entries()) {
+    const row = screen.getByText('Order ' + i).closest('tr')!;
+    expect(within(row).getAllByText(label).length).toBeGreaterThan(0);
+  }
+  fireEvent.click(screen.getByRole('button', {name: 'Order actions for Order 0'}));
+  expect(await screen.findByText('Report')).toBeTruthy();
+  expect(screen.queryByText('Resend receipt')).toBeNull();
+  expect(screen.queryByText('Download receipt')).toBeNull();
+  expect(screen.queryByText('Review')).toBeNull();
+});
+
+test('retry after a failed library request reloads account data without a guest fallback', async () => {
+  get.mockRejectedValueOnce(new AxiosError('Unavailable')).mockResolvedValueOnce({data: {courses: [], orders: []}});
+  renderPortal('orders');
+  expect(await screen.findByText('Purchases unavailable')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+  expect(await screen.findByText('No orders yet')).toBeTruthy();
+  expect(get).toHaveBeenCalledTimes(2);
+  for (const [url] of get.mock.calls) expect(url).toBe('/api/v1/account/purchases/library');
+});
+
+test('receipt resend uses the authenticated API and refreshes the library', async () => {
+  get.mockResolvedValue({data: {courses: [], orders: [{...purchasedOrder, status: 'completed'}]}});
+  post.mockResolvedValue({data: {message: 'queued'}, status: 200});
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()));
+  renderPortal('orders');
+  fireEvent.keyDown(await screen.findByRole('button', {name: 'Order actions for Free demo course'}), {key: 'ArrowDown'});
+  fireEvent.click(await screen.findByRole('menuitem', {name: 'Resend receipt'}));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/account/purchases/free-order/resend-receipt', {}, expect.any(Object)));
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
 });

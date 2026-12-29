@@ -122,7 +122,7 @@ describe('portal sidebar and bottom nav share one item source', () => {
   test('an unknown ?section= redirects to /myportal instead of rendering Overview', () => {
     expect(library).toContain('parsePortalSection(searchParams.get(');
     expect(library).toContain('activeSection === null');
-    expect(library).toContain('<Navigate to="/myportal" replace />');
+    expect(library).toContain('<Navigate to={account ? accountPurchasesPath : "/myportal"} replace />');
     expect(library).not.toContain(
       `parsePortalSection(searchParams.get('section')) ?? 'overview'`,
     );

@@ -1,3 +1,4 @@
+import {isAccountPurchasesPath, rememberPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {SiteConfig} from '@app/site-config';
 import {SettingsPreviewListener} from '@common/admin/settings/preview/settings-preview-listener';
 import {auth, useAuth} from '@common/auth/use-auth';
@@ -125,13 +126,15 @@ export function RootErrorElement() {
 }
 
 export const rootRouteMiddleware: MiddlewareFunction[] = [
-  ({pattern}) => {
+  ({pattern, request}) => {
     if (
       pattern !== '/verify-email' &&
       auth.user &&
       getBootstrapData().settings?.require_email_confirmation &&
       !auth.user?.email_verified_at
     ) {
+      const url = new URL(request.url);
+      if (isAccountPurchasesPath(url.pathname)) rememberPurchaseReturn(url.pathname + url.search);
       throw redirect('/verify-email');
     }
 

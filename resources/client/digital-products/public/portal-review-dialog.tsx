@@ -1,3 +1,4 @@
+import {purchaseActionBase} from './account-purchases-paths';
 import {apiClient} from '@common/http/query-client';
 import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
 import {Alert} from '@shadcn/alert/alert';
@@ -25,10 +26,12 @@ const ratingOptions = [1, 2, 3, 4, 5];
 
 export function PortalReviewDialog({
   order,
+  account = false,
   onClose,
   onSaved,
 }: {
   order: PortalOrder;
+  account?: boolean;
   onClose: () => void;
   onSaved: (review: PortalOrderReview) => void;
 }) {
@@ -52,7 +55,7 @@ export function PortalReviewDialog({
     try {
       const headers = await portalCsrfHeaders();
       const response = await apiClient.post<{review: PortalOrderReview}>(
-        `/api/v1/public/my-portal/purchases/${order.id}/review`,
+        `${purchaseActionBase(account)}/${order.id}/review`,
         {
           stars,
           title: title.trim() || null,

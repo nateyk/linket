@@ -1,3 +1,4 @@
+import {isAccountPurchaseSurface, purchaseApiBase, purchasePageHref} from './account-purchases-paths';
 import {Alert} from '@shadcn/alert/alert';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
@@ -38,6 +39,7 @@ function fileIcon(name: string | null) {
 }
 
 export function Component() {
+  const account = isAccountPurchaseSurface();
   const {orderId} = useParams<{orderId: string}>();
   const [order, setOrder] = useState<PackDetailOrder | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -57,7 +59,7 @@ export function Component() {
     setOrder(null);
 
     apiClient
-      .get('/api/v1/public/my-portal/library', {signal: controller.signal})
+      .get(purchaseApiBase(account) + '/library', {signal: controller.signal})
       .then(response => {
         const payload = response.data;
         const orders = (payload?.orders ??
@@ -65,7 +67,7 @@ export function Component() {
           []) as PackDetailOrder[];
         const found =
           findPackOrder(orders, orderId, 'download') ??
-          demoPackOrder(orderId, 'download');
+          (account ? undefined : demoPackOrder(orderId, 'download'));
         if (!found) {
           setError('This download is not available in your library.');
           return;
@@ -77,7 +79,7 @@ export function Component() {
         if (reason instanceof DOMException && reason.name === 'AbortError') {
           return;
         }
-        const demo = demoPackOrder(orderId, 'download');
+        const demo = account ? undefined : demoPackOrder(orderId, 'download');
         if (demo) {
           setOrder(demo);
           return;
@@ -89,7 +91,7 @@ export function Component() {
       });
 
     return () => controller.abort();
-  }, [orderId, attempt]);
+  }, [orderId, attempt, account]);
 
   const onDownload = async (download: PackDetailDownload) => {
     if (!order) {
@@ -159,7 +161,7 @@ export function Component() {
         <Button
           variant="outline"
           className="mt-4 w-fit"
-          render={<Link to="/myportal?section=downloads" />}
+          render={<Link to={purchasePageHref("/myportal?section=downloads")} />}
         >
           <Trans message="Back to downloads" />
         </Button>
@@ -175,7 +177,7 @@ export function Component() {
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-4">
           <Link
-            to="/myportal?section=downloads"
+            to={purchasePageHref("/myportal?section=downloads")}
             className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />
@@ -289,7 +291,7 @@ export function Component() {
               ) : (
                 <p className="px-4 py-5 text-sm text-muted-foreground">
                   <Trans message="No downloadable files are available for this purchase right now." />{' '}
-                  <Link className="underline" to="/myportal?section=orders">
+                  <Link className="underline" to={purchasePageHref("/myportal?section=orders")}>
                     <Trans message="View order history" />
                   </Link>
                 </p>

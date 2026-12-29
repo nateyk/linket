@@ -1062,7 +1062,7 @@ function OrderConfirmationDialog({
           )}
 
           <Link
-            to={isCourse ? '/myportal?section=courses' : '/myportal?section=orders'}
+            to={isCourse ? '/account/purchases?section=courses' : '/account/purchases?section=orders'}
             className={cn(
               buttonVariants({variant: 'ghost', size: 'lg'}),
               buttonAppearance.className,
@@ -1071,7 +1071,7 @@ function OrderConfirmationDialog({
             style={buttonAppearance.style}
           >
             {isCourse ? <BookOpenIcon aria-hidden="true" /> : <ShoppingBagIcon aria-hidden="true" />}
-            <Trans message="Open My Portal" />
+            <Trans message="Open Purchases" />
           </Link>
         </Dialog.Content>
       </Dialog.Portal>

@@ -15,6 +15,7 @@ export type PackDetailDownload = {
 export type PackDetailOrder = {
   id: string;
   product_title: string | null;
+  status?: string;
   product_cover?: string | null;
   product_type?: string | null;
   course_id?: number | null;
@@ -33,7 +34,7 @@ export function findPackOrder(
   kind: 'download' | 'audio',
 ): PackDetailOrder | undefined {
   return orders.find(order => {
-    if (order.id !== orderId) {
+    if (order.id !== orderId || (order.status && order.status !== 'completed')) {
       return false;
     }
     if (kind === 'audio') {

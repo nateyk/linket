@@ -1,3 +1,6 @@
+import {AccountPurchasesLayout} from './account-purchases-layout';
+import {PortalSectionLayout} from './portal-section-layout';
+import {isAccountPurchasesPath, purchasePageHref} from './account-purchases-paths';
 import {cn} from '@ui/utils/cn';
 import {Trans} from '@ui/i18n/trans';
 import {useSettings} from '@ui/settings/use-settings';
@@ -29,6 +32,11 @@ export function MyPortalShell({
   const isDarkMode = useIsDarkMode();
   const {pathname} = useLocation();
   const navigate = useNavigate();
+  if (isAccountPurchasesPath(pathname)) {
+    return <AccountPurchasesLayout>
+      <PortalSectionLayout title={<Trans message="Purchases" />}>{children}</PortalSectionLayout>
+    </AccountPurchasesLayout>;
+  }
   const logo = isDarkMode
     ? branding.logo_light || branding.logo_dark
     : branding.logo_dark || branding.logo_light;
@@ -37,10 +45,10 @@ export function MyPortalShell({
       <header className="sticky top-0 z-10 shrink-0 border-b border-border bg-background">
         <div className="mx-auto flex w-full max-w-7xl items-center px-4 py-3 sm:px-6 lg:px-8">
           {logo ? (
-            <Logo logoType="wide" className="h-7" url="/myportal" />
+            <Logo logoType="wide" className="h-7" url={purchasePageHref("/myportal")} />
           ) : (
             <Link
-              to="/myportal"
+              to={purchasePageHref("/myportal")}
               aria-label={branding.site_name}
               className="text-base font-semibold text-foreground"
             >
@@ -84,10 +92,10 @@ export function MyPortalShell({
         activeSection={sectionForShellPath(pathname)}
         onSectionChange={section => {
           if (section === 'overview') {
-            navigate('/myportal');
+            navigate(purchasePageHref('/myportal'));
             return;
           }
-          navigate(`/myportal?section=${section}`);
+          navigate(purchasePageHref(`/myportal?section=${section}`));
         }}
       />
     </div>

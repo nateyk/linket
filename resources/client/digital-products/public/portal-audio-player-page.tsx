@@ -1,3 +1,4 @@
+import {isAccountPurchaseSurface, purchaseApiBase, purchasePageHref} from './account-purchases-paths';
 import {Alert} from '@shadcn/alert/alert';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
@@ -43,6 +44,7 @@ export function Component() {
   const [elapsed, setElapsed] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackFailed, setPlaybackFailed] = useState(false);
+  const account = isAccountPurchaseSurface();
   const {orderId} = useParams<{orderId: string}>();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [order, setOrder] = useState<PackDetailOrder | null>(null);
@@ -67,7 +69,7 @@ export function Component() {
     setOrder(null);
 
     apiClient
-      .get('/api/v1/public/my-portal/library', {signal: controller.signal})
+      .get(purchaseApiBase(account) + '/library', {signal: controller.signal})
       .then(response => {
         const payload = response.data;
         const orders = (payload?.orders ??
@@ -75,7 +77,7 @@ export function Component() {
           []) as PackDetailOrder[];
         const found =
           findPackOrder(orders, orderId, 'audio') ??
-          demoPackOrder(orderId, 'audio');
+          (account ? undefined : demoPackOrder(orderId, 'audio'));
         if (!found) {
           setError('This audio pack is not available in your library.');
           return;
@@ -87,7 +89,7 @@ export function Component() {
         if (reason instanceof DOMException && reason.name === 'AbortError') {
           return;
         }
-        const demo = demoPackOrder(orderId, 'audio');
+        const demo = account ? undefined : demoPackOrder(orderId, 'audio');
         if (demo) {
           setOrder(demo);
           return;
@@ -99,7 +101,7 @@ export function Component() {
       });
 
     return () => controller.abort();
-  }, [orderId, attempt]);
+  }, [orderId, attempt, account]);
 
   const tracks = order?.downloads.filter(d => d.available) ?? [];
   const track = tracks[current] as PackDetailDownload | undefined;
@@ -229,7 +231,7 @@ export function Component() {
         <Button
           variant="outline"
           className="mt-4 w-fit"
-          render={<Link to="/myportal?section=audio" />}
+          render={<Link to={purchasePageHref("/myportal?section=audio")} />}
         >
           <Trans message="Back to audio library" />
         </Button>
@@ -268,7 +270,7 @@ export function Component() {
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-4">
           <Link
-            to="/myportal?section=audio"
+            to={purchasePageHref("/myportal?section=audio")}
             className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />

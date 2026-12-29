@@ -147,8 +147,8 @@ describe('public product checkout interactions', () => {
     const confirmation = await screen.findByRole('dialog', {name: 'Free product claimed'});
     expect(within(confirmation).getByText('free-order-7')).toBeTruthy();
     expect(within(confirmation).queryByText(/payment method|receipt sent/i)).toBeNull();
-    expect(within(confirmation).getByRole('link', {name: 'Open My Portal'}).getAttribute('href'))
-      .toBe(`/myportal?section=${section}`);
+    expect(within(confirmation).getByRole('link', {name: 'Open Purchases'}).getAttribute('href'))
+      .toBe(`/account/purchases?section=${section}`);
 
     fireEvent.click(within(confirmation).getByRole('button', {name: 'Close dialog'}));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -295,8 +295,8 @@ describe('product payment return', () => {
     const confirmation = await screen.findByRole('dialog', {name: 'Payment successful!'});
     expect(within(confirmation).getByText(/receipt sent to buyer@example.com/i)).toBeTruthy();
     expect(within(confirmation).queryByText('Your files are being prepared')).toBeNull();
-    expect(within(confirmation).getByRole('link', {name: 'Open My Portal'}).getAttribute('href'))
-      .toBe('/myportal?section=courses');
+    expect(within(confirmation).getByRole('link', {name: 'Open Purchases'}).getAttribute('href'))
+      .toBe('/account/purchases?section=courses');
   });
 
   it.each([

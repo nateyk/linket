@@ -17,24 +17,14 @@ class PortalCourseAccess
 
     public function canAccessCourse(DigitalProductOrderRecovery $recovery, Course $course): bool
     {
-        $hash = $this->emailHash($recovery);
-
-        if (app(EnrollmentService::class)->isEnrolledByPortal($course, $hash)) {
-            return true;
-        }
-
-        return StorefrontOrder::query()
-            ->where('status', 'paid')
-            ->whereRaw('LOWER(buyer_email) = ?', [strtolower(trim((string) $recovery->email))])
+        return app(\App\Storefront\OrderRecoveryService::class)->paidOrders($recovery)
             ->whereHas('product.course', fn ($q) => $q->where('courses.id', $course->id))
             ->exists();
     }
 
     public function ensureEnrollment(DigitalProductOrderRecovery $recovery, Course $course): ?Enrollment
     {
-        $order = StorefrontOrder::query()
-            ->where('status', 'paid')
-            ->whereRaw('LOWER(buyer_email) = ?', [strtolower(trim((string) $recovery->email))])
+        $order = app(\App\Storefront\OrderRecoveryService::class)->paidOrders($recovery)
             ->whereHas('product.course', fn ($q) => $q->where('courses.id', $course->id))
             ->latest('paid_at')
             ->first();

@@ -1,3 +1,4 @@
+import {purchasePageHref} from '@app/digital-products/public/account-purchases-paths';
 import {stripLessonHtmlToText} from '@app/dashboard/courses/lesson-dirty';
 import {StaticPageTitle} from '@common/seo/static-page-title';
 import {MyPortalShell} from '@app/digital-products/public/my-portal-shell';
@@ -296,10 +297,10 @@ export function Component() {
         const flat = targetCourse.chapters.flatMap((ch: any) => ch.lessons);
         const idx = flat.findIndex((l: any) => l.id === Number(lessonId));
         const next = flat[idx + 1];
-        if (next) navigate(`/myportal/courses/${courseId}/lessons/${next.id}`);
-        else navigate(`/myportal/courses/${courseId}`);
+        if (next) navigate(purchasePageHref(`/myportal/courses/${courseId}/lessons/${next.id}`));
+        else navigate(purchasePageHref(`/myportal/courses/${courseId}`));
       } else {
-        navigate(`/myportal/courses/${courseId}`);
+        navigate(purchasePageHref(`/myportal/courses/${courseId}`));
       }
     } catch (reason) {
       if (isAxiosError(reason) && reason.response?.status === 422) {
@@ -364,7 +365,7 @@ export function Component() {
         </Alert.Root>
         <Button
           className="w-fit"
-          render={<Link to={`/myportal/courses/${courseId}`} />}
+          render={<Link to={purchasePageHref(`/myportal/courses/${courseId}`)} />}
         >
           <Trans message="Back to course" />
         </Button>
@@ -384,7 +385,7 @@ export function Component() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Button
             className="w-fit"
-            render={<Link to={`/myportal/courses/${courseId}`} />}
+            render={<Link to={purchasePageHref(`/myportal/courses/${courseId}`)} />}
           >
             <Trans message="Back to course" />
           </Button>
@@ -394,7 +395,7 @@ export function Component() {
           <Button
             variant="outline"
             className="w-fit"
-            render={<Link to="/myportal" />}
+            render={<Link to={purchasePageHref("/myportal")} />}
           >
             <Trans message="Back to My Portal" />
           </Button>
@@ -427,7 +428,7 @@ export function Component() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Button
             className="w-fit"
-            render={<Link to={`/myportal/courses/${courseId}`} />}
+            render={<Link to={purchasePageHref(`/myportal/courses/${courseId}`)} />}
           >
             <Trans message="Back to course" />
           </Button>
@@ -437,7 +438,7 @@ export function Component() {
           <Button
             variant="outline"
             className="w-fit"
-            render={<Link to="/myportal" />}
+            render={<Link to={purchasePageHref("/myportal")} />}
           >
             <Trans message="Back to My Portal" />
           </Button>
@@ -691,7 +692,7 @@ export function Component() {
         aria-label="Previous lesson"
         onClick={() => {
           if (prevLesson) {
-            navigate(`/myportal/courses/${courseId}/lessons/${prevLesson.id}`);
+            navigate(purchasePageHref(`/myportal/courses/${courseId}/lessons/${prevLesson.id}`));
           }
         }}
       >
@@ -718,7 +719,7 @@ export function Component() {
         aria-label="Next lesson"
         onClick={() => {
           if (nextLesson) {
-            navigate(`/myportal/courses/${courseId}/lessons/${nextLesson.id}`);
+            navigate(purchasePageHref(`/myportal/courses/${courseId}/lessons/${nextLesson.id}`));
           }
         }}
       >
@@ -768,14 +769,14 @@ export function Component() {
             variant="ghost"
             size="icon"
             className="size-11 shrink-0"
-            render={<Link to="/myportal?section=courses" />}
+            render={<Link to={purchasePageHref("/myportal?section=courses")} />}
             aria-label="My courses"
           >
             <ArrowLeftIcon aria-hidden="true" />
           </Button>
           <div className="min-w-0 flex-1">
             <Link
-              to={`/myportal/courses/${courseId}`}
+              to={purchasePageHref(`/myportal/courses/${courseId}`)}
               className="line-clamp-2 text-xs leading-snug font-medium text-muted-foreground hover:text-foreground hover:underline sm:text-sm"
             >
               {courseTitle ?? <Trans message="Course" />}
