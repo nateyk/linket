@@ -84,7 +84,7 @@ vi.mock('./store-front', () => ({
 
 const ABOUT_HTML = '<p>About this creator</p>';
 
-function makeBiolink(overrides: Record<string, unknown> = {}) {
+function makeBiolink(overrides: Record<string, unknown> = {}, displayName = 'Nathanael') {
   return {
     short_url: 'https://link.et/test',
     ...overrides,
@@ -93,7 +93,7 @@ function makeBiolink(overrides: Record<string, unknown> = {}) {
     public_item_count: 2,
     native_messaging_enabled: true,
     profile_config: {
-      display_name: 'Nathanael',
+      display_name: displayName,
       profile_title: 'Creative director',
       bio: 'Designs things.',
       about_html: ABOUT_HTML,
@@ -302,6 +302,49 @@ describe('creator profile on mobile', () => {
     expect(within(mobileBranch()).queryByTestId('mobile-storefront-section-nav')).toBeNull();
   });
 
+  test('mobile catalog puts flexible creator identity first and a quiet 44px share action last', () => {
+    const longName = 'A long creator name that exceeds even a small mobile viewport';
+    render(
+      <CreatorProfileLayout
+        biolink={makeBiolink({}, longName)}
+        appearance={null}
+        content={[shopWidget]}
+      />,
+    );
+    const header = within(section('Products')!).getByTestId('mobile-catalog-heading');
+    const avatar = header.querySelector('[data-slot="avatar"]')!;
+    const name = within(header).getByText(longName);
+    const identity = name.parentElement!;
+    const share = within(header).getByRole('button', {name: 'Share'});
+    expect(avatar.nextElementSibling).toBe(identity);
+    expect(identity.nextElementSibling).toBe(share);
+    expect(identity.className).toContain('min-w-0');
+    expect(identity.className).toContain('flex-1');
+    expect(name.className).toContain('truncate');
+    expect(name.title).toBe(longName);
+    expect(share.className).toContain('size-11');
+    expect(share.className).toContain('shrink-0');
+    expect(share.className).toContain('rounded-button');
+    expect(share.className).toContain('focus-visible:outline-[var(--biolink-focus)]');
+    expect(share.className).not.toContain('shadow-');
+    expect(share.className).not.toContain('ring-1');
+    expect(share.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(within(header).getByText('Available for work')).toBeTruthy();
+  });
+
+  test('creator identity stays visible when the catalog has no share URL', () => {
+    render(
+      <CreatorProfileLayout
+        biolink={makeBiolink({short_url: undefined})}
+        appearance={null}
+        content={[shopWidget]}
+      />,
+    );
+    const header = within(section('Products')!).getByTestId('mobile-catalog-heading');
+    expect(within(header).getByText('Nathanael')).toBeTruthy();
+    expect(within(header).queryByRole('button', {name: 'Share'})).toBeNull();
+  });
+
   test('Services gets the same sticky creator header, without a duplicate heading', async () => {
     const user = userEvent.setup();
     render(
@@ -319,6 +362,7 @@ describe('creator profile on mobile', () => {
       level: 2,
     });
     expect(title.closest('[data-testid="mobile-catalog-heading"]')).toBeTruthy();
+    expect(within(services).getByRole('button', {name: 'Share'})).toBeTruthy();
     expect(within(services).getAllByRole('heading', {name: 'Services'})).toHaveLength(1);
     expect(navButton('Services').getAttribute('aria-pressed')).toBe('true');
     expect(within(services).queryByText(/items? for sale/)).toBeNull();

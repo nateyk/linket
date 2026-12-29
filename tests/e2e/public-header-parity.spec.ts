@@ -76,6 +76,10 @@ test('guest desktop pages share the canonical header and keep Blade SEO content'
     const links = await nav.locator('a').evaluateAll(elements =>
       elements.map(element => element.getAttribute('href')),
     );
+    expect(links, `${pathname} legacy portal menu`).not.toContain('/myportal');
+    await expect(nav.getByRole('link', {name: 'My Portal', exact: true})).toHaveCount(0);
+    await expect(nav.getByRole('link', {name: 'Pricing', exact: true})).toHaveAttribute('href', '/pricing');
+    await expect(nav.getByRole('link', {name: 'Contact', exact: true})).toHaveAttribute('href', '/contact');
     if (canonicalLinks) {
       expect(links, `${pathname} navigation destinations`).toEqual(canonicalLinks);
     } else {
@@ -160,6 +164,9 @@ test.describe('guest mobile header', () => {
       await trigger.click();
       const nav = page.getByRole('navigation', {name: 'Mobile navigation'});
       await expect(nav.getByRole('link', {name: 'Pricing'})).toHaveAttribute('href', '/pricing');
+      await expect(nav.getByRole('link', {name: 'Contact', exact: true})).toHaveAttribute('href', '/contact');
+      await expect(nav.getByRole('link', {name: 'My Portal', exact: true})).toHaveCount(0);
+      await expect(nav.locator('a[href="/myportal"]')).toHaveCount(0);
       await expect(nav.getByRole('list', {name: 'More'})).toHaveCount(0);
       await page.getByRole('button', {name: 'Close menu'}).click();
     }
@@ -249,6 +256,8 @@ async function headerVisualStyle(page: Page) {
   const header = page.locator('[data-slot="public-header"]');
   await expect(header).toHaveCount(1);
   const nav = header.getByRole('navigation', {name: 'Main navigation'});
+  await expect(nav.getByRole('link', {name: 'My Portal', exact: true})).toHaveCount(0);
+  await expect(nav.locator('a[href="/myportal"]')).toHaveCount(0);
   const signup = header.getByRole('link', {name: 'Get started', exact: true});
   const signupStyle = await settledSignupStyle(page, signup);
   return {
@@ -268,6 +277,9 @@ async function drawerVisualStyle(page: Page) {
   const dialog = page.getByRole('dialog');
   const nav = dialog.getByRole('navigation', {name: 'Mobile navigation'});
   const signup = await settledSignupStyle(page, dialog.getByRole('link', {name: 'Get started', exact: true}));
+  await expect(nav.getByRole('link', {name: 'My Portal', exact: true})).toHaveCount(0);
+  await expect(nav.locator('a[href="/myportal"]')).toHaveCount(0);
+  await expect(nav.getByRole('link', {name: 'Contact', exact: true})).toBeVisible();
   const pricing = await visualStyle(nav.getByRole('link', {name: 'Pricing', exact: true}));
   await nav.getByRole('button', {name: 'Features'}).click();
   const styles = {

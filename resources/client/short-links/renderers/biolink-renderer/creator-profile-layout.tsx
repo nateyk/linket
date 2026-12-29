@@ -195,31 +195,38 @@ function MobileCatalogHeading({
         className="top-0 pointer-events-none h-[calc(100%+1rem)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_1.5rem),rgb(0_0_0/0.92)_calc(100%_-_1.15rem),rgb(0_0_0/0.5)_calc(100%_-_0.65rem),rgb(0_0_0/0.1)_calc(100%_-_0.2rem),transparent)]"
       />
       <h2 className="sr-only">{title}</h2>
-      <div className="relative flex items-center gap-3 px-4 py-2 text-[var(--biolink-text)] sm:px-6">
+      <div className="relative flex min-w-0 items-center gap-2.5 px-4 py-1.5 text-[var(--biolink-text)] sm:px-6">
+        <Avatar.Root className={cn(biolinkAvatarClassName, 'size-10 shrink-0')}>
+          <Avatar.Image src={profile.avatar_url} alt="" decoding="async" />
+          <Avatar.ColorFallback aria-hidden="true">{profile.display_name}</Avatar.ColorFallback>
+        </Avatar.Root>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold" title={profile.display_name}>
+            {profile.display_name}
+          </p>
+          {profile.available_for_work && (
+            <p className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-[var(--biolink-muted-text)]">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[var(--biolink-positive)]" />
+              <span className="min-w-0 truncate">
+                <Trans message="Available for work" />
+              </span>
+            </p>
+          )}
+        </div>
         {url && (
           <button
             type="button"
             aria-label={trans(message('Share'))}
             onClick={shareStore}
-            className={cn(biolinkSurfaceClassName, biolinkControlHoverClassName, 'grid size-11 shrink-0 place-items-center rounded-button focus-visible:outline-2 focus-visible:outline-[var(--biolink-focus)]')}
+            className={cn(
+              biolinkControlHoverClassName,
+              'grid size-11 shrink-0 place-items-center rounded-button text-[var(--biolink-text)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--biolink-focus)]',
+            )}
           >
             {copied ? <CheckIcon aria-hidden="true" size={18} /> : <Share2Icon aria-hidden="true" size={18} />}
             <span role="status" className="sr-only">{copied && <Trans message="Link copied" />}</span>
           </button>
         )}
-        <Avatar.Root className={cn(biolinkAvatarClassName, 'size-10 shrink-0')}>
-          <Avatar.Image src={profile.avatar_url} alt="" decoding="async" />
-          <Avatar.ColorFallback aria-hidden="true">{profile.display_name}</Avatar.ColorFallback>
-        </Avatar.Root>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{profile.display_name}</p>
-          {profile.available_for_work && (
-            <p className="flex items-center gap-1.5 text-xs">
-              <span className="size-2 shrink-0 rounded-full bg-[var(--biolink-positive)]" />
-              <Trans message="Available for work" />
-            </p>
-          )}
-        </div>
       </div>
     </div>
   );

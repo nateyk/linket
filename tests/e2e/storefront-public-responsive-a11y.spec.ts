@@ -83,6 +83,40 @@ async function captureAndCheckReflow(
   expect(overflow, `${label}: horizontal overflow in published UI`).toBeLessThanOrEqual(1);
 }
 
+async function checkMobileCatalogHeader(page: Page) {
+  const header = page.getByTestId('mobile-catalog-heading').filter({visible: true});
+  const share = header.getByRole('button', {name: 'Share'});
+  await expect(share).toBeVisible();
+  const metrics = await share.evaluate(button => {
+    const row = button.parentElement!;
+    const avatar = row.querySelector('[data-slot="avatar"]')!;
+    const name = row.querySelector<HTMLElement>('p[title]')!;
+    const actionBounds = button.getBoundingClientRect();
+    const nameBounds = name.getBoundingClientRect();
+    const avatarBounds = avatar.getBoundingClientRect();
+    return {
+      width: actionBounds.width,
+      height: actionBounds.height,
+      avatarRight: avatarBounds.right,
+      nameLeft: nameBounds.left,
+      nameRight: nameBounds.right,
+      shareLeft: actionBounds.left,
+      shareRight: actionBounds.right,
+      viewportWidth: document.documentElement.clientWidth,
+      textColor: getComputedStyle(row).color,
+      shareColor: getComputedStyle(button).color,
+      shadow: getComputedStyle(button).boxShadow,
+    };
+  });
+  expect(metrics.width).toBeGreaterThanOrEqual(44);
+  expect(metrics.height).toBeGreaterThanOrEqual(44);
+  expect(metrics.avatarRight).toBeLessThanOrEqual(metrics.nameLeft + 1);
+  expect(metrics.nameRight).toBeLessThanOrEqual(metrics.shareLeft + 1);
+  expect(metrics.shareRight).toBeLessThanOrEqual(metrics.viewportWidth);
+  expect(metrics.shareColor).toBe(metrics.textColor);
+  expect(metrics.shadow).toBe('none');
+}
+
 test.describe('SF-12 published storefront and product responsive evidence', () => {
   test.skip(!isolated, 'Requires loopback / DDEV server and disposable test DB');
   test.use({
@@ -105,6 +139,7 @@ test.describe('SF-12 published storefront and product responsive evidence', () =
         page.getByRole('heading', {level: 3, name: fixture.product_title})
           .filter({visible: true}).first(),
       ).toBeVisible({timeout: 30000});
+      if (size.width <= 430) await checkMobileCatalogHeader(page);
       await captureAndCheckReflow(page, info, `store-${size.width}`);
 
       const productResponse = await page.goto(fixture.product_url);
@@ -126,6 +161,44 @@ test.describe('SF-12 published storefront and product responsive evidence', () =
         );
       }
       await captureAndCheckReflow(page, info, `product-${size.width}`);
+    });
+  }
+
+  for (const variant of ['light', 'dark'] as const) {
+    test(`320px ${variant} storefront: mobile creator identity and share stay in bounds with a long name`, async ({page}) => {
+      test.skip(!process.env.LINKET_E2E_PUBLIC_SERVICE_URL, 'Requires the saved SF-12 Appearance seed');
+      await page.setViewportSize({width: 320, height: 900});
+      expect((await page.goto(`/sf12-appearance-${variant}`))?.ok()).toBe(true);
+      await checkMobileCatalogHeader(page);
+
+      // Stress the live rendered row using a temporary synthetic label only.
+      // This does not change the saved creator profile or issue a request.
+      const header = page.getByTestId('mobile-catalog-heading').filter({visible: true});
+      const name = header.locator('p[title]');
+      const nameLayout = await name.evaluate(element => {
+        const original = element.textContent;
+        try {
+          element.textContent = 'LongCreatorIdentityWithoutSpaces'.repeat(5);
+          const css = getComputedStyle(element);
+          const share = element.parentElement!.nextElementSibling!;
+          return {
+            clipped: element.scrollWidth > element.clientWidth,
+            ellipsis: css.textOverflow,
+            nameRight: element.getBoundingClientRect().right,
+            shareLeft: share.getBoundingClientRect().left,
+            viewportOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        } finally {
+          element.textContent = original;
+        }
+      });
+      expect(nameLayout.clipped).toBe(true);
+      expect(nameLayout.ellipsis).toBe('ellipsis');
+      expect(nameLayout.nameRight).toBeLessThanOrEqual(nameLayout.shareLeft + 1);
+      expect(nameLayout.viewportOverflow).toBeLessThanOrEqual(1);
+      const share = header.getByRole('button', {name: 'Share'});
+      await share.focus();
+      await expect(share).toBeFocused();
     });
   }
 

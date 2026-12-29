@@ -22,6 +22,7 @@
             && !preg_match('/[\x00-\x20\x5c{}]/', $action);
       @endphp
       @continue(\App\Core\Seo\PublicSocialLink::isGenericHomepage($action))
+      @continue(\App\Core\Seo\PublicNavigationLink::isLegacyPortalRoot($action, url('/')))
       @if ($matches && $publicLink && !empty($item['label']))
         <a href="{{ $action }}">{{ $item['label'] }}</a>
       @endif
