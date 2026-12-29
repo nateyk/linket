@@ -26,7 +26,10 @@ const radiusPx: Record<string, number> = {
 
 function radiusTokenFor(rule: string, property: string): string {
   const block = css.match(new RegExp(`\\.${rule}\\s*\\{([^}]*)\\}`))?.[1];
-  expect(block, `expected a .${rule} block in common-tailwind.css`).toBeTruthy();
+  expect(
+    block,
+    `expected a .${rule} block in common-tailwind.css`,
+  ).toBeTruthy();
   const token = block!.match(
     new RegExp(`--${property}:\\s*var\\(--radius-([a-z0-9]+)\\)`),
   )?.[1];
@@ -69,4 +72,20 @@ describe('theme radius family keeps fields tighter than buttons', () => {
       );
     });
   }
+});
+
+test('homepage hero screenshot uses the shared theme card radius with concentric image corners', () => {
+  const showcaseCss = fs.readFileSync(
+    'common/foundation/resources/client/ui/landing-page/creator-showcase.css',
+    'utf8',
+  );
+  expect(showcaseCss).toContain(
+    '--creator-hero-frame-radius: var(--be-radius-card, var(--radius-3xl));',
+  );
+  expect(showcaseCss).toMatch(
+    /\.creator-showcase-hero-frame figure\s*\{\s*border-radius: var\(--creator-hero-frame-radius\);/,
+  );
+  expect(showcaseCss).toMatch(
+    /\.creator-hero-mat > img\s*\{[^}]*border-radius: max\(0px, calc\(var\(--creator-hero-frame-radius\) - var\(--creator-hero-mat-inset\) - 1px\)\);/,
+  );
 });

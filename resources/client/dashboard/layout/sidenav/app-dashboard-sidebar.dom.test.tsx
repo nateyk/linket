@@ -14,6 +14,7 @@ vi.mock('@common/menus/use-custom-menu', () => ({
         ? [
             {id: 'overview', label: 'Overview', action: '/dashboard'},
             {id: 'items', label: 'My Products', action: '/dashboard/items'},
+            {id: 'insights', label: 'Insights', action: '/dashboard/insights'},
             {
               id: 'pixels',
               label: 'Tracking pixels',
@@ -56,13 +57,23 @@ test.each([false, true])(
     const messages = screen.getByRole('link', {name: 'Messages'});
     const trackingPixels = screen.getByRole('link', {name: 'Tracking pixels'});
     const icon = messages.querySelector('svg')!;
-    const peer = trackingPixels.querySelector('svg')!;
+    const insights = screen.getByRole('link', {name: 'Insights'});
 
-    expect(icon.classList.contains('lucide-message-square-text')).toBe(true);
-    expect(icon.getAttribute('viewBox')).toBe(peer.getAttribute('viewBox'));
-    expect(icon.getAttribute('stroke-width')).toBe(
-      peer.getAttribute('stroke-width'),
-    );
+    expect(icon.classList.contains('lucide-messages-square')).toBe(true);
+    expect(icon.querySelectorAll('path')).toHaveLength(2);
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    for (const link of [insights, trackingPixels]) {
+      const peer = link.querySelector('svg')!;
+      for (const attr of [
+        'viewBox',
+        'stroke-width',
+        'stroke-linecap',
+        'stroke-linejoin',
+      ]) {
+        expect(icon.getAttribute(attr)).toBe(peer.getAttribute(attr));
+      }
+      expect(link.className).toContain("[&_svg:not([class*='size-'])]:size-4");
+    }
     expect(messages.className).toContain(
       "[&_svg:not([class*='size-'])]:size-4",
     );

@@ -355,3 +355,41 @@ test('creator homepage visual parity: stages stay compact and reflow on desktop 
     await expect(visiblePanel).toHaveAttribute('aria-labelledby', (await first.getAttribute('id'))!);
   }
 });
+
+
+test('creator homepage visual parity: hero corners follow the theme card radius', async ({page}) => {
+  await page.goto('/');
+  const frame = page.locator('#root .creator-showcase-hero-frame');
+  await expect(frame.locator('figure').first()).toBeVisible();
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    for (const theme of ['radius-none', 'radius-sm', 'radius-md', 'radius-lg']) {
+      const radii = await frame.evaluate((element, themeClass) => {
+        const reference = document.createElement('div');
+        reference.className = 'rounded-card';
+        element.append(reference);
+        element.classList.add(themeClass);
+        try {
+          const figure = element.querySelector('figure')!;
+          const outer = getComputedStyle(figure);
+          const image = figure.matches('.creator-hero-mat') ? figure.querySelector('img') : null;
+          return {
+            outer: parseFloat(outer.borderTopLeftRadius),
+            reference: parseFloat(getComputedStyle(reference).borderTopLeftRadius),
+            inset: parseFloat(outer.paddingLeft) + parseFloat(outer.borderLeftWidth),
+            inner: image ? parseFloat(getComputedStyle(image).borderTopLeftRadius) : null,
+          };
+        } finally {
+          element.classList.remove(themeClass);
+          reference.remove();
+        }
+      }, theme);
+      expect(radii.outer, `${theme} at ${width}px`).toBe(radii.reference);
+      if (radii.inner !== null) {
+        expect(radii.inner).toBeCloseTo(Math.max(0, radii.outer - radii.inset), 1);
+      }
+      if (theme === 'radius-none') expect(radii.outer).toBe(0);
+    }
+  }
+});
