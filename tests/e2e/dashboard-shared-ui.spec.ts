@@ -104,6 +104,19 @@ async function waitForVisibleContent(page: Page) {
     .toBe(0);
 }
 
+async function verifyDesktopWordmark(page: Page) {
+  const navbar = page.locator('header[data-slot="navbar"]:visible');
+  const logo = navbar.locator('picture img');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveCSS('height', '42px');
+  await expect.poll(async () => {
+    const [header, image] = await Promise.all([navbar.boundingBox(), logo.boundingBox()]);
+    return !!header && !!image && image.width <= 192 && image.width > 0
+      && image.x >= header.x && image.x + image.width <= header.x + header.width
+      && Math.abs(image.y + image.height / 2 - header.y - header.height / 2) <= 2;
+  }).toBe(true);
+}
+
 async function verifyDesktopRoutes(page: Page, testInfo: TestInfo) {
   for (const path of [
     '/dashboard',
@@ -118,6 +131,7 @@ async function verifyDesktopRoutes(page: Page, testInfo: TestInfo) {
     const title = page.locator('[data-slot="section-title"]:visible').first();
     await expect(title).toBeVisible({timeout: 25_000});
     await noDocumentOverflow(page);
+    await verifyDesktopWordmark(page);
     expect(
       await textContrast(title),
       path + ' light heading',
@@ -144,6 +158,7 @@ async function verifyProfileAndDarkTheme(page: Page, testInfo: TestInfo) {
   if (await darkToggle.isVisible()) await darkToggle.click();
   await expect(lightToggle).toBeVisible();
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await verifyDesktopWordmark(page);
   const desktopNav = page.getByRole('navigation', {name: 'Main navigation'});
   const security = desktopNav.getByRole('link', {
     name: 'Security',

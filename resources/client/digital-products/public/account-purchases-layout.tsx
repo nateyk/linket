@@ -21,7 +21,7 @@ export function AccountPurchasesLayout({children}: {children: ReactNode}) {
   return (
     <DashboardLayout.Root name="linket-account-purchases">
       <DashboardLayout.Navbar className="h-11.5">
-        <Navbar.Logo />
+        <Navbar.Logo layout="dashboard" />
         <Navbar.Content className="ml-auto">
           <Navbar.AuthContent />
         </Navbar.Content>
