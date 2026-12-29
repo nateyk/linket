@@ -4,6 +4,15 @@ import {useSettings} from '@ui/settings/use-settings';
 import {pickNestedValue} from '@ui/utils/pick-nested-value';
 import {useMemo} from 'react';
 import {useAuth} from '../auth/use-auth';
+import {isLegacyPortalRoot} from './public-navigation-links';
+
+const publicNavigationPositions = new Set([
+  'homepage-navbar',
+  'landing-page-navbar',
+  'custom-page-navbar',
+  'footer',
+  'footer-secondary',
+]);
 
 export function useCustomMenu(menuOrPosition?: string | MenuConfig) {
   const settings = useSettings();
@@ -40,6 +49,9 @@ export function useCustomMenu(menuOrPosition?: string | MenuConfig) {
 
       if (
         !item.action ||
+        (typeof menuOrPosition === 'string' &&
+          publicNavigationPositions.has(menuOrPosition) &&
+          isLegacyPortalRoot(item.action, settings.base_url)) ||
         !hasRoles ||
         !hasPermissions ||
         !hasSettings ||

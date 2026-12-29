@@ -55,7 +55,6 @@
     <a href="/hc">Help Center</a>
     <a href="/blog">Blog</a>
     <a href="{{ collect($sections ?? [])->contains('name', 'pricing') ? '#pricing-section' : '/pricing' }}">Pricing</a>
-    <a href="/myportal">{{ __('My Portal') }}</a>
     <a href="/contact">Contact</a>
   </nav>
   <main>

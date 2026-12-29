@@ -133,6 +133,7 @@ describe('Linket landing Header', () => {
       screen.getByRole('link', {name: 'Get started'}).getAttribute('href'),
     ).toBe('/register');
     expect(screen.queryByRole('link', {name: 'Dashboard'})).toBeNull();
+    expect(screen.queryByRole('link', {name: 'My Portal'})).toBeNull();
     expect(screen.queryByRole('link', {name: /Creator Stories/i})).toBeNull();
     expect(screen.queryByRole('link', {name: /Contact Us/i})).toBeNull();
     expect(screen.getByRole('link', {name: /^Blog/i})).toBeTruthy();
@@ -155,7 +156,6 @@ describe('Linket landing Header', () => {
         '/hc',
         '/blog',
         '/pricing',
-        '/myportal',
         '/contact',
       ]);
       expect(within(nav).queryByRole('list', {name: 'More'})).toBeNull();
@@ -257,6 +257,7 @@ describe('Linket landing Header', () => {
       screen.getByRole('link', {name: 'Dashboard'}).getAttribute('href'),
     ).toBe('/dashboard');
     expect(screen.getByRole('button', {name: 'Account menu'})).toBeTruthy();
+    expect(screen.queryByRole('link', {name: 'My Portal'})).toBeNull();
     expect(screen.queryByRole('link', {name: 'Sign in'})).toBeNull();
     expect(screen.queryByRole('link', {name: 'Get started'})).toBeNull();
   });
@@ -273,9 +274,9 @@ describe('Linket landing Header', () => {
       name: 'Mobile navigation',
     });
     expect(within(mobileNav).queryByRole('link', {name: 'About Linket'})).toBeNull();
-    expect(within(mobileNav).getByRole('link', {name: 'My Portal'}).getAttribute('href')).toBe(
-      '/myportal',
-    );
+    expect(within(mobileNav).queryByRole('link', {name: 'My Portal'})).toBeNull();
+    expect(within(mobileNav).getByRole('link', {name: 'Pricing'})).toBeTruthy();
+    expect(within(mobileNav).getByRole('link', {name: 'Contact'})).toBeTruthy();
     expect(mobileNav).toBeTruthy();
 
     const dialog = screen.getByRole('dialog');

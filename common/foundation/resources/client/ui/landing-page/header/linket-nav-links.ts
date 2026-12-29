@@ -113,12 +113,6 @@ export function buildHeaderNavItems(): HeaderNavGroup[] {
       isRoute: true,
     },
     {
-      id: 'my-portal',
-      label: message('My Portal'),
-      href: '/myportal',
-      isRoute: true,
-    },
-    {
       id: 'contact',
       label: message('Contact'),
       href: '/contact',
