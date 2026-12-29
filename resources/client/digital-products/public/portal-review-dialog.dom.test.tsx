@@ -42,6 +42,11 @@ test('renders five visible star icons and submits a rating without text', async 
   );
 
   const group = screen.getByRole('radiogroup', {name: 'Star rating'});
+  expect(group.getAttribute('data-slot')).toBe('rating-input');
+  expect(
+    document.getElementById(group.getAttribute('aria-describedby')!)
+      ?.textContent,
+  ).toBe('Select a rating');
   const stars = within(group).getAllByRole('radio');
   expect(stars).toHaveLength(5);
   for (const star of stars) {
@@ -55,6 +60,10 @@ test('renders five visible star icons and submits a rating without text', async 
   fireEvent.click(stars[4]);
   expect(stars[4].getAttribute('aria-checked')).toBe('true');
   expect(screen.getByText('Glad you enjoyed it!')).toBeTruthy();
+  expect(
+    document.getElementById(group.getAttribute('aria-describedby')!)
+      ?.textContent,
+  ).toBe('Glad you enjoyed it!');
   expect(submit.disabled).toBe(false);
 
   await act(async () => {
@@ -111,5 +120,40 @@ test('prefills existing reviews and keeps edits after a failed save', async () =
   const saved = {stars: 3, title: 'Good guide', review: null};
   post.mockResolvedValueOnce({data: {review: saved}});
   await act(async () => fireEvent.click(submit));
+  expect(onSaved).toHaveBeenCalledWith(saved);
+});
+
+test('submits a signed-in account purchase review through the native Purchases route', async () => {
+  csrfHeaders.mockResolvedValue({});
+  const saved = {stars: 4, title: 'Clear guide', review: 'Useful'};
+  post.mockResolvedValue({data: {review: saved}});
+  const onSaved = vi.fn();
+  render(
+    <PortalReviewDialog
+      account
+      order={order}
+      onSaved={onSaved}
+      onClose={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('radio', {name: '4 stars'}));
+  fireEvent.change(screen.getByRole('textbox', {name: 'Headline (optional)'}), {
+    target: {value: ' Clear guide '},
+  });
+  fireEvent.change(
+    screen.getByRole('textbox', {name: 'Your review (optional)'}),
+    {
+      target: {value: ' Useful '},
+    },
+  );
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', {name: 'Submit review'})),
+  );
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    '/api/v1/account/purchases/purchase-1/review',
+    saved,
+    {headers: {}},
+  );
   expect(onSaved).toHaveBeenCalledWith(saved);
 });

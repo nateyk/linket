@@ -113,6 +113,18 @@ test.describe('SF-12 published storefront and product responsive evidence', () =
       await expect(title).toBeVisible({timeout: 30000});
       const titleWrap = await title.evaluate(element => getComputedStyle(element).overflowWrap);
       expect(titleWrap, 'Product title must support long text reflow').toMatch(/^(anywhere|break-word)$/);
+      const typeBadge = page.locator('[data-slot="product-type-badge"]');
+      await expect(typeBadge).toBeVisible();
+      const gallery = page.locator('[data-slot="product-gallery"]');
+      if (await gallery.count()) {
+        const coverBounds = await gallery.boundingBox();
+        const badgeBounds = await typeBadge.boundingBox();
+        expect(coverBounds).toBeTruthy();
+        expect(badgeBounds).toBeTruthy();
+        expect(badgeBounds!.y, 'Product type must never obscure the cover').toBeGreaterThanOrEqual(
+          coverBounds!.y + coverBounds!.height - 1,
+        );
+      }
       await captureAndCheckReflow(page, info, `product-${size.width}`);
     });
   }

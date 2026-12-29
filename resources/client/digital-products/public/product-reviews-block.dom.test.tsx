@@ -2,7 +2,13 @@
  * @vitest-environment jsdom
  */
 import {apiClient} from '@common/http/query-client';
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 import type {PublicDigitalProduct} from './digital-product-public-pages';
@@ -75,26 +81,40 @@ describe('ProductReviewsBlock DOM', () => {
       </MemoryRouter>,
     );
 
-    expect(
-      await screen.findByText('4.6 out of 5 · 6 reviews'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Based on 6 reviews')).toBeTruthy();
+    expect(screen.getByText('4.6')).toBeTruthy();
     expect(screen.getByRole('img', {name: '4.6 / 5'})).toBeTruthy();
+    const five = screen.getByRole('progressbar', {name: '5-star ratings'});
+    expect(five.getAttribute('aria-valuenow')).toBe('83');
+    expect(
+      five.querySelector('[data-slot="progress-track"]')?.className,
+    ).toContain('color-mix');
+    const four = screen.getByRole('progressbar', {name: '4-star ratings'});
+    expect(four.getAttribute('aria-valuenow')).toBe('17');
+    expect(
+      screen
+        .getByRole('progressbar', {name: '1-star ratings'})
+        .getAttribute('aria-valuenow'),
+    ).toBe('0');
     await waitFor(() => expect(onSummary).toHaveBeenCalledTimes(1));
     expect(screen.getAllByText('Verified Purchase').length).toBe(3);
 
     expect(screen.queryByText('Review title 6')).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: 'Show all 6 reviews'}));
     expect(screen.getByText('Review title 6')).toBeTruthy();
-    expect(screen.getByRole('link', {name: 'My Portal'}).getAttribute('href')).toBe(
-      '/myportal',
-    );
+    expect(
+      screen.getByRole('link', {name: 'Purchases'}).getAttribute('href'),
+    ).toBe('/account/purchases?section=orders');
   });
 
   test('renders empty state when there are no reviews', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({
       data: {
         data: [],
-        summary: {average: null, rating_stats: {total: 0, counts: {}, percentages: {}}},
+        summary: {
+          average: null,
+          rating_stats: {total: 0, counts: {}, percentages: {}},
+        },
       },
     });
 
@@ -105,6 +125,31 @@ describe('ProductReviewsBlock DOM', () => {
     );
 
     expect(await screen.findByText('No reviews yet.')).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  test('shows a singular count and derives missing percentages without fabricating an average', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: {
+        data: makeReviews(1),
+        summary: {average: null, rating_stats: {total: 1, counts: {4: 1}}},
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <ProductReviewsBlock product={product} biolinkId={7} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Based on 1 review')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('progressbar', {name: '4-star ratings'})
+        .getAttribute('aria-valuenow'),
+    ).toBe('100');
+    expect(screen.queryByText('0.0')).toBeNull();
+    expect(screen.getAllByRole('img', {name: '4 / 5'})).toHaveLength(1);
   });
 
   test('shows Retry alert on failure and reloads cleanly when clicked', async () => {

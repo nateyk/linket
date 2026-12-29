@@ -24,7 +24,8 @@ describe('SF-09 product detail reading hierarchy', () => {
     const summary = read('product-summary.tsx');
     expect(summary).not.toContain('lessons_count');
     expect(summary).not.toContain('chapters_count');
-    expect(summary).not.toContain('biolinkSurfaceEdgeClassName');
+    expect(summary).toContain('data-slot="product-type-badge"');
+    expect(summary).not.toContain('files_count');
   });
 
   test('keeps free FAQ conditional and paid refund policy visible for relevant purchases', () => {
@@ -33,6 +34,7 @@ describe('SF-09 product detail reading hierarchy', () => {
     expect(faq).toContain('Complete the free checkout');
     expect(faq).toContain('if (!isFree)');
     expect(faq).toContain('What is the refund policy?');
-    expect(faq).toContain('href="/myportal"');
+    expect(faq).toContain('/account/purchases?section=orders');
+    expect(faq).toContain('href="/myportal?recovery=1"');
   });
 });

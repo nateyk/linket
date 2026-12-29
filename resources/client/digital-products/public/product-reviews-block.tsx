@@ -1,5 +1,8 @@
 import type {BiolinkAppearanceConfig} from '@app/gen/schemas/biolink-appearance-config';
-import {biolinkControlHoverClassName, resolveBiolinkButtonAppearance} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
+import {
+  biolinkControlHoverClassName,
+  resolveBiolinkButtonAppearance,
+} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 import {Avatar} from '@shadcn/avatar/avatar';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
@@ -9,6 +12,7 @@ import {Separator} from '@shadcn/separator';
 import {apiClient} from '@common/http/query-client';
 import {FormattedDate} from '@ui/i18n/formatted-date';
 import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
 import {
   BadgeCheckIcon,
@@ -19,6 +23,7 @@ import {
 import {useCallback, useEffect, useState} from 'react';
 import {Link} from 'react-router';
 import {RatingStars} from './product-rating-stars';
+import {accountPurchasesPath} from './account-purchases-paths';
 import type {PublicDigitalProduct} from './digital-product-public-pages';
 
 /** API payload shape from the public reviews endpoint. */
@@ -102,10 +107,7 @@ export function ProductReviewsBlock({
     ? reviews
     : reviews.slice(0, REVIEWS_PER_PAGE);
 
-  const average = summary?.average ?? 0;
-  const total = summary?.rating_stats?.total ?? 0;
-  const counts = summary?.rating_stats?.counts ?? {};
-  const percentages = summary?.rating_stats?.percentages ?? {};
+  const hasSummary = !loading && (summary?.rating_stats?.total ?? 0) > 0;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -133,92 +135,68 @@ export function ProductReviewsBlock({
 
   return (
     <section
-      className="flex w-full flex-col gap-6"
+      className="@container flex w-full min-w-0 flex-col gap-6"
       aria-labelledby="product-reviews-heading"
     >
-      <div>
-        <h2
-          id="product-reviews-heading"
-          className="text-lg font-semibold tracking-tight text-[var(--biolink-text)] md:text-xl"
-        >
-          <Trans message="Customer Reviews" />
-        </h2>
-        {(loading || total > 0) && (
-          <div className="mt-2 flex items-center gap-3">
-            {!loading && <Rating rating={average} size="md" />}
-            <p className="text-sm text-[var(--biolink-muted-text)]">
-              {loading ? (
-                '—'
-              ) : (
+      <h2
+        id="product-reviews-heading"
+        className="text-lg font-semibold tracking-tight text-[var(--biolink-text)] md:text-xl"
+      >
+        <Trans message="Customer Reviews" />
+      </h2>
+
+      {loading && (
+        <div className="text-sm text-[var(--biolink-muted-text)]" role="status">
+          <Trans message="Loading reviews…" />
+        </div>
+      )}
+
+      <div
+        className={cn(
+          'grid min-w-0 gap-6',
+          !hasSummary && !reviews.length && (loading || error) && 'hidden',
+          hasSummary &&
+            reviews.length > 0 &&
+            '@2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @2xl:items-start @2xl:gap-8',
+        )}
+      >
+        {hasSummary && summary && <ReviewSummary summary={summary} />}
+
+        {reviews.length > 0 && (
+          <div className="min-w-0">
+            {visibleReviews.map((review, index) => (
+              <div key={review.id}>
+                {index > 0 && (
+                  <Separator className="my-5 bg-[var(--biolink-border)]" />
+                )}
+                <ReviewRow review={toCustomerReview(review)} />
+              </div>
+            ))}
+            {reviews.length > visibleReviews.length && (
+              <button
+                type="button"
+                onClick={() => setShowAllReviews(true)}
+                className={cn(
+                  biolinkControlHoverClassName,
+                  'mt-5 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-card-xs p-3 text-sm font-medium text-[var(--biolink-text)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--biolink-focus)] focus-visible:outline-solid',
+                )}
+              >
                 <Trans
-                  message=":average out of 5 · :count reviews"
-                  values={{average: average.toFixed(1), count: total}}
+                  message="Show all :count reviews"
+                  values={{count: reviews.length}}
                 />
-              )}
-            </p>
+              </button>
+            )}
+          </div>
+        )}
+
+        {!hasSummary && !reviews.length && !loading && !error && (
+          <div className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-card border border-dashed border-[var(--biolink-border)] p-6 text-center text-sm text-[var(--biolink-muted-text)]">
+            <StarOffIcon className="size-5" aria-hidden="true" />
+            <Trans message="No reviews yet." />
           </div>
         )}
       </div>
-
-      {!loading && total > 0 && (
-        <div className="flex flex-col gap-1.5">
-          {[5, 4, 3, 2, 1].map(star => (
-            <div key={star} className="flex items-center gap-2 text-xs">
-              <span className="flex w-6 items-center justify-end gap-0.5 text-[var(--biolink-muted-text)] tabular-nums">
-                {star}
-                <StarIcon className="size-3 fill-current text-warning" />
-              </span>
-              <Progress.Root
-                value={percentages[star] ?? 0}
-                className="flex-1 gap-0"
-              >
-                <Progress.Track className="h-1.5 bg-[var(--biolink-surface-strong)]">
-                  <Progress.Indicator className="bg-warning" />
-                </Progress.Track>
-              </Progress.Root>
-              <span className="w-4 text-end text-[var(--biolink-muted-text)] tabular-nums">
-                {counts[star] ?? 0}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {reviews.length ? (
-        <div>
-          {visibleReviews.map((review, index) => (
-            <div key={review.id}>
-              {index > 0 && (
-                <Separator className="my-6 bg-[var(--biolink-border)]" />
-              )}
-              <ReviewRow review={toCustomerReview(review)} />
-            </div>
-          ))}
-          {reviews.length > visibleReviews.length && (
-            <button
-              type="button"
-              onClick={() => setShowAllReviews(true)}
-              className={cn(
-                biolinkControlHoverClassName,
-                'mt-6 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-card-xs p-3 text-sm font-medium text-[var(--biolink-text)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--biolink-focus)]',
-              )}
-            >
-              <Trans
-                message="Show all :count reviews"
-                values={{count: reviews.length}}
-              />
-            </button>
-          )}
-        </div>
-      ) : (
-        !loading &&
-        !error && (
-          <div className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-card border border-dashed p-6 text-center text-sm text-[var(--biolink-muted-text)]">
-            <StarOffIcon className="size-5" />
-            <Trans message="No reviews yet." />
-          </div>
-        )
-      )}
 
       {error && (
         <div
@@ -245,39 +223,105 @@ export function ProductReviewsBlock({
       <p
         className={cn(
           'text-center text-sm text-[var(--biolink-muted-text)]',
-          (loading || total > 0 || reviews.length > 0 || error) &&
+          (loading || hasSummary || reviews.length > 0 || error) &&
             'border-t border-[var(--biolink-border)] pt-4',
         )}
       >
         <Trans message="Verified buyers can leave a review from" />{' '}
         <Link
-          to="/myportal"
+          to={accountPurchasesPath + '?section=orders'}
           className="font-medium text-[var(--biolink-accent,var(--color-primary))] underline-offset-4 hover:underline"
         >
-          <Trans message="My Portal" />
+          <Trans message="Purchases" />
         </Link>
       </p>
     </section>
   );
 }
 
+function ReviewSummary({summary}: {summary: ProductReviewsSummary}) {
+  const {trans} = useTrans();
+  const {average, rating_stats: stats} = summary;
+  const total = stats?.total ?? 0;
+
+  return (
+    <div className="mx-auto flex w-full max-w-xs min-w-0 flex-col gap-4">
+      <div className="space-y-1.5 text-center">
+        {typeof average === 'number' && Number.isFinite(average) && (
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <span
+              className="text-3xl leading-none font-semibold tracking-tight text-[var(--biolink-text)] tabular-nums"
+              aria-hidden="true"
+            >
+              {average.toFixed(1)}
+            </span>
+            <Rating rating={average} size="sm" />
+          </div>
+        )}
+        <p className="text-sm text-[var(--biolink-muted-text)]">
+          <Trans
+            message="[one Based on :count review|other Based on :count reviews]"
+            values={{count: total}}
+          />
+        </p>
+      </div>
+
+      <Separator className="bg-[var(--biolink-border)]" />
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 text-sm">
+        {[5, 4, 3, 2, 1].map(star => {
+          const count = stats?.counts?.[star] ?? 0;
+          const percentage =
+            stats?.percentages?.[star] ??
+            (total > 0 ? (count / total) * 100 : 0);
+          return (
+            <div key={star} className="contents">
+              <span className="inline-flex items-center gap-1.5 text-[var(--biolink-muted-text)] tabular-nums">
+                {star}
+                <StarIcon
+                  className="size-3.5 fill-current text-[var(--biolink-warning,var(--color-warning))]"
+                  aria-hidden="true"
+                />
+              </span>
+              <Progress.Root
+                value={Math.min(100, Math.max(0, percentage))}
+                aria-label={trans({
+                  message: ':stars-star ratings',
+                  values: {stars: star},
+                })}
+                className="min-w-0 gap-0"
+              >
+                <Progress.Track className="h-2 bg-[color-mix(in_srgb,var(--biolink-text)_14%,transparent)]">
+                  <Progress.Indicator className="bg-[var(--biolink-warning,var(--color-warning))] motion-reduce:transition-none" />
+                </Progress.Track>
+              </Progress.Root>
+              <span className="text-end text-[var(--biolink-muted-text)] tabular-nums">
+                {count}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function ReviewRow({review}: {review: CustomerReview}) {
   return (
-    <article className="flex flex-col gap-3">
+    <article className="flex min-w-0 flex-col gap-2.5">
       <div>
         <RatingStars value={review.rating} />
         {review.title && (
-          <h3 className="mt-2 text-sm font-medium text-[var(--biolink-text)]">
+          <h3 className="mt-2 text-sm font-semibold wrap-break-word text-[var(--biolink-text)]">
             {review.title}
           </h3>
         )}
       </div>
       {review.content && (
-        <p className="text-sm leading-relaxed whitespace-pre-line text-[var(--biolink-muted-text)]">
+        <p className="text-sm leading-relaxed wrap-break-word whitespace-pre-line text-[var(--biolink-text)]">
           {review.content}
         </p>
       )}
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2.5">
         <Avatar.Root size="sm">
           {review.author.avatar ? (
             <Avatar.Image
@@ -287,7 +331,7 @@ function ReviewRow({review}: {review: CustomerReview}) {
           ) : null}
           <Avatar.ColorFallback>{review.author.name}</Avatar.ColorFallback>
         </Avatar.Root>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="font-medium text-[var(--biolink-text)]">
             {review.author.name ?? <Trans message="Verified buyer" />}
           </span>

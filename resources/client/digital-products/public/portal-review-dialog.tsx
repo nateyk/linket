@@ -6,19 +6,15 @@ import {Button} from '@shadcn/button/button';
 import {Dialog} from '@shadcn/dialog/dialog';
 import {Field} from '@shadcn/forms/field';
 import {Input} from '@shadcn/forms/input/input';
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from '@shadcn/forms/radio-group/radio-group';
 import {Textarea} from '@shadcn/forms/textarea/textarea';
+import {Rating} from '@shadcn/rating';
+import {Separator} from '@shadcn/separator';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {toast} from '@ui/toast/toast';
-import {cn} from '@ui/utils/cn';
-import {StarIcon} from 'lucide-react';
-import {useRef, useState, type FormEvent} from 'react';
+import {useId, useRef, useState, type FormEvent} from 'react';
 import type {PortalOrder, PortalOrderReview} from './portal-order-types';
 import {portalCsrfHeaders} from './portal-pack-actions';
 
@@ -41,6 +37,7 @@ export function PortalReviewDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
   const saving = useRef(false);
+  const ratingFeedbackId = useId();
   const {trans} = useTrans();
   const hasRating = ratingOptions.includes(stars);
 
@@ -90,11 +87,11 @@ export function PortalReviewDialog({
       <Dialog.Portal>
         <Dialog.Backdrop />
         <Dialog.Content
-          className="gap-4 sm:max-w-sm"
+          className="gap-5 sm:max-w-sm"
           showCloseButton={!submitting}
         >
           <Dialog.Header className="px-5 text-center">
-            <Dialog.Title className="justify-center text-base">
+            <Dialog.Title className="justify-center text-base font-semibold">
               {order.review ? (
                 <Trans message="Edit your review" />
               ) : (
@@ -108,44 +105,24 @@ export function PortalReviewDialog({
             ) : null}
           </Dialog.Header>
           <form
-            className="flex min-h-0 flex-col gap-4"
+            className="flex min-h-0 flex-col gap-5"
             onSubmit={submit}
             aria-busy={submitting}
           >
             <Dialog.Body>
               <div className="flex flex-col gap-4">
-                <div className="flex flex-col items-center gap-1">
-                  <RadioGroup
-                    orientation="horizontal"
-                    value={String(stars)}
-                    onValueChange={next => setStars(Number(next))}
+                <div className="flex flex-col items-center gap-2">
+                  <Rating
+                    editable
+                    size="lg"
+                    rating={stars}
+                    onRatingChange={setStars}
                     aria-label={trans(message('Star rating'))}
+                    aria-describedby={ratingFeedbackId}
                     disabled={submitting}
-                    className="w-auto gap-0"
-                  >
-                    {ratingOptions.map(value => (
-                      <RadioGroupItem
-                        key={value}
-                        value={String(value)}
-                        aria-label={trans({
-                          message: '[one :value star|other :value stars]',
-                          values: {value},
-                        })}
-                        className="size-11 cursor-pointer items-center justify-center rounded-button border-none bg-transparent after:hidden hover:bg-accent focus-visible:ring-offset-0 data-checked:bg-transparent"
-                      >
-                        <StarIcon
-                          aria-hidden="true"
-                          className={cn(
-                            'size-6',
-                            value <= stars
-                              ? 'fill-current text-warning'
-                              : 'text-muted-foreground',
-                          )}
-                        />
-                      </RadioGroupItem>
-                    ))}
-                  </RadioGroup>
+                  />
                   <p
+                    id={ratingFeedbackId}
                     className="min-h-5 text-center text-xs text-muted-foreground"
                     aria-live="polite"
                   >
@@ -160,6 +137,7 @@ export function PortalReviewDialog({
                     )}
                   </p>
                 </div>
+                <Separator />
                 <Field.Root>
                   <Field.Label>
                     <Trans message="Headline (optional)" />
@@ -178,6 +156,7 @@ export function PortalReviewDialog({
                   </Field.Label>
                   <Textarea
                     rows={3}
+                    className="min-h-24"
                     value={review}
                     onChange={event => setReview(event.target.value)}
                     placeholder={trans(message('Tell us what you think…'))}

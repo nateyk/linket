@@ -19,7 +19,7 @@ describe('SF-09 FAQ follows the actual product payment mode', () => {
   it('explains free checkout without claiming payment confirmation or a refund', () => {
     render(<ProductFaq product={product} />);
     expect(
-      screen.getByText(/Complete the free checkout, then use your email/i),
+      screen.getByText(/Complete the free checkout, then use your checkout email/i),
     ).toBeTruthy();
     expect(screen.queryByText('What is the refund policy?')).toBeNull();
     expect(screen.queryByText(/payment is confirmed/i)).toBeNull();
@@ -38,7 +38,9 @@ describe('SF-09 FAQ follows the actual product payment mode', () => {
     expect(access.getAttribute('aria-expanded')).toBe('false');
     await user.click(access);
     expect(access.getAttribute('aria-expanded')).toBe('true');
-    expect(await screen.findByRole('link', {name: 'My Portal'})).toBeTruthy();
+    const purchases = await screen.findByRole('link', {name: 'Purchases'});
+    expect(purchases.getAttribute('href')).toBe('/account/purchases?section=orders');
+    expect(screen.getByRole('link', {name: 'purchase recovery'}).getAttribute('href')).toBe('/myportal?recovery=1');
     const refund = screen.getByRole('button', {name: 'What is the refund policy?'});
     await user.click(refund);
     expect(await screen.findByText(/refunds are at the creator.s discretion/i)).toBeTruthy();

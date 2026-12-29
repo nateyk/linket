@@ -54,7 +54,7 @@ describe('SF-09 free checkout recovery and paid-flow isolation', () => {
 
   test('keeps paid checkout details and distinguishes free buyer copy by payment mode', () => {
     expect(page).toContain("data.product.payment_mode === 'unavailable'");
-    expect(page).toContain('Use your checkout email to access this product in My Portal.');
+    expect(page).toContain('Use your checkout email to access this product in Purchases.');
     expect(page).toContain('Continue for free');
     expect(page).toContain('Pay now');
     expect(pricing).toContain('Free access, no payment required');
