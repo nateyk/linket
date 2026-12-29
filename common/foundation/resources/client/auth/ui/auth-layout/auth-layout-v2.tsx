@@ -33,10 +33,17 @@ export function AuthLayoutV2({
             </div>
           ) : null}
           <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-6 sm:px-10 sm:py-8">
-            <div data-slot="auth-form-content" className="flex min-w-0 flex-col gap-5">{children}</div>
+            <div
+              data-slot="auth-form-content"
+              className="flex min-w-0 flex-col gap-5"
+            >
+              {children}
+            </div>
           </div>
           <footer className="mx-auto flex w-full max-w-xl flex-wrap items-center justify-between gap-3 px-5 pb-5 text-xs text-muted-foreground sm:px-10 sm:pb-6">
-            <span>© {new Date().getFullYear()} {branding.site_name}</span>
+            <span>
+              © {new Date().getFullYear()} {branding.site_name}
+            </span>
             <LocaleSwitcher />
           </footer>
         </section>
@@ -47,30 +54,29 @@ export function AuthLayoutV2({
         >
           <Starfield
             className="pointer-events-none absolute inset-0"
-            density={1.23}
-            depth={0.9}
-            glow={0.8}
-            haze={0.65}
-            intensity={1.15}
-            size={1.2}
-            twinkle={0.38}
-            warmth={0.92}
-            warp={0.25}
-            quality={0.8}
+            density={1.03}
+            depth={0.7}
+            glow={0.47}
+            haze={0.43}
+            intensity={1.04}
+            size={1.1}
+            twinkle={0.18}
+            warmth={0.45}
+            warp={0.08}
+            quality={0.7}
             interactive
           />
-          <div className="relative z-10 mx-auto flex w-full max-w-xl flex-col px-12 py-12 xl:px-16 xl:py-16">
+          <div className="relative z-10 mx-auto flex w-full max-w-xl flex-col px-10 py-10 xl:px-14 xl:py-14">
             <div className="flex flex-1 items-center">
-              <div className="max-w-lg">
-                <div className="mb-5 h-1 w-10 rounded-full bg-primary" aria-hidden="true" />
-                <h2 className="text-4xl leading-tight font-semibold tracking-tight xl:text-5xl">
+              <div className="max-w-lg" data-slot="auth-panel-copy">
+                <h2 className="text-3xl leading-tight font-semibold tracking-tight text-balance xl:text-4xl 2xl:text-5xl">
                   {isPortal ? (
                     <Trans message="Your purchases, all in one place." />
                   ) : (
                     <Trans message="A simpler way to sell what you create." />
                   )}
                 </h2>
-                <p className="mt-5 max-w-md text-base leading-7 text-muted-foreground">
+                <p className="mt-4 max-w-md text-base leading-relaxed text-pretty text-muted-foreground">
                   {isPortal ? (
                     <Trans message="Access your courses, downloads and receipts using the email you used at checkout." />
                   ) : (
@@ -79,13 +85,13 @@ export function AuthLayoutV2({
                 </p>
               </div>
             </div>
-            <div className="border-t border-border pt-5 text-sm text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               {isPortal ? (
                 <Trans message="Your purchases are protected by email verification." />
               ) : (
                 <Trans message="Your brand. Your storefront. Your business." />
               )}
-            </div>
+            </p>
           </div>
         </aside>
       </div>
