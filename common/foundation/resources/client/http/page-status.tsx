@@ -63,5 +63,5 @@ export function PageStatus({
     return <NotFoundPage />;
   }
 
-  return <PageErrorMessage />;
+  return <PageErrorMessage onRetry={() => query.refetch()} />;
 }

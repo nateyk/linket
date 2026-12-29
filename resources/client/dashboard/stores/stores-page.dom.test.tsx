@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {Store} from '@app/gen/schemas/store';
 import type {ReactNode} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {MemoryRouter} from 'react-router';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {BiolinkCard, Component} from './stores-page';
 
 // Base UI's dropdown scroll area checks animations after opening or closing.
@@ -49,15 +50,16 @@ vi.mock('@ui/i18n/formatted-number', () => ({
 vi.mock('@app/dashboard/use-datatable-route-type', () => ({
   useDatatableRouteType: () => ({routeType: 'dashboard'}),
 }));
+const list = vi.hoisted(() => vi.fn());
 vi.mock('@app/dashboard/stores/stores-queries', () => ({
-  listStoresOptions: () => ({}),
+  listStoresOptions: () => ({queryKey: ['stores'], queryFn: list}),
+  dashboardStoresListOptions: () => ({queryKey: ['stores'], queryFn: list}),
 }));
-vi.mock('@tanstack/react-query', async importOriginal => ({
-  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
-  useSuspenseQuery: () => ({data: {data: [], links: {next: null, prev: null}}}),
+vi.mock('@common/workspace/workspace-store', () => ({
+  useWorkspaceStore: (select: (state: any) => unknown) => select({activeWorkspace: {id: 1}}),
 }));
 vi.mock('@shadcn/table/utils/use-table-query-state', () => ({
-  useTableQueryState: () => ({queryState: {}, setQueryState: vi.fn()}),
+  useTableQueryState: () => ({searchParams: {}, setQueryState: vi.fn()}),
 }));
 vi.mock('@common/ui/dashboard/dashboard-layout', () => ({
   DashboardLayout: {
@@ -92,23 +94,65 @@ const store = {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  list.mockReset();
 });
 
-it('opens the existing creation dialog for the checklist link and allows cancellation', () => {
+const emptyList = {data: [], links: {next: null, prev: null}, meta: {per_page: 15}};
+
+function showStores(state?: {openStoreCreation: boolean}) {
+  const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   render(
-    <MemoryRouter initialEntries={[{
-      pathname: '/dashboard/stores',
-      state: {openStoreCreation: true},
-    }]}>
-      <Component />
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[{pathname: '/dashboard/stores', state}]}>
+        <Component />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
+  return client;
+}
+
+it('opens the existing creation dialog for the checklist link and allows cancellation', async () => {
+  list.mockResolvedValue(emptyList);
+  showStores({openStoreCreation: true});
 
   expect(screen.getByRole('dialog', {name: 'Create storefront'})).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByText('No storefront yet')).toBeTruthy();
+  expect(await screen.findByText('No storefront yet')).toBeTruthy();
   expect(screen.getByText('Create a storefront to start selling your products and services.')).toBeTruthy();
+});
+
+it('keeps the store header visible while loading and retries only the failed list', async () => {
+  let fail: (reason: Error) => void = () => {};
+  list.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+  list.mockResolvedValueOnce({...emptyList, data: [store]});
+  const client = showStores();
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+  expect(screen.getByRole('heading', {name: 'My Store'})).toBeTruthy();
+  expect(screen.getByText('Loading storefronts')).toBeTruthy();
+  expect(screen.queryByText('No storefront yet')).toBeNull();
+  client.setQueryData(['unrelated'], {cached: true});
+  await act(async () => fail(new Error('offline')));
+  expect(await screen.findByText('There was an issue loading this page')).toBeTruthy();
+  expect(screen.queryByText('No storefront yet')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+  expect(await screen.findByRole('button', {name: 'Edit Nate Anon'})).toBeTruthy();
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(client.getQueryData(['unrelated'])).toEqual({cached: true});
+});
+
+it('keeps last successful storefronts visible when a background refresh fails', async () => {
+  list.mockResolvedValueOnce({...emptyList, data: [store]});
+  list.mockRejectedValueOnce(new Error('temporary outage'));
+  list.mockResolvedValueOnce({...emptyList, data: [{...store, name: 'Updated store'}]});
+  const client = showStores();
+  expect(await screen.findByRole('button', {name: 'Edit Nate Anon'})).toBeTruthy();
+  await act(async () => { await client.invalidateQueries({queryKey: ['stores']}); });
+  expect(await screen.findByText('Unable to refresh storefronts')).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Edit Nate Anon'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+  expect(await screen.findByRole('button', {name: 'Edit Updated store'})).toBeTruthy();
+  expect(screen.queryByText('Unable to refresh storefronts')).toBeNull();
 });
 
 describe('storefront profile card', () => {

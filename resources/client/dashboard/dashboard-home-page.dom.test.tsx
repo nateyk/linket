@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import {cleanup, render, screen} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
@@ -209,4 +209,16 @@ it('uses a distinct analytics query key when switching workspaces', async () => 
   await screen.findByText('No engagement activity yet');
   expect(fixture.reportParams).toEqual(expect.arrayContaining([expect.objectContaining({dashboard: '1', workspace_id: '1'}), expect.objectContaining({dashboard: '1', workspace_id: '2'})]));
   expect(client.getQueryCache().findAll({queryKey: ['analytics']}).map(query => query.queryKey)).toEqual(expect.arrayContaining([['analytics', 'events', '1'], ['analytics', 'events', '2']]));
+});
+
+it('recovers failed sales data from the card retry without a page reload', async () => {
+  fixture.fail = true;
+  showDashboard();
+  const orderError = (await screen.findAllByText('Unable to load orders'))[0]!;
+  const widget = orderError.closest('[data-slot="empty"]') ?? orderError.parentElement!.parentElement!;
+  fixture.fail = false;
+  fixture.sales.summary.net_sales_cents = 12345;
+  fireEvent.click(within(widget as HTMLElement).getByRole('button', {name: 'Retry'}));
+  expect(await screen.findByText('12345 ETB cents')).toBeTruthy();
+  expect(screen.queryByText('Unable to load orders')).toBeNull();
 });

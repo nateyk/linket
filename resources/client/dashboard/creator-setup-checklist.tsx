@@ -1,3 +1,4 @@
+import {dashboardReadQueryOptions} from '@app/dashboard/shared/dashboard-read-query-options';
 import {useAuth} from '@common/auth/use-auth';
 import {apiClient} from '@common/http/query-client';
 import {Button, LinkButton} from '@shadcn/button/button';
@@ -152,17 +153,17 @@ function wasDismissedLocally(userId: number): boolean {
   }
 }
 
-async function loadSetup(userId: number): Promise<SetupResult> {
-  const preference = await apiClient.get<{dismissed: boolean}>('/api/v1/creator-setup/preference');
+async function loadSetup(userId: number, signal: AbortSignal): Promise<SetupResult> {
+  const preference = await apiClient.get<{dismissed: boolean}>('/api/v1/creator-setup/preference', {signal, timeout: 15000});
   if (preference.data.dismissed) return dismissedResult;
 
   // Migrate the old per-account browser preference into durable storage.
   if (wasDismissedLocally(userId)) return saveDismissal();
 
   const [stores, products, accounts] = await Promise.all([
-    apiClient.get('/api/v1/stores', {params: {per_page: 100}}),
-    apiClient.get('/api/v1/storefront/products', {params: {per_page: 100}}),
-    apiClient.get('/api/v1/items/payout-methods'),
+    apiClient.get('/api/v1/stores', {params: {per_page: 100, fields_preset: 'dashboard-list'}, signal, timeout: 15000}),
+    apiClient.get('/api/v1/storefront/products', {params: {per_page: 100}, signal, timeout: 15000}),
+    apiClient.get('/api/v1/items/payout-methods', {signal, timeout: 15000}),
   ]);
 
   return {
@@ -179,15 +180,20 @@ export function CreatorSetupChecklist() {
   const client = useQueryClient();
   const userId = user?.id;
   const queryKey = ['creator-setup-checklist', userId] as const;
-  const query = useQuery({
+  const query = useQuery<SetupResult>({
+    ...dashboardReadQueryOptions,
     queryKey,
     enabled: userId != null,
     refetchOnMount: 'always',
     refetchInterval: query => query.state.data?.dismissed ? false : 30000,
-    queryFn: () => loadSetup(userId!),
+    queryFn: ({signal}) => loadSetup(userId!, signal),
   });
   const dismissal = useMutation({
-    mutationFn: (_accountId: number) => saveDismissal(),
+    mutationFn: (accountId: number) => {
+      // The captured account ID is used by onSuccess to update its cache.
+      void accountId;
+      return saveDismissal();
+    },
     onSuccess: async (result, accountId) => {
       const accountKey = ['creator-setup-checklist', accountId] as const;
       await client.cancelQueries({queryKey: accountKey, exact: true});

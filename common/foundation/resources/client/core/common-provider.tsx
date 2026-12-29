@@ -33,6 +33,7 @@ import {
   ScrollRestoration,
   useNavigation,
   useRouteError,
+  useRevalidator,
 } from 'react-router';
 
 const mergedConfig = deepMerge(BaseSiteConfig, SiteConfig);
@@ -87,6 +88,18 @@ export function RootErrorElement() {
   const [bar] = useState(() => new TopProgressBar());
   const {isLoggedIn} = useAuth();
   const error = useRouteError();
+  const revalidator = useRevalidator();
+  const retryRoute = () => {
+    // Remove only failed, inactive queries without usable data. Preserve
+    // other screens' cache and avoid cancelling healthy in-flight requests.
+    queryClient.removeQueries({
+      predicate: query =>
+        query.getObserversCount() === 0 &&
+        query.state.status === 'error' &&
+        query.state.data === undefined,
+    });
+    return revalidator.revalidate();
+  };
 
   // hide loading bar on error page
   useEffect(() => {
@@ -98,7 +111,7 @@ export function RootErrorElement() {
     // React Router handles loader errors itself, so React's root error
     // callbacks do not necessarily see them. Report only a sanitized
     // category and HTTP status, never Axios config, URLs or response bodies.
-    if (!getBootstrapData().settings.logging.sentry_public || !import.meta.env.PROD) return;
+    if (!getBootstrapData().settings.logging?.sentry_public || !import.meta.env.PROD) return;
     const status = isAxiosError(error) ? error.response?.status : undefined;
     if (status && status < 500) return;
     if (apiErrorStatusIs(error, 404) || apiErrorStatusIs(error, 401) || apiErrorStatusIs(error, 403)) return;
@@ -122,7 +135,7 @@ export function RootErrorElement() {
     return <Navigate to="/login" replace />;
   }
 
-  return <PageErrorMessage />;
+  return <PageErrorMessage onRetry={retryRoute} showReload />;
 }
 
 export const rootRouteMiddleware: MiddlewareFunction[] = [
