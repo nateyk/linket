@@ -192,9 +192,15 @@ test('mobile preview drawer fits the entire device and restores focus', async ({
         box.y >= content.y - 1 && box.y + box.height <= Math.min(height, content.y + content.height) + 1;
     }).toBe(true);
     const close = dialog.getByRole('button', {name: 'Close preview'});
-    const target = await close.boundingBox();
-    expect(target?.width).toBeGreaterThanOrEqual(44);
-    expect(target?.height).toBeGreaterThanOrEqual(44);
+    // Wait for the drawer to settle; Chromium's transformed coordinates
+    // can differ by a few millionths of a CSS pixel (e.g. 43.999992).
+    // Keep the 44px target, normalizing only floating-point noise.
+    await expect.poll(async () => {
+      const target = await close.boundingBox();
+      return target
+        ? Math.round(Math.min(target.width, target.height) * 10_000) / 10_000
+        : 0;
+    }).toBeGreaterThanOrEqual(44);
     await attach(page, info, `mobile-preview-${width}x${height}`);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
