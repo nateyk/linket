@@ -1,23 +1,19 @@
-import {isAccountPurchaseSurface, purchaseApiBase, purchasePageHref} from './account-purchases-paths';
+import {
+  isAccountPurchaseSurface,
+  purchaseApiBase,
+  purchasePageHref,
+} from './account-purchases-paths';
 import {Alert} from '@shadcn/alert/alert';
 import {Button} from '@shadcn/button/button';
-import {Card} from '@shadcn/card/card';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {apiClient} from '@common/http/query-client';
-import {FormattedDate} from '@ui/i18n/formatted-date';
 import {Trans} from '@ui/i18n/trans';
-import {
-  ArrowLeftIcon,
-  DownloadIcon,
-  FileArchiveIcon,
-  FileTextIcon,
-  HeadphonesIcon,
-  MailIcon,
-  PackageOpenIcon,
-} from 'lucide-react';
+import {ArrowLeftIcon, PackageOpenIcon} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {Link, useParams} from 'react-router';
 import {MyPortalShell} from './my-portal-shell';
+import {PortalDownloadAccessCard} from './portal-download-access-card';
+import {PortalDownloadFilesCard} from './portal-download-files-card';
 import {downloadPackFile, resendPackReceipt} from './portal-pack-actions';
 import {
   demoPackOrder,
@@ -26,17 +22,6 @@ import {
   type PackDetailDownload,
   type PackDetailOrder,
 } from './portal-pack-order';
-
-function fileIcon(name: string | null) {
-  const lower = (name ?? '').toLowerCase();
-  if (/\.(zip|rar|7z)$/.test(lower)) {
-    return FileArchiveIcon;
-  }
-  if (/\.(mp3|wav|flac|aac|m4a)$/.test(lower)) {
-    return HeadphonesIcon;
-  }
-  return FileTextIcon;
-}
 
 export function Component() {
   const account = isAccountPurchaseSurface();
@@ -150,18 +135,21 @@ export function Component() {
             <Trans message="Download unavailable" />
           </Alert.Title>
           <Alert.Description>
-            <Trans message={error ?? "Purchase not found."} />
+            <Trans message={error ?? 'Purchase not found.'} />
           </Alert.Description>
         </Alert.Root>
         {orderId && (
-          <Button className="mt-4 w-fit" onClick={() => setAttempt(value => value + 1)}>
+          <Button
+            className="mt-4 w-fit"
+            onClick={() => setAttempt(value => value + 1)}
+          >
             <Trans message="Try again" />
           </Button>
         )}
         <Button
           variant="outline"
           className="mt-4 w-fit"
-          render={<Link to={purchasePageHref("/myportal?section=downloads")} />}
+          render={<Link to={purchasePageHref('/myportal?section=downloads')} />}
         >
           <Trans message="Back to downloads" />
         </Button>
@@ -174,178 +162,51 @@ export function Component() {
 
   return (
     <MyPortalShell wide>
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col gap-4">
-          <Link
-            to={purchasePageHref("/myportal?section=downloads")}
-            className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeftIcon className="size-4" aria-hidden="true" />
-            <Trans message="Downloads" />
-          </Link>
+      <div className="flex flex-col gap-5 pt-4 sm:gap-6 sm:pt-0">
+        <Link
+          to={purchasePageHref('/myportal?section=downloads')}
+          className="inline-flex w-fit items-center gap-1.5 rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-ring"
+        >
+          <ArrowLeftIcon className="size-4" aria-hidden="true" />
+          <Trans message="Downloads" />
+        </Link>
+        <header className="flex min-w-0 items-center gap-4">
+          <div className="size-20 shrink-0 overflow-hidden rounded-md border border-border bg-muted sm:h-24 sm:w-32">
+            {order.product_cover ? (
+              <img
+                src={order.product_cover}
+                alt=""
+                className="size-full object-cover"
+              />
+            ) : (
+              <div className="flex size-full items-center justify-center text-muted-foreground">
+                <PackageOpenIcon className="size-7" aria-hidden="true" />
+              </div>
+            )}
+          </div>
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              <Trans message="Digital assets" />
+            <p className="text-sm text-muted-foreground">
+              <Trans message="Digital download" />
             </p>
-            <h1 className="text-balance text-2xl font-semibold tracking-tight">
+            <h1 className="text-xl leading-snug font-semibold tracking-tight break-words sm:text-2xl">
               {order.product_title || <Trans message="Digital product" />}
             </h1>
           </div>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
-          <div className="flex min-w-0 flex-col gap-6">
-            <div className="relative aspect-video overflow-hidden rounded-card border border-border bg-secondary">
-              {order.product_cover ? (
-                <img
-                  src={order.product_cover}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              ) : (
-                <div className="flex size-full items-center justify-center text-muted-foreground">
-                  <PackageOpenIcon className="size-10" aria-hidden="true" />
-                </div>
-              )}
-            </div>
-
-            <section
-              aria-labelledby="files-heading"
-              className="overflow-hidden rounded-card border border-border bg-card"
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-border p-4">
-                <div>
-                  <h2 id="files-heading" className="font-semibold">
-                    <Trans message="Your files" />
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    <Trans
-                      message=":count files"
-                      values={{count: files.length}}
-                    />
-                  </p>
-                </div>
-                {files.length > 1 ? (
-                  <Button
-                    size="sm"
-                    disabled={!!order.is_demo || busy === 'download-all'}
-                    onClick={() => void onDownloadAll()}
-                  >
-                    {busy === 'download-all' ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : (
-                      <DownloadIcon data-icon="inline-start" />
-                    )}
-                    <Trans message="Download all" />
-                  </Button>
-                ) : null}
-              </div>
-              {files.length ? (
-                <ul className="divide-y divide-border">
-                  {files.map(download => {
-                    const Icon = fileIcon(download.name);
-                    return (
-                      <li
-                        key={download.id}
-                        className="flex items-center gap-3 px-4 py-3"
-                      >
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-button bg-secondary">
-                          <Icon className="size-4" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">
-                            {download.name ?? (
-                              <Trans message="Download file" />
-                            )}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            <Trans
-                              message=":count left"
-                              values={{
-                                count: download.remaining_downloads,
-                              }}
-                            />
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={
-                            !!order.is_demo ||
-                            busy === `download-${download.id}`
-                          }
-                          aria-label={`Download ${download.name ?? 'file'}`}
-                          onClick={() => void onDownload(download)}
-                        >
-                          {busy === `download-${download.id}` ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : (
-                            <DownloadIcon data-icon="inline-start" />
-                          )}
-                          <Trans message="Download" />
-                        </Button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="px-4 py-5 text-sm text-muted-foreground">
-                  <Trans message="No downloadable files are available for this purchase right now." />{' '}
-                  <Link className="underline" to={purchasePageHref("/myportal?section=orders")}>
-                    <Trans message="View order history" />
-                  </Link>
-                </p>
-              )}
-            </section>
-          </div>
-
-          <aside className="flex flex-col gap-4">
-            <Card.Root className="gap-0 py-0 shadow-none">
-              <Card.Header className="border-b py-4">
-                <Card.Title className="text-base">
-                  <Trans message="Access" />
-                </Card.Title>
-              </Card.Header>
-              <Card.Content className="flex flex-col gap-3 py-4 text-sm">
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">
-                    <Trans message="Downloads left" />
-                  </span>
-                  <span className="tabular-nums font-medium">{remaining}</span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">
-                    <Trans message="Purchased" />
-                  </span>
-                  <span>
-                    {order.paid_at ? (
-                      <FormattedDate date={order.paid_at} />
-                    ) : (
-                      '—'
-                    )}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">
-                    <Trans message="Order" />
-                  </span>
-                  <span className="truncate font-mono text-xs">{order.id}</span>
-                </div>
-              </Card.Content>
-            </Card.Root>
-            <Button
-              variant="outline"
-              disabled={!!order.is_demo || busy === `receipt-${order.id}`}
-              onClick={() => void onResend()}
-            >
-              {busy === `receipt-${order.id}` ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <MailIcon data-icon="inline-start" />
-              )}
-              <Trans message="Resend receipt" />
-            </Button>
-          </aside>
+        </header>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
+          <PortalDownloadFilesCard
+            order={order}
+            files={files}
+            busy={busy}
+            onDownload={download => void onDownload(download)}
+            onDownloadAll={() => void onDownloadAll()}
+          />
+          <PortalDownloadAccessCard
+            order={order}
+            remaining={remaining}
+            busy={busy === `receipt-${order.id}`}
+            onResend={() => void onResend()}
+          />
         </div>
       </div>
     </MyPortalShell>

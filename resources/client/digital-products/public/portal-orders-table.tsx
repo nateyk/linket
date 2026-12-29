@@ -267,9 +267,9 @@ function OrderActions({
           </Dropdown.Item>
         ) : null}
         <Dropdown.Separator />
-        <Dropdown.Item onClick={copyReference}>
+        <Dropdown.Item className="whitespace-nowrap" onClick={copyReference}>
           <CopyIcon />
-          <Trans message="Copy order reference" />
+          <Trans message="Copy reference" />
         </Dropdown.Item>
       </Dropdown.Content>
     </Dropdown.Root>

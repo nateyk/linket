@@ -291,7 +291,7 @@ export function PublicDigitalProductPage({
   const tabSections: ProductTabSection[] = [];
 
   // The overview card always renders: even with no description or learning
-  // outcomes it carries the system FAQ (receipt, My Orders portal, formats,
+  // outcomes it carries the system FAQ (receipt, Purchases, formats,
   // guest checkout), which must stay reachable pre-purchase.
   tabSections.push({
     value: 'overview',
@@ -969,7 +969,7 @@ function BuyerDetailsDialog({
             {product.payment_mode !== 'unavailable' && (
               <p className="text-xs leading-relaxed text-[var(--biolink-muted-text)]">
                 {product.payment_mode === 'free' ? (
-                  <Trans message="Use your checkout email to access this product in My Portal." />
+                  <Trans message="Use your checkout email to access this product in Purchases." />
                 ) : (
                   <Trans message="Complete payment on the secure payment page. Receipt by email; refunds are decided by the creator." />
                 )}
@@ -1044,7 +1044,7 @@ function OrderConfirmationDialog({
               )}
             </Dialog.Title>
             <Dialog.Description className="text-[var(--biolink-muted-text)]">
-              <Trans message="Sign in to My Portal with the email you used at checkout." />
+              <Trans message="Sign in to Purchases with the email you used at checkout." />
             </Dialog.Description>
           </Dialog.Header>
 

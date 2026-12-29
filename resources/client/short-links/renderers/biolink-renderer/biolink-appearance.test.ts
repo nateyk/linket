@@ -1091,6 +1091,23 @@ describe('storefront contrast wiring', () => {
     expect(source).toContain('text-warning');
   });
 
+  test('review warning amber follows the painted surface and contrasts with its neutral rating track', () => {
+    expect(resolveBiolinkThemeVariables(null)['--biolink-warning']).toBe(
+      'var(--color-warning)',
+    );
+    for (const [background, foreground, track] of [
+      ['#ffffff', '#000000', '#dbdbdb'],
+      ['#111111', '#ffffff', '#242424'],
+    ]) {
+      const vars = resolveBiolinkThemeVariables({
+        bgConfig: {backgroundColor: background, color: foreground},
+      });
+      const amber = vars['--biolink-warning'];
+      expect(measureContrastRatio(amber, vars['--biolink-surface-solid'])).toBeGreaterThanOrEqual(3);
+      expect(measureContrastRatio(amber, track)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   test('pattern backgrounds derive contrast-safe foregrounds and glass keeps a translucent edge', () => {
     const patternVars = resolveBiolinkThemeVariables({
       bgConfig: {

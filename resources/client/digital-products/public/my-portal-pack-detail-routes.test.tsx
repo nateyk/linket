@@ -26,6 +26,18 @@ describe('my portal download and audio detail', () => {
       ),
       'utf8',
     );
+    const downloadFiles = fs.readFileSync(
+      path.resolve(
+        'resources/client/digital-products/public/portal-download-files-card.tsx',
+      ),
+      'utf8',
+    );
+    const downloadAccess = fs.readFileSync(
+      path.resolve(
+        'resources/client/digital-products/public/portal-download-access-card.tsx',
+      ),
+      'utf8',
+    );
 
     expect(router).toContain("path: 'myportal/downloads/:orderId'");
     expect(router).toContain("path: 'myportal/audio/:orderId'");
@@ -44,10 +56,11 @@ describe('my portal download and audio detail', () => {
     );
 
     expect(downloadPage).toContain('/myportal?section=downloads');
-    expect(downloadPage).toContain('lg:grid-cols-[minmax(0,1fr)_340px]');
-    expect(downloadPage).toContain('Your files');
-    expect(downloadPage).toContain('Download all');
-    expect(downloadPage).toContain('Resend receipt');
+    expect(downloadPage).toContain('lg:grid-cols-[minmax(0,1fr)_320px]');
+    expect(downloadPage).not.toContain('aspect-video');
+    expect(downloadFiles).toContain('Your files');
+    expect(downloadFiles).toContain('Download all');
+    expect(downloadAccess).toContain('Resend receipt');
     expect(actions).toContain(
       '${purchaseActionBase(isAccountPurchaseSurface())}/${order.id}/downloads/',
     );

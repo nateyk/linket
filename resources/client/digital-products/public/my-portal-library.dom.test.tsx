@@ -138,7 +138,7 @@ test('keeps secondary purchase actions in the order menu', async () => {
   });
   expect(screen.queryByRole('menuitem', {name: 'Resend receipt'})).toBeNull();
   fireEvent.keyDown(menu, {key: 'ArrowDown'});
-  for (const name of ['Review', 'Resend receipt', 'Report', 'Copy order reference']) {
+  for (const name of ['Review', 'Resend receipt', 'Report', 'Copy reference']) {
     expect(await screen.findByRole('menuitem', {name})).toBeTruthy();
   }
 });

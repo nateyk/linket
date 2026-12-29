@@ -120,7 +120,7 @@ test('renders order types, links a course, and routes review, receipt and report
 
   const demo = await openMenu('Demo guide');
   expect(demo.queryByRole('menuitem', {name: /review|report/i})).toBeNull();
-  fireEvent.click(demo.getByRole('menuitem', {name: 'Copy order reference'}));
+  fireEvent.click(demo.getByRole('menuitem', {name: 'Copy reference'}));
   expect(copy).toHaveBeenCalledWith(download.id);
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 

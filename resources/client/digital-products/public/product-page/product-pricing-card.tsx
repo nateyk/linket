@@ -174,7 +174,7 @@ export function ProductPricingCard({
             </IncludesItem>
           )}
           <IncludesItem icon={ShoppingBagIcon}>
-            <Trans message="Access anytime from My Portal" />
+            <Trans message="Access anytime from Purchases" />
           </IncludesItem>
           <IncludesItem icon={TimerIcon}>
             {isFree ? (

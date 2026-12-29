@@ -4,7 +4,9 @@ import {describe, expect, test} from 'vitest';
 
 const readSource = () =>
   fs.readFileSync(
-    path.resolve('resources/client/digital-products/public/product-reviews-block.tsx'),
+    path.resolve(
+      'resources/client/digital-products/public/product-reviews-block.tsx',
+    ),
     'utf8',
   );
 
@@ -43,7 +45,7 @@ describe('public product reviews', () => {
 
     expect(source).toContain("import {Separator} from '@shadcn/separator';");
     expect(source).toContain(
-      '<Separator className="my-6 bg-[var(--biolink-border)]" />',
+      '<Separator className="my-5 bg-[var(--biolink-border)]" />',
     );
     expect(source).not.toContain('divide-y');
     expect(source).not.toContain('ring-1');
@@ -60,29 +62,40 @@ describe('public product reviews', () => {
     expect(source).toContain('<ReviewRow review={toCustomerReview(review)} />');
   });
 
-  test('header shows average Rating plus the out-of-5 copy and Progress bars', () => {
+  test('header shows average Rating, review count and theme-aware Progress bars', () => {
     const source = readSource();
 
     expect(source).toContain('<Trans message="Customer Reviews" />');
-    expect(source).toContain('<Rating rating={average} size="md" />');
+    expect(source).toContain('<Rating rating={average} size="sm" />');
     expect(source).toContain(
-      '<Trans\n                  message=":average out of 5 · :count reviews"',
+      'message="[one Based on :count review|other Based on :count reviews]"',
     );
     expect(source).toContain('<Progress.Track');
     expect(source).toContain('<Progress.Indicator');
+    expect(source).toContain(
+      'bg-[var(--biolink-warning,var(--color-warning))]',
+    );
+    expect(source).toContain(
+      'bg-[color-mix(in_srgb,var(--biolink-text)_14%,transparent)]',
+    );
+    expect(source).toContain('@2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]');
     expect(source).toContain('Verified Purchase');
     expect(source).toContain('variant="positive"');
   });
 
-  test('the My Portal link paints from the biolink accent, never bare text-primary', () => {
+  test('the Purchases link paints from the biolink accent, never bare text-primary', () => {
     const source = readSource();
 
     expect(source).toContain(
       'text-[var(--biolink-accent,var(--color-primary))]',
     );
     expect(source).not.toContain('text-primary');
+    expect(source).toContain("to={accountPurchasesPath + '?section=orders'}");
+    expect(source).not.toContain('My Portal');
     // The helper sentence sits at the 14px control size, not 12px metadata.
-    expect(source).toContain('text-center text-sm text-[var(--biolink-muted-text)]');
+    expect(source).toContain(
+      'text-center text-sm text-[var(--biolink-muted-text)]',
+    );
   });
 
   test('Retry follows Appearance Buttons tokens instead of dashboard outline danger', () => {

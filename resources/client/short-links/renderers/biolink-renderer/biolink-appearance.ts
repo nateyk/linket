@@ -30,6 +30,7 @@ type BiolinkThemeVariables = CSSProperties & {
   '--biolink-interaction-accent': string;
   '--biolink-avatar-radius': string;
   '--biolink-positive'?: string;
+  '--biolink-warning': string;
   // Site token remap for painted stores. Primitives that still paint with
   // dashboard tokens read these so they resolve inside the buyer world.
   '--be-foreground'?: string;
@@ -529,6 +530,7 @@ export function resolveBiolinkThemeVariables(
       '--biolink-interaction-accent': interactionAccent,
       '--biolink-avatar-radius': avatarRadius,
       '--biolink-positive': 'var(--color-positive)',
+      '--biolink-warning': 'var(--color-warning)',
     };
   }
 
@@ -570,6 +572,10 @@ export function resolveBiolinkThemeVariables(
     '--biolink-positive': isLightSurface(surfaceColor)
       ? 'oklch(0.49 0.192 149.58)'
       : 'oklch(0.7227 0.192 149.58)',
+    // Ratings must follow the painted storefront rather than OS dark mode.
+    '--biolink-warning': isLightSurface(surfaceColor)
+      ? 'oklch(0.53 0.152 70.88)'
+      : 'oklch(0.7785 0.152 70.88)',
     // Claim the whole site token set for the painted store: primitives that
     // still paint with dashboard tokens (outline buttons, accordion
     // chevrons, badges, hover washes) would otherwise flip under a dark OS

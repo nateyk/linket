@@ -21,8 +21,8 @@ type FaqEntry = {
  * interpolated is the server-published file-format hint for this product
  * type (App\Storefront\ProductFileFormats via bootstrap data).
  *
- * Only system-true questions are asked: receipt delivery, the My Orders
- * email-code portal, file formats and guest checkout — plus the one refund
+ * Only system-true questions are asked: receipt delivery, account Purchases
+ * and guest recovery, file formats and guest checkout — plus the one refund
  * stance this repo can state as fact: delivery is instant, so refunds rest
  * with the creator. No window, guarantee, or support promise is offered
  * because none exists to state.
@@ -41,7 +41,7 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
     {
       question: <Trans message="How do I receive my purchase?" />,
       answer: isFree ? (
-        <Trans message="Complete the free checkout, then use your email to access the product in My Portal." />
+        <Trans message="Complete the free checkout, then use your checkout email to access the product in Purchases." />
       ) : isCourse ? (
         <Trans message="As soon as your payment is confirmed, we email your receipt to the address you used at checkout." />
       ) : (
@@ -52,8 +52,8 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
       question: <Trans message="How do I access my purchase later?" />,
       answer: (
         <Trans
-          message="Open :link and enter the email you used at checkout — we send a 6-digit sign-in code, and your purchases and downloads are listed there."
-          values={{link: <MyOrdersLink />}}
+          message="Sign in to :link with your checkout email. If you purchased as a guest, use :recovery to recover your purchase by email."
+          values={{link: <PurchasesLink />, recovery: <PurchaseRecoveryLink />}}
         />
       ),
     },
@@ -64,8 +64,8 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
       question: <Trans message="How do I start my course?" />,
       answer: (
         <Trans
-          message="Course access is added to the account with your checkout email. Create or sign in to that account, and your course appears in :link under My courses."
-          values={{link: <MyOrdersLink />}}
+          message="Course access is added to the account with your checkout email. Create or sign in to that account to find your course in :link."
+          values={{link: <PurchasesLink courses />}}
         />
       ),
     });
@@ -130,13 +130,24 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
   );
 }
 
-function MyOrdersLink() {
+function PurchasesLink({courses = false}: {courses?: boolean}) {
   return (
     <a
-      href="/myportal"
+      href={courses ? "/account/purchases?section=courses" : "/account/purchases?section=orders"}
       className="font-medium text-[var(--biolink-text)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4"
     >
-      <Trans message="My Portal" />
+      <Trans message="Purchases" />
+    </a>
+  );
+}
+
+function PurchaseRecoveryLink() {
+  return (
+    <a
+      href="/myportal?recovery=1"
+      className="font-medium text-[var(--biolink-text)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4"
+    >
+      <Trans message="purchase recovery" />
     </a>
   );
 }

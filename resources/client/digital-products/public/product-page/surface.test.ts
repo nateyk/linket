@@ -42,12 +42,13 @@ describe('product page surface chrome', () => {
     }
   });
 
-  test('keeps the product gallery label and a plain course summary', () => {
-    expect(summary).toContain('<Trans message="Course" />');
+  test('moves product type labels to the summary and leaves the cover unobstructed', () => {
+    expect(summary).toContain('<ProductTypeLabel type={type} />');
+    expect(summary).not.toContain('files_count');
     expect(summary).not.toContain('chapters_count');
-    expect(gallery).toContain('!product.is_course');
-    expect(summary).not.toContain('biolinkSurfaceEdgeClassName');
-    expect(gallery).toContain('biolinkSurfaceEdgeClassName');
+    expect(summary).toContain('biolinkSurfaceEdgeClassName');
+    expect(gallery).not.toContain('ProductTypeLabel');
+    expect(gallery).not.toContain('biolinkSurfaceEdgeClassName');
     expect(gallery).toContain('bg-[var(--biolink-surface)]');
   });
 
