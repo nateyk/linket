@@ -412,6 +412,8 @@
   /* Concentric corners, including the square theme. */
   border-radius: max(0px, calc(var(--creator-hero-frame-radius) - var(--creator-hero-mat-inset) - 1px));
 }
+/* Square uses a unitless zero token, which is not a length in calc(). */
+.radius-none .creator-hero-mat > img { border-radius: 0; }
 
 
 /* Show the sequence alongside its active illustration. */
