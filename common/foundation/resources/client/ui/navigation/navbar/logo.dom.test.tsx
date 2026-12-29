@@ -60,3 +60,19 @@ test('handles missing logo URLs without generating an asset URL', () => {
   expect(brandingLogoUrl(null)).toBeUndefined();
   expect(brandingLogoUrl('')).toBeUndefined();
 });
+
+test('dashboard wordmark is slightly larger at desktop widths only', () => {
+  const {rerender} = render(<MemoryRouter><Logo layout="dashboard" className="h-full max-h-6.5 md:max-h-9.5" /></MemoryRouter>);
+  const image = () => screen.getByRole('link', {name: 'Linket'}).querySelector('img')!;
+  expect(image().classList.contains('lg:h-10.5')).toBe(true);
+  expect(image().classList.contains('lg:max-w-48')).toBe(true);
+  expect(image().classList.contains('lg:-translate-y-px')).toBe(true);
+  expect(image().classList.contains('max-h-6.5')).toBe(true);
+  expect(image().classList.contains('md:max-h-9.5')).toBe(true);
+  expect(image().getAttribute('src')).toContain('logo-dark.svg');
+  state.dark = true;
+  rerender(<MemoryRouter><Logo layout="dashboard" /></MemoryRouter>);
+  expect(image().getAttribute('src')).toContain('logo-light.svg');
+  rerender(<MemoryRouter><Logo /></MemoryRouter>);
+  expect(image().classList.contains('lg:h-10.5')).toBe(false);
+});

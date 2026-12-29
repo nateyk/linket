@@ -81,7 +81,7 @@ function AppNavbar() {
           leftSidebar.status === 'expanded' && 'min-w-57',
         )}
       >
-        <Navbar.Logo />
+        <Navbar.Logo layout="dashboard" />
       </div>
       <GlobalSearchInput />
       <Navbar.Content>

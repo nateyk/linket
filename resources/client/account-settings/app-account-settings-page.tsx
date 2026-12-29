@@ -54,7 +54,7 @@ function AppNavbar() {
 
   return (
     <DashboardLayout.Navbar>
-      <Navbar.Logo />
+      <Navbar.Logo layout="dashboard" />
       <Navbar.Content className="ms-auto">
         {leftSidebar.status === 'collapsed' && billing?.enable && (
           <UpgradeButton variant="outline" color="primary" />

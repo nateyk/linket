@@ -23,6 +23,8 @@ type Props = {
   url?: string;
   size?: string;
   compactFallback?: string;
+  /** Desktop authenticated dashboard chrome; public/mobile sizing stays unchanged. */
+  layout?: 'dashboard';
 };
 export function Logo({
   color = 'auto',
@@ -31,8 +33,14 @@ export function Logo({
   url,
   size,
   compactFallback,
+  layout,
 }: Props) {
-  className = size ? `${size} ${className ?? ''}`.trim() : className;
+  className = cn(
+    size,
+    className,
+    layout === 'dashboard' &&
+      'lg:h-10.5 lg:max-h-10.5 lg:max-w-48 lg:object-contain lg:-translate-y-px',
+  );
   const isDarkMode = useIsDarkMode();
 
   if (color === 'auto') {
