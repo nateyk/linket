@@ -61,6 +61,7 @@ test('the draft input carries the field label without a nested focus outline', (
 
   const el = input();
   expect(el.type).toBe('text');
+  expect(el.placeholder).toBe('Design, Photography, Coaching');
   expect(el.getAttribute('autocomplete')).toBe('off');
   expect(el.className).toContain('focus-visible:outline-none');
 });
@@ -74,6 +75,7 @@ test('typing a skill and pressing Enter adds a chip and stores it', () => {
   expect(skillRemoveLabels()).toEqual(['Remove Rust']);
   expect(form.getValues('skills')).toBe('Rust');
   expect(input().value).toBe('');
+  expect(input().placeholder).toBe('');
 });
 
 test('a comma commits the skill being typed without a trailing comma', () => {
@@ -156,6 +158,13 @@ test('a chip removes itself through its named remove button', () => {
 
   expect(skillRemoveLabels()).toEqual(['Remove Design']);
   expect(form.getValues('skills')).toBe('Design');
+});
+
+test('saved skills suppress the example until the final chip is removed', () => {
+  renderSkills('Design');
+  expect(input().placeholder).toBe('');
+  fireEvent.click(screen.getByRole('button', {name: 'Remove Design'}));
+  expect(input().placeholder).toBe('Design, Photography, Coaching');
 });
 
 test('Backspace on an empty draft removes the last chip', () => {

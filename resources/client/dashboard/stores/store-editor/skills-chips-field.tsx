@@ -142,7 +142,7 @@ export function SkillsChipsField({placeholder}: {placeholder?: string}) {
           ref={mergeRefs([inputRef, field?.ref ?? null])}
           value={draft}
           disabled={field?.disabled}
-          placeholder={placeholder}
+          placeholder={chips.length ? undefined : placeholder}
           autoComplete="off"
           onChange={event => setDraft(event.target.value)}
           onBlur={() => field?.onBlur()}

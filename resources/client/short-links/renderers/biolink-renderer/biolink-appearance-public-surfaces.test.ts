@@ -156,12 +156,12 @@ describe('SF-05 public appearance parity across store surfaces', () => {
     expect(shouldUseLightBiolinkLogo(null, false)).toBe(false);
   });
 
-  test('Appearance editor describes global public surfaces rather than only the creator profile', () => {
-    expect(appearanceBuilder).toContain(
+  test('Appearance editor uses concise global style copy without redundant intro', () => {
+    expect(appearanceBuilder).not.toContain(
       'Customize your public storefront, products, and services.',
     );
     expect(appearanceBuilder).toContain(
-      'Choose a finish, corner roundness, and shadow for cards and actions.',
+      'Finish, corners, and shadow.',
     );
     expect(appearanceBuilder).toContain(
       'Choose the storefront font and text color.',

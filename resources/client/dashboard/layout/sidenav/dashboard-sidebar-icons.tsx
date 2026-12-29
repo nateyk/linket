@@ -8,8 +8,8 @@ import {
   HomeIcon,
   LayoutTemplateIcon,
   LinkIcon,
+  MessageSquareTextIcon,
   MousePointerClickIcon,
-  MessageSquareIcon,
   PackageIcon,
   PictureInPicture2Icon,
   QrCodeIcon,
@@ -45,7 +45,7 @@ export const dashboardSidebarIcons: Record<
   '/dashboard/services': <BriefcaseBusinessIcon />,
   '/dashboard/orders': <ShoppingBagIcon />,
   '/dashboard/withdrawals': <HandCoinsIcon />,
-  '/dashboard/messages': <MessageSquareIcon />,
+  '/dashboard/messages': <MessageSquareTextIcon />,
   '/dashboard/sales-payouts': <ShoppingBagIcon />,
   '/dashboard/sales-payments': <ShoppingBagIcon />,
 };

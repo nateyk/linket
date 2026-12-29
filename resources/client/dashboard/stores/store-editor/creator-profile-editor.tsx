@@ -13,7 +13,6 @@ import {
   BuilderCollapsibleContent,
 } from '@app/dashboard/stores/store-editor/builder-collapsible';
 import {SectionCollapsibleTrigger} from '@app/dashboard/stores/store-editor/section-accordion-trigger';
-import {SectionHeading} from '@app/dashboard/stores/store-editor/section-heading';
 import {
   BIO_MAX_LENGTH,
   buildInitialProfileFormValues,
@@ -57,7 +56,7 @@ import {useTrans} from '@ui/i18n/use-trans';
 import {
   AtSignIcon,
   CameraIcon,
-  MessageSquareIcon,
+  MessageSquareTextIcon,
   BriefcaseBusinessIcon,
   ImagePlusIcon,
   PackageCheckIcon,
@@ -340,12 +339,9 @@ export function CreatorProfileEditor({
           )}
           {tab === 'about' ? (
             <section className="flex flex-col gap-4 py-2">
-              <SectionHeading
-                title={<Trans message="About" />}
-                description={
-                  <Trans message="Share the story, experience, and approach behind your work." />
-                }
-              />
+              <h2 className="sr-only">
+                <Trans message="About" />
+              </h2>
               <Field.Root>
                 <CreatorAboutEditor
                   key={biolink.id}
@@ -549,9 +545,9 @@ export function CreatorProfileEditor({
                       <HookForm.Field
                         name="available_for_work"
                         orientation="horizontal"
-                        className="min-w-0 items-start gap-3 py-3"
+                        className="min-w-0 items-center gap-3 py-3"
                       >
-                        <BriefcaseBusinessIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        <BriefcaseBusinessIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                         <div data-slot="field-content" className="min-w-0 flex-1">
                           <Field.Label className="text-sm leading-5">
                             <Trans message="Available for work" />
@@ -562,16 +558,13 @@ export function CreatorProfileEditor({
                       <HookForm.Field
                         name="allow_customer_messages"
                         orientation="horizontal"
-                        className="min-w-0 items-start gap-3 border-t border-border pt-3 pb-2"
+                        className="min-w-0 items-center gap-3 border-t border-border py-3"
                       >
-                        <MessageSquareIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        <div data-slot="field-content" className="flex min-w-0 flex-1 flex-col gap-1">
+                        <MessageSquareTextIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                        <div data-slot="field-content" className="min-w-0 flex-1">
                           <Field.Label className="text-sm leading-5">
                             <Trans message="Customer messages" />
                           </Field.Label>
-                          <Field.Description>
-                            <Trans message="Let customers message you from your storefront." />
-                          </Field.Description>
                         </div>
                         <Switch />
                       </HookForm.Field>

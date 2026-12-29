@@ -45,9 +45,6 @@ export function Component() {
       <h2 className="sr-only">
         <Trans message="Appearance" />
       </h2>
-      <p className="text-sm text-muted-foreground">
-        <Trans message="Customize your public storefront, products, and services." />
-      </p>
       <StorefrontAiAppearancePreview />
       <div className="flex w-full flex-col gap-2">
         <BuilderCollapsible
@@ -79,7 +76,7 @@ export function Component() {
               icon={PaletteIcon}
               title={<Trans message="Style" />}
               description={
-                <Trans message="Choose a finish, corner roundness, and shadow for cards and actions." />
+                <Trans message="Finish, corners, and shadow." />
               }
             />
           </SectionCollapsibleTrigger>

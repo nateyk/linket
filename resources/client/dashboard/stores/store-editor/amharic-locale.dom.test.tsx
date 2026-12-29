@@ -40,7 +40,7 @@ describe('SF-12 Amharic locale uses the actual React translation path', () => {
         <span><Trans message="Save changes" /></span>
         <span><Trans message="Create a service" /></span>
         <span><Trans message="Customer messages" /></span>
-        <span><Trans message="Let customers message you from your storefront." /></span>
+        <span><Trans message="Finish, corners, and shadow." /></span>
         <span><Trans message="Step :current of :total" values={{current: 2, total: 4}} /></span>
         <InlineTranslation />
       </>,
@@ -54,7 +54,7 @@ describe('SF-12 Amharic locale uses the actual React translation path', () => {
       'ለውጦችን አስቀምጥ',
       'አገልግሎት ፍጠር',
       'የደንበኞች መልዕክቶች',
-      'ደንበኞች ከመደብር ገጽዎ መልዕክት እንዲልኩልዎ ይፍቀዱ።',
+      'የገጽታ ዓይነት፣ የጠርዝ ቅርጽና ጥላ።',
       'ደረጃ 2 ከ 4',
       'ከ 100 ETB ጀምሮ',
     ]) {
