@@ -1,3 +1,4 @@
+import {purchaseActionBase, isAccountPurchaseSurface} from './account-purchases-paths';
 import {Alert} from '@shadcn/alert/alert';
 import {Button} from '@shadcn/button/button';
 import {Dialog} from '@shadcn/dialog/dialog';
@@ -44,7 +45,7 @@ export function PortalPaymentDisputeDialog({
     setError(undefined);
     try {
       const response = await apiClient.post(
-        `/api/v1/public/my-portal/purchases/${orderId}/disputes`,
+        `${purchaseActionBase(isAccountPurchaseSurface())}/${orderId}/disputes`,
         {reason, message: message.trim()},
       );
       setCreatedId(response.data.dispute.id);

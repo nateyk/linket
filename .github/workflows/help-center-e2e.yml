@@ -156,6 +156,17 @@ jobs:
           npx playwright test tests/e2e/help-center-support.spec.ts --project=chromium --workers=1 --retries=0 --reporter=line
           php artisan cache:clear
           npx playwright test tests/e2e/help-center-acceptance.spec.ts tests/e2e/help-center-accessibility.spec.ts --project=chromium --workers=1 --retries=0 --reporter=line
+          php artisan cache:clear
+          npx playwright test tests/e2e/help-center-account-purchases.spec.ts --project=chromium --workers=1 --retries=0 --reporter=line
+
+      - name: Upload account purchases visual evidence
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: account-purchases-browser-evidence
+          path: test-results/**/purchases-*.png
+          if-no-files-found: error
+          retention-days: 5
 
       - name: Check shared public header visual parity across page shells
         env:

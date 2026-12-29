@@ -5,6 +5,7 @@ namespace App\Storefront\Controllers;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentDispute;
 use App\Storefront\OrderRecoveryService;
+use App\Storefront\AccountPurchaseAccess;
 use App\Storefront\Services\CreatePaymentDispute;
 use App\Storefront\Services\PaymentDisputeEvidence;
 use App\Storefront\Services\UpdatePaymentDisputeStatus;
@@ -16,8 +17,15 @@ class PaymentDisputeController extends BaseController
 {
     public function store(Request $request, string $order)
     {
-        $recovery = $this->recovery($request);
-        $storefrontOrder = StorefrontOrder::query()->where('uuid', $order)->firstOrFail();
+        $account = $request->routeIs('account.purchases.*');
+        $buyer = $account ? app(AccountPurchaseAccess::class)->user($request) : null;
+        $recovery = $account ? null : $this->recovery($request);
+        $storefrontOrder = ($buyer
+            ? app(AccountPurchaseAccess::class)->orders($buyer, paidOnly: false)
+            : app(OrderRecoveryService::class)->guestOrdersForEmail((string) $recovery->email, paidOnly: false))->where('uuid', $order)->first();
+        // Preserve the legacy recovery API's forbidden status without leaking
+        // whether an order exists outside the recovered identity.
+        abort_unless($storefrontOrder, $account ? 404 : 403);
 
         $data = $request->validate([
             'reason' => ['required', 'string', Rule::in(StorefrontPaymentDispute::REASONS)],
@@ -26,9 +34,10 @@ class PaymentDisputeController extends BaseController
 
         $result = app(CreatePaymentDispute::class)->execute(
             $storefrontOrder,
-            (string) $recovery->email,
+            (string) ($buyer ? $storefrontOrder->buyer_email : $recovery->email),
             $data['reason'],
             $data['message'],
+            $buyer,
         );
 
         return response()->json([
@@ -45,6 +54,7 @@ class PaymentDisputeController extends BaseController
         $disputes = StorefrontPaymentDispute::query()
             ->with(['conversation.status', 'order'])
             ->where('buyer_email_hash', $emailHash)
+            ->whereIn('storefront_order_id', app(OrderRecoveryService::class)->guestOrdersForEmail((string) $recovery->email, paidOnly: false)->select('id'))
             ->latest('id')
             ->limit(50)
             ->get()
@@ -62,6 +72,7 @@ class PaymentDisputeController extends BaseController
             ->with(['conversation.status', 'order'])
             ->where('uuid', $dispute)
             ->where('buyer_email_hash', $emailHash)
+            ->whereIn('storefront_order_id', app(OrderRecoveryService::class)->guestOrdersForEmail((string) $recovery->email, paidOnly: false)->select('id'))
             ->firstOrFail();
 
         return $this->success([

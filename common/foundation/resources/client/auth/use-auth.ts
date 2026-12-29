@@ -1,3 +1,4 @@
+import {readPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {User} from '@app/gen/schemas/user';
 import {PolicyFailReason} from '@common/billing/upgrade/policy-fail-message';
 import {BootstrapData} from '@ui/bootstrap-data/bootstrap-data';
@@ -133,6 +134,8 @@ class _Auth {
 
   // where to redirect user after successful login
   getRedirectUri(): string {
+    const purchaseReturn = readPurchaseReturn();
+    if (purchaseReturn) return purchaseReturn;
     const onboarding = getFromLocalStorage<OnboardingState>(
       'be.onboarding.selected',
     );

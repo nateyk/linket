@@ -28,7 +28,7 @@ final class CreatePaymentDispute
     /**
      * @return array{dispute: StorefrontPaymentDispute, created: bool}
      */
-    public function execute(StorefrontOrder $order, string $buyerEmail, string $reason, string $message): array
+    public function execute(StorefrontOrder $order, string $buyerEmail, string $reason, string $message, ?User $accountBuyer = null): array
     {
         $reason = strtolower(trim($reason));
         if (! in_array($reason, StorefrontPaymentDispute::REASONS, true)) {
@@ -37,6 +37,9 @@ final class CreatePaymentDispute
             ]);
         }
 
+        if ($accountBuyer) {
+            abort_unless((int) $order->buyer_user_id === (int) $accountBuyer->id && $accountBuyer->email_verified_at, 404);
+        }
         $normalizedEmail = strtolower(trim($buyerEmail));
         if ($normalizedEmail === '' || strtolower((string) $order->buyer_email) !== $normalizedEmail) {
             abort(403, __('You can only report problems for your own purchases.'));
@@ -55,7 +58,7 @@ final class CreatePaymentDispute
             ]);
         }
 
-        return DB::transaction(function () use ($order, $normalizedEmail, $reason, $body): array {
+        return DB::transaction(function () use ($order, $normalizedEmail, $reason, $body, $accountBuyer): array {
             $existing = StorefrontPaymentDispute::query()
                 ->where('storefront_order_id', $order->id)
                 ->where('reason', $reason)
@@ -67,7 +70,7 @@ final class CreatePaymentDispute
                 return ['dispute' => $existing->fresh(['conversation.status', 'order', 'events']), 'created' => false];
             }
 
-            $user = User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->first()
+            $user = $accountBuyer ?? User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->first()
                 ?? User::findBySecondaryEmail($normalizedEmail);
             if (! $user) {
                 // Avoid CreateUser's UserCreated biolink side-effects (needs Auth::user()).

@@ -98,3 +98,35 @@ describe('root loader tolerates missing settings.homepage', () => {
     expect(response.headers.get('Location')).toBe('/login');
   });
 });
+
+describe('account purchase route loaders', () => {
+  function loader(path: string) {
+    const root = appRouter.routes.find(r => r.id === 'root') as any;
+    const route = root.children.find((r: any) => r.path === path);
+    expect(route).toBeTruthy();
+    return route.loader as (args: {request: Request; params: Record<string, string>}) => Response | null;
+  }
+  const request = (path: string) => ({request: new Request('https://link.et' + path), params: {}});
+  test('guest purchase route keeps a validated return destination', () => {
+    setFixture({user: null, settings: {}});
+    const response = loader('/account/purchases')(request('/account/purchases?section=orders'))!;
+    expect(response.status).toBe(302);
+    const location = new URL(response.headers.get('Location')!, 'https://link.et');
+    expect(location.pathname).toBe('/login');
+    expect(location.searchParams.get('return_to')).toBe('/account/purchases?section=orders');
+  });
+  test('verified account enters Purchases and old non-purchase sections keep their destination', () => {
+    setFixture({user: {id: 99, email_verified_at: '2026-12-01'}, settings: {}});
+    const load = loader('/account/purchases');
+    expect(load(request('/account/purchases'))).toBeNull();
+    expect(load(request('/account/purchases?section=following'))?.headers.get('location')).toBe('/myportal?section=following');
+    expect(load(request('/account/purchases?section=settings'))?.headers.get('location')).toBe('/account-settings/general');
+  });
+  test('legacy detail, recovery and orders select the correct route', () => {
+    const legacy = loader('myportal');
+    expect(legacy(request('/myportal?section=courses'))?.headers.get('location')).toBe('/account/purchases?section=courses');
+    expect(legacy(request('/myportal?recovery=1'))).toBeNull();
+    expect(loader('myportal/orders')(request('/myportal/orders'))?.headers.get('location')).toBe('/account/purchases?section=orders');
+    expect(loader('myportal/orders')(request('/myportal/orders?recovery=1'))?.headers.get('location')).toBe('/myportal?recovery=1&section=orders');
+  });
+});

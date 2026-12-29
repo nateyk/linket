@@ -606,5 +606,12 @@
   "Your payout account must be approved by an administrator and its provider enabled.": "የክፍያ መቀበያ ሂሳብዎ በአስተዳዳሪ መጽደቅ እና አቅራቢው ንቁ መሆን አለበት።",
   "No withdrawals on this page match your filters": "በዚህ ገጽ ላይ ከማጣሪያዎችዎ ጋር የሚዛመድ ገንዘብ ወጪ የለም",
   "Edit :title": ":title አርትዕ",
-  "Create a course or a downloadable product to get started.": "ለመጀመር ኮርስ ወይም ሊወርድ የሚችል ምርት ይፍጠሩ።"
+  "Create a course or a downloadable product to get started.": "ለመጀመር ኮርስ ወይም ሊወርድ የሚችል ምርት ይፍጠሩ።",
+  "Purchases": "ግዢዎች",
+  "Open Purchases": "ግዢዎችን ክፈት",
+  "Recover purchases made with another email": "በሌላ ኢሜይል የተገዙ ምርቶችን መልሶ ማግኘት",
+  "Verify your account email": "የመለያዎን ኢሜይል ያረጋግጡ",
+  "Verify account email": "የመለያ ኢሜይል ያረጋግጡ",
+  "Verify your account email to access your purchases.": "ግዢዎችን ለማግኘት የመለያዎን ኢሜይል ያረጋግጡ።",
+  "Under review": "በግምገማ ላይ"
 }

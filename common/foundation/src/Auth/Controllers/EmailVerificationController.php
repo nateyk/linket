@@ -5,6 +5,7 @@ namespace Common\Auth\Controllers;
 use App\Models\User;
 use Common\API\ExcludeRoutesFromPublicDocs;
 use Common\Core\BaseController;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -26,7 +27,9 @@ class EmailVerificationController extends BaseController
             return abort(422, $msg);
         }
 
-        $user->markEmailAsVerified();
+        if ($user->markEmailAsVerified()) {
+            event(new Verified($user));
+        }
 
         return response()->noContent();
     }

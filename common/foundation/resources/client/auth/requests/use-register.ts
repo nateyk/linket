@@ -1,3 +1,4 @@
+import {readPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {trackRegistrationStage} from '@common/analytics/creator-conversions';
 import {apiClient} from '@common/http/query-client';
 import {useMutation} from '@tanstack/react-query';
@@ -42,14 +43,15 @@ export function useRegister(form: UseFormReturn<RegisterPayload>) {
         .then(response => response.data),
     onSuccess: response => {
       trackRegistrationStage('completed');
+      const purchaseReturn = readPurchaseReturn();
       const pendingFollow = readCreatorFollowIntent();
       setBootstrapData(response.bootstrapData!);
       if (response.status === 'needs_email_verification') {
-        navigate('/');
+        navigate(purchaseReturn ?? '/');
       } else {
         void completeCreatorFollowIntent().finally(() => {
           navigate(
-            pendingFollow?.returnPath ??
+            purchaseReturn ?? pendingFollow?.returnPath ??
               (hasMessagingDraft() ? '/myportal/messages' : getRedirectUri()),
             {replace: true},
           );

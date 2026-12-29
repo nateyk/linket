@@ -67,6 +67,7 @@ class SendStorefrontReceipt implements ShouldQueue
                 'productName' => $order->product->title,
                 'orderId' => $order->uuid,
                 'amountLabel' => $total,
+                'purchasesUrl' => url('/account/purchases?section=orders'),
                 'downloads' => $links->values()->all(),
                 'expiresAtLabel' => $order->entitlements->min('expires_at')?->toDayDateTimeString(),
                 'downloadLimitLabel' => __('Each file can be downloaded up to 10 times.'),

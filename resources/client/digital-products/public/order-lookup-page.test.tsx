@@ -26,22 +26,20 @@ describe('my-portal recovery', () => {
   });
 
   test('loads the portal library through the shared API client', () => {
-    expect(library).toMatch(
-      /await apiClient\.get\(\s*'\/api\/v1\/public\/my-portal\/library'\s*\)/,
-    );
+    expect(library).toContain("apiClient.get(purchaseApiBase(true) + '/library'");
   });
 });
 
 describe('my-portal protected actions', () => {
   test('handles downloads, receipts, and reviews through the shared API client', () => {
     expect(library).toMatch(
-      /await apiClient\.post\(\s*`\/api\/v1\/public\/my-portal\/purchases\/\$\{order\.id\}\/downloads\/\$\{entitlement\.id\}`/,
+      /purchaseActionBase\(mode === 'auth'\).*downloads/,
     );
     expect(library).toMatch(
-      /await apiClient\.post\(\s*`\/api\/v1\/public\/my-portal\/purchases\/\$\{order\.id\}\/resend-receipt`/,
+      /purchaseActionBase\(mode === 'auth'\).*resend-receipt/,
     );
     expect(review).toMatch(
-      /await apiClient\.post(?:<[^>]+>)?\(\s*`\/api\/v1\/public\/my-portal\/purchases\/\$\{order\.id\}\/review`/,
+      /purchaseActionBase\(account\).*review/,
     );
     expect(recovery.match(/<RecoveryProblem error=\{error\} \/>/g)).toHaveLength(
       2,
@@ -110,7 +108,7 @@ describe('my-portal library home', () => {
     expect(libraryUi).not.toContain('$249');
     expect(libraryUi).not.toContain('View more');
     expect(libraryUi).not.toContain('min-[480px]:grid-cols-2');
-    expect(library).toContain("apiClient.get('/api/v1/my-courses')");
+    expect(library).toContain("apiClient.get(purchaseApiBase(true) + '/library'");
     expect(library).toContain('/register');
   });
 });

@@ -1,3 +1,4 @@
+import {clearPurchaseReturn, isPurchaseReceiptPath, readPurchaseReturn} from '@app/digital-products/public/account-purchases-paths';
 import {
   loginOptions,
   LoginPayload,
@@ -37,29 +38,37 @@ export function useHandleLoginSuccess() {
 
   return useCallback(
     async (response: LoginResponse) => {
+      // GuestRoute may reach Purchases while bootstrap data updates and clear
+      // the stored intent. Snapshot it before that render can race this callback.
+      const purchaseReturn = readPurchaseReturn();
       const hasPendingMessagingIntent = hasMessagingDraft();
       const pendingFollow = readCreatorFollowIntent();
-      let redirectUri = pendingFollow?.returnPath
+      let redirectUri = purchaseReturn ?? (pendingFollow?.returnPath
         ? pendingFollow.returnPath
         : hasPendingMessagingIntent
           ? '/myportal/messages'
-          : (response.url?.intended ?? getRedirectUri());
+          : (response.url?.intended ?? getRedirectUri()));
       if (redirectUri.includes('/oauth/')) {
         window.location.href = redirectUri;
       } else {
         setBootstrapData(response.bootstrapData);
         await completeCreatorFollowIntent();
         // get redirect uri after setting bootstrap data so it includes the new url from bootstrap data
-        redirectUri = pendingFollow?.returnPath
+        redirectUri = purchaseReturn ?? (pendingFollow?.returnPath
           ? pendingFollow.returnPath
           : hasPendingMessagingIntent
             ? '/myportal/messages'
-            : (response.url?.intended ?? getRedirectUri());
+            : (response.url?.intended ?? getRedirectUri()));
         const relativeRedirectUri = redirectUri.replace(
           getBootstrapData().settings.base_url,
           '',
         );
-        navigate(relativeRedirectUri, {replace: true});
+        if (isPurchaseReceiptPath(relativeRedirectUri)) {
+          clearPurchaseReturn();
+          window.location.href = relativeRedirectUri;
+        } else {
+          navigate(relativeRedirectUri, {replace: true});
+        }
       }
     },
     [navigate, getRedirectUri],

@@ -12,6 +12,7 @@ import {Trans} from '@ui/i18n/trans';
 import {useSettings} from '@ui/settings/use-settings';
 import {
   BellIcon,
+  ShoppingBagIcon,
   CircleUserIcon,
   LogOutIcon,
   MoonIcon,
@@ -70,17 +71,29 @@ export function NavbarAuthMenu({
     }
   };
 
+  const hasPurchases = menu?.items.some(item => item.action === '/account/purchases');
+  const purchaseItem = (
+    <Dropdown.Item key="account-purchases" onClick={() => navigate('/account/purchases')}>
+      <ShoppingBagIcon />
+      <Trans message="Purchases" />
+    </Dropdown.Item>
+  );
+
   return (
     <Dropdown.Root>
       {children}
       <Dropdown.Content side={side} align={align}>
         {menu &&
-          menu.items.map(item => (
-            <Dropdown.Item key={item.id} onClick={() => handleItemClick(item)}>
-              <MenuItemIcon item={item} defaultIcons={authDropdownIcons} />
-              <Trans message={item.label} />
-            </Dropdown.Item>
-          ))}
+          menu.items.flatMap(item => {
+            const entry = (
+              <Dropdown.Item key={item.id} onClick={() => handleItemClick(item)}>
+                <MenuItemIcon item={item} defaultIcons={authDropdownIcons} />
+                <Trans message={item.label} />
+              </Dropdown.Item>
+            );
+            return !hasPurchases && item.action === '/account-settings' ? [entry, purchaseItem] : [entry];
+          })}
+        {!hasPurchases && !menu?.items.some(item => item.action === '/account-settings') && purchaseItem}
         {auth?.getUserProfileLink && (
           <Dropdown.Item
             onClick={() => {

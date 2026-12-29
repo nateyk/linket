@@ -1,3 +1,4 @@
+import {isAccountPurchaseSurface, purchaseApiBase} from './account-purchases-paths';
 import {auth} from '@common/auth/use-auth';
 import {apiClient} from '@common/http/query-client';
 import {isAxiosError} from 'axios';
@@ -7,7 +8,8 @@ async function withPortalFallback<T>(
   sanctumRequest: () => Promise<AxiosResponse<T>>,
   portalRequest: () => Promise<AxiosResponse<T>>,
 ): Promise<AxiosResponse<T>> {
-  if (!auth.isLoggedIn) {
+  if (isAccountPurchaseSurface()) return sanctumRequest();
+  if (!auth.isLoggedIn || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('recovery') === '1')) {
     return portalRequest();
   }
 
@@ -28,6 +30,7 @@ export function fetchPortalCourseLearn(
   courseId: string,
   signal?: AbortSignal,
 ) {
+  if (isAccountPurchaseSurface()) return apiClient.get(`${purchaseApiBase(true)}/courses/${courseId}`, {signal});
   return withPortalFallback(
     () =>
       apiClient.get(`/api/v1/courses/${courseId}/learn`, {
@@ -45,6 +48,7 @@ export function fetchPortalLesson(
   lessonId: string,
   signal?: AbortSignal,
 ) {
+  if (isAccountPurchaseSurface()) return apiClient.get(`${purchaseApiBase(true)}/courses/${courseId}/lessons/${lessonId}`, {signal});
   return withPortalFallback(
     () =>
       apiClient.get(
@@ -60,6 +64,7 @@ export function fetchPortalLesson(
 }
 
 export function completePortalLesson(courseId: string, lessonId: string) {
+  if (isAccountPurchaseSurface()) return apiClient.post(`${purchaseApiBase(true)}/courses/${courseId}/lessons/${lessonId}/complete`);
   return withPortalFallback(
     () => apiClient.post(`/api/v1/course-lessons/${lessonId}/complete`),
     () =>

@@ -258,7 +258,7 @@ it('merges portal lesson progress onto the user when claimed', function () {
         'email_verified_at' => now(),
     ]);
 
-    app(\App\Courses\Services\CourseClaimService::class)->claimForUser($user);
+    app(\App\Courses\Services\CourseClaimService::class)->claimForUser($user, verifiedEvent: true);
 
     expect(Enrollment::query()->where('user_id', $user->id)->where('course_id', $course->id)->exists())->toBeTrue()
         ->and(\App\Courses\Models\LessonProgress::query()

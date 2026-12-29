@@ -15,13 +15,14 @@ export type PortalOrderReview = {
 export type PortalOrder = {
   id: string;
   product_title: string | null;
+  status?: string;
   product_cover?: string | null;
   product_type?: string | null;
   course_id?: number | null;
   currency: string;
   gross_amount_cents: number;
   paid_at: string | null;
-  receipt_url?: string;
+  receipt_url?: string | null;
   receipt_sent_at: string | null;
   review: PortalOrderReview | null;
   downloads: PortalOrderDownload[];

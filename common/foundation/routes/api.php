@@ -460,6 +460,22 @@ Route::group(['prefix' => 'v1'], function () {
         Route::get("public/{$prefix}/disputes", [PaymentDisputeController::class, 'index'])->middleware('throttle:60,1')->withoutMiddleware(VerifyApiAccessMiddleware::class);
         Route::get("public/{$prefix}/disputes/{dispute}", [PaymentDisputeController::class, 'show'])->middleware('throttle:60,1')->withoutMiddleware(VerifyApiAccessMiddleware::class);
     };
+    // Authenticated buyers do not need creator privileges or a guest recovery cookie.
+    Route::middleware(['auth:sanctum', 'throttle:60,1'])->withoutMiddleware(VerifyApiAccessMiddleware::class)->prefix('account/purchases')->name('account.purchases.')->group(function () {
+        Route::get('library', [CustomerOrderPortalController::class, 'accountLibrary'])->name('library');
+        Route::get('courses/{course}', [CustomerOrderPortalController::class, 'accountCourse'])->name('course');
+        Route::get('courses/{course}/lessons/{lesson}', [CustomerOrderPortalController::class, 'accountLesson'])->name('lesson');
+        Route::post('courses/{course}/lessons/{lesson}/complete', [CustomerOrderPortalController::class, 'accountCompleteLesson'])->name('complete');
+        Route::post('{order}/downloads/{entitlement}', [CustomerOrderPortalController::class, 'download'])
+            ->middleware('throttle:30,1')->name('download');
+        Route::post('{order}/resend-receipt', [CustomerOrderPortalController::class, 'resendReceipt'])
+            ->middleware('throttle:10,1')->name('resend');
+        Route::post('{order}/review', [CustomerOrderPortalController::class, 'review'])
+            ->middleware('throttle:10,1')->name('review');
+        Route::post('{order}/disputes', [PaymentDisputeController::class, 'store'])
+            ->middleware('throttle:30,1')->name('dispute');
+    });
+
     $registerCustomerPortal('my-portal');
     $registerCustomerPortal('my-order');
     Route::post('storefront/orders/{order}/cancel', [StorefrontCheckoutController::class, 'cancel'])

@@ -1,3 +1,4 @@
+import {isAccountPurchaseSurface, purchaseActionBase} from './account-purchases-paths';
 import {apiClient} from '@common/http/query-client';
 import {getApiErrorMessage} from '@common/http/errors/parsed-api-error';
 import {message} from '@ui/i18n/message';
@@ -27,7 +28,7 @@ export async function requestPackDownloadUrl(
   }
   const headers = await portalCsrfHeaders();
   const response = await apiClient.post(
-    `/api/v1/public/my-portal/purchases/${order.id}/downloads/${entitlement.id}`,
+    `${purchaseActionBase(isAccountPurchaseSurface())}/${order.id}/downloads/${entitlement.id}`,
     {},
     {headers},
   );
@@ -69,7 +70,7 @@ export async function resendPackReceipt(order: PackDetailOrder): Promise<void> {
   try {
     const headers = await portalCsrfHeaders();
     const response = await apiClient.post(
-      `/api/v1/public/my-portal/purchases/${order.id}/resend-receipt`,
+      `${purchaseActionBase(isAccountPurchaseSurface())}/${order.id}/resend-receipt`,
       {},
       {headers},
     );

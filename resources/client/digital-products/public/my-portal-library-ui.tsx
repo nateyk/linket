@@ -1,3 +1,4 @@
+import {purchasePageHref} from './account-purchases-paths';
 import {Button, LinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Progress} from '@shadcn/progress/progress';
@@ -46,8 +47,8 @@ export function courseHref(
     return '#portal-courses';
   }
   return course.next_lesson_id
-    ? `/myportal/courses/${course.course_id}/lessons/${course.next_lesson_id}`
-    : `/myportal/courses/${course.course_id}`;
+    ? purchasePageHref(`/myportal/courses/${course.course_id}/lessons/${course.next_lesson_id}`)
+    : purchasePageHref(`/myportal/courses/${course.course_id}`);
 }
 
 export function PortalOrderCourseLink({
