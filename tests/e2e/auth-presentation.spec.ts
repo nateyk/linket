@@ -1,8 +1,6 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
 
-test('login artwork stays dormant on mobile, then settles and respects reduced motion on desktop', async ({
-  page,
-}) => {
+async function instrumentCanvas(page: Page) {
   await page.addInitScript(() => {
     let contexts = 0;
     let draws = 0;
@@ -23,7 +21,7 @@ test('login artwork stays dormant on mobile, then settles and respects reduced m
       get: () => ({contexts, draws}),
     });
   });
-  const counts = () =>
+  return () =>
     page.evaluate(
       () =>
         (
@@ -32,6 +30,12 @@ test('login artwork stays dormant on mobile, then settles and respects reduced m
           }
         ).__authCanvasCounts,
     );
+}
+
+test('login artwork stays dormant on mobile, then settles and respects reduced motion on desktop', async ({
+  page,
+}) => {
+  const counts = await instrumentCanvas(page);
   const artwork = page.locator('[data-slot="starfield"]');
   const copy = page.locator('[data-slot="auth-panel-copy"]');
 
