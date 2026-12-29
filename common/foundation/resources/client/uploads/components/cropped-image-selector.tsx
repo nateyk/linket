@@ -25,6 +25,7 @@ import {prettyBytes} from '@ui/utils/files/pretty-bytes';
 import {UploadedFile} from '@ui/utils/files/uploaded-file';
 import {FileInputType} from '@ui/utils/files/file-input-config';
 import {
+  CameraIcon,
   MoreVerticalIcon,
   RotateCcwIcon,
   Trash2Icon,
@@ -205,6 +206,7 @@ export function CroppedImageSelector({
     [handleFileSelect, isUploading],
   );
 
+  const isAvatar = shape === 'circle';
   const previewCls =
     shape === 'circle'
       ? 'rounded-full object-cover'
@@ -265,7 +267,7 @@ export function CroppedImageSelector({
           <div
             className={cn(
               'absolute opacity-100',
-              shape === 'circle' ? 'end-2 bottom-2' : 'end-2 top-2',
+              isAvatar ? '-end-2 -bottom-2' : 'end-2 top-2',
             )}
           >
             <Dropdown.Root>
@@ -273,13 +275,22 @@ export function CroppedImageSelector({
                 render={
                   <Button
                     size="icon-xs"
-                    variant="outline"
+                    variant={isAvatar ? 'ghost' : 'outline'}
                     aria-label={label}
-                    className="size-8 rounded-full bg-card shadow-sm hover:bg-card pointer-coarse:size-11"
+                    className={isAvatar
+                      ? 'size-11 rounded-full p-0 hover:bg-transparent data-pressed:bg-transparent'
+                      : 'size-8 rounded-full bg-card shadow-sm hover:bg-card pointer-coarse:size-11'}
                   />
                 }
               >
-                <MoreVerticalIcon className="size-3.5" />
+                {isAvatar ? (
+                  // A compact visible badge with a full 44px touch target.
+                  <span className="flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm">
+                    <CameraIcon className="size-4" aria-hidden="true" />
+                  </span>
+                ) : (
+                  <MoreVerticalIcon className="size-3.5" aria-hidden="true" />
+                )}
               </Dropdown.Trigger>
               <Dropdown.Content align="end">
                 <Dropdown.Item disabled={isUploading} onClick={openPicker}>

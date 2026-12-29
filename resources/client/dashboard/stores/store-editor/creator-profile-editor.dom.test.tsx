@@ -442,8 +442,10 @@ test('filled cover and avatar tiles stay on dashboard chrome', () => {
   expect(avatarTile.classList.contains('size-22')).toBe(true);
   expect(avatarTile.classList.contains('max-w-22')).toBe(true);
   const photoMenu = within(avatarTile as HTMLElement).getByRole('button', {name: 'Profile photo'});
-  expect(photoMenu.closest('.absolute')?.classList.contains('end-2')).toBe(true);
-  expect(photoMenu.closest('.absolute')?.classList.contains('bottom-2')).toBe(true);
+  expect(photoMenu.closest('.absolute')?.classList.contains('-end-2')).toBe(true);
+  expect(photoMenu.closest('.absolute')?.classList.contains('-bottom-2')).toBe(true);
+  expect(photoMenu.classList.contains('size-11')).toBe(true);
+  expect(photoMenu.querySelector('span.size-8 .lucide-camera')).not.toBeNull();
   expect(photoMenu.closest('.absolute')?.classList.contains('start-full')).toBe(false);
 
   // Dashboard chrome: no storefront surface token anywhere in the tiles.
