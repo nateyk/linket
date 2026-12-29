@@ -8,6 +8,8 @@ on:
       - 'common/foundation/resources/client/ui/dashboard/**'
       - 'common/foundation/resources/client/shadcn/**'
       - 'common/foundation/resources/client/auth/ui/account-settings/**'
+      - 'common/foundation/resources/client/auth/ui/auth-layout/**'
+      - 'tests/e2e/auth-presentation.spec.ts'
       - 'resources/client/account-settings/**'
       - 'resources/client/dashboard/layout/**'
       - 'tests/e2e/product-creation-responsive.spec.ts'
@@ -190,6 +192,15 @@ jobs:
           done
           cat /tmp/linket-qa-serve.log >&2
           exit 1
+
+      - name: Verify responsive sign-in artwork and idle animation
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$APP_ENV" == "testing" && "$DB_DATABASE" == "belink_test" ]]
+          npx playwright test tests/e2e/auth-presentation.spec.ts \
+            --project=chromium --workers=1 --retries=0 \
+            --output=test-results/auth-presentation --trace=retain-on-failure
 
       - name: Smoke-check accessible synthetic creator login first
         shell: bash
