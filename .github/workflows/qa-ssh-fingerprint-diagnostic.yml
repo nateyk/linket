@@ -30,3 +30,7 @@ jobs:
           fingerprint="$(ssh-keygen -y -P '' -f "$keyfile" 2>/dev/null | ssh-keygen -lf - | awk '{print $2}')"
           [[ "$fingerprint" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]]
           printf 'QA public-key fingerprint: %s\n' "$fingerprint"
+          [[ "$fingerprint" == 'SHA256:sMk5L25Ku+lcn29ikszzegD8zqkxsvFvOIuyL9OUeAA' ]]
+          public_key="$(ssh-keygen -y -P '' -f "$keyfile" 2>/dev/null | awk '{print $1, $2}')"
+          [[ "$public_key" =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521))\ [A-Za-z0-9+/=]+$ ]]
+          printf 'QA verified public key: %s\n' "$public_key"
