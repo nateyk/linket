@@ -17,15 +17,17 @@ export function AccountSettingsPanel({
   return (
     <section
       id={id}
-      className="mb-6 w-full overflow-hidden rounded-card border bg-card"
+      className="mb-6 w-full min-w-0 overflow-hidden rounded-card border border-border bg-card text-card-foreground"
     >
-      <div className="flex items-center gap-3.5 border-b bg-secondary/70 px-6 py-4">
-        <div className="text-base font-semibold">{title}</div>
-        {titleSuffix && <div className="ml-auto">{titleSuffix}</div>}
+      <div className="flex flex-wrap items-center gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:px-6">
+        <h2 className="min-w-0 text-base font-semibold">{title}</h2>
+        {titleSuffix && <div className="ms-auto">{titleSuffix}</div>}
       </div>
-      <div className="p-6">{children}</div>
+      <div className="p-4 sm:p-6">{children}</div>
       {actions && (
-        <div className="flex justify-end border-t px-6 py-4">{actions}</div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3 sm:px-6">
+          {actions}
+        </div>
       )}
     </section>
   );

@@ -45,7 +45,7 @@ function Root({
           className={cn(
             // Keep positioned controls visible at the outer shell boundary.
             // Individual content sections own their scrolling and clipping.
-            'group/dashboard-layout relative isolate flex h-screen supports-[height:100dvh]:h-dvh flex-col overflow-clip bg-background',
+            'group/dashboard-layout relative isolate flex h-screen flex-col overflow-clip bg-background text-foreground supports-[height:100dvh]:h-dvh',
             !isMobileMode &&
               'has-data-[variant=floating]:gap-2 has-data-[variant=floating]:p-2 light:has-data-[variant=floating]:bg-muted light:has-data-[variant=inset]:bg-muted',
             className,
@@ -87,7 +87,7 @@ function Navbar({
       data-slot="navbar"
       data-variant={variant}
       className={cn(
-        'flex shrink-0 items-center gap-4 px-2',
+        'flex min-h-12 shrink-0 items-center gap-4 px-2',
         className,
         variant === 'default' && 'border-b bg-background py-2',
       )}
@@ -138,7 +138,7 @@ function SectionHeader({className, ...props}: ComponentProps<'div'>) {
     <div
       data-slot="section-header"
       className={cn(
-        'flex h-14 w-full min-w-0 shrink-0 items-center gap-2 border-b border-border px-(--section-spacing) max-sm:gap-1.5 max-sm:px-2 **:data-[slot="sidebar-toggle-button"]:-ms-1',
+        'flex h-14 w-full min-w-0 shrink-0 items-center gap-2 border-b border-border px-(--section-spacing) **:data-[slot="sidebar-toggle-button"]:-ms-1 max-sm:gap-1.5 max-sm:px-2',
         className,
       )}
       {...props}
@@ -243,7 +243,13 @@ function SidebarToggle({
       <Tooltip.Trigger
         data-slot="sidebar-toggle-button"
         render={
-          <Button variant="ghost" size="icon-sm" className="max-sm:size-11" aria-label={trans(label)} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="max-sm:size-11"
+            aria-label={trans(label)}
+            aria-expanded={sidebar.status === 'expanded'}
+          />
         }
         onClick={() => sidebar.toggleStatus()}
       >
@@ -268,29 +274,36 @@ function FloatingActions({
   onClear,
   onSelectAll,
 }: FloatingActionsProps) {
+  const {trans} = useTrans();
   return (
     <FloatindDrawer>
       <Button
         onClick={() => onClear()}
         variant="ghost"
         size="icon-sm"
-        className="mr-1.5"
+        aria-label={trans(message('Clear selection'))}
       >
         <XIcon />
       </Button>
-      <div className="mr-auto pr-12 font-medium">
+      <div className="me-auto min-w-0 font-medium">
         <Trans
           message="[one 1 item|other :count items] selected"
           values={{count: selectedItemsCount}}
         />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         {onSelectAll ? (
           <Tooltip.Root>
             <Tooltip.Trigger
               onClick={() => onSelectAll()}
-              render={<Button variant="outline" size="icon-sm" />}
+              render={
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={trans(message('Select all'))}
+                />
+              }
             >
               <CheckCheckIcon />
             </Tooltip.Trigger>
@@ -307,7 +320,7 @@ function FloatingActions({
 
 function FloatindDrawer({children}: {children: ReactNode}) {
   return (
-    <div className="fixed right-0 bottom-6 left-0 z-10 mx-auto flex w-max max-w-[calc(100vw-32px)] min-w-110 animate-in items-center rounded-card border bg-background p-3 text-sm shadow-lg slide-in-from-bottom">
+    <div className="fixed inset-x-0 bottom-6 z-30 mx-auto flex w-max max-w-[calc(100vw-32px)] min-w-0 flex-wrap items-center gap-2 rounded-card border bg-background p-3 text-sm shadow-lg group-has-[[data-slot=mobile-bottom-navbar]]/dashboard-layout:bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:min-w-110">
       {children}
     </div>
   );

@@ -24,8 +24,19 @@ import {cn} from '@ui/utils/cn';
 import {prettyBytes} from '@ui/utils/files/pretty-bytes';
 import {UploadedFile} from '@ui/utils/files/uploaded-file';
 import {FileInputType} from '@ui/utils/files/file-input-config';
-import {MoreVerticalIcon, RotateCcwIcon, Trash2Icon, UploadIcon} from 'lucide-react';
-import {useCallback, useEffect, useRef, useState, type CSSProperties} from 'react';
+import {
+  MoreVerticalIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+  UploadIcon,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 
 interface CroppedImageSelectorProps {
   value: string | null | undefined;
@@ -117,7 +128,9 @@ export function CroppedImageSelector({
   // (re-crop) while the upload round-trips. Deliberately local to this
   // component — it must never go through onChange/setCover, or autosave
   // would persist a blob URL and wipe cover_file_entry_id to null.
-  const [optimisticPreview, setOptimisticPreview] = useState<string | null>(null);
+  const [optimisticPreview, setOptimisticPreview] = useState<string | null>(
+    null,
+  );
   const optimisticPreviewRef = useRef<string | null>(null);
   useEffect(() => {
     optimisticPreviewRef.current = optimisticPreview;
@@ -186,7 +199,8 @@ export function CroppedImageSelector({
       e.preventDefault();
       setIsDragging(false);
       const file = e.dataTransfer.files?.[0];
-      if (!isUploading && file && file.type.startsWith('image/')) handleFileSelect(file);
+      if (!isUploading && file && file.type.startsWith('image/'))
+        handleFileSelect(file);
     },
     [handleFileSelect, isUploading],
   );
@@ -237,7 +251,7 @@ export function CroppedImageSelector({
         <div
           className={cn(
             'group relative',
-            shape !== 'circle' && 'overflow-hidden',
+            shape === 'circle' ? 'aspect-square shrink-0' : 'overflow-hidden',
             shellRadius,
             className,
           )}
@@ -251,7 +265,7 @@ export function CroppedImageSelector({
           <div
             className={cn(
               'absolute opacity-100',
-              shape === 'circle' ? 'end-2 bottom-2' : 'top-2 end-2',
+              shape === 'circle' ? 'end-2 bottom-2' : 'end-2 top-2',
             )}
           >
             <Dropdown.Root>
@@ -295,13 +309,14 @@ export function CroppedImageSelector({
       ) : placeholderIcon ? (
         <button
           type="button"
+          aria-label={label}
           onClick={openPicker}
           disabled={isUploading}
           style={aspectBoxStyle}
           className={cn(
             'relative flex items-center justify-center overflow-hidden border border-dashed border-input transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50',
             shape === 'circle'
-              ? 'aspect-square size-32 rounded-full'
+              ? 'aspect-square size-32 shrink-0 rounded-full'
               : 'w-full rounded-input p-3',
             className,
           )}
@@ -311,6 +326,7 @@ export function CroppedImageSelector({
       ) : (
         <button
           type="button"
+          aria-label={label}
           onClick={openPicker}
           disabled={isUploading}
           onDragOver={e => e.preventDefault()}
@@ -327,7 +343,7 @@ export function CroppedImageSelector({
           className={cn(
             'relative flex min-w-0 flex-col items-center justify-center gap-1 border border-dashed border-input bg-muted/20 px-3 py-3 text-center transition-colors hover:bg-muted/40 disabled:opacity-50',
             shape === 'circle'
-              ? 'aspect-square size-32 rounded-full'
+              ? 'aspect-square size-32 shrink-0 rounded-full'
               : 'w-full rounded-input',
             isDragging && 'border-primary bg-primary/5',
             className,
@@ -341,7 +357,7 @@ export function CroppedImageSelector({
               <span className="text-sm font-medium text-foreground">
                 <Trans message="Uploading…" />
               </span>
-              <span className="text-xs tabular-nums text-muted-foreground">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {Math.min(100, Math.round(percentage))}%
               </span>
             </>
@@ -413,7 +429,12 @@ export function CroppedImageSelector({
                 </Dialog.Body>
                 <Dialog.Footer className="-mx-3.5 -mb-3.5 flex-row flex-wrap items-center justify-end gap-1.5 border-t border-border/60 px-3.5 pt-2.5 pb-3.5 sm:-mx-4 sm:-mb-4 sm:px-4 sm:pt-2.5 sm:pb-4">
                   <ImageCropReset asChild>
-                    <Button type="button" variant="ghost" size="sm" className="mr-auto px-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="mr-auto px-2"
+                    >
                       <RotateCcwIcon data-icon="inline-start" />
                       <Trans message="Reset" />
                     </Button>

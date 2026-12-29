@@ -20,7 +20,13 @@ import {cn} from '@ui/utils/cn';
 import {ignoreEventsFromPortal} from '@ui/utils/dom/ignore-events-from-portal';
 import {cva, type VariantProps} from 'class-variance-authority';
 import * as React from 'react';
-import {ComponentProps, createContext, ReactElement, type ReactNode, use} from 'react';
+import {
+  ComponentProps,
+  createContext,
+  ReactElement,
+  type ReactNode,
+  use,
+} from 'react';
 import {Link, NavLink, useInRouterContext, useLocation} from 'react-router';
 
 type Collapsible = 'offcanvas' | 'icon' | 'none';
@@ -54,7 +60,8 @@ function SidebarRoot({
 }) {
   const ctx = use(DashboardLayoutContext);
   const {trans} = useTrans();
-  const landmarkLabel = trans(message('Main navigation'));
+  const landmarkLabel =
+    props['aria-label'] ?? trans(message('Main navigation'));
   let variant = propsVariant ?? ctx.defaultSectionVariant;
   const status =
     side === 'left' ? ctx.leftSidebar.status : ctx.rightSidebar.status;
@@ -68,7 +75,7 @@ function SidebarRoot({
         onOpenChange={open =>
           open ? setStatus('expanded') : setStatus('collapsed')
         }
-        position="left"
+        position={side}
       >
         <MobileSidebarNavigationObserver
           onNavigation={() => setStatus('collapsed')}
@@ -76,9 +83,11 @@ function SidebarRoot({
         <Drawer.Portal>
           <Drawer.Backdrop />
           <Drawer.Content popupClassName="p-0">
+            <Drawer.Title className="sr-only">{landmarkLabel}</Drawer.Title>
             <nav
+              data-slot="sidebar"
               aria-label={landmarkLabel}
-              className="flex h-full w-full flex-col"
+              className="flex h-full min-h-0 w-full flex-col text-popover-foreground"
               onClick={ignoreEventsFromPortal(e => {
                 const target = e.target as HTMLElement;
                 if (
@@ -125,6 +134,7 @@ function SidebarRoot({
         data-sidebar-status={status}
         data-variant={variant}
         data-collapsible={status === 'collapsed' ? collapsible : ''}
+        inert={collapsible === 'offcanvas' && status === 'collapsed'}
         className={cn(
           'group flex h-full min-h-0 flex-col overflow-hidden pt-1.5 text-foreground',
           variant === 'floating' &&
@@ -417,7 +427,10 @@ function SidebarMenuButton({
         className: cn(sidebarMenuButtonVariants({variant, size}), className),
         children:
           state === 'collapsed' && collapsible === 'icon' ? (
-            icon
+            <>
+              {icon}
+              <span className="sr-only">{children}</span>
+            </>
           ) : (
             <>
               {icon}
@@ -576,7 +589,7 @@ function SidebarMenuSubButton({
     props: mergeProps<'a'>(
       {
         className: cn(
-          'flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-button px-3 text-foreground group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs rtl:translate-x-px data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
+          'flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-button px-3 text-foreground group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs rtl:translate-x-px data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
           className,
         ),
       },

@@ -50,7 +50,7 @@ function DrawerBackdrop({
     <DrawerPrimitive.Backdrop
       data-slot="drawer-overlay"
       className={cn(
-        'fixed inset-0 z-50 min-h-dvh bg-black opacity-[calc(var(--backdrop-opacity)*(1-var(--drawer-swipe-progress)))] transition-opacity duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] [--backdrop-opacity:0.2] data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute dark:[--backdrop-opacity:0.7]',
+        'fixed inset-0 z-50 min-h-dvh bg-black opacity-[calc(var(--backdrop-opacity)*(1-var(--drawer-swipe-progress)))] transition-opacity duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] [--backdrop-opacity:0.2] data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute motion-reduce:transition-none dark:[--backdrop-opacity:0.7]',
         className,
       )}
       {...props}
@@ -65,7 +65,7 @@ function DrawerPortal({
 }
 
 const drawerPopupVariants = cva(
-  'group/drawer-popup touch-auto bg-popover p-6 transition-transform duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] after:absolute after:inset-0 after:bg-inherit data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-swiping:select-none',
+  'group/drawer-popup touch-auto bg-popover p-6 text-popover-foreground transition-transform duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] after:absolute after:inset-0 after:bg-inherit data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-swiping:select-none motion-reduce:transition-none',
   {
     variants: {
       position: {
