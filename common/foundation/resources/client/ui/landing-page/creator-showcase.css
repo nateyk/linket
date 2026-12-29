@@ -86,16 +86,26 @@
   margin: clamp(28px, 4vw, 56px) auto 0;
 }
 
-.creator-showcase-hero-frame { max-width: 760px; margin-top: clamp(24px, 3vw, 36px); }
+.creator-showcase-hero-frame {
+  --creator-hero-frame-radius: var(--be-radius-card, var(--radius-3xl));
+  max-width: 760px;
+  margin-top: clamp(24px, 3vw, 36px);
+}
 
 .creator-showcase-tab-art { max-width: 820px; }
 .creator-showcase-tab-art figure > img { max-height: 560px; object-fit: contain; }
 
 .creator-showcase-hero-frame figure, .creator-showcase-tab-art figure,
 .creator-showcase-storefront figure {
-  border-radius: 12px;
   text-align: left;
   box-shadow: 0 8px 30px color-mix(in srgb, var(--be-foreground) 13%, transparent);
+}
+
+.creator-showcase-hero-frame figure {
+  border-radius: var(--creator-hero-frame-radius);
+}
+.creator-showcase-tab-art figure, .creator-showcase-storefront figure {
+  border-radius: 12px;
 }
 
 .creator-showcase-statement {
@@ -388,19 +398,22 @@
 /* Treat the storefront image as a finished product photograph, not a browser. */
 .creator-showcase-hero-frame .creator-hero-mat {
   margin: 0;
-  padding: clamp(4px, .7vw, 8px);
+  --creator-hero-mat-inset: clamp(4px, .7vw, 8px);
+  padding: var(--creator-hero-mat-inset);
   background: color-mix(in srgb, var(--be-card) 52%, transparent);
   backdrop-filter: blur(12px);
   border: 1px solid color-mix(in srgb, var(--be-foreground) 12%, transparent);
-  border-radius: clamp(12px, 1.6vw, 20px);
   box-shadow: inset 0 1px #ffffff40, 0 10px 30px #10182812;
 }
 .creator-hero-mat > img {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: clamp(7px, 1vw, 12px);
+  /* Concentric corners, including the square theme. */
+  border-radius: max(0px, calc(var(--creator-hero-frame-radius) - var(--creator-hero-mat-inset) - 1px));
 }
+/* Square uses a unitless zero token, which is not a length in calc(). */
+.radius-none .creator-hero-mat > img { border-radius: 0; }
 
 
 /* Show the sequence alongside its active illustration. */

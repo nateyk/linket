@@ -355,3 +355,55 @@ test('creator homepage visual parity: stages stay compact and reflow on desktop 
     await expect(visiblePanel).toHaveAttribute('aria-labelledby', (await first.getAttribute('id'))!);
   }
 });
+
+
+test('creator homepage visual parity: hero corners follow the theme card radius', async ({page}) => {
+  await page.goto('/');
+  const frame = page.locator('#root .creator-showcase-hero-frame');
+  await expect(frame.locator('figure').first()).toBeVisible();
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    await expect(frame).toBeVisible();
+    // Read the actual mounted hero after React has reflowed. Keep CSS values
+    // as strings until the browser has provided nonempty computed properties.
+    await expect.poll(() => page.evaluate(() => {
+      const figure = document.querySelector('#root .creator-showcase-hero-frame figure');
+      return figure && getComputedStyle(figure).getPropertyValue('border-top-left-radius');
+    })).toMatch(/^\d+(?:\.\d+)?px$/);
+
+    for (const theme of ['radius-none', 'radius-sm', 'radius-md', 'radius-lg']) {
+      // Use a fixture outside React's managed tree to exercise the real CSS
+      // across theme settings without racing a responsive React re-render.
+      const radii = await page.evaluate(themeClass => {
+        const fixture = document.createElement('div');
+        fixture.className = `creator-showcase-hero-frame ${themeClass}`;
+        fixture.style.cssText = 'position:fixed;inset:0 auto auto 0;width:300px;visibility:hidden;pointer-events:none';
+        fixture.innerHTML = '<figure class="creator-hero-mat"><img alt="" width="100" height="70"></figure><div class="rounded-card"></div>';
+        document.body.append(fixture);
+        try {
+          const figure = fixture.querySelector('figure')!;
+          const image = figure.querySelector('img')!;
+          const reference = fixture.querySelector('.rounded-card')!;
+          const outer = getComputedStyle(figure);
+          return {
+            outer: outer.getPropertyValue('border-top-left-radius'),
+            reference: getComputedStyle(reference).getPropertyValue('border-top-left-radius'),
+            padding: outer.getPropertyValue('padding-left'),
+            border: outer.getPropertyValue('border-left-width'),
+            inner: getComputedStyle(image).getPropertyValue('border-top-left-radius'),
+          };
+        } finally {
+          fixture.remove();
+        }
+      }, theme);
+      const label = `${theme} at ${width}px`;
+      for (const [property, value] of Object.entries(radii)) {
+        expect(value, `${label} ${property}`).toMatch(/^\d+(?:\.\d+)?px$/);
+      }
+      expect(radii.outer, label).toBe(radii.reference);
+      expect(parseFloat(radii.inner)).toBeCloseTo(Math.max(0, parseFloat(radii.outer) - parseFloat(radii.padding) - parseFloat(radii.border)), 1);
+      if (theme === 'radius-none') expect(radii.outer).toBe('0px');
+    }
+  }
+});
