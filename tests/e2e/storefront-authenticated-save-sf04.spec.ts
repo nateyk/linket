@@ -211,3 +211,49 @@ test('mobile preview drawer fits the entire device and restores focus', async ({
     await expect(opener).toBeFocused();
   }
 });
+
+/** The visible camera badge stays on the avatar edge; the touch target stays 44px. */
+test('profile photo edit badge sits on the avatar edge at mobile and desktop widths', async ({page}, info) => {
+  test.skip(!local, 'Requires isolated loopback + disposable belink_test DB');
+  test.setTimeout(90_000);
+  const data = fixture();
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/login');
+  await page.getByRole('textbox', {name: 'Email Address'}).fill('e2e-buyer-creator@example.test');
+  await page.getByRole('textbox', {name: 'Password'}).fill('E2eBuyerCreator!23');
+  await page.getByRole('button', {name: 'Login', exact: true}).click();
+  await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
+  await page.goto(`/dashboard/stores/${data.store_id}`);
+  await page.getByRole('button', {name: 'Profile', exact: true}).click();
+  const avatar = page.locator('[data-field-name="avatar_url"]');
+  const photo = avatar.locator('img');
+  const menu = avatar.getByRole('button', {name: 'Profile photo'});
+  const icon = menu.locator('.lucide-camera');
+  const badge = icon.locator('..');
+  const coverMenu = page.locator('[data-field-name="cover_url"]')
+    .getByRole('button', {name: 'Cover image'});
+  await expect(coverMenu.locator('.lucide-camera')).toHaveCount(0);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    await expect(photo).toBeVisible();
+    await expect(icon).toBeVisible();
+    await expect.poll(async () => {
+      const [image, target, visible] = await Promise.all([
+        photo.boundingBox(), menu.boundingBox(), badge.boundingBox(),
+      ]);
+      if (!image || !target || !visible) return false;
+      const x = (visible.x + visible.width / 2 - image.x) / image.width;
+      const y = (visible.y + visible.height / 2 - image.y) / image.height;
+      return target.width >= 43.99 && target.height >= 43.99
+        && visible.width <= image.width * 0.4
+        && x >= 0.78 && x <= 1 && y >= 0.78 && y <= 1;
+    }).toBe(true);
+    await menu.click();
+    await expect(page.getByRole('menuitem', {name: 'Replace'})).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: 'Remove'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menuitem', {name: 'Replace'})).toHaveCount(0);
+    await expect(menu).toBeFocused();
+    await attach(page, info, `profile-avatar-${width}`);
+  }
+});
