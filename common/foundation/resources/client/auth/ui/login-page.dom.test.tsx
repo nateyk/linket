@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import {cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {LoginPage} from './login-page';
+
+const mocks = vi.hoisted(() => ({mutate: vi.fn(), onTwoFactorChallenge: vi.fn()}));
 
 vi.mock('@ui/settings/use-settings', () => ({
   useSettings: () => ({
@@ -24,7 +26,7 @@ vi.mock('@common/locale-switcher/locale-switcher', () => ({
 vi.mock('../requests/use-login', () => ({
   useLogin: () => ({
     isPending: false,
-    mutate: vi.fn(),
+    mutate: mocks.mutate,
   }),
   useHandleLoginSuccess: () => vi.fn(),
 }));
@@ -38,6 +40,8 @@ vi.mock('@common/auth/use-auth', () => ({
 }));
 
 beforeEach(() => {
+  mocks.mutate.mockReset();
+  mocks.onTwoFactorChallenge.mockReset();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
 });
 
@@ -46,14 +50,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderLogin() {
+function renderLogin(enableEmailCodeLogin?: boolean, path = '/login') {
   const client = new QueryClient({
     defaultOptions: {queries: {retry: false}, mutations: {retry: false}},
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/login']}>
-        <LoginPage onTwoFactorChallenge={() => {}} />
+      <MemoryRouter initialEntries={[path]}>
+        <LoginPage
+          onTwoFactorChallenge={mocks.onTwoFactorChallenge}
+          enableEmailCodeLogin={enableEmailCodeLogin}
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -94,8 +101,48 @@ test('password field includes an accessible show/hide visibility toggle', () => 
   expect(passwordInput.type).toBe('password');
 });
 
-test('offers the existing account login flow by email code', () => {
+test.each([
+  '/login',
+  '/login?return_to=%2Faccount%2Fpurchases%3Fsection%3Dorders',
+  '/workspace/login',
+])('hides email-code login by default on %s', path => {
+  renderLogin(undefined, path);
+
+  expect(screen.getByLabelText('Email Address')).toBeTruthy();
+  expect(screen.getByLabelText('Password')).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Login'})).toBeTruthy();
+  expect(screen.getByRole('link', {name: 'Forgot password?'})).toBeTruthy();
+  expect(screen.queryByRole('button', {name: 'Continue with email'})).toBeNull();
+  expect(screen.queryByRole('heading', {name: 'Continue with email'})).toBeNull();
+  expect(screen.queryByRole('button', {name: 'Email me a sign-in code'})).toBeNull();
+  expect(screen.getByRole('button', {name: 'Continue with google'})).toBeTruthy();
+});
+
+test('submits password login and preserves the two-factor challenge', async () => {
   renderLogin();
+
+  fireEvent.change(screen.getByLabelText('Email Address'), {
+    target: {value: 'buyer@example.com'},
+  });
+  fireEvent.change(screen.getByLabelText('Password'), {
+    target: {value: 'example-password'},
+  });
+  fireEvent.click(screen.getByRole('button', {name: 'Login'}));
+
+  await waitFor(() =>
+    expect(mocks.mutate).toHaveBeenCalledWith(
+      {email: 'buyer@example.com', password: 'example-password', remember: true},
+      expect.objectContaining({onSuccess: expect.any(Function)}),
+    ),
+  );
+
+  const [, options] = mocks.mutate.mock.calls[0];
+  options.onSuccess({two_factor: true});
+  expect(mocks.onTwoFactorChallenge).toHaveBeenCalledOnce();
+});
+
+test('offers the existing account login flow by email code when explicitly enabled', () => {
+  renderLogin(true);
 
   fireEvent.click(screen.getByRole('button', {name: 'Continue with email'}));
 

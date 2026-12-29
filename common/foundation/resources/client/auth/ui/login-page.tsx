@@ -32,11 +32,14 @@ import './login-fields.css';
 
 interface Props {
   onTwoFactorChallenge: () => void;
+  // Keep the optional email-code flow available without exposing it by default.
+  enableEmailCodeLogin?: boolean;
   bottomMessages?: ReactNode;
   children?: ReactNode;
 }
 export function LoginPage({
   onTwoFactorChallenge,
+  enableEmailCodeLogin = false,
   bottomMessages,
   children,
 }: Props) {
@@ -105,7 +108,7 @@ export function LoginPage({
       </div>
 
       <div className="flex flex-col gap-5">
-        {useEmailLogin ? (
+        {enableEmailCodeLogin && useEmailLogin ? (
           <EmailLoginSection
             email={searchParamsEmail}
             onUsePassword={() => setUseEmailLogin(false)}
@@ -219,15 +222,17 @@ export function LoginPage({
                 </Button>
               </Field.Group>
             </HookForm.Root>
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="w-full"
-              onClick={() => setUseEmailLogin(true)}
-            >
-              <Trans message="Continue with email" />
-            </Button>
+            {enableEmailCodeLogin && (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="w-full"
+                onClick={() => setUseEmailLogin(true)}
+              >
+                <Trans message="Continue with email" />
+              </Button>
+            )}
           </>
         )}
         <SocialAuthSection dividerMessage={<Trans message="or" />} />
