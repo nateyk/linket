@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import Color from 'colorjs.io';
 import {expect, test, type Page, type TestInfo} from '@playwright/test';
 
@@ -85,8 +86,9 @@ test('SF-04 logged-in Appearance Save survives reload and updates published page
     await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
 
     await page.goto(`/dashboard/stores/${data.store_id}/appearance`);
-    await expect(page.getByText('Customize your public storefront, products, and services.')).toBeVisible();
-    await page.getByText('Choose the storefront font and text color.').click();
+    await expect(page.getByText('Customize your public storefront, products, and services.')).toHaveCount(0);
+    await expect(page.getByText('Finish, corners, and shadow.')).toBeVisible();
+    await page.getByRole('button', {name: 'Text', exact: true}).click();
 
     const textColor = page.getByRole('textbox', {name: 'Color'});
     await expect(textColor).toBeVisible();
@@ -116,8 +118,9 @@ test('SF-04 logged-in Appearance Save survives reload and updates published page
     await attach(visitor, info, 'published-after-save');
 
     await page.reload();
-    await expect(page.getByText('Customize your public storefront, products, and services.')).toBeVisible();
-    await page.getByText('Choose the storefront font and text color.').click();
+    await expect(page.getByText('Customize your public storefront, products, and services.')).toHaveCount(0);
+    await expect(page.getByText('Finish, corners, and shadow.')).toBeVisible();
+    await page.getByRole('button', {name: 'Text', exact: true}).click();
     await expect(page.getByRole('textbox', {name: 'Color'})).toHaveValue(target);
     await expect(page.getByRole('button', {name: 'Save changes', exact: true})).toBeDisabled();
     await attach(page, info, 'authenticated-reloaded');
@@ -147,7 +150,8 @@ test('SF-12 authenticated Appearance builder renders real Amharic controls', asy
   await page.goto(`/dashboard/stores/${data.store_id}/appearance?lang=am`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'am');
   await expect(page.getByText('ገጽታ', {exact: true}).first()).toBeVisible();
-  await expect(page.getByText('የሕዝብ መደብር ገጽዎን፣ ምርቶችዎን እና አገልግሎቶችዎን ያብጁ።')).toBeVisible();
+  await expect(page.getByText('የሕዝብ መደብር ገጽዎን፣ ምርቶችዎን እና አገልግሎቶችዎን ያብጁ።')).toHaveCount(0);
+  await expect(page.getByText('የገጽታ ዓይነት፣ የጠርዝ ቅርጽና ጥላ።')).toBeVisible();
   await expect(page.getByText('ዳራ', {exact: true}).first()).toBeVisible();
   await page.getByText('የመደብር ገጹን ፊደል ቅርጽና የጽሑፍ ቀለም ይምረጡ።').click();
   await expect(page.getByRole('textbox', {name: 'ቀለም'})).toBeVisible();

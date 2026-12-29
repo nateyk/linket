@@ -43,6 +43,8 @@ const trigger = (name: string) => screen.getByRole('button', {name});
 
 test('appearance sections use compact, theme-aware collapsible cards', () => {
   renderAppearanceTab();
+  expect(screen.queryByText('Customize your public storefront, products, and services.')).toBeNull();
+  expect(screen.getByText('Finish, corners, and shadow.')).toBeTruthy();
   const sections = document.querySelectorAll('[data-slot="collapsible"]');
   // Branding is disabled for this test fixture, leaving three editing sections.
   expect(sections).toHaveLength(3);

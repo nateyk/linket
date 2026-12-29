@@ -565,11 +565,12 @@ test('the product picker stays open after featuring the first item', async () =>
   expect(await screen.findByRole('button', {name: 'Edit featured products'})).toBeTruthy();
 });
 
-test('About tab drops the redundant About content field label (heading labels it)', () => {
+test('About tab keeps only an accessible heading and no redundant visible intro', () => {
   renderProfileEditor('about');
 
   expect(screen.queryByText('About content')).toBeNull();
-  expect(screen.getByRole('heading', {level: 2, name: 'About'})).toBeTruthy();
+  expect(screen.getByRole('heading', {level: 2, name: 'About'}).className).toContain('sr-only');
+  expect(screen.queryByText('Share the story, experience, and approach behind your work.')).toBeNull();
 });
 
 test('search title updates the sharing preview and clears back to the public name', () => {
@@ -590,6 +591,7 @@ test('profile availability and messaging switches have distinct accessible names
   fireEvent.click(triggerByName('Profile'));
   const availability = screen.getByRole('switch', {name: 'Available for work'});
   const messages = screen.getByRole('switch', {name: 'Customer messages'});
+  expect(screen.queryByText('Let customers message you from your storefront.')).toBeNull();
   expect(availability.getAttribute('aria-checked')).toBe('true');
   expect(messages.getAttribute('aria-checked')).toBe('true');
   fireEvent.click(messages);
