@@ -68,6 +68,7 @@ const h = vi.hoisted(() => {
     submitCalls: 0,
     putCalls: 0,
     submitError: null as Error | null,
+    submitBarrier: null as Promise<void> | null,
     updatedProduct: null as unknown,
     storefrontGetCount: 0,
     storefrontFail: false,
@@ -97,6 +98,7 @@ const h = vi.hoisted(() => {
       this.submitCalls = 0;
       this.putCalls = 0;
       this.submitError = null;
+      this.submitBarrier = null;
       this.updatedProduct = null;
       this.storefrontGetCount = 0;
       this.storefrontFail = false;
@@ -136,6 +138,12 @@ vi.mock('@common/http/query-client', async () => {
         h.mutationCalls++;
         if (url.endsWith('/submit')) {
           h.submitCalls++;
+          if (h.submitBarrier) {
+            return h.submitBarrier.then(() => {
+              if (h.submitError) throw h.submitError;
+              return {data: {data: h.updatedProduct ?? {}}};
+            });
+          }
           if (h.submitError) return Promise.reject(h.submitError);
         }
         return Promise.resolve({data: {data: h.updatedProduct ?? {}}});
@@ -227,15 +235,46 @@ test('failed submission after a confirmed draft save keeps the save and field er
   mount();
   const titleInput = await loadProduct({...serverProduct, status: 'draft'});
   fireEvent.change(titleInput, {target: {value: 'Edited guide'}});
-  await user.click(screen.getByRole('button', {name: 'Submit for review'}));
+  let releaseSubmit!: () => void;
+  h.submitBarrier = new Promise<void>(resolve => { releaseSubmit = resolve; });
 
-  expect(await screen.findByText('Draft saved, but submission failed. Fix the issue and try again.')).toBeTruthy();
-  expect(await screen.findByText('Draft saved')).toBeTruthy();
-  expect(screen.queryByText('Unsaved changes')).toBeNull();
-  expect(await screen.findByText('Please correct the title before review.')).toBeTruthy();
-  expect(h.putCalls).toBe(1);
-  expect(h.submitCalls).toBe(1);
-  expect(screen.getByRole('textbox', {name: /product title/i}).getAttribute('aria-invalid')).toBe('true');
+  // jsdom does not enforce native inert, and can focus inputs during UI
+  // registration that a real browser cannot. Model both constraints:
+  // reject focus while inert and let the first post-commit attempt miss.
+  const attempts: boolean[] = [];
+  const nativeFocus = HTMLInputElement.prototype.focus;
+  const focusSpy = vi.spyOn(HTMLInputElement.prototype, 'focus').mockImplementation(
+    function (this: HTMLInputElement, options?: FocusOptions) {
+      if (this.id === 'product-title' && this.getAttribute('aria-invalid') === 'true') {
+        const inert = Boolean(this.closest('[inert]'));
+        attempts.push(inert);
+        if (inert || attempts.length === 1) return;
+      }
+      nativeFocus.call(this, options);
+    },
+  );
+
+  try {
+    await user.click(screen.getByRole('button', {name: 'Submit for review'}));
+    await waitFor(() => expect(h.submitCalls).toBe(1));
+    expect(document.getElementById('product-title')?.closest('[inert]')).toBeTruthy();
+    await act(async () => releaseSubmit());
+
+    expect(await screen.findByText('Draft saved, but submission failed. Fix the issue and try again.')).toBeTruthy();
+    expect(await screen.findByText('Draft saved')).toBeTruthy();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(await screen.findByText('Please correct the title before review.')).toBeTruthy();
+    expect(h.putCalls).toBe(1);
+    expect(h.submitCalls).toBe(1);
+    const invalidTitle = screen.getByRole('textbox', {name: /product title/i});
+    expect(invalidTitle.getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(invalidTitle));
+    expect(attempts.length).toBeGreaterThanOrEqual(2);
+    expect(attempts).not.toContain(true);
+  } finally {
+    releaseSubmit();
+    focusSpy.mockRestore();
+  }
 });
 
 test('a 503 after a draft save is uncertain, not a confirmed failed submission', async () => {
