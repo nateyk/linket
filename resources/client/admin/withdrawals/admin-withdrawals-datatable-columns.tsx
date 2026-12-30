@@ -1,11 +1,9 @@
 import {Badge} from '@shadcn/badge/badge';
-import {Button} from '@shadcn/button/button';
 import {SortableHeader} from '@shadcn/table/utils/sortable-header';
 import {ColumnDef} from '@tanstack/react-table';
 import {FormattedDate} from '@ui/i18n/formatted-date';
 import {formatMoney} from '@ui/i18n/format-money';
 import {Trans} from '@ui/i18n/trans';
-import {EyeIcon} from 'lucide-react';
 import {Link} from 'react-router';
 
 export type PayoutStatus =
@@ -44,13 +42,13 @@ export const adminWithdrawalsColumns: ColumnDef<Payout>[] = [
     id: 'id',
     accessorKey: 'id',
     enableSorting: true,
-    size: 80,
+    size: 112,
     header: ({column}) => (
       <SortableHeader column={column}>
         <Trans message="ID" />
       </SortableHeader>
     ),
-    cell: ({row}) => `#${row.original.id}`,
+    cell: ({row}) => <WithdrawalActionsButton payout={row.original} />,
   },
   {
     id: 'creator',
@@ -134,31 +132,20 @@ export const adminWithdrawalsColumns: ColumnDef<Payout>[] = [
       </time>
     ),
   },
-  {
-    id: 'actions',
-    size: 1,
-    header: () => (
-      <span className="hidden">
-        <Trans message="Actions" />
-      </span>
-    ),
-    cell: ({row}) => <WithdrawalActionsButton payout={row.original} />,
-  },
 ];
 
 export function WithdrawalActionsButton({payout}: {payout: Payout}) {
   return (
-    <div className="flex justify-end">
-      <Button
-        variant="outline"
-        size="xs"
-        nativeButton={false}
-        render={<Link to={`/admin/withdrawals/${payout.id}/review`} />}
-      >
-        <EyeIcon className="size-3.5" />
+    <Link
+      className="inline-flex min-h-9 flex-col items-start justify-center rounded-button px-1 py-1 text-start text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-foreground"
+      to={`/admin/withdrawals/${payout.id}/review`}
+      aria-label={`Review withdrawal #${payout.id}`}
+    >
+      <span className="font-medium tabular-nums">#{payout.id}</span>
+      <span className="text-xs text-muted-foreground">
         <Trans message="Review" />
-      </Button>
-    </div>
+      </span>
+    </Link>
   );
 }
 
@@ -169,18 +156,28 @@ const transferLabels: Record<string, string> = {
   requires_action: 'Needs action',
   successful: 'Settled',
   failed: 'Failed',
+  needs_review: 'Needs investigation',
 };
 
 function TransferStatusBadge({status}: {status?: string}) {
   if (!status) {
-    return <span className="text-xs text-muted-foreground"><Trans message="Not submitted" /></span>;
+    return (
+      <span className="text-xs text-muted-foreground">
+        <Trans message="Not submitted" />
+      </span>
+    );
   }
 
-  const variant = status === 'successful'
-    ? 'positive'
-    : status === 'failed'
-      ? 'destructive'
-      : 'outline';
+  const variant =
+    status === 'successful'
+      ? 'positive'
+      : status === 'failed'
+        ? 'destructive'
+        : status === 'requires_action' ||
+            status === 'needs_review' ||
+            status === 'submitted'
+          ? 'warning'
+          : 'outline';
   return (
     <Badge variant={variant}>
       <Trans message={transferLabels[status] ?? status.replaceAll('_', ' ')} />
@@ -191,13 +188,13 @@ function TransferStatusBadge({status}: {status?: string}) {
 function WithdrawalStatusBadge({status}: {status: PayoutStatus}) {
   const variants: Record<
     PayoutStatus,
-    'outline' | 'positive' | 'destructive'
+    'outline' | 'positive' | 'destructive' | 'warning'
   > = {
-    requested: 'outline',
+    requested: 'warning',
     processing: 'outline',
     paid: 'positive',
     rejected: 'destructive',
-    cancelled: 'destructive',
+    cancelled: 'outline',
   };
   return (
     <Badge variant={variants[status]}>
@@ -205,4 +202,3 @@ function WithdrawalStatusBadge({status}: {status: PayoutStatus}) {
     </Badge>
   );
 }
-

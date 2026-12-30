@@ -1,15 +1,10 @@
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {apiClient} from '@common/http/query-client';
 import {Alert} from '@shadcn/alert/alert';
-import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Dialog} from '@shadcn/dialog/dialog';
-import {Dropdown} from '@shadcn/dropdown/dropdown';
-import {Input} from '@shadcn/forms/input/input';
 import {Tooltip} from '@shadcn/tooltip/tooltip';
-import {Select} from '@shadcn/forms/select/select';
-import {Table} from '@shadcn/table/table';
 import {Trans} from '@ui/i18n/trans';
 import {formatMoney as formatMoneyFromCents} from '@ui/i18n/format-money';
 import {message} from '@ui/i18n/message';
@@ -17,56 +12,37 @@ import {toast} from '@ui/toast/toast';
 import {
   ArrowLeftIcon,
   CalendarClockIcon,
-  CheckCircle2Icon,
   CircleAlertIcon,
-  CircleDollarSignIcon,
-  EllipsisVerticalIcon,
   ExternalLinkIcon,
-  EyeIcon,
   InfoIcon,
   MailCheckIcon,
   RefreshCwIcon,
-  SearchIcon,
   SendIcon,
   WebhookIcon,
   WalletCardsIcon,
 } from 'lucide-react';
-import {ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
+import {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {Link, useSearchParams} from 'react-router';
 import {AdminPaymentDisputesPanel} from './admin-payment-disputes-panel';
-
-type Transaction = {
-  id: number;
-  uuid: string;
-  tx_ref: string;
-  purpose: 'digital_product' | 'subscription';
-  amount: number;
-  currency: string;
-  status: 'pending' | 'paid' | 'failed';
-  gateway_transaction_id?: string | null;
-  buyer_name?: string | null;
-  buyer_email?: string | null;
-  failure_reason?: string | null;
-  verified_at?: string | null;
-  created_at?: string | null;
-  target: {type: string; name?: string | null; customer?: string | null};
-};
-
-type Summary = {
-  total_count: number;
-  paid_count: number;
-  pending_count: number;
-  failed_count: number;
-  paid_total: number;
-};
-
-const emptySummary: Summary = {
-  total_count: 0,
-  paid_count: 0,
-  pending_count: 0,
-  failed_count: 0,
-  paid_total: 0,
-};
+import {
+  formatDate,
+  formatMoney,
+  PaymentFilters,
+  PaymentTotals,
+  PaymentTransactions,
+  StatusBadge,
+  TransactionType,
+  type Pagination,
+  type Summary,
+  type Transaction,
+} from './admin-payment-transactions';
 
 type PaymentHealth = {
   payments: {
@@ -113,17 +89,21 @@ export function Component() {
   const dispute = params.get('dispute') || undefined;
   const attempt = params.get('attempt');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [summary, setSummary] = useState<Summary>(emptySummary);
+  const [summary, setSummary] = useState<Summary>();
   const [health, setHealth] = useState<PaymentHealth>();
   const [status, setStatus] = useState('all');
   const [purpose, setPurpose] = useState('all');
   const [search, setSearch] = useState(() => params.get('search') ?? '');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<Pagination>();
+  const request = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [selected, setSelected] = useState<Transaction>();
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [refreshSequence, setRefreshSequence] = useState(0);
 
   const filters = useMemo(
     () => ({status, purpose, search: search.trim(), dateFrom, dateTo}),
@@ -131,10 +111,14 @@ export function Component() {
   );
 
   const load = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
+    setSummary(undefined);
     setError(undefined);
 
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({page: String(page)});
     if (filters.status !== 'all') params.set('status', filters.status);
     if (filters.purpose !== 'all') params.set('purpose', filters.purpose);
     if (filters.search) params.set('search', filters.search);
@@ -145,28 +129,46 @@ export function Component() {
       const [response, healthResponse] = await Promise.all([
         apiClient.get(
           `/api/v1/admin/payment-transactions?${params.toString()}`,
+          {signal: controller.signal},
         ),
-        apiClient.get<PaymentHealth>('/api/v1/admin/payment-health'),
+        apiClient.get<PaymentHealth>('/api/v1/admin/payment-health', {
+          signal: controller.signal,
+        }),
       ]);
+      if (controller.signal.aborted) return;
       const payload = response.data;
+      setPagination({
+        current_page: payload.current_page,
+        last_page: payload.last_page,
+        total: payload.total,
+      });
       setTransactions(payload.data ?? []);
-      setSummary(payload.summary ?? emptySummary);
+      setSummary(payload.summary);
       setHealth(healthResponse.data);
     } catch (reason) {
+      if (controller.signal.aborted) return;
+      setTransactions([]);
+      setPagination(undefined);
+      setHealth(undefined);
       setError(
         reason instanceof Error
           ? reason.message
           : 'Unable to load payment activity.',
       );
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [filters]);
+  }, [filters, page]);
 
   useEffect(() => {
+    setLoading(true);
+    setSummary(undefined);
     const timeout = window.setTimeout(() => void load(), search ? 250 : 0);
-    return () => window.clearTimeout(timeout);
-  }, [load, search]);
+    return () => {
+      window.clearTimeout(timeout);
+      request.current?.abort();
+    };
+  }, [load, search, refreshSequence]);
 
   const clearFilters = () => {
     setStatus('all');
@@ -174,6 +176,7 @@ export function Component() {
     setSearch('');
     setDateFrom('');
     setDateTo('');
+    setPage(1);
   };
 
   const isFiltering =
@@ -188,7 +191,7 @@ export function Component() {
           'Test email queued. Check the outgoing email log after it is sent.',
         ),
       );
-      void load();
+      setRefreshSequence(value => value + 1);
     } catch {
       setError(
         'Unable to queue a test email. Check your outgoing mail settings.',
@@ -206,74 +209,56 @@ export function Component() {
           <Trans message="Payment activity" />
           <InfoTrigger />
         </DashboardLayout.SectionTitle>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link to="/admin/items" />}
-          >
-            <ArrowLeftIcon />
-            <Trans message="Items" />
-          </Button>
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link to="/admin/items/delivery-history" />}
-          >
-            <MailCheckIcon />
-            <Trans message="Delivery history" />
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => void sendTestEmail()}
-            disabled={sendingTestEmail}
-          >
-            <SendIcon />
-            <Trans message="Send test email" />
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => void load()}
-            disabled={loading}
-          >
-            <RefreshCwIcon className={loading ? 'animate-spin' : undefined} />
-            <Trans message="Refresh" />
-          </Button>
-        </div>
       </DashboardLayout.SectionHeader>
 
       <DashboardLayout.SectionContent className="overflow-y-auto">
-        <div className="mx-auto w-full max-w-6xl space-y-5 py-6">
+        <div className="mx-auto w-full max-w-7xl min-w-0 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link to="/admin/items" />}
+            >
+              <ArrowLeftIcon />
+              <Trans message="Items" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link to="/admin/items/delivery-history" />}
+            >
+              <MailCheckIcon />
+              <Trans message="Delivery history" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void sendTestEmail()}
+              disabled={sendingTestEmail}
+            >
+              <SendIcon />
+              <Trans message="Send test email" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void load()}
+              disabled={loading}
+            >
+              <RefreshCwIcon className={loading ? 'animate-spin' : undefined} />
+              <Trans message="Refresh" />
+            </Button>
+          </div>
+
           {error && (
             <Alert.Root variant="destructive" fillStyle="subtleFill">
               <Alert.Description>{error}</Alert.Description>
             </Alert.Root>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard
-              label="All attempts"
-              value={summary.total_count.toString()}
-              icon={<WalletCardsIcon />}
-            />
-            <MetricCard
-              label="Verified payments"
-              value={summary.paid_count.toString()}
-              icon={<CheckCircle2Icon />}
-              tone="positive"
-            />
-            <MetricCard
-              label="Needs attention"
-              value={(summary.pending_count + summary.failed_count).toString()}
-              icon={<CircleAlertIcon />}
-              tone="warning"
-            />
-            <MetricCard
-              label="Verified revenue"
-              value={formatMoney(summary.paid_total, 'ETB')}
-              icon={<CircleDollarSignIcon />}
-            />
-          </div>
+          <PaymentTotals summary={summary} loading={loading} />
 
           {dispute && <AdminPaymentDisputesPanel disputeId={dispute} />}
           {attempt && /^[1-9][0-9]*$/.test(attempt) && (
@@ -282,8 +267,8 @@ export function Component() {
 
           <PaymentHealthPanel health={health} />
 
-          <Card.Root>
-            <Card.Header className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <Card.Root size="sm" className="min-w-0 gap-3">
+            <Card.Header className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <Card.Title>
                   <Trans message="Transactions" />
@@ -295,199 +280,29 @@ export function Component() {
                 </Button>
               )}
             </Card.Header>
-            <Card.Content className="space-y-4">
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
-                  <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={search}
-                    onChange={event => setSearch(event.target.value)}
-                    placeholder="Search reference, customer, or Chapa ID"
-                    className="ps-9"
-                  />
-                </div>
-                <Input
-                  type="date"
-                  value={dateFrom}
-                  onChange={event => setDateFrom(event.target.value)}
-                  placeholder="From"
-                  className="w-full sm:w-40"
-                />
-                <Input
-                  type="date"
-                  value={dateTo}
-                  onChange={event => setDateTo(event.target.value)}
-                  placeholder="To"
-                  className="w-full sm:w-40"
-                />
-                <Select.Root
-                  value={status}
-                  onValueChange={value => setStatus(String(value))}
-                >
-                  <Select.Trigger className="w-full sm:w-36">
-                    <Select.Value />
-                  </Select.Trigger>
-                  <Select.Content>
-                    <Select.Item value="all">
-                      <Trans message="All statuses" />
-                    </Select.Item>
-                    <Select.Item value="paid">
-                      <Trans message="Paid" />
-                    </Select.Item>
-                    <Select.Item value="pending">
-                      <Trans message="Pending" />
-                    </Select.Item>
-                    <Select.Item value="failed">
-                      <Trans message="Failed" />
-                    </Select.Item>
-                  </Select.Content>
-                </Select.Root>
-                <Select.Root
-                  value={purpose}
-                  onValueChange={value => setPurpose(String(value))}
-                >
-                  <Select.Trigger className="w-full sm:w-44">
-                    <Select.Value />
-                  </Select.Trigger>
-                  <Select.Content>
-                    <Select.Item value="all">
-                      <Trans message="All payment types" />
-                    </Select.Item>
-                    <Select.Item value="digital_product">
-                      <Trans message="Items" />
-                    </Select.Item>
-                    <Select.Item value="subscription">
-                      <Trans message="Subscriptions" />
-                    </Select.Item>
-                  </Select.Content>
-                </Select.Root>
-              </div>
+            <Card.Content className="min-w-0 space-y-3">
+              <PaymentFilters
+                filters={{search, dateFrom, dateTo, status, purpose}}
+                onChange={change => {
+                  if (change.search !== undefined) setSearch(change.search);
+                  if (change.dateFrom !== undefined)
+                    setDateFrom(change.dateFrom);
+                  if (change.dateTo !== undefined) setDateTo(change.dateTo);
+                  if (change.status !== undefined) setStatus(change.status);
+                  if (change.purpose !== undefined) setPurpose(change.purpose);
+                  setPage(1);
+                }}
+              />
 
-              <div className="overflow-x-auto rounded-card border">
-                <Table.Root>
-                  <Table.Header>
-                    <Table.Row>
-                      <Table.Head className="w-16">
-                        <Trans message="ID" />
-                      </Table.Head>
-                      <Table.Head>
-                        <Trans message="Reference" />
-                      </Table.Head>
-                      <Table.Head>
-                        <Trans message="Customer & target" />
-                      </Table.Head>
-                      <Table.Head>
-                        <Trans message="Amount" />
-                      </Table.Head>
-                      <Table.Head>
-                        <Trans message="Status" />
-                      </Table.Head>
-                      <Table.Head>
-                        <Trans message="Created" />
-                      </Table.Head>
-                      <Table.Head>
-                        <span className="sr-only">
-                          <Trans message="Actions" />
-                        </span>
-                      </Table.Head>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {loading ? (
-                      <LoadingRows />
-                    ) : transactions.length ? (
-                      transactions.map(transaction => (
-                        <Table.Row key={transaction.uuid}>
-                          <Table.Cell className="font-mono text-xs text-muted-foreground">
-                            {transaction.id}
-                          </Table.Cell>
-                          <Table.Cell>
-                            <p className="font-medium">
-                              <TransactionType transaction={transaction} />
-                            </p>
-                            <p
-                              className="max-w-52 truncate font-mono text-xs text-muted-foreground"
-                              title={transaction.tx_ref}
-                            >
-                              {transaction.tx_ref}
-                            </p>
-                          </Table.Cell>
-                          <Table.Cell>
-                            <p className="max-w-56 truncate font-medium">
-                              {transaction.target.name ?? (
-                                <Trans message="Unavailable target" />
-                              )}
-                            </p>
-                            <p className="max-w-56 truncate text-xs text-muted-foreground">
-                              {transaction.target.customer ??
-                                transaction.buyer_email ?? (
-                                  <Trans message="No customer email" />
-                                )}
-                            </p>
-                          </Table.Cell>
-                          <Table.Cell className="font-medium">
-                            {formatMoney(
-                              transaction.amount,
-                              transaction.currency,
-                            )}
-                          </Table.Cell>
-                          <Table.Cell>
-                            <StatusBadge status={transaction.status} />
-                          </Table.Cell>
-                          <Table.Cell className="whitespace-nowrap text-muted-foreground">
-                            {transaction.created_at ? (
-                              formatDate(transaction.created_at)
-                            ) : (
-                              <Trans message="—" />
-                            )}
-                          </Table.Cell>
-                          <Table.Cell>
-                            <div className="flex justify-end">
-                              <Dropdown.Root>
-                                <Dropdown.Trigger
-                                  aria-label="Actions"
-                                  render={
-                                    <Button variant="ghost" size="icon-sm" />
-                                  }
-                                >
-                                  <EllipsisVerticalIcon />
-                                </Dropdown.Trigger>
-                                <Dropdown.Content align="end">
-                                  <Dropdown.Item
-                                    onSelect={() => setSelected(transaction)}
-                                  >
-                                    <EyeIcon className="size-4" />
-                                    <Trans message="View details" />
-                                  </Dropdown.Item>
-                                </Dropdown.Content>
-                              </Dropdown.Root>
-                            </div>
-                          </Table.Cell>
-                        </Table.Row>
-                      ))
-                    ) : (
-                      <Table.Row>
-                        <Table.Cell colSpan={7} className="h-44 text-center">
-                          <p className="font-medium">
-                            {isFiltering ? (
-                              <Trans message="No matching transactions" />
-                            ) : (
-                              <Trans message="No Chapa transactions yet" />
-                            )}
-                          </p>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {isFiltering ? (
-                              <Trans message="Try a different search or filter." />
-                            ) : (
-                              <Trans message="Completed checkouts will appear here after payment verification." />
-                            )}
-                          </p>
-                        </Table.Cell>
-                      </Table.Row>
-                    )}
-                  </Table.Body>
-                </Table.Root>
-              </div>
+              <PaymentTransactions
+                loading={loading}
+                error={error}
+                isFiltering={isFiltering}
+                transactions={transactions}
+                pagination={pagination}
+                onPageChange={setPage}
+                onSelect={setSelected}
+              />
             </Card.Content>
           </Card.Root>
         </div>
@@ -498,46 +313,6 @@ export function Component() {
         onClose={() => setSelected(undefined)}
       />
     </DashboardLayout.MainSection>
-  );
-}
-
-function MetricCard({
-  label,
-  value,
-  icon,
-  tone = 'default',
-}: {
-  label: string;
-  value: string;
-  icon: ReactNode;
-  tone?: 'default' | 'positive' | 'warning';
-}) {
-  const iconClass =
-    tone === 'positive'
-      ? 'text-positive bg-positive/10'
-      : tone === 'warning'
-        ? 'text-amber-600 bg-amber-500/10 dark:text-amber-400'
-        : 'text-muted-foreground bg-muted';
-  return (
-    <Card size="sm" className="gap-3">
-      <Card.Header>
-        <Card.Title className="truncate text-sm font-normal text-muted-foreground">
-          <Trans message={label} />
-        </Card.Title>
-        <Card.Action>
-          <span
-            className={`flex size-9 items-center justify-center rounded-card-sm [&>svg]:size-4 ${iconClass}`}
-          >
-            {icon}
-          </span>
-        </Card.Action>
-      </Card.Header>
-      <Card.Content>
-        <p className="truncate text-2xl font-semibold tracking-tight tabular-nums">
-          {value}
-        </p>
-      </Card.Content>
-    </Card>
   );
 }
 
@@ -554,27 +329,57 @@ function PaymentAttemptPanel({id}: {id: string}) {
 
   useEffect(() => {
     const controller = new AbortController();
-    apiClient.get<PaymentAttempt>(`/api/v1/admin/payment-attempts/${id}`, {
-      signal: controller.signal,
-    }).then(response => setAttempt(response.data)).catch(() => {
-      if (!controller.signal.aborted) setError(true);
-    });
+    apiClient
+      .get<PaymentAttempt>(`/api/v1/admin/payment-attempts/${id}`, {
+        signal: controller.signal,
+      })
+      .then(response => setAttempt(response.data))
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
     return () => controller.abort();
   }, [id]);
 
   return (
     <Card.Root>
       <Card.Header>
-        <Card.Title><Trans message="Marketplace payment attempt" /></Card.Title>
+        <Card.Title>
+          <Trans message="Marketplace payment attempt" />
+        </Card.Title>
       </Card.Header>
       <Card.Content>
-        {error && <p role="alert"><Trans message="Unable to load this payment attempt." /></p>}
-        {!error && !attempt && <p role="status"><Trans message="Loading payment attempt…" /></p>}
+        {error && (
+          <p role="alert">
+            <Trans message="Unable to load this payment attempt." />
+          </p>
+        )}
+        {!error && !attempt && (
+          <p role="status">
+            <Trans message="Loading payment attempt…" />
+          </p>
+        )}
         {attempt && (
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
-            <div><dt><Trans message="Reference" /></dt><dd className="break-all">{attempt.reference}</dd></div>
-            <div><dt><Trans message="Status" /></dt><dd>{attempt.status}</dd></div>
-            <div><dt><Trans message="Expected amount" /></dt><dd>{formatMoneyFromCents(attempt.amount_cents, attempt.currency)}</dd></div>
+            <div>
+              <dt>
+                <Trans message="Reference" />
+              </dt>
+              <dd className="break-all">{attempt.reference}</dd>
+            </div>
+            <div>
+              <dt>
+                <Trans message="Status" />
+              </dt>
+              <dd>{attempt.status}</dd>
+            </div>
+            <div>
+              <dt>
+                <Trans message="Expected amount" />
+              </dt>
+              <dd>
+                {formatMoneyFromCents(attempt.amount_cents, attempt.currency)}
+              </dd>
+            </div>
           </dl>
         )}
       </Card.Content>
@@ -593,8 +398,8 @@ function PaymentHealthPanel({health}: {health?: PaymentHealth}) {
   const queueTone = health.queue.status === 'running' ? 'positive' : 'warning';
 
   return (
-    <Card.Root>
-      <Card.Header className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <Card.Root size="sm" className="gap-3">
+      <Card.Header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <Card.Title>
             <Trans message="Payment health" />
@@ -658,7 +463,7 @@ function PaymentHealthPanel({health}: {health?: PaymentHealth}) {
           label="Chapa webhooks"
           icon={<WebhookIcon />}
           tone={webhookTone}
-          value={`${health.webhooks.received_count_24h} today`}
+          value={`${health.webhooks.received_count_24h} in 24h`}
           description={
             health.webhooks.latest
               ? webhookStatusLabel(
@@ -669,19 +474,15 @@ function PaymentHealthPanel({health}: {health?: PaymentHealth}) {
           }
         />
         <HealthCard
-          label="Payment attention"
+          label="Unverified payments"
           icon={<CircleAlertIcon />}
           tone={
             health.payments.pending_count || health.payments.failed_count
               ? 'warning'
               : 'positive'
           }
-          value={`${health.payments.pending_count + health.payments.failed_count}`}
-          description={
-            health.payments.failed_count
-              ? `${health.payments.failed_count} failed payment${health.payments.failed_count === 1 ? '' : 's'}`
-              : 'No failed payments'
-          }
+          value={`${health.payments.pending_count} pending`}
+          description={`${health.payments.failed_count} failed`}
         />
       </Card.Content>
     </Card.Root>
@@ -704,9 +505,9 @@ function HealthCard({
   const iconClass =
     tone === 'positive'
       ? 'text-positive bg-positive/10'
-      : 'text-amber-600 bg-amber-500/10 dark:text-amber-400';
+      : 'text-warning bg-warning/10';
   return (
-    <div className="rounded-card border p-4">
+    <div className="rounded-card border p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">
@@ -722,7 +523,7 @@ function HealthCard({
           {icon}
         </span>
       </div>
-      <p className="mt-3 text-xs leading-5 text-muted-foreground">
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">
         <Trans message={description} />
       </p>
     </div>
@@ -752,52 +553,6 @@ function webhookStatusLabel(
       ? 'Latest signature rejected'
       : 'Latest delivery rejected';
   return 'Latest verification failed';
-}
-
-function LoadingRows() {
-  return (
-    <>
-      {Array.from({length: 5}, (_, index) => (
-        <Table.Row key={index}>
-          <Table.Cell colSpan={7}>
-            <div className="h-7 animate-pulse rounded-input bg-muted" />
-          </Table.Cell>
-        </Table.Row>
-      ))}
-    </>
-  );
-}
-
-function TransactionType({transaction}: {transaction: Transaction}) {
-  return (
-    <Trans
-      message={
-        transaction.purpose === 'digital_product'
-          ? 'Digital product'
-          : 'Subscription'
-      }
-    />
-  );
-}
-
-function StatusBadge({status}: {status: Transaction['status']}) {
-  if (status === 'paid')
-    return (
-      <Badge variant="positive">
-        <Trans message="Paid" />
-      </Badge>
-    );
-  if (status === 'failed')
-    return (
-      <Badge variant="destructive">
-        <Trans message="Failed" />
-      </Badge>
-    );
-  return (
-    <Badge variant="outline">
-      <Trans message="Pending" />
-    </Badge>
-  );
 }
 
 function TransactionDetails({
@@ -935,20 +690,6 @@ function DetailRow({
       </div>
     </div>
   );
-}
-
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
-
-// amounts from the payments API are in main units (e.g. 234.50), convert to cents
-// before delegating to the shared formatter
-function formatMoney(amount: number, currency: string) {
-  return formatMoneyFromCents(amount * 100, currency);
 }
 
 function InfoTrigger() {
