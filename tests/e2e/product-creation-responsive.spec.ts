@@ -1048,7 +1048,12 @@ test('saved course opens a standalone private storefront preview, never public c
   const sideEffects: string[] = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith('/api/v1/public/') || /checkout|inquiries|download/.test(path) && request.method() !== 'GET') sideEffects.push(path);
+    if (path.startsWith('/api/v1/public/')) {
+      sideEffects.push(path);
+      return;
+    }
+    if (request.method() === 'GET') return;
+    if (/checkout|inquiries|download/.test(path)) sideEffects.push(path);
   });
   for (const viewport of [{width: 320, height: 700}, {width: 1440, height: 900}]) {
     await page.setViewportSize(viewport);
