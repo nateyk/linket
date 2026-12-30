@@ -210,7 +210,8 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
 
       const contactLayout = await contact.evaluate(element => {
         const box = element.getBoundingClientRect();
-        const controls = Array.from(element.querySelectorAll('input, button[aria-label], [role=combobox]'));
+        // Measure visible interactive controls, not Base UI's hidden select input.
+        const controls = Array.from(element.querySelectorAll('input[data-slot="input"], button[aria-label], [role=combobox]'));
         return {
           overflow: element.scrollWidth - element.clientWidth,
           minControlHeight: Math.min(...controls.map(control => control.getBoundingClientRect().height)),
