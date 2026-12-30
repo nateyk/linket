@@ -34,6 +34,9 @@ import type {CreatorServiceResource} from './service-form-state';
 // queries Range rects while its view mounts (same stub as
 // digital-product-form-page.hydrate.dom.test.tsx).
 beforeAll(() => {
+  if (typeof Element.prototype.getAnimations !== 'function') {
+    Object.defineProperty(Element.prototype, 'getAnimations', {value: () => [], configurable: true});
+  }
   const emptyRect: DOMRect = {
     x: 0,
     y: 0,
@@ -105,8 +108,6 @@ const serverService: CreatorServiceResource = {
   store: {id: 7, name: 'My Store', short_url: 'mystore'},
   public_url: 'https://linket.test/mystore/services/brand-identity-sprint',
 };
-
-const STEP_TITLES = ['Details', 'Media', 'Packages', 'Settings'];
 
 beforeEach(() => {
   api.get.mockReset();
@@ -256,8 +257,46 @@ describe('the service form shell', () => {
 
     await user.click(screen.getByRole('button', {name: 'Contact buttons'}));
     await user.click(screen.getByRole('button', {name: 'Add contact button'}));
-    expect(screen.getByRole('textbox', {name: 'Value'}).getAttribute('maxlength')).toBe('300');
+    expect(screen.getByRole('textbox', {name: 'WhatsApp number'}).getAttribute('maxlength')).toBe('300');
   });
+
+  test('contact channels guide input and restore focus after removing a row', async () => {
+    const user = userEvent.setup();
+    mountPage('/dashboard/services/new');
+    await waitForForm();
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
+    await user.click(screen.getByRole('button', {name: 'Contact buttons'}));
+    const add = screen.getByRole('button', {name: 'Add contact button'});
+    await user.click(add);
+    const first = screen.getByRole('group', {name: 'Contact button 1'});
+    const channel = within(first).getByRole('combobox', {name: 'Type'});
+    expect(document.activeElement).toBe(channel);
+    const phone = within(first).getByRole('textbox', {name: 'WhatsApp number'});
+    expect(phone).toHaveProperty('inputMode', 'tel');
+    await user.type(phone, '123');
+    expect(phone.getAttribute('aria-invalid')).toBe('true');
+    expect(within(first).getByText('This value will not produce a valid link yet.')).toBeTruthy();
+    await user.clear(phone);
+    await user.type(phone, '+251911234567');
+    expect(phone.getAttribute('aria-invalid')).not.toBe('true');
+
+    await user.click(channel);
+    const email = await screen.findByRole('option', {name: 'Email'});
+    expect(email.querySelector('svg')).toBeTruthy();
+    await user.click(email);
+    const address = within(first).getByRole('textbox', {name: 'Email address'});
+    expect(address).toHaveProperty('inputMode', 'email');
+    expect(address).toHaveProperty('value', '+251911234567');
+    await user.clear(address);
+    await user.type(address, 'hello@example.test');
+    await user.type(within(first).getByRole('textbox', {name: 'Button label'}), 'Email us');
+    expect(within(first).getByText('Email us')).toBeTruthy();
+
+    await user.click(within(first).getByRole('button', {name: 'Remove contact button 1'}));
+    expect(screen.queryByRole('group', {name: 'Contact button 1'})).toBeNull();
+    expect(document.activeElement).toBe(add);
+    expect(api.post).not.toHaveBeenCalled();
+  }, 20_000);
 
   test('optional settings stay compact until requested', async () => {
     const user = userEvent.setup();
@@ -438,7 +477,7 @@ describe('the preview is on-demand and live', () => {
     // Both the footer action and the dialog's accessible X are named Close.
     // Choose the visible footer action deliberately.
     await user.click(screen.getAllByRole('button', {name: 'Close'})[0]);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.type(titleInput(), 'Logo design');
     // Reopening the single preview reflects edits made after closing it.

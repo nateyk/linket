@@ -1,4 +1,5 @@
 import {expect, test, type Locator, type Page, type TestInfo} from '@playwright/test';
+import process from 'node:process';
 
 /**
  * Authenticated Service Creation QA against the isolated Laravel test server.
@@ -182,6 +183,51 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
       await expect(page.getByRole('checkbox', {name: 'Include Vector source files in Standard'}))
         .toHaveAttribute('aria-checked', 'true');
 
+      // Test the real optional editors at every viewport, including keyboard focus.
+      await page.getByRole('button', {name: 'FAQ', exact: true}).click();
+      await page.getByRole('button', {name: 'Add FAQ'}).click();
+      const faq = page.locator('#service-step-faq');
+      await expect(faq.getByRole('textbox', {name: 'Question', exact: true})).toBeFocused();
+      await faq.getByRole('textbox', {name: 'Question', exact: true}).fill('How long does delivery take?');
+      await faq.getByRole('textbox', {name: 'Answer'}).fill('Five working days.');
+      await page.getByRole('button', {name: 'Questions for buyers'}).click();
+      await page.getByRole('button', {name: 'Add question'}).click();
+      await expect(page.getByRole('textbox', {name: 'Question 1'})).toBeFocused();
+      await page.getByRole('textbox', {name: 'Question 1'}).fill('What is your deadline?');
+
+      await page.getByRole('button', {name: 'Contact buttons'}).click();
+      await page.getByRole('button', {name: 'Add contact button'}).click();
+      const contact = page.getByRole('group', {name: 'Contact button 1'});
+      const type = contact.getByRole('combobox', {name: 'Type'});
+      await expect(type).toBeFocused();
+      await type.press('Enter');
+      await expect(page.getByRole('option', {name: 'Telegram'})).toBeVisible();
+      await expect(page.getByRole('option', {name: 'Telegram'}).locator('svg[aria-hidden="true"]')).toHaveCount(1);
+      await page.getByRole('option', {name: 'Telegram'}).click();
+      await contact.getByRole('textbox', {name: 'Telegram username'}).fill('@studio');
+      await contact.getByRole('textbox', {name: 'Button label'}).fill('Message our studio');
+      await expect(contact.getByText('Message our studio')).toBeVisible();
+
+      const contactLayout = await contact.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const controls = Array.from(element.querySelectorAll('input, button[aria-label], [role=combobox]'));
+        return {
+          overflow: element.scrollWidth - element.clientWidth,
+          minControlHeight: Math.min(...controls.map(control => control.getBoundingClientRect().height)),
+          fitsViewport: box.left >= 0 && box.right <= window.innerWidth + 1,
+        };
+      });
+      expect(contactLayout.overflow).toBeLessThanOrEqual(1);
+      expect(contactLayout.minControlHeight).toBeGreaterThanOrEqual(44);
+      expect(contactLayout.fitsViewport).toBe(true);
+
+      const contactScreenshot = testInfo.outputPath('service-contacts-' + viewport.width + 'px.png');
+      await page.screenshot({path: contactScreenshot});
+      await testInfo.attach('Service contacts ' + viewport.width + 'px', {
+        path: contactScreenshot,
+        contentType: 'image/png',
+      });
+
       const packageScreenshot = testInfo.outputPath('service-packages-' + viewport.width + 'px.png');
       await page.screenshot({path: packageScreenshot, fullPage: true});
       await testInfo.attach('Service packages ' + viewport.width + 'px', {
@@ -211,6 +257,7 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
       const dialog = page.getByRole('dialog', {name: 'Customer preview'});
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText('E2E preview draft')).toBeVisible();
+      await expect(dialog.getByText('Message our studio')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       await expect(preview).toBeFocused();
