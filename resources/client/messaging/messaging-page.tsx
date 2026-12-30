@@ -22,7 +22,7 @@ import {
   SearchIcon,
   SendIcon,
 } from 'lucide-react';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {useNavigate, useParams} from 'react-router';
 import {useMutation, useQuery} from '@tanstack/react-query';
 import {
@@ -182,17 +182,11 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
         )}
         <div className="min-h-0 flex-1 overflow-y-auto">
           {conversationsQuery.isError && (
-            <div role="alert" className="flex flex-col items-start gap-2 border-b border-border p-4 text-sm">
-              <Trans message="Unable to load conversations" />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={conversationsQuery.isFetching}
-                onClick={() => void conversationsQuery.refetch()}
-              >
-                <Trans message="Retry" />
-              </Button>
-            </div>
+            <MessagingLoadError
+              message={<Trans message="Unable to load conversations" />}
+              retrying={conversationsQuery.isFetching}
+              retry={() => void conversationsQuery.refetch()}
+            />
           )}
           {conversationsQuery.isLoading ? (
             <ConversationListSkeleton />
@@ -299,12 +293,19 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
               </div>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+              {activeConversation && messagesQuery.isError && (
+                <MessagingLoadError
+                  message={<Trans message="Unable to load messages" />}
+                  retrying={messagesQuery.isFetching}
+                  retry={() => void messagesQuery.refetch()}
+                />
+              )}
               {activeConversation ? (
                 messagesQuery.isLoading ? (
                   <MessageListSkeleton />
                 ) : messages.length ? (
                   <MessageList messages={messages} />
-                ) : (
+                ) : messagesQuery.isSuccess ? (
                   <Empty.Root className="h-full min-h-40 rounded-none border-0 p-8">
                     <Empty.Header>
                       <Empty.Media variant="icon">
@@ -318,7 +319,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
                       </Empty.Description>
                     </Empty.Header>
                   </Empty.Root>
-                )
+                ) : null
               ) : (
                 <Empty.Root className="h-full min-h-40 rounded-none border-0 p-8">
                   <Empty.Header>
@@ -380,6 +381,14 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
               </Button>
             </form>
           </>
+        ) : conversationId && conversationQuery.isError ? (
+          <MessagingLoadError
+            message={<Trans message="Unable to load conversation" />}
+            retrying={conversationQuery.isFetching}
+            retry={() => void conversationQuery.refetch()}
+          />
+        ) : conversationId && conversationQuery.isLoading ? (
+          <MessageListSkeleton />
         ) : (
           <Empty.Root className="h-full min-h-0 overflow-auto rounded-none border-0 p-5">
             <Empty.Header>
@@ -488,6 +497,25 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
       />
       {portalContent}
     </PortalLibraryLayout>
+  );
+}
+
+function MessagingLoadError({
+  message,
+  retrying,
+  retry,
+}: {
+  message: ReactNode;
+  retrying: boolean;
+  retry: () => void;
+}) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-2 border-b border-border p-4 text-sm">
+      {message}
+      <Button variant="outline" size="sm" disabled={retrying} onClick={retry}>
+        <Trans message="Retry" />
+      </Button>
+    </div>
   );
 }
 
