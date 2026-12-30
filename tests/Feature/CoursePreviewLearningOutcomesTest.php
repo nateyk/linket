@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Courses\Models\Chapter;
 use App\Courses\Models\Course;
+use App\Courses\Models\Lesson;
 use App\Models\User;
 use App\Storefront\Models\DigitalProduct;
 use Common\Workspaces\ActiveWorkspace;
@@ -57,11 +58,31 @@ class CoursePreviewLearningOutcomesTest extends TestCase
             'instructor_user_id' => $creator->id,
         ]);
 
-        Chapter::create([
+        $chapter = Chapter::create([
             'course_id' => $course->id,
             'title' => 'Chapter 1',
             'sort_order' => 0,
         ]);
+
+        Lesson::create([
+            'course_id' => $course->id,
+            'chapter_id' => $chapter->id,
+            'title' => 'Public lesson outline',
+            'content' => 'private lesson body',
+            'video_url' => 'https://private.example.test/video',
+            'status' => 'published',
+            'sort_order' => 0,
+        ]);
+        Lesson::create([
+            'course_id' => $course->id,
+            'chapter_id' => $chapter->id,
+            'title' => 'Draft lesson not public',
+            'status' => 'draft',
+            'sort_order' => 1,
+        ]);
+
+        $path = "/dashboard/items/{$product->id}/course/preview";
+        $this->get($path)->assertRedirect('/login');
 
         $response = $this->stateful()
             ->actingAs($creator)
@@ -70,5 +91,28 @@ class CoursePreviewLearningOutcomesTest extends TestCase
         $response
             ->assertOk()
             ->assertJsonPath('data.product.learning_outcomes', $outcomes);
+
+        $shell = $this->get($path)
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->assertStringContainsString('no-store', $shell->headers->get('Cache-Control'));
+        $surface = "/api/v1/courses/{$course->id}/preview?workspace_id={$workspace->id}&surface=storefront";
+        $preview = $this->getJson($surface)
+            ->assertOk()
+            ->assertJsonPath('data.product.learning_outcomes', $outcomes)
+            ->assertJsonCount(1, 'data.chapters.0.lessons')
+            ->assertJsonPath('data.chapters.0.lessons.0.title', 'Public lesson outline')
+            ->assertJsonMissingPath('data.chapters.0.lessons.0.content')
+            ->assertJsonMissingPath('data.chapters.0.lessons.0.video_url')
+            ->assertJsonMissingPath('data.chapters.0.lessons.0.resources')
+            ->assertDontSee('private.example.test')
+            ->assertDontSee('Draft lesson not public');
+        $this->assertStringContainsString('no-store', $preview->headers->get('Cache-Control'));
+
+        $other = User::factory()->create();
+        $otherWorkspace = (new CreateWorkspace())->createPersonalWorkspace($other);
+        ActiveWorkspace::clearCache();
+        $this->actingAs($other)->getJson("/api/v1/courses/{$course->id}/preview?workspace_id={$otherWorkspace->id}&surface=storefront")->assertForbidden();
+
     }
 }

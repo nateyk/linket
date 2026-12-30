@@ -103,6 +103,8 @@ class DigitalProductRefundService
                 return ['refund' => $existing, 'order' => $order, 'reversals' => null, 'done' => $existing->status === DigitalProductPaymentRefund::STATUS_COMPLETED];
             }
 
+            $this->assertNewProviderRefundHasPaymentReference($request, $order);
+
             $alreadyRefunded = (int) $order->refunds
                 ->whereIn('status', [DigitalProductPaymentRefund::STATUS_COMPLETED, DigitalProductPaymentRefund::STATUS_PENDING])
                 ->sum('amount_cents');
@@ -261,6 +263,30 @@ class DigitalProductRefundService
         ];
     }
 
+    private function assertNewProviderRefundHasPaymentReference(PlatformOrderRefundRequest $request, StorefrontOrder $order): void
+    {
+        // Do not reserve an impossible provider refund; the explicit
+        // record-only path keeps its existing behavior.
+        if ($request->callProvider && $order->isPlatformCollected()) {
+            $this->providerPaymentReference($order);
+        }
+    }
+
+    private function providerPaymentReference(StorefrontOrder $order): string
+    {
+        $reference = trim((string) $order->latestPaymentAttempt?->chapa_reference);
+        if ($reference === '') {
+            $reference = trim((string) $order->chapa_tx_ref);
+        }
+        if ($reference === '') {
+            throw ValidationException::withMessages([
+                'order' => __('The original Chapa payment reference is missing. Reconcile the payment before attempting a provider refund.'),
+            ]);
+        }
+
+        return $reference;
+    }
+
     private function executeProviderRefund(
         StorefrontOrder $order,
         int $amountCents,
@@ -269,10 +295,7 @@ class DigitalProductRefundService
         ?string $idempotencyKey = null,
     ): ?string
     {
-        $paymentRef = $order->latestPaymentAttempt?->chapa_reference ?: $order->chapa_tx_ref;
-        if (!$paymentRef) {
-            return null;
-        }
+        $paymentRef = $this->providerPaymentReference($order);
 
         $client = app(LinketChapaManager::class)->platformClient();
         $response = $client->refunds()->create([

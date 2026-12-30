@@ -45,11 +45,12 @@ describe('SF-09 free checkout recovery and paid-flow isolation', () => {
   });
 
   test('prevents re-claiming an already completed free order and hides the sticky duplicate', () => {
+    expect(page).toContain('if (previewOnly) return;');
     expect(page).toContain('if (submitting || freeCheckoutComplete) return;');
     expect(page).toContain('completed={freeCheckoutComplete}');
-    expect(page).toContain('disabled={submitting || data.product.can_buy === false || freeCheckoutComplete}');
+    expect(page).toContain('disabled={previewOnly || submitting || data.product.can_buy === false || freeCheckoutComplete}');
     expect(page).toContain("freeCheckoutComplete\n              ? 'invisible translate-y-full'");
-    expect(pricing).toContain('disabled={submitting || product.can_buy === false || completed}');
+    expect(pricing).toContain('disabled={previewOnly || submitting || product.can_buy === false || completed}');
   });
 
   test('keeps paid checkout details and distinguishes free buyer copy by payment mode', () => {

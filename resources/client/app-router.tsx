@@ -108,7 +108,9 @@ function CreatorConversionRoot() {
     if (config) config.dataset.authenticated = String(isLoggedIn);
   }, [isLoggedIn]);
   useEffect(() => {
-    window.linketCreatorAnalytics?.pageView(pathname);
+    if (!/^\/dashboard\/items\/[^/]+\/course\/preview\/?$/.test(pathname)) {
+      window.linketCreatorAnalytics?.pageView(pathname);
+    }
   }, [pathname]);
   return <RootRoute />;
 }
