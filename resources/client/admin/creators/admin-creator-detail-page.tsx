@@ -20,7 +20,7 @@ import {Trans} from '@ui/i18n/trans';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {EllipsisVerticalIcon} from 'lucide-react';
 import {parseAsString, useQueryState} from 'nuqs';
-import {useCallback, useEffect, useState} from 'react';
+import {useState} from 'react';
 import {Link, useParams} from 'react-router';
 
 type CreatorDetail = {
@@ -541,7 +541,6 @@ function CreatorDetailPage({userId}: {userId: string}) {
             <Tabs.Panel value="orders">
               <CreatorSalesTable
                 userId={profile.id}
-                initialSales={detail.sales}
                 paidCount={detail.paid_orders_count}
                 pendingCount={detail.pending_orders_count ?? 0}
                 totalCount={detail.sales_total ?? detail.sales.length}
@@ -749,54 +748,36 @@ function CreatorDetailPage({userId}: {userId: string}) {
 
 function CreatorSalesTable({
   userId,
-  initialSales,
   paidCount,
   pendingCount,
   totalCount,
 }: {
   userId: number;
-  initialSales: SaleRow[];
   paidCount: number;
   pendingCount: number;
   totalCount: number;
 }) {
-  const [sales, setSales] = useState(initialSales);
-  const [page, setPage] = useState(1);
-  const [lastPage, setLastPage] = useState(1);
-  const [status, setStatus] = useState('all');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
-
-  const load = useCallback(
-    async (nextPage: number, nextStatus: string) => {
-      setLoading(true);
-      try {
-        const response = await apiClient.get(
-          `/api/v1/admin/storefront/creators/${userId}/sales`,
-          {
-            params: {
-              page: nextPage,
-              status: nextStatus === 'all' ? undefined : nextStatus,
-              per_page: 15,
-            },
-          },
-        );
-        setSales(response.data.data?.data ?? []);
-        setLastPage(response.data.data?.last_page ?? 1);
-        setPage(response.data.data?.current_page ?? nextPage);
-        setError(undefined);
-      } catch (reason) {
-        setError(getApiErrorMessage(reason));
-      } finally {
-        setLoading(false);
-      }
+  const [{page, status}, setFilters] = useState({page: 1, status: 'all'});
+  const query = useQuery({
+    queryKey: ['admin-creator-sales', userId, status, page],
+    staleTime: 0,
+    queryFn: async ({signal}) => {
+      const response = await apiClient.get<{
+        data: {data: SaleRow[]; last_page: number; current_page: number};
+      }>(`/api/v1/admin/storefront/creators/${userId}/sales`, {
+        signal,
+        params: {
+          page,
+          status: status === 'all' ? undefined : status,
+          per_page: 15,
+        },
+      });
+      return response.data.data;
     },
-    [userId],
-  );
-
-  useEffect(() => {
-    void load(1, status);
-  }, [load, status]);
+  });
+  const sales = query.data?.data ?? [];
+  const lastPage = query.data?.last_page ?? 1;
+  const loading = query.isFetching;
 
   return (
     <Card.Root>
@@ -818,7 +799,9 @@ function CreatorSalesTable({
         </div>
         <Select.Root
           value={status}
-          onValueChange={value => setStatus(String(value ?? 'all'))}
+          onValueChange={value =>
+            setFilters({page: 1, status: String(value ?? 'all')})
+          }
         >
           <Select.Trigger className="w-full sm:w-44">
             <Select.Value placeholder={<Trans message="All statuses" />} />
@@ -849,14 +832,18 @@ function CreatorSalesTable({
         </Select.Root>
       </Card.Header>
       <Card.Content className="flex flex-col gap-4">
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
         {loading ? (
           <div className="flex justify-center py-8">
             <Spinner />
+          </div>
+        ) : query.isError ? (
+          <div className="flex flex-col items-start gap-2">
+            <p role="alert" className="text-sm text-destructive">
+              {getApiErrorMessage(query.error)}
+            </p>
+            <Button variant="outline" onClick={() => void query.refetch()}>
+              <Trans message="Retry" />
+            </Button>
           </div>
         ) : sales.length === 0 ? (
           <Empty.Root className="border-0 py-6">
@@ -946,15 +933,15 @@ function CreatorSalesTable({
         <div className="flex justify-end gap-2">
           <Button
             variant="outline"
-            disabled={page <= 1 || loading}
-            onClick={() => void load(page - 1, status)}
+            disabled={page <= 1 || loading || query.isError}
+            onClick={() => setFilters({page: page - 1, status})}
           >
             <Trans message="Previous" />
           </Button>
           <Button
             variant="outline"
-            disabled={page >= lastPage || loading}
-            onClick={() => void load(page + 1, status)}
+            disabled={page >= lastPage || loading || query.isError}
+            onClick={() => setFilters({page: page + 1, status})}
           >
             <Trans message="Next" />
           </Button>
