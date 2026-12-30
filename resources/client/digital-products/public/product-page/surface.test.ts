@@ -100,7 +100,7 @@ describe('product page Appearance button + radius wiring', () => {
     expect(page).toContain('function ProductBranding');
     expect(page).toContain('appearance?.hideBranding');
     expect(page).toContain('shouldUseLightBiolinkLogo');
-    expect(page).toContain('<ProductBranding appearance={appearance} />');
+    expect(page).toContain('<ProductBranding appearance={appearance} previewOnly={previewOnly} />');
   });
 });
 

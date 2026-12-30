@@ -8,7 +8,7 @@ import {plainTextDescription} from './product-description';
 import {ProductFaq} from './product-faq';
 import {biolinkSectionTitle, biolinkSurfaceCard} from './surface';
 
-export function ProductOverview({product}: {product: PublicDigitalProduct}) {
+export function ProductOverview({product, previewOnly = false}: {product: PublicDigitalProduct; previewOnly?: boolean}) {
   const [showAllOutcomes, setShowAllOutcomes] = useState(false);
   const outcomesId = useId();
   const text = product.description
@@ -82,7 +82,7 @@ export function ProductOverview({product}: {product: PublicDigitalProduct}) {
           </section>
         )}
 
-        <ProductFaq product={product} />
+        <ProductFaq product={product} previewOnly={previewOnly} />
       </Card.Content>
     </Card.Root>
   );

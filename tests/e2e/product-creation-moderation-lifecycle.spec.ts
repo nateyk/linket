@@ -350,7 +350,10 @@ for (const scenario of [
         await openProductPreview(creator);
         const preview = creator.getByRole('dialog', {name: 'Customer preview'});
         await expect(preview).toBeVisible();
-        await expect(preview.getByRole('button', {name: 'Buy now'})).toBeDisabled();
+        // These isolated e-book/audio fixtures are free (price_cents: 0).
+        // The storefront-faithful preview must show the real disabled action.
+        await expect(preview.getByRole('button', {name: 'Get for free', exact: true})).toBeDisabled();
+        await expect(preview.getByRole('button', {name: 'Buy now', exact: true})).toHaveCount(0);
         await creator.keyboard.press('Escape');
         await expect(preview).toBeHidden();
       }

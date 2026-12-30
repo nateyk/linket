@@ -76,6 +76,9 @@ describe('SF-12 Amharic locale uses the actual React translation path', () => {
       'resources/client/services/public/service-package-panel.tsx',
       'resources/client/services/public/service-inquiry-dialog.tsx',
       'resources/client/dashboard/services/service-form-page.tsx',
+      'resources/client/dashboard/preview/storefront-preview.tsx',
+      'resources/client/dashboard/courses/course-preview-page.tsx',
+      'resources/client/dashboard/digital-products/product-preview-dialog.tsx',
     ];
 
     expect(Object.keys(lines).length).toBeGreaterThanOrEqual(319);
