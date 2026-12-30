@@ -182,7 +182,8 @@ final class AdminCreatorManagementController extends BaseController
 
         $subscriptionPayments = PaymentTransaction::query()
             ->whereIn('purpose', PaymentTransaction::SUBSCRIPTION_PURPOSES)
-            ->whereHasMorph('payable', [Subscription::class], fn (Builder $builder) => $builder->where('user_id', $user->id))
+            ->whereIn('payable_type', [Subscription::class, Subscription::MODEL_TYPE])
+            ->whereIn('payable_id', Subscription::query()->where('user_id', $user->id)->select('id'))
             ->latest('id')
             ->limit(20)
             ->get(['uuid', 'purpose', 'status', 'amount', 'currency', 'verified_at', 'created_at']);

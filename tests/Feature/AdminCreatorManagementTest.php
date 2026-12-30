@@ -114,7 +114,13 @@ class AdminCreatorManagementTest extends TestCase
         foreach (PaymentTransaction::SUBSCRIPTION_PURPOSES as $purpose) {
             $expected[] = $this->recordSubscriptionPayment($subscription, $purpose)->uuid;
         }
+        // The checkout gateway writes FQCNs; also retain legacy short-type rows.
+        $legacyAlias = $this->recordSubscriptionPayment($subscription, 'subscription');
+        $legacyAlias->update(['payable_type' => Subscription::MODEL_TYPE]);
+        $expected[] = $legacyAlias->uuid;
         $excluded = $this->recordSubscriptionPayment($other, 'subscription_renewal');
+        $unrelated = $this->recordSubscriptionPayment($subscription, 'subscription_initial');
+        $unrelated->update(['payable_type' => DigitalProduct::class]);
         $admin = $this->createAdmin();
         $payments = $this->stateful()->actingAs($admin, 'sanctum')
             ->getJson('/api/v1/admin/storefront/creators/'.$creator->id)
@@ -122,6 +128,7 @@ class AdminCreatorManagementTest extends TestCase
 
         $this->assertEqualsCanonicalizing(array_map('strval', $expected), array_column($payments, 'uuid'));
         $this->assertNotContains((string) $excluded->uuid, array_column($payments, 'uuid'));
+        $this->assertNotContains((string) $unrelated->uuid, array_column($payments, 'uuid'));
     }
 
     private function subscriptionFor(User $user): Subscription
