@@ -725,5 +725,16 @@
   "e.g. Delivery time?": "ለምሳሌ፦ መቼ ይጠናቀቃል?",
   "e.g. What is your deadline?": "ለምሳሌ፦ መቼ ነው የሚፈልጉት?",
   "Website": "ድረ ገጽ",
-  "This value will not produce a valid link yet.": "ትክክለኛ አድራሻ ያስገቡ።"
+  "This value will not produce a valid link yet.": "ትክክለኛ አድራሻ ያስገቡ።",
+  "Audio sample": "የድምፅ ናሙና",
+  "Sample playback and downloads are unavailable in this private preview.": "በዚህ የግል ቅድመ እይታ ናሙናዎችን ማጫወትና ማውረድ አይቻልም።",
+  "Back to builder": "ወደ ኮርስ ማዘጋጃ ተመለስ",
+  "Loading preview...": "ቅድመ እይታ በመጫን ላይ...",
+  "Preview changes": "ለውጦቹን በቅድሚያ ተመልከት",
+  "Unable to load your course preview.": "የኮርስዎን ቅድመ እይታ መጫን አልተቻለም።",
+  "Storefront appearance is loading or unavailable. The default theme is shown.": "የስቶርዎ ገጽታ በመጫን ላይ ነው ወይም ለጊዜው አይገኝም። ነባሪው ገጽታ ታይቷል።",
+  "Preview only. Buying and downloading are unavailable here.": "ለቅድመ እይታ ብቻ። እዚህ መግዛትና ማውረድ አይቻልም።",
+  "Your course title": "የኮርስዎ ርዕስ",
+  "Your digital product": "የዲጂታል ምርትዎ",
+  "Untitled service": "ስም ያልተሰጠው አገልግሎት"
 }

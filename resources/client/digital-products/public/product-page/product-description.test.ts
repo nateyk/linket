@@ -58,7 +58,7 @@ describe('product page mounting', () => {
 
   test('overview renders the FAQ block', () => {
     expect(read('product-overview.tsx')).toContain(
-      '<ProductFaq product={product} />',
+      '<ProductFaq product={product} previewOnly={previewOnly} />',
     );
   });
 

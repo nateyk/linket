@@ -2359,7 +2359,7 @@ function LessonEditor({
                     <Divider />
                     <ClearFormatButton />
                   </div>
-                  <TiptapEditorContent className="prose prose-sm min-w-0 min-h-[180px] max-w-full [overflow-wrap:anywhere] p-3 dark:prose-invert" />
+                  <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert min-w-0 w-full [overflow-wrap:anywhere]" />
                 </div>
               </TipTapEditorProvider>
               {publishErrors.content && (
@@ -2398,7 +2398,7 @@ function LessonEditor({
                     <Divider />
                     <ClearFormatButton />
                   </div>
-                  <TiptapEditorContent className="prose prose-sm min-w-0 min-h-[180px] max-w-full [overflow-wrap:anywhere] p-3 dark:prose-invert" />
+                  <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert min-w-0 w-full [overflow-wrap:anywhere]" />
                 </div>
               </TipTapEditorProvider>
               {publishErrors.content && (

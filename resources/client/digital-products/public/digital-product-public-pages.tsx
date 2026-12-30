@@ -220,7 +220,8 @@ export function PublicDigitalProductPage({
   const beginCheckout = async () => {
     // A completed free claim must never be re-submitted (also guard rapid
     // double-clicks while the first checkout request is in flight).
-    if (previewOnly || submitting || freeCheckoutComplete) return;
+    if (previewOnly) return;
+    if (submitting || freeCheckoutComplete) return;
     if (checkoutInFlight.current) return;
     if (buyerName.trim().length < 2) {
       setBuyerError('name');
