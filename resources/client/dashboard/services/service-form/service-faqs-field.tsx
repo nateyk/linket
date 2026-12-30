@@ -3,9 +3,9 @@ import {Input} from '@shadcn/forms/input/input';
 import {Textarea} from '@shadcn/forms/textarea/textarea';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
-import {cn} from '@ui/utils/cn';
 import {PlusIcon, Trash2Icon} from 'lucide-react';
 import {ServiceFormField} from './service-form-field';
+import {useRepeaterFocus} from './use-repeater-focus';
 import type {ServiceFormFaq} from '../service-form-state';
 
 export const SERVICE_FAQS_MAX = 20;
@@ -26,6 +26,7 @@ export function ServiceFaqsField({
 }) {
   const {trans} = useTrans();
   const atLimit = faqs.length >= SERVICE_FAQS_MAX;
+  const {addButtonRef, focusNext} = useRepeaterFocus(faqs.length);
 
   const update = (index: number, patch: Partial<ServiceFormFaq>) => {
     onChange(
@@ -36,27 +37,39 @@ export function ServiceFaqsField({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-3">
+      <p className="text-xs leading-5 text-muted-foreground">
+        <Trans message="Answer what you would otherwise answer by DM." />
+      </p>
       {faqs.map((faq, index) => (
-        <div
+        <fieldset
           key={faq.id ?? `new-${index}`}
-          className={cn(
-            'flex flex-col gap-4',
-            index > 0 && 'mt-4 border-t border-border pt-5',
-          )}
+          className="min-w-0 space-y-3 border-b border-border pb-3"
         >
+          <legend className="sr-only">
+            <Trans message="Question :number" values={{number: index + 1}} />
+          </legend>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-muted-foreground">
+            <span className="text-sm font-medium">
               <Trans message="Question :number" values={{number: index + 1}} />
             </span>
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
-              aria-label={trans({message: 'Remove FAQ'})}
-              onClick={() =>
-                onChange(faqs.filter((_, itemIndex) => itemIndex !== index))
-              }
+              size="icon"
+              className="size-11 shrink-0 text-muted-foreground hover:text-destructive"
+              aria-label={trans({
+                message: 'Remove FAQ :number',
+                values: {number: index + 1},
+              })}
+              onClick={() => {
+                focusNext(
+                  faqs.length > 1
+                    ? `faqs.${Math.min(index, faqs.length - 2)}.question`
+                    : '',
+                );
+                onChange(faqs.filter((_, itemIndex) => itemIndex !== index));
+              }}
             >
               <Trash2Icon />
             </Button>
@@ -69,11 +82,12 @@ export function ServiceFaqsField({
           >
             <Input
               id={`faqs.${index}.question`}
+              className="min-h-11"
               value={faq.question}
               maxLength={240}
               onChange={event => update(index, {question: event.target.value})}
               placeholder={trans({
-                message: 'How long will my project take?',
+                message: 'e.g. Delivery time?',
               })}
               aria-invalid={!!errors[`faqs.${index}.question`]}
             />
@@ -93,10 +107,11 @@ export function ServiceFaqsField({
               aria-invalid={!!errors[`faqs.${index}.answer`]}
             />
           </ServiceFormField>
-        </div>
+        </fieldset>
       ))}
 
       <Button
+        ref={addButtonRef}
         type="button"
         variant="outline"
         size="sm"
@@ -104,6 +119,7 @@ export function ServiceFaqsField({
         disabled={atLimit}
         onClick={() => {
           if (faqs.length >= SERVICE_FAQS_MAX) return;
+          focusNext(`faqs.${faqs.length}.question`);
           onChange([...faqs, {question: '', answer: ''}]);
         }}
       >

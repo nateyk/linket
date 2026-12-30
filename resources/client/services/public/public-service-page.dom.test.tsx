@@ -248,6 +248,41 @@ describe('public service page', () => {
     expect(screen.queryByRole('link', {name: 'Other WhatsApp'})).toBeNull();
   });
 
+  it('renders accessible theme-aware icon buttons for every supported contact type', () => {
+    render(
+      <PublicServicePage
+        data={{
+          ...data,
+          service: {
+            ...data.service,
+            contact_channels: [
+              {type: 'whatsapp', label: '', value: '+251911234567'},
+              {type: 'telegram', label: ' ', value: '@studio'},
+              {type: 'email', label: '', value: 'hello@example.test'},
+              {type: 'phone', label: '', value: '+251911234567'},
+              {type: 'link', label: '', value: 'https://example.test/'},
+              {type: 'link', label: 'Unsafe', value: 'javascript:alert(1)'},
+            ],
+          },
+        }}
+      />,
+    );
+    for (const [name, href] of [
+      ['WhatsApp', 'https://wa.me/251911234567'],
+      ['Telegram', 'https://t.me/studio'],
+      ['Email', 'mailto:hello@example.test'],
+      ['Phone', 'tel:+251911234567'],
+      ['Website', 'https://example.test/'],
+    ]) {
+      const link = screen.getByRole('link', {name});
+      expect(link.getAttribute('href')).toBe(href);
+      expect(link.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+      expect(link.className).toContain('rounded-button');
+      expect(link.className).toContain('min-h-11');
+    }
+    expect(screen.queryByRole('link', {name: 'Unsafe'})).toBeNull();
+  });
+
   it('uses native accessible links for video and live demo external destinations', () => {
     render(
       <PublicServicePage

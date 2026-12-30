@@ -18,7 +18,8 @@ import {toast} from '@ui/toast/toast';
 import {
   CircleAlertIcon,
   EyeIcon,
-  GlobeIcon,
+  ContactRoundIcon,
+  CircleHelpIcon,
   ImagesIcon,
   LayersIcon,
   MessageSquareQuoteIcon,
@@ -476,6 +477,7 @@ function ServiceFormPage() {
         size="sm"
         className="max-lg:size-11 max-lg:px-0"
         aria-label={trans({message: 'Preview'})}
+        title={trans({message: 'Preview'})}
         onClick={() => setPreviewOpen(true)}
       >
         <EyeIcon className="size-4" />
@@ -504,6 +506,7 @@ function ServiceFormPage() {
         className="max-lg:size-11 max-lg:px-0"
         disabled={saving || creationUncertain || hasPendingUploads}
         aria-label={trans({message: 'Save draft'})}
+        title={trans({message: 'Save draft'})}
         onClick={() => void save('draft')}
       >
         <SaveIcon className="size-4" />
@@ -516,6 +519,7 @@ function ServiceFormPage() {
         className="max-lg:size-11 max-lg:px-0"
         disabled={saving || creationUncertain || hasPendingUploads}
         aria-label={trans({message: form.status === 'published' ? 'Save changes' : 'Publish service'})}
+        title={trans({message: form.status === 'published' ? 'Save changes' : 'Publish service'})}
         onClick={() => void save('published')}
       >
         {saving ? (
@@ -993,7 +997,7 @@ function ServiceFormPage() {
                   <div className="flex min-w-0 flex-col gap-3.5 lg:sticky lg:top-4">
                   <ServiceFormSection
                   id="faq"
-                  icon={MessageSquareQuoteIcon}
+                  icon={CircleHelpIcon}
                   title={trans({message: 'FAQ'})}
                   description={trans({
                     message:
@@ -1030,7 +1034,7 @@ function ServiceFormPage() {
 
                 <ServiceFormSection
                   id="contact"
-                  icon={GlobeIcon}
+                  icon={ContactRoundIcon}
                   title={trans({message: 'Contact buttons'})}
                   description={trans({
                     message:

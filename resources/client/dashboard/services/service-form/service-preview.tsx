@@ -3,45 +3,15 @@ import {Card} from '@shadcn/card/card';
 import {parseEtbToCents} from '@app/dashboard/digital-products/product-create-flow';
 import {formatMoney} from '@ui/i18n/format-money';
 import {Trans} from '@ui/i18n/trans';
-import {message} from '@ui/i18n/message';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
 import {
   BriefcaseBusinessIcon,
   CircleAlertIcon,
-  LinkIcon,
-  MailIcon,
-  MessageCircleIcon,
-  PhoneIcon,
-  SendIcon,
 } from 'lucide-react';
-import type {ServiceContactChannelType, ServiceFormState} from '../service-form-state';
-
-function contactIcon(type: ServiceContactChannelType) {
-  switch (type) {
-    case 'whatsapp':
-      return MessageCircleIcon;
-    case 'telegram':
-      return SendIcon;
-    case 'email':
-      return MailIcon;
-    case 'phone':
-      return PhoneIcon;
-    default:
-      return LinkIcon;
-  }
-}
-
-/** Unlabelled channels fall back to the channel's name, never its enum key. */
-const CONTACT_CHANNEL_LABELS: Partial<
-  Record<ServiceContactChannelType, ReturnType<typeof message>>
-> = {
-  whatsapp: message('WhatsApp'),
-  telegram: message('Telegram'),
-  email: message('Email'),
-  phone: message('Phone'),
-  link: message('Website'),
-};
+import type {ServiceFormState} from '../service-form-state';
+import {SERVICE_CONTACT_TYPES, ServiceContactIcon} from '@app/services/public/service-contact-channel';
+import {contactChannelHref} from '@app/services/public/service-contact-links';
 
 /**
  * What a visitor gets. It reads the same state the form writes, so it is
@@ -61,9 +31,13 @@ export function ServicePreview({state}: {state: ServiceFormState}) {
     .split(',')
     .map(skill => skill.trim())
     .filter(Boolean);
-  const filledChannels = state.contact_channels.filter(item =>
-    item.value.trim(),
-  );
+  const seenContactHrefs = new Set<string>();
+  const filledChannels = state.contact_channels.filter(item => {
+    const href = contactChannelHref(item);
+    if (!href || seenContactHrefs.has(href)) return false;
+    seenContactHrefs.add(href);
+    return true;
+  });
 
   return (
     <Card.Root className="gap-0 overflow-hidden py-0">
@@ -194,23 +168,18 @@ export function ServicePreview({state}: {state: ServiceFormState}) {
         {!!filledChannels.length && (
           <div
             key={`channels-${filledChannels.length}`}
-            className="animate-in fade-in flex flex-wrap gap-1.5 duration-200"
+            className="flex min-w-0 flex-col gap-2"
           >
-            {filledChannels.slice(0, 4).map(channel => {
-              const Icon = contactIcon(channel.type);
+            {filledChannels.map(channel => {
               return (
                 <span
                   key={`${channel.type}-${channel.value}`}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-button border border-border px-2 py-1 text-xs font-medium text-muted-foreground',
+                    'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-button border border-border px-3 py-2 text-sm font-medium',
                   )}
                 >
-                  <Icon className="size-3.5" />
-                  {channel.label.trim() ||
-                    trans(
-                      CONTACT_CHANNEL_LABELS[channel.type] ??
-                        message('Link'),
-                    )}
+                  <ServiceContactIcon type={channel.type} />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{channel.label.trim() || trans(SERVICE_CONTACT_TYPES[channel.type].name)}</span>
                 </span>
               );
             })}
