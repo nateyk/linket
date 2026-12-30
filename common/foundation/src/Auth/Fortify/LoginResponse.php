@@ -13,7 +13,16 @@ class LoginResponse implements LoginResponseContract
     public function toResponse($request): JsonResponse
     {
         if ($request->get('password') && settings('single_device_login')) {
-            Auth::logoutOtherDevices($request->get('password'));
+            $guard = Auth::guard('web');
+            $guard->logoutOtherDevices($request->get('password'));
+
+            // Laravel stores the password hash when logging in. Logging out
+            // other devices rehashes the password, so refresh only this
+            // session's hash or Sanctum will reject it on the next request.
+            $request->session()->put(
+                'password_hash_web',
+                $guard->hashPasswordForCookie($guard->user()->getAuthPassword()),
+            );
         }
 
         $data = app(BootstrapData::class)->init()->getEncoded();
