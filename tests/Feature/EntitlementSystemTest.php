@@ -369,6 +369,103 @@ class EntitlementSystemTest extends TestCase
         }
     }
 
+    public function testDelegatedStorefrontCreationUsesWorkspaceOwnerQuotaWithoutChangingStoreOwnership(): void
+    {
+        $owner = $this->createCreator();
+        $editor = $this->createCreator();
+        $outsider = $this->createCreator();
+        $workspace = $owner->workspaces()->first();
+        $editorWorkspace = $editor->workspaces()->first();
+        $unrelatedWorkspace = $outsider->workspaces()->first();
+
+        $role = \Common\Roles\Models\Role::query()->create([
+            'name' => 'Storefront editor '.Str::random(5),
+            'type' => 'workspace',
+        ]);
+        foreach (['stores.create', 'biolinks.create'] as $permission) {
+            $id = Permission::query()->firstOrCreate(['name' => $permission])->id;
+            $role->permissions()->attach($id);
+            $owner->permissions()->attach($id, [
+                'restrictions' => json_encode([['name' => 'count', 'value' => 999999]]),
+            ]);
+            $editor->permissions()->attach($id, [
+                'restrictions' => json_encode([['name' => 'count', 'value' => 999999]]),
+            ]);
+        }
+        $membership = $workspace->members()->create([
+            'user_id' => $editor->id,
+            'role_id' => $role->id,
+            'is_owner' => false,
+        ]);
+
+        // The editor's personal usage is independent of the owner's workspace.
+        \App\Stores\Models\Store::query()->create([
+            'back_half' => Str::random(8),
+            'name' => 'Personal store',
+            'user_id' => $editor->id,
+            'workspace_id' => $editorWorkspace->id,
+        ]);
+        $this->stateful()->actingAs($editor->fresh())
+            ->postJson('/api/v1/stores', [
+                'name' => 'Delegated store',
+                'workspace_id' => $workspace->id,
+            ])->assertSuccessful();
+
+        $this->assertDatabaseHas((new \App\Stores\Models\Store())->getTable(), [
+            'name' => 'Delegated store',
+            'user_id' => $editor->id,
+            'workspace_id' => $workspace->id,
+        ]);
+        $this->stateful()->actingAs($editor->fresh())
+            ->get('/api/v1/usage?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.storefronts.used', 1)
+            ->assertJsonPath('data.storefronts.total', 1);
+        $this->stateful()->actingAs($owner->fresh())->get('/api/v1/usage')
+            ->assertOk()
+            ->assertJsonPath('data.storefronts.used', 1)
+            ->assertJsonPath('data.stores.used', 1);
+
+        foreach (['stores', 'biolinks'] as $route) {
+            $this->stateful()->actingAs($editor->fresh())
+                ->postJson('/api/v1/'.$route, [
+                    'name' => 'Over owner quota',
+                    'workspace_id' => $workspace->id,
+                ])->assertUnprocessable();
+        }
+
+        // A request naming a workspace the actor cannot access falls back
+        // to the actor's own personal workspace, with its own full quota.
+        $this->stateful()->actingAs($editor->fresh())
+            ->postJson('/api/v1/stores', [
+                'name' => 'Foreign workspace attempt',
+                'workspace_id' => $unrelatedWorkspace->id,
+            ])->assertUnprocessable();
+        $this->assertDatabaseMissing((new \App\Stores\Models\Store())->getTable(), [
+            'workspace_id' => $unrelatedWorkspace->id,
+            'user_id' => $editor->id,
+        ]);
+
+        $membership->delete();
+        $this->stateful()->actingAs($editor->fresh())
+            ->postJson('/api/v1/stores', [
+                'name' => 'Former member attempt',
+                'workspace_id' => $workspace->id,
+            ])->assertUnprocessable();
+        $this->assertSame(1, \App\Stores\Models\Store::query()
+            ->where('workspace_id', $workspace->id)->count());
+
+        // Preserve legacy attribution when no owning workspace exists.
+        \App\Stores\Models\Store::query()->create([
+            'back_half' => Str::random(8),
+            'name' => 'Legacy orphan',
+            'user_id' => $owner->id,
+            'workspace_id' => 0,
+        ]);
+        $this->assertSame(2, app(StorefrontBenefits::class)->storefrontCount($owner));
+        $this->assertSame(1, app(StorefrontBenefits::class)->storefrontCount($editor));
+    }
+
     public function testTrackingPixelsBlockedWhenDisabled(): void
     {
         $creator = $this->createCreator();

@@ -10,6 +10,8 @@ use App\Biolinks\BiolinksQueryBuilder;
 use App\Biolinks\Requests\CrupdateBiolinkRequest;
 use App\Biolinks\Resources\BiolinkResource;
 use App\Entitlements\Entitlements;
+use App\Storefront\StorefrontBenefits;
+use Common\Workspaces\ActiveWorkspace;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -75,12 +77,15 @@ class BiolinksController extends Controller
         Gate::authorize('store', Biolink::class);
 
         $biolink = DB::transaction(function () use ($request): Biolink {
-            $creator = User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            // Gate verifies workspace membership; charge the same owner's
+            // allowance as the usage API, including delegated creations.
+            $ownerId = ActiveWorkspace::get()->getOwnerUser()->id;
+            $creator = User::query()->whereKey($ownerId)->lockForUpdate()->firstOrFail();
             $entitlements = app(Entitlements::class);
             $plan = $entitlements->planFor($creator);
             $maxStorefronts = $entitlements->limit($creator, 'max_storefronts');
             if ($maxStorefronts !== null) {
-                $count = Biolink::query()->where('user_id', $creator->id)->whereNull('deleted_at')->count();
+                $count = app(StorefrontBenefits::class)->storefrontCount($creator);
                 abort_if($count >= $maxStorefronts, 422, __(
                     "You've reached your :plan limit of :count storefronts.",
                     ['plan' => $plan?->name ?? 'plan', 'count' => $maxStorefronts],

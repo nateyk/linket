@@ -48,7 +48,8 @@ class UsageController extends Controller
     public function __invoke()
     {
         $owner = ActiveWorkspace::get()->getOwnerUser();
-        $benefits = app(StorefrontBenefits::class)->forCreator($owner);
+        $storefrontBenefits = app(StorefrontBenefits::class);
+        $benefits = $storefrontBenefits->forCreator($owner);
         $workspaceId = ActiveWorkspace::get()->id;
         $quota = app(ProductQuota::class);
 
@@ -71,10 +72,7 @@ class UsageController extends Controller
             fn (): int => app(CreatorPrivateStorage::class)->usageBytes($owner),
         );
 
-        $storesUsed = Store::query()
-            ->where('user_id', $owner->id)
-            ->whereNull('deleted_at')
-            ->count();
+        $storesUsed = $storefrontBenefits->storefrontCount($owner);
 
         // Alias for BC: storefronts and biolinks counts are same as stores
         $storefrontsUsed = $storesUsed;
@@ -82,6 +80,7 @@ class UsageController extends Controller
         $workspacesUsed = Workspace::where('owner_id', $owner->id)->count();
 
         $storesUsage = $this->getUsage(Store::class);
+        $storesUsage['used'] = $storesUsed;
         $storefrontLimit = $benefits['max_storefronts'];
         if ($storefrontLimit !== null) {
             $storesUsage['total'] = $storesUsage['total'] === null

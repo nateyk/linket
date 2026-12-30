@@ -10,6 +10,8 @@ use App\Stores\Resources\StoreResource;
 use App\Biolinks\Actions\CrupdateBiolink;
 use App\Biolinks\Actions\DeleteBiolinks;
 use App\Entitlements\Entitlements;
+use App\Storefront\StorefrontBenefits;
+use Common\Workspaces\ActiveWorkspace;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -85,12 +87,15 @@ class StoresController extends Controller
         Gate::authorize('store', Store::class);
 
         $store = DB::transaction(function () use ($request): Store {
-            $creator = User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            // Gate verifies workspace membership; charge the same owner's
+            // allowance as the usage API, including delegated creations.
+            $ownerId = ActiveWorkspace::get()->getOwnerUser()->id;
+            $creator = User::query()->whereKey($ownerId)->lockForUpdate()->firstOrFail();
             $entitlements = app(Entitlements::class);
             $plan = $entitlements->planFor($creator);
             $maxStorefronts = $entitlements->limit($creator, 'max_storefronts');
             if ($maxStorefronts !== null) {
-                $count = Store::query()->where('user_id', $creator->id)->whereNull('deleted_at')->count();
+                $count = app(StorefrontBenefits::class)->storefrontCount($creator);
                 abort_if($count >= $maxStorefronts, 422, __(
                     "You've reached your :plan limit of :count storefronts.",
                     ['plan' => $plan?->name ?? 'plan', 'count' => $maxStorefronts],
