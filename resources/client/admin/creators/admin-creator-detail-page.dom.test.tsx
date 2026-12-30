@@ -5,7 +5,7 @@ import {MemoryRouter, Routes, Route, Link} from 'react-router';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Component} from './admin-creator-detail-page';
 
-const api = vi.hoisted(() => ({get: vi.fn(), unban: vi.fn()}));
+const api = vi.hoisted(() => ({get: vi.fn(), unban: vi.fn(), tab: 'overview'}));
 vi.mock('@common/http/query-client', () => ({apiClient: api}));
 vi.mock('@common/http/errors/parsed-api-error', () => ({
   getApiErrorMessage: () => 'Request failed',
@@ -60,10 +60,26 @@ vi.mock('@shadcn/forms/input/input', () => ({
 }));
 vi.mock('@shadcn/forms/select/select', () => ({
   Select: {
-    Root: 'div',
-    Trigger: 'button',
-    Value: 'span',
-    Content: 'div',
+    Root: ({
+      value,
+      onValueChange,
+      children,
+    }: {
+      value: string;
+      onValueChange: (value: string) => void;
+      children: React.ReactNode;
+    }) => (
+      <select
+        aria-label="Order status"
+        value={value}
+        onChange={event => onValueChange(event.target.value)}
+      >
+        {children}
+      </select>
+    ),
+    Trigger: () => null,
+    Value: () => null,
+    Content: ({children}: {children: React.ReactNode}) => children,
     Item: 'option',
   },
 }));
@@ -98,7 +114,7 @@ vi.mock('@shadcn/tooltip/tooltip', () => ({
 
 vi.mock('nuqs', () => ({
   parseAsString: {withDefault: () => ({})},
-  useQueryState: () => ['overview', vi.fn()],
+  useQueryState: () => [api.tab, vi.fn()],
 }));
 vi.mock('@common/admin/users/ban-users-dialog', () => ({
   BanUsersDialog: ({open, userIds}: {open: boolean; userIds: number[]}) =>
@@ -117,12 +133,13 @@ vi.mock('@shadcn/tabs/tabs', () => ({
     List: 'div',
     Tab: 'button',
     Panel: ({value, children}: {value: string; children: React.ReactNode}) =>
-      value === 'overview' ? children : null,
+      value === api.tab ? children : null,
   },
 }));
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  api.tab = 'overview';
 });
 
 function response(id: number, suspended = false) {
@@ -153,7 +170,8 @@ function response(id: number, suspended = false) {
     },
   };
 }
-function renderPage(id = '1') {
+function renderPage(id = '1', tab = 'overview') {
+  api.tab = tab;
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   return render(
     <QueryClientProvider client={client}>
@@ -229,5 +247,133 @@ describe('creator account identity', () => {
     await screen.findByText('Suspend account');
     expect(api.unban.mock.calls[0]?.[0]).toEqual([1]);
     expect(api.get.mock.calls.every(([url]) => url.endsWith('/1'))).toBe(true);
+  });
+});
+
+function salesResponse(title: string, status: string, page = 1, lastPage = 1) {
+  return {
+    data: {
+      data: {
+        data: [
+          {
+            uuid: title + '-uuid',
+            product_title: title,
+            status,
+            gross_amount_cents: 12500,
+            currency: 'ETB',
+          },
+        ],
+        current_page: page,
+        last_page: lastPage,
+      },
+    },
+  };
+}
+
+function deferredSales() {
+  let resolve!: (result: unknown) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return {promise, resolve, reject};
+}
+
+describe('creator sales request identity', () => {
+  it('ignores an older page result after switching the status filter', async () => {
+    const olderPage = deferredSales();
+    api.get.mockImplementation(
+      (url: string, options?: {params?: {page: number; status?: string}}) => {
+        if (!url.endsWith('/sales')) return Promise.resolve(response(1));
+        if (options?.params?.status === 'paid')
+          return Promise.resolve(salesResponse('Paid result', 'paid'));
+        if (options?.params?.page === 2) return olderPage.promise;
+        return Promise.resolve(
+          salesResponse('All orders page one', 'pending_payment', 1, 2),
+        );
+      },
+    );
+    renderPage('1', 'orders');
+    await screen.findByText('All orders page one');
+    fireEvent.click(screen.getByRole('button', {name: 'Next'}));
+    fireEvent.change(screen.getByRole('combobox', {name: 'Order status'}), {
+      target: {value: 'paid'},
+    });
+    await screen.findByText('Paid result');
+    const requests = api.get.mock.calls.filter(([url]) =>
+      url.endsWith('/sales'),
+    );
+    expect(requests.map(([, options]) => options.params)).toEqual([
+      {page: 1, status: undefined, per_page: 15},
+      {page: 2, status: undefined, per_page: 15},
+      {page: 1, status: 'paid', per_page: 15},
+    ]);
+    expect(requests[1][1].signal.aborted).toBe(true);
+    await act(async () =>
+      olderPage.resolve(
+        salesResponse('Obsolete pending order', 'pending_payment', 2, 2),
+      ),
+    );
+    expect(screen.queryByText('Obsolete pending order')).toBeNull();
+    expect(screen.getByText('Paid result')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', {name: 'Previous'}) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole('button', {name: 'Next'}) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it('does not display an obsolete error after a newer filter succeeds', async () => {
+    const older = deferredSales();
+    api.get.mockImplementation(
+      (url: string, options?: {params?: {status?: string}}) => {
+        if (!url.endsWith('/sales')) return Promise.resolve(response(1));
+        return options?.params?.status === 'paid'
+          ? Promise.resolve(salesResponse('Paid result', 'paid'))
+          : older.promise;
+      },
+    );
+    renderPage('1', 'orders');
+    await screen.findByRole('combobox');
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'paid'}});
+    await screen.findByText('Paid result');
+    await act(async () => older.reject(new Error('Obsolete failure')));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Paid result')).toBeTruthy();
+  });
+
+  it('hides old sales on a current page error and retries the exact page', async () => {
+    api.get
+      .mockResolvedValueOnce(response(1))
+      .mockResolvedValueOnce(salesResponse('First page', 'paid', 1, 2))
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce(salesResponse('Second page', 'paid', 2, 2))
+      .mockResolvedValueOnce(salesResponse('First page', 'paid', 1, 2));
+    renderPage('1', 'orders');
+    await screen.findByText('First page');
+    fireEvent.click(screen.getByRole('button', {name: 'Next'}));
+    await screen.findByRole('alert');
+    expect(screen.queryByText('First page')).toBeNull();
+    expect(screen.queryByText('No orders found')).toBeNull();
+    fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+    await screen.findByText('Second page');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('125.00 ETB')).toBeTruthy();
+    expect(api.get.mock.calls[3][1].params).toEqual({
+      page: 2,
+      status: undefined,
+      per_page: 15,
+    });
+    fireEvent.click(screen.getByRole('button', {name: 'Previous'}));
+    await screen.findByText('First page');
+    expect(api.get.mock.calls[4][1].params).toEqual({
+      page: 1,
+      status: undefined,
+      per_page: 15,
+    });
   });
 });
