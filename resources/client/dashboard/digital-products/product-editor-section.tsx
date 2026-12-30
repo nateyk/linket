@@ -1,9 +1,15 @@
 import {Card} from '@shadcn/card/card';
+import {Trans} from '@ui/i18n/trans';
+import {cn} from '@ui/utils/cn';
 import type {ComponentType, ReactNode} from 'react';
 
 interface ProductEditorSectionProps {
   id: string;
   title: ReactNode;
+  sectionId?: string;
+  optional?: boolean;
+  hasError?: boolean;
+  headerAction?: ReactNode;
   description?: ReactNode;
   icon?: ComponentType<{className?: string}>;
   children: ReactNode;
@@ -40,6 +46,10 @@ export function ProductEditorTwoColumnLayout({
 export function ProductEditorSection({
   id,
   title,
+  sectionId,
+  optional = false,
+  hasError = false,
+  headerAction,
   description,
   icon: Icon,
   children,
@@ -49,35 +59,63 @@ export function ProductEditorSection({
 }: ProductEditorSectionProps) {
   return (
     <section
+      id={sectionId}
       hidden={!active}
       inert={!active}
       role="region"
       aria-labelledby={id}
+      aria-describedby={optional ? `${id}-optional` : undefined}
       data-slot="product-editor-section"
       className="min-w-0"
     >
-      <Card.Root size="sm" className="gap-3">
+      <Card.Root
+        size="sm"
+        className={cn(
+          'data-[size=sm]:gap-3',
+          hasError && 'ring-destructive/60',
+        )}
+      >
         <Card.Header>
-          <Card.Title>
-            <h2
-              id={id}
-              tabIndex={-1}
-              className="flex min-w-0 scroll-mt-24 items-center gap-2 text-sm font-semibold leading-5 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {Icon && (
-                <Icon
-                  className="size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
-              {required && (
-                <span aria-hidden="true" className="shrink-0 text-destructive">
-                  *
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <Card.Title className="min-w-0 flex-1">
+              <h2
+                id={id}
+                tabIndex={-1}
+                className="flex min-w-0 scroll-mt-24 items-center gap-2 text-sm leading-5 font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {Icon && (
+                  <Icon
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {title}
                 </span>
-              )}
-            </h2>
-          </Card.Title>
+                {required && (
+                  <span
+                    aria-hidden="true"
+                    className="shrink-0 text-destructive"
+                  >
+                    *
+                  </span>
+                )}
+              </h2>
+            </Card.Title>
+            {optional && (
+              <span
+                id={`${id}-optional`}
+                className="shrink-0 text-xs text-muted-foreground"
+              >
+                <Trans message="Optional" />
+              </span>
+            )}
+            {headerAction && (
+              <div className="flex shrink-0 items-center gap-1">
+                {headerAction}
+              </div>
+            )}
+          </div>
           {description && <Card.Description>{description}</Card.Description>}
         </Card.Header>
         <Card.Content className="min-w-0">{children}</Card.Content>

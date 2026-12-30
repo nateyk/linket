@@ -71,6 +71,20 @@ async function verifyProductStageVisibility(
   }
 }
 
+async function verifyCreationCover(page: Page) {
+  const cover = page.getByRole('button', {name: /^(Cover image|Book cover|Cover artwork)$/});
+  await expect(cover).toBeVisible();
+  await expect(cover).toHaveAccessibleDescription(/16:9.*after crop/i);
+  const dimensions = await cover.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return {height: rect.height, left: rect.left, right: rect.right, viewport: window.innerWidth};
+  });
+  expect(dimensions.height).toBeGreaterThanOrEqual(112);
+  expect(dimensions.height).toBeLessThanOrEqual(130);
+  expect(dimensions.left).toBeGreaterThanOrEqual(0);
+  expect(dimensions.right).toBeLessThanOrEqual(dimensions.viewport + 1);
+}
+
 async function verifyProductBreadcrumb(
   page: Page,
   heading: RegExp,
@@ -218,6 +232,7 @@ test.describe('product creation responsive evidence', () => {
         const heading = page.getByRole('heading', {name: item.heading, level: 1});
         await expect(heading).toBeVisible();
         await verifyProductStageVisibility(page, item.type, item.details, item.section);
+        await verifyCreationCover(page);
 
         await verifyProductBreadcrumb(page, item.heading, item.type, viewport.width);
         await verifyNoProductOverflow(page, item.type, viewport.width, testInfo);
@@ -265,7 +280,7 @@ test('editor sections scroll within the dashboard content without shifting the p
   await page.goto('/dashboard/items/new/ebook');
   const editorContent = page.locator('[data-slot="section-content"]');
   const storefrontHeading = page.getByRole('heading', {
-    name: 'Storefront placement (optional)',
+    name: 'Storefront placement',
   });
   await expect(page.getByTestId('ebook-editor')).toBeVisible();
 
@@ -473,7 +488,7 @@ test('optional Storefront lookup failure can retry without creating or saving a 
 
   await page.goto('/dashboard/items/new/digital?billing=free');
   await selectCreatorStep(page, 'Storefront', 4);
-  const placement = page.getByRole('region', {name: 'Storefront placement (optional)'});
+  const placement = page.getByRole('region', {name: 'Storefront placement'});
   await expect(placement.getByText('Unable to load Storefronts. Your product can still be saved or submitted. Retry to choose placement.')).toBeVisible();
   await expect(placement.getByText(/Create a Storefront later if you want to display it there/)).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Save draft'})).toBeEnabled();

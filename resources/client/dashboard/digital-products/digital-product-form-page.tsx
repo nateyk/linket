@@ -13,7 +13,7 @@ import {ListButtons} from '@common/text-editor/menubar/list-buttons';
 import {TiptapEditorContent} from '@common/text-editor/tiptap-editor-content';
 import {TipTapEditorProvider} from '@common/text-editor/tiptap-editor-provider';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
-import {CroppedCover} from '@common/uploads/components/cropped-image-selector';
+import {CreationCoverInput} from './creation-cover-input';
 import {FileUploadProvider, useFileUploadStore} from '@common/uploads/uploader/file-upload-provider';
 import {SharedFileUploader} from '@common/ui/file-uploader';
 import {Accordion} from '@shadcn/accordion/accordion';
@@ -1644,7 +1644,6 @@ type ProductDetailsCopy = {
   titleDescription?: string;
   descriptionHint?: string;
   coverLabel: string;
-  coverHint: string;
 };
 
 const PRODUCT_DETAILS_COPY: Record<'digital' | 'ebook' | 'audio' | 'course', ProductDetailsCopy> = {
@@ -1652,19 +1651,16 @@ const PRODUCT_DETAILS_COPY: Record<'digital' | 'ebook' | 'audio' | 'course', Pro
     titleLabel: 'Product title',
     titlePlaceholder: 'My digital guide',
     coverLabel: 'Cover image',
-    coverHint: 'JPG, PNG, or WebP · 16:9',
   },
   ebook: {
     titleLabel: 'Book title',
     titlePlaceholder: 'e.g. Modern Ethiopian Coffee Guide',
     coverLabel: 'Book cover',
-    coverHint: 'JPG, PNG, or WebP · 16:9',
   },
   audio: {
     titleLabel: 'Audio title',
     titlePlaceholder: 'e.g. Morning Focus Soundscapes',
     coverLabel: 'Cover artwork',
-    coverHint: 'JPG, PNG, or WebP · 16:9',
   },
   course: {
     titleLabel: 'Product title',
@@ -1672,7 +1668,6 @@ const PRODUCT_DETAILS_COPY: Record<'digital' | 'ebook' | 'audio' | 'course', Pro
     titleDescription: 'Choose a clear title customers can easily understand.',
     descriptionHint: 'Describe what customers will receive.',
     coverLabel: 'Cover image',
-    coverHint: 'Shown on your product listing and Storefronts.',
   },
 };
 
@@ -1783,18 +1778,13 @@ function DetailsPanel({
 
       <ProductFormField
         label={copy.coverLabel}
-        description={copy.coverHint}
         error={errors.cover_file_entry_id}
         htmlFor="product-cover"
       >
-        <CroppedCover
+        <CreationCoverInput
           value={coverUrl}
           onChange={onCoverChange}
-          uploadType="linkImages"
-          aspect={16 / 9}
-          showHint={!hidePricing}
           label={trans({message: copy.coverLabel})}
-          className={hidePricing ? 'aspect-video h-auto w-full max-w-lg' : 'aspect-video h-auto w-full'}
         />
       </ProductFormField>
     </div>

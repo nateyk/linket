@@ -83,6 +83,20 @@ async function verifyResponsiveServiceSetup(
   });
 }
 
+async function verifyServiceCover(page: Page) {
+  const cover = page.getByRole('button', {name: 'Cover image', exact: true});
+  await expect(cover).toBeVisible();
+  await expect(cover).toHaveAccessibleDescription(/16:9.*after crop/i);
+  const dimensions = await cover.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return {height: rect.height, left: rect.left, right: rect.right, viewport: window.innerWidth};
+  });
+  expect(dimensions.height).toBeGreaterThanOrEqual(112);
+  expect(dimensions.height).toBeLessThanOrEqual(130);
+  expect(dimensions.left).toBeGreaterThanOrEqual(0);
+  expect(dimensions.right).toBeLessThanOrEqual(dimensions.viewport + 1);
+}
+
 /**
  * Check the visible compact header independently of the long service
  * creation journey. Keep viewport-specific layout branches outside the
@@ -139,6 +153,7 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
       await expect(page.getByRole('heading', {name: 'Media and links'})).toBeVisible();
 
       await verifyResponsiveServiceSetup(page, tabs, viewport.width, testInfo);
+      await verifyServiceCover(page);
 
       await verifyServiceBreadcrumb(page);
 

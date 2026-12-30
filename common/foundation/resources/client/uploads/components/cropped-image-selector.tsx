@@ -65,6 +65,7 @@ interface CroppedImageSelectorProps {
    * When set, the crop dialog title reuses this name.
    */
   label?: string;
+  descriptionId?: string;
 }
 
 function useCroppedUpload({
@@ -119,6 +120,7 @@ export function CroppedImageSelector({
   showHint = true,
   cropRadius,
   label,
+  descriptionId,
 }: CroppedImageSelectorProps) {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
@@ -245,6 +247,7 @@ export function CroppedImageSelector({
         accept={FileInputType.image}
         hidden
         aria-label={label}
+        aria-describedby={descriptionId}
         onChange={handleInputChange}
         disabled={isUploading}
       />
@@ -277,6 +280,7 @@ export function CroppedImageSelector({
                     size="icon-xs"
                     variant={isAvatar ? 'ghost' : 'outline'}
                     aria-label={label}
+                    aria-describedby={descriptionId}
                     className={isAvatar
                       ? 'size-11 rounded-full p-0 hover:bg-transparent data-pressed:bg-transparent'
                       : 'size-8 rounded-full bg-card shadow-sm hover:bg-card pointer-coarse:size-11'}
@@ -321,6 +325,7 @@ export function CroppedImageSelector({
         <button
           type="button"
           aria-label={label}
+          aria-describedby={descriptionId}
           onClick={openPicker}
           disabled={isUploading}
           style={aspectBoxStyle}
@@ -338,6 +343,7 @@ export function CroppedImageSelector({
         <button
           type="button"
           aria-label={label}
+          aria-describedby={descriptionId}
           onClick={openPicker}
           disabled={isUploading}
           onDragOver={e => e.preventDefault()}

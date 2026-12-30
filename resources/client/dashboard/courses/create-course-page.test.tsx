@@ -79,7 +79,7 @@ describe('wizard handoff continuity', () => {
 
   test('desktop uses two always-open form columns without customer preview', () => {
     expect(source).toContain('max-w-6xl');
-    expect(source).toContain('lg:grid-cols-2');
+    expect(source).toContain('lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]');
     expect(source).not.toContain('ProductFormProgress');
     expect(source).not.toContain('Accordion.Root');
     expect(source).not.toContain('ProductFormSection');
@@ -94,7 +94,7 @@ describe('wizard handoff continuity', () => {
     expect(source).not.toContain('<aside className="min-w-0 lg:sticky lg:top-6">');
   });
 
-  test('panel headers are plain titles without generative icon chrome', () => {
+  test('panel headers share the product editor section primitive', () => {
     expect(source).toContain('title="About Course"');
     expect(source).toContain('title="Course details"');
     expect(source).not.toContain('BuilderSectionHeader');
@@ -529,8 +529,8 @@ describe('core UI consistency with product editors', () => {
     'utf8',
   );
 
-  test('uses rounded-card-sm section chrome and bordered description input without dark overrides', () => {
-    expect(source).toContain('rounded-card-sm border border-border bg-card p-4 sm:p-5');
+  test('uses shared product section chrome and bordered description input without dark overrides', () => {
+    expect(source).toContain('<ProductEditorSection');
     expect(source).not.toContain('border-b border-border pb-3');
     expect(courseFields).toContain('rounded-input border border-input bg-background');
     expect(courseFields).not.toContain('dark:prose-invert');

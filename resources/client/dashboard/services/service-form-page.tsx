@@ -545,7 +545,7 @@ function ServiceFormPage() {
               <Skeleton className="h-4 w-36 rounded-input" />
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6" role="status" aria-busy="true">
+          <div className="min-h-0 flex-1 overflow-y-auto px-(--section-spacing)" role="status" aria-busy="true">
             <span className="sr-only"><Trans message="Loading service editor" /></span>
             <div className="mx-auto w-full max-w-6xl py-3 sm:py-4">
               <div
@@ -647,7 +647,7 @@ function ServiceFormPage() {
           </div>
           <div
             ref={contentScrollerRef}
-            className="min-h-0 flex-1 overflow-y-auto px-3 sm:px-6 [overflow-anchor:none]"
+            className="min-h-0 flex-1 overflow-y-auto px-(--section-spacing) [overflow-anchor:none]"
           >
             <div className="mx-auto w-full max-w-6xl py-3 sm:py-4">
               {creationUncertain && (

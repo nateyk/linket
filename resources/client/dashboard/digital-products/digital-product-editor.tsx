@@ -57,7 +57,8 @@ export function DigitalProductEditor({
           <ProductEditorSection
             id="digital-product-sample"
             icon={EyeIcon}
-            title={<Trans message="Sample PDF (optional)" />}
+            title={<Trans message="Sample PDF" />}
+            optional
           >
             {sample}
           </ProductEditorSection>
@@ -76,7 +77,8 @@ export function DigitalProductEditor({
           <ProductEditorSection
             id="digital-product-storefront"
             icon={StoreIcon}
-            title={<Trans message="Storefront placement (optional)" />}
+            title={<Trans message="Storefront placement" />}
+            optional
           >
             {storefront}
           </ProductEditorSection>

@@ -53,7 +53,8 @@ export function AudioEditor({
           <ProductEditorSection
             id="audio-public-clips"
             icon={PlayCircleIcon}
-            title={<Trans message="Preview clips (optional)" />}
+            title={<Trans message="Preview clips" />}
+            optional
           >
             {sample}
           </ProductEditorSection>
@@ -72,7 +73,8 @@ export function AudioEditor({
           <ProductEditorSection
             id="audio-storefront"
             icon={StoreIcon}
-            title={<Trans message="Storefront placement (optional)" />}
+            title={<Trans message="Storefront placement" />}
+            optional
           >
             {storefront}
           </ProductEditorSection>

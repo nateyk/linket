@@ -75,7 +75,7 @@ describe('service gallery field', () => {
     );
 
     const cover = screen.getByTestId('cropped-cover');
-    expect(cover.dataset.class).toContain('aspect-video w-full max-w-sm');
+    expect(cover.dataset.class).toContain('w-full max-w-lg [&:is(button)]:h-28');
   });
 
   it('keeps the media section quiet rather than explaining it', () => {
