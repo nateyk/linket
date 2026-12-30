@@ -52,7 +52,7 @@ test('inbox exposes the fetch error and only shows empty after a successful retr
   const error = await screen.findByRole('alert');
   expect(error.textContent).toContain('Unable to load conversations');
   expect(screen.queryByText('No conversations yet')).toBeNull();
-  await userEvent.click(screen.getByRole('button', {name: 'Retry', exact: true}));
+  await userEvent.click(screen.getByRole('button', {name: /^Retry$/}));
   expect(await screen.findByText('No conversations yet')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(list).toHaveBeenCalledTimes(2);
@@ -75,7 +75,7 @@ test('thread fetch errors do not masquerade as a new empty conversation', async 
   const queries = renderMessaging('/dashboard/messages/17');
   expect((await screen.findByRole('alert')).textContent).toContain('Unable to load messages');
   expect(screen.queryByText('Start the conversation')).toBeNull();
-  await userEvent.click(screen.getByRole('button', {name: 'Retry', exact: true}));
+  await userEvent.click(screen.getByRole('button', {name: /^Retry$/}));
   expect(await screen.findByText('Start the conversation')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(messages).toHaveBeenCalledTimes(2);
@@ -89,7 +89,7 @@ test('direct thread links show failed conversation metadata rather than a select
   const queries = renderMessaging('/dashboard/messages/17');
   expect((await screen.findByRole('alert')).textContent).toContain('Unable to load conversation');
   expect(screen.queryByText('Select a conversation')).toBeNull();
-  await userEvent.click(screen.getByRole('button', {name: 'Retry', exact: true}));
+  await userEvent.click(screen.getByRole('button', {name: /^Retry$/}));
   expect(await screen.findByText('Start the conversation')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(thread).toHaveBeenCalledTimes(2);
