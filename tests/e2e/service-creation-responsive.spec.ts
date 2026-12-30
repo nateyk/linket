@@ -1,4 +1,5 @@
 import {expect, test, type Locator, type Page, type TestInfo} from '@playwright/test';
+import process from 'node:process';
 
 /**
  * Authenticated Service Creation QA against the isolated Laravel test server.
@@ -148,39 +149,8 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
       await expect(page.getByRole('heading', {name: 'Packages'})).toBeVisible();
       await expect(page.getByRole('heading', {name: 'FAQ'})).toBeVisible();
 
-      // The outer Packages panel owns the visual surface. Inner tier choices,
-      // details and features must not become their own cards again.
-      await expect(
-        page.locator('#service-step-packages section.bg-card, #service-step-packages section.rounded-card-sm'),
-      ).toHaveCount(0);
-
-      // Three fixed tiers, never an unbounded Add Package form. The matrix
-      // must be operable with touch and keyboard at every mobile breakpoint.
-      for (const tier of ['Basic', 'Standard', 'Premium']) {
-        await expect(page.getByRole('region', {name: tier + ' package', exact: true})).toBeVisible();
-      }
-      await expect(page.getByRole('button', {name: 'Add package'})).toHaveCount(0);
-      await expect(page.getByRole('textbox', {name: 'Package name'})).toHaveCount(0);
-
-      const basic = page.getByRole('switch', {name: 'Enable Basic package'});
-      await basic.click();
-      await expect(basic).toHaveAttribute('aria-checked', 'true');
-      await page.getByRole('region', {name: 'Basic package details'})
-        .getByRole('textbox', {name: 'Delivery days'}).fill('5');
-
-      await page.getByRole('textbox', {name: 'Add an included feature'}).fill('Vector source files');
-      await page.getByRole('button', {name: 'Add feature'}).click();
-      const basicFeature = page.getByRole('checkbox', {name: 'Include Vector source files in Basic'});
-      await expect(basicFeature).toHaveAttribute('aria-checked', 'true');
-
-      await page.getByRole('switch', {name: 'Enable Standard package'}).click();
-      await expect(page.getByRole('region', {name: 'Standard package details'})).toBeVisible();
-      await expect(page.getByRole('textbox', {name: 'Price'})).toHaveCount(1);
-      await page.getByRole('button', {name: 'Edit Basic package'}).click();
-      await expect(page.getByRole('region', {name: 'Basic package details'})).toBeVisible();
-      await page.getByRole('checkbox', {name: 'Include Vector source files in Standard'}).click();
-      await expect(page.getByRole('checkbox', {name: 'Include Vector source files in Standard'}))
-        .toHaveAttribute('aria-checked', 'true');
+      await verifyPackageInteractions(page);
+      await verifyOptionalServiceEditors(page, viewport.width, testInfo);
 
       const packageScreenshot = testInfo.outputPath('service-packages-' + viewport.width + 'px.png');
       await page.screenshot({path: packageScreenshot, fullPage: true});
@@ -211,6 +181,7 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
       const dialog = page.getByRole('dialog', {name: 'Customer preview'});
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText('E2E preview draft')).toBeVisible();
+      await expect(dialog.getByText('Message our studio')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       await expect(preview).toBeFocused();
@@ -362,3 +333,87 @@ test('category outage is nonblocking and unsaved navigation retains entered cont
   await page.getByRole('button', {name: 'Discard changes'}).click();
   await expect(page).toHaveURL(/\/dashboard\/services$/);
 });
+
+async function verifyPackageInteractions(page: Page) {
+  // The outer Packages panel owns the visual surface. Inner tier choices,
+  // details and features must not become their own cards again.
+  await expect(
+    page.locator('#service-step-packages section.bg-card, #service-step-packages section.rounded-card-sm'),
+  ).toHaveCount(0);
+
+  // Three fixed tiers, never an unbounded Add Package form. The matrix
+  // must be operable with touch and keyboard at every mobile breakpoint.
+  for (const tier of ['Basic', 'Standard', 'Premium']) {
+    await expect(page.getByRole('region', {name: tier + ' package', exact: true})).toBeVisible();
+  }
+  await expect(page.getByRole('button', {name: 'Add package'})).toHaveCount(0);
+  await expect(page.getByRole('textbox', {name: 'Package name'})).toHaveCount(0);
+
+  const basic = page.getByRole('switch', {name: 'Enable Basic package'});
+  await basic.click();
+  await expect(basic).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('region', {name: 'Basic package details'})
+    .getByRole('textbox', {name: 'Delivery days'}).fill('5');
+
+  await page.getByRole('textbox', {name: 'Add an included feature'}).fill('Vector source files');
+  await page.getByRole('button', {name: 'Add feature'}).click();
+  const basicFeature = page.getByRole('checkbox', {name: 'Include Vector source files in Basic'});
+  await expect(basicFeature).toHaveAttribute('aria-checked', 'true');
+
+  await page.getByRole('switch', {name: 'Enable Standard package'}).click();
+  await expect(page.getByRole('region', {name: 'Standard package details'})).toBeVisible();
+  await expect(page.getByRole('textbox', {name: 'Price'})).toHaveCount(1);
+  await page.getByRole('button', {name: 'Edit Basic package'}).click();
+  await expect(page.getByRole('region', {name: 'Basic package details'})).toBeVisible();
+  await page.getByRole('checkbox', {name: 'Include Vector source files in Standard'}).click();
+  await expect(page.getByRole('checkbox', {name: 'Include Vector source files in Standard'}))
+    .toHaveAttribute('aria-checked', 'true');
+}
+
+async function verifyOptionalServiceEditors(page: Page, width: number, testInfo: TestInfo) {
+  // Test the real optional editors at every viewport, including keyboard focus.
+  await page.getByRole('button', {name: 'FAQ', exact: true}).click();
+  await page.getByRole('button', {name: 'Add FAQ'}).click();
+  const faq = page.locator('#service-step-faq');
+  await expect(faq.getByRole('textbox', {name: 'Question', exact: true})).toBeFocused();
+  await faq.getByRole('textbox', {name: 'Question', exact: true}).fill('How long does delivery take?');
+  await faq.getByRole('textbox', {name: 'Answer'}).fill('Five working days.');
+  await page.getByRole('button', {name: 'Questions for buyers'}).click();
+  await page.getByRole('button', {name: 'Add question'}).click();
+  await expect(page.getByRole('textbox', {name: 'Question 1'})).toBeFocused();
+  await page.getByRole('textbox', {name: 'Question 1'}).fill('What is your deadline?');
+
+  await page.getByRole('button', {name: 'Contact buttons'}).click();
+  await page.getByRole('button', {name: 'Add contact button'}).click();
+  const contact = page.getByRole('group', {name: 'Contact button 1'});
+  const type = contact.getByRole('combobox', {name: 'Type'});
+  await expect(type).toBeFocused();
+  await type.press('Enter');
+  await expect(page.getByRole('option', {name: 'Telegram'})).toBeVisible();
+  await expect(page.getByRole('option', {name: 'Telegram'}).locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  await page.getByRole('option', {name: 'Telegram'}).click();
+  await contact.getByRole('textbox', {name: 'Telegram username'}).fill('@studio');
+  await contact.getByRole('textbox', {name: 'Button label'}).fill('Message our studio');
+  await expect(contact.getByText('Message our studio')).toBeVisible();
+
+  const contactLayout = await contact.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    // Measure visible interactive controls, not Base UI's hidden select input.
+    const controls = Array.from(element.querySelectorAll('input[data-slot="input"], button[aria-label], [role=combobox]'));
+    return {
+      overflow: element.scrollWidth - element.clientWidth,
+      minControlHeight: Math.min(...controls.map(control => control.getBoundingClientRect().height)),
+      fitsViewport: box.left >= 0 && box.right <= window.innerWidth + 1,
+    };
+  });
+  expect(contactLayout.overflow).toBeLessThanOrEqual(1);
+  expect(contactLayout.minControlHeight).toBeGreaterThanOrEqual(44);
+  expect(contactLayout.fitsViewport).toBe(true);
+
+  const contactScreenshot = testInfo.outputPath('service-contacts-' + width + 'px.png');
+  await page.screenshot({path: contactScreenshot});
+  await testInfo.attach('Service contacts ' + width + 'px', {
+    path: contactScreenshot,
+    contentType: 'image/png',
+  });
+}

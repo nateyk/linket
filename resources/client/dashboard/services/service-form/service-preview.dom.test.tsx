@@ -120,6 +120,19 @@ describe('a filled draft previews what the visitor gets', () => {
     expect(screen.queryByText('+251911234567')).toBeNull();
   });
 
+  test('hides invalid destinations and deduplicates equivalent contact links', () => {
+    const state = draftWith();
+    state.contact_channels = [
+      {type: 'whatsapp', label: 'Chat with studio', value: '+251911234567'},
+      {type: 'whatsapp', label: 'Duplicate', value: '+251 911 234 567'},
+      {type: 'email', label: 'Invalid', value: 'not-an-email'},
+    ];
+    render(<ServicePreview state={state} />);
+    expect(screen.getByText('Chat with studio')).toBeTruthy();
+    expect(screen.queryByText('Duplicate')).toBeNull();
+    expect(screen.queryByText('Invalid')).toBeNull();
+  });
+
   test('falls back to the channel name, not the raw enum key', () => {
     const state = draftWith();
     state.contact_channels = [{type: 'telegram', label: '', value: '@studio'}];

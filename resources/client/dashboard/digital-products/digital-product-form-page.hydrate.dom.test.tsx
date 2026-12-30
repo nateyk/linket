@@ -68,6 +68,7 @@ const h = vi.hoisted(() => {
     submitCalls: 0,
     putCalls: 0,
     submitError: null as Error | null,
+    submitBarrier: null as Promise<void> | null,
     updatedProduct: null as unknown,
     storefrontGetCount: 0,
     storefrontFail: false,
@@ -97,6 +98,7 @@ const h = vi.hoisted(() => {
       this.submitCalls = 0;
       this.putCalls = 0;
       this.submitError = null;
+      this.submitBarrier = null;
       this.updatedProduct = null;
       this.storefrontGetCount = 0;
       this.storefrontFail = false;
@@ -136,6 +138,12 @@ vi.mock('@common/http/query-client', async () => {
         h.mutationCalls++;
         if (url.endsWith('/submit')) {
           h.submitCalls++;
+          if (h.submitBarrier) {
+            return h.submitBarrier.then(() => {
+              if (h.submitError) throw h.submitError;
+              return {data: {data: h.updatedProduct ?? {}}};
+            });
+          }
           if (h.submitError) return Promise.reject(h.submitError);
         }
         return Promise.resolve({data: {data: h.updatedProduct ?? {}}});
@@ -169,10 +177,18 @@ beforeEach(() => {
   h.reset();
 });
 
-function mount() {
+function mount(recoveryErrors?: Record<string, string>) {
   const router = createMemoryRouter(
     [{path: '/dashboard/items/:productId/edit', element: <Component />}],
-    {initialEntries: ['/dashboard/items/1/edit']},
+    {
+      initialEntries: recoveryErrors ? [{
+        pathname: '/dashboard/items/1/edit',
+        state: {
+          productSubmissionRecovery: 'failed',
+          productSubmissionErrors: recoveryErrors,
+        },
+      }] : ['/dashboard/items/1/edit'],
+    },
   );
   const queryClient = new QueryClient({
     defaultOptions: {queries: {retry: false}},
@@ -227,15 +243,129 @@ test('failed submission after a confirmed draft save keeps the save and field er
   mount();
   const titleInput = await loadProduct({...serverProduct, status: 'draft'});
   fireEvent.change(titleInput, {target: {value: 'Edited guide'}});
-  await user.click(screen.getByRole('button', {name: 'Submit for review'}));
+  let releaseSubmit!: () => void;
+  h.submitBarrier = new Promise<void>(resolve => { releaseSubmit = resolve; });
 
-  expect(await screen.findByText('Draft saved, but submission failed. Fix the issue and try again.')).toBeTruthy();
-  expect(await screen.findByText('Draft saved')).toBeTruthy();
-  expect(screen.queryByText('Unsaved changes')).toBeNull();
-  expect(await screen.findByText('Please correct the title before review.')).toBeTruthy();
+  // jsdom does not enforce native inert, and can focus inputs during UI
+  // registration that a real browser cannot. Model both constraints:
+  // reject focus while inert and let the first post-commit attempt miss.
+  const attempts: boolean[] = [];
+  const nativeFocus = HTMLInputElement.prototype.focus;
+  const focusSpy = vi.spyOn(HTMLInputElement.prototype, 'focus').mockImplementation(
+    function (this: HTMLInputElement, options?: FocusOptions) {
+      if (this.id === 'product-title' && this.getAttribute('aria-invalid') === 'true') {
+        const inert = Boolean(this.closest('[inert]'));
+        attempts.push(inert);
+        if (inert || attempts.length === 1) return;
+      }
+      nativeFocus.call(this, options);
+    },
+  );
+
+  try {
+    await user.click(screen.getByRole('button', {name: 'Submit for review'}));
+    await waitFor(() => expect(h.submitCalls).toBe(1));
+    expect(document.getElementById('product-title')?.closest('[inert]')).toBeTruthy();
+    await act(async () => releaseSubmit());
+
+    expect(await screen.findByText('Draft saved, but submission failed. Fix the issue and try again.')).toBeTruthy();
+    expect(await screen.findByText('Draft saved')).toBeTruthy();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(await screen.findByText('Please correct the title before review.')).toBeTruthy();
+    expect(h.putCalls).toBe(1);
+    expect(h.submitCalls).toBe(1);
+    const invalidTitle = screen.getByRole('textbox', {name: /product title/i});
+    expect(invalidTitle.getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(invalidTitle));
+    expect(attempts.length).toBeGreaterThanOrEqual(2);
+    expect(attempts).not.toContain(true);
+  } finally {
+    releaseSubmit();
+    focusSpy.mockRestore();
+  }
+});
+
+
+test('recovered saved draft focuses the first invalid title after hydration instead of opening SEO', async () => {
+  mount({title: 'Correct the recovered title.', seo_title: 'Correct the search title.'});
+  await waitFor(() => expect(h.itemGetCount).toBe(1));
+  expect(document.activeElement?.id).not.toBe('product-title');
+
+  const title = await loadProduct({...serverProduct, status: 'draft'});
+  expect(await screen.findByText('Correct the recovered title.')).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(title));
+  expect(screen.queryByRole('dialog', {name: 'Search and sharing'})).toBeNull();
+});
+
+test('rejected submission focuses an invalid SEO field in the opened dialog', async () => {
+  h.updatedProduct = {...serverProduct, status: 'draft'};
+  h.submitError = new AxiosError(
+    'Synthetic rejected SEO',
+    'ERR_BAD_REQUEST',
+    undefined,
+    undefined,
+    {
+      status: 422,
+      data: {errors: {seo_title: ['Correct the search title.']}},
+      statusText: 'Unprocessable Content',
+      headers: {},
+      config: {} as never,
+    },
+  );
+  mount();
+  await loadProduct({...serverProduct, status: 'draft'});
+  await userEvent.click(screen.getByRole('button', {name: 'Submit for review'}));
+
+  expect(await screen.findByRole('dialog', {name: 'Search and sharing'})).toBeTruthy();
+  expect(await screen.findByText('Correct the search title.')).toBeTruthy();
+  const searchTitle = screen.getByRole('textbox', {name: 'Search title'});
+  await waitFor(() => expect(document.activeElement).toBe(searchTitle));
   expect(h.putCalls).toBe(1);
   expect(h.submitCalls).toBe(1);
-  expect(screen.getByRole('textbox', {name: /product title/i}).getAttribute('aria-invalid')).toBe('true');
+});
+
+test('legacy currency conversion points to the price without making a save request', async () => {
+  mount();
+  await loadProduct({...serverProduct, status: 'draft', currency: 'usd'});
+  await userEvent.click(screen.getByRole('button', {name: 'Save draft'}));
+  expect(await screen.findByText('Enter the correct ETB price and confirm the currency conversion before saving this product.')).toBeTruthy();
+  await waitFor(() => expect(document.activeElement?.id).toBe('product-price'));
+  expect(h.putCalls).toBe(0);
+});
+
+test('validation focus stops retrying when its control stays unavailable', async () => {
+  const originalGet = document.getElementById.bind(document);
+  let unavailable = true;
+  let misses = 0;
+  const lookup = vi.spyOn(document, 'getElementById').mockImplementation(id => {
+    const field = originalGet(id);
+    if (unavailable && id === 'product-title' && field?.getAttribute('aria-invalid') === 'true') {
+      misses++;
+      return null;
+    }
+    return field;
+  });
+
+  try {
+    mount({title: 'Correct the recovered title.'});
+    await waitFor(() => expect(h.itemGetCount).toBe(1));
+    await act(async () => { h.resolvePendingItems({...serverProduct, status: 'draft'}); });
+    expect(await screen.findByText('Correct the recovered title.')).toBeTruthy();
+    await waitFor(() => expect(misses).toBeGreaterThan(0));
+    // A temporarily unregistered or removed field must not cause focus to
+    // be stolen long after the error was announced.
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+    const completedMisses = misses;
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)); });
+    expect(misses).toBe(completedMisses);
+    unavailable = false;
+    const save = screen.getByRole('button', {name: 'Save draft'});
+    save.focus();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)); });
+    expect(document.activeElement).toBe(save);
+  } finally {
+    lookup.mockRestore();
+  }
 });
 
 test('a 503 after a draft save is uncertain, not a confirmed failed submission', async () => {

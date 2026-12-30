@@ -35,14 +35,10 @@ import {MotionConfig} from 'framer-motion';
 import {
   ArrowLeftIcon,
   ExternalLinkIcon,
-  LinkIcon,
-  MailIcon,
-  MessageCircleIcon,
-  PhoneIcon,
-  SendIcon,
   VideoIcon,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {SERVICE_CONTACT_TYPES, ServiceContactIcon} from './service-contact-channel';
 import {contactChannelHref} from './service-contact-links';
 import {ServiceGallery} from './service-gallery';
 import {ServiceInquiryDialog} from './service-inquiry-dialog';
@@ -51,7 +47,7 @@ import type {PublicServicePageData} from './service-types';
 
 const secondaryLinkClassName = cn(
   biolinkControlHoverClassName,
-  'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-card-xs px-2 text-sm leading-snug font-medium text-[var(--biolink-text)] no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--biolink-focus)]',
+  'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-button px-2 text-sm leading-snug font-medium text-[var(--biolink-text)] no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--biolink-focus)]',
 );
 
 export function PublicServicePage({data}: {data: PublicServicePageData}) {
@@ -353,7 +349,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                   </div>
 
                   {!!contactChannels.length && (
-                    <ul className="flex min-w-0 flex-col divide-y divide-[color:var(--biolink-border)] border-t border-[color:var(--biolink-border)]">
+                    <ul className="flex min-w-0 flex-col gap-2 border-t border-[color:var(--biolink-border)] pt-3">
                       {contactChannels.map(({channel, href}) => (
                         <li key={href} className="min-w-0">
                           <a
@@ -368,17 +364,17 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                             }
                             className={cn(
                               secondaryLinkClassName,
-                              'w-full text-start',
+                              'w-full justify-start rounded-button border border-[color:var(--biolink-border)] px-3 py-2 text-start',
                             )}
                           >
                             <span
                               className="shrink-0 text-[var(--biolink-muted-text)] [&>svg]:size-4"
                               aria-hidden="true"
                             >
-                              <ContactIcon type={channel.type} />
+                              <ServiceContactIcon type={channel.type} />
                             </span>
                             <span className="min-w-0 [overflow-wrap:anywhere]">
-                              {channel.label || channel.value}
+                              {channel.label?.trim() || trans(SERVICE_CONTACT_TYPES[channel.type].name)}
                             </span>
                           </a>
                         </li>
@@ -454,23 +450,4 @@ function ServiceDescription({html}: {html?: string | null}) {
       dangerouslySetInnerHTML={{__html: html}}
     />
   );
-}
-
-function ContactIcon({
-  type,
-}: {
-  type: 'whatsapp' | 'telegram' | 'email' | 'phone' | 'link';
-}) {
-  switch (type) {
-    case 'whatsapp':
-      return <MessageCircleIcon data-icon="inline-start" />;
-    case 'telegram':
-      return <SendIcon data-icon="inline-start" />;
-    case 'email':
-      return <MailIcon data-icon="inline-start" />;
-    case 'phone':
-      return <PhoneIcon data-icon="inline-start" />;
-    default:
-      return <LinkIcon data-icon="inline-start" />;
-  }
 }

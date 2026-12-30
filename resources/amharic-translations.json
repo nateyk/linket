@@ -706,5 +706,17 @@
   "Contact us": "አግኙን",
   "One home for everything you sell.": "ለምትሸጧቸው ሁሉም ምርቶች አንድ ሱቅ።",
   "Switch to dark mode": "ወደ ጨለማ ገጽታ ቀይሩ",
-  "Switch to light mode": "ወደ ብሩህ ገጽታ ቀይሩ"
+  "Switch to light mode": "ወደ ብሩህ ገጽታ ቀይሩ",
+  "WhatsApp number": "የዋትስአፕ ቁጥር",
+  "Telegram username": "የቴሌግራም መጠቀሚያ ስም",
+  "Email address": "የኢሜይል አድራሻ",
+  "Phone number": "የስልክ ቁጥር",
+  "Website URL": "የድረ ገጽ አድራሻ",
+  "Contact button :number": "የመገናኛ አዝራር :number",
+  "Remove contact button :number": "የመገናኛ አዝራር :number አስወግድ",
+  "Remove FAQ :number": "ጥያቄ :number አስወግድ",
+  "e.g. Delivery time?": "ለምሳሌ፦ መቼ ይጠናቀቃል?",
+  "e.g. What is your deadline?": "ለምሳሌ፦ መቼ ነው የሚፈልጉት?",
+  "Website": "ድረ ገጽ",
+  "This value will not produce a valid link yet.": "ትክክለኛ አድራሻ ያስገቡ።"
 }

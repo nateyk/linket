@@ -257,12 +257,16 @@ function DigitalProductForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>(
     routeRecovery?.productSubmissionErrors ?? {},
   );
-  const recoveryFocusDone = useRef(false);
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(() =>
+    firstInvalidFieldId(routeRecovery?.productSubmissionErrors ?? {}),
+  );
   const [convertToEtb, setConvertToEtb] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [seoOpen, setSeoOpen] = useState(() =>
-    hasSeoErrors(routeRecovery?.productSubmissionErrors),
+    pendingFocusId
+      ? pendingFocusId.startsWith('product-search-')
+      : hasSeoErrors(routeRecovery?.productSubmissionErrors),
   );
   const [openSection, setOpenSection] = useState<ProductSetupSection | null>(
     'details',
@@ -279,19 +283,33 @@ function DigitalProductForm() {
   }, [dirty, state, actions.autoSave, product?.status]);
 
   useEffect(() => {
-    // The newly created draft is redirected to its saved edit URL if submit
-    // fails. Restore server validation errors and keyboard focus after GET.
-    if (loading || !productId || recoveryFocusDone.current) return;
-    const recoveryErrors = routeRecovery?.productSubmissionErrors;
-    if (!recoveryErrors || !Object.keys(recoveryErrors).length) return;
-    const focusId = firstInvalidFieldId(recoveryErrors);
-    if (!focusId) return;
-    recoveryFocusDone.current = true;
-    const frame = requestAnimationFrame(() => {
-      document.getElementById(focusId)?.focus({preventScroll: false});
-    });
+    if (loading || saving || !pendingFocusId) return;
+
+    // Consume validation focus only after React has committed the visible
+    // editor, including removal of its native inert attribute after saving.
+    // Base UI fields and newly opened sections can register their controls
+    // a frame later, so retry briefly if the first focus attempt misses.
+    const focusId = pendingFocusId;
+    const deadline = performance.now() + 500;
+    let frame: number;
+    const focusField = () => {
+      const field = document.getElementById(focusId);
+      if (field && !field.closest('[inert]')) {
+        field.focus({preventScroll: false});
+        if (document.activeElement === field) {
+          setPendingFocusId(null);
+          return;
+        }
+      }
+      if (performance.now() < deadline) {
+        frame = requestAnimationFrame(focusField);
+      } else {
+        setPendingFocusId(null);
+      }
+    };
+    frame = requestAnimationFrame(focusField);
     return () => cancelAnimationFrame(frame);
-  }, [loading, productId]);
+  }, [loading, saving, pendingFocusId, openSection, seoOpen]);
 
   const validateField = useCallback(
     (field: string, value: string) => {
@@ -515,10 +533,8 @@ function DigitalProductForm() {
           } else delete next.file_ids;
           return next;
         });
-        // Open the first failing section, then focus its field. Two
-        // animation frames: the accordion must open and commit before
-        // focus can land inside it (course path); on the non-course
-        // editors the sections are already mounted, so this is a no-op.
+        // Open the first failing section, then let the post-commit focus
+        // effect move keyboard focus to the actual control.
         const focusId = missingTitle
           ? 'product-title'
           : priceError !== null
@@ -529,15 +545,7 @@ function DigitalProductForm() {
         setOpenSection(
           missingTitle || priceError !== null ? 'details' : 'files',
         );
-        if (focusId) {
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() =>
-              document
-                .getElementById(focusId)
-                ?.focus({preventScroll: false}),
-            ),
-          );
-        }
+        if (focusId) setPendingFocusId(focusId);
         // One failure per message, naming only what is actually missing —
         // never the old conflated sentence that blamed title, price and
         // file together when only one of them was missing.
@@ -556,9 +564,7 @@ function DigitalProductForm() {
         !convertToEtb
       ) {
         if (isCourse) setOpenSection('details');
-        else {
-          requestAnimationFrame(() => document.getElementById('product-price')?.focus({preventScroll: false}));
-        }
+        setPendingFocusId('product-price');
         setError(
           'Enter the correct ETB price and confirm the currency conversion before saving this product.',
         );
@@ -570,6 +576,7 @@ function DigitalProductForm() {
       setSaving(true);
       setError(undefined);
       setFieldErrors({});
+      setPendingFocusId(null);
       setSubmissionRecovery(null);
       let saved: Product | undefined;
       let saveResponseUncertain = false;
@@ -679,12 +686,14 @@ function DigitalProductForm() {
                 ? 'previews'
                 : validationErrors.file_ids ? 'files' : 'details',
             );
-          } else if (hasSeoErrors(validationErrors)) {
-            setSeoOpen(true);
+          } else {
+            // Keep the first invalid field reachable even when errors also
+            // include SEO settings. The dialog is itself a focus trap.
+            setSeoOpen(focusId
+              ? focusId.startsWith('product-search-')
+              : hasSeoErrors(validationErrors));
           }
-          if (focusId) {
-            requestAnimationFrame(() => document.getElementById(focusId)?.focus({preventScroll: false}));
-          }
+          if (focusId) setPendingFocusId(focusId);
         }
       } finally {
         saveInFlight.current = false;
@@ -1920,6 +1929,7 @@ function DescriptionEditor({
   return (
     <TipTapEditorProvider
       extensions={articleEditorTipTapExtensions}
+      autoFocus={false}
       initialContent={value}
       onChange={onChange}
     >
