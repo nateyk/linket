@@ -1040,11 +1040,28 @@ test('compact product picker modal exposes all choices and actions on mobile and
 });
 
 
-test('saved course opens a standalone private storefront preview, never public checkout or curriculum', async ({page}, testInfo) => {
-  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires an isolated seeded creator course');
-  const courseId = process.env.LINKET_E2E_COURSE_ID;
-  if (!courseId || !/^[1-9]\d*$/.test(courseId)) throw new Error('Missing isolated course fixture');
-  await loginAsSeededCreator(page);
+async function assertPrivateCoursePreviewAtViewport(
+  page: Page,
+  courseId: string,
+  viewport: {width: number; height: number},
+  testInfo: TestInfo,
+) {
+  await page.setViewportSize(viewport);
+  const response = await page.goto(`/dashboard/items/${courseId}/course/preview`);
+  expect(response?.headers()['x-robots-tag']).toContain('noindex');
+  await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  await expect(page.locator('[data-slot="section-header"]')).toHaveCount(0);
+  await expect(page.getByRole('link', {name: 'Back to builder'})).toBeVisible();
+  await expect(page.getByRole('button', {name: /Buy now|Get for free/})).toBeDisabled();
+  await page.getByRole('tab', {name: 'Curriculum'}).click();
+  await expect(page.getByRole('heading', {name: 'Course curriculum'})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  const path = testInfo.outputPath(`private-course-preview-${viewport.width}.png`);
+  await page.screenshot({path, fullPage: true});
+  await testInfo.attach(`Private course preview ${viewport.width}px`, {path, contentType: 'image/png'});
+}
+
+function trackPreviewSideEffects(page: Page) {
   const sideEffects: string[] = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
@@ -1055,20 +1072,17 @@ test('saved course opens a standalone private storefront preview, never public c
     if (request.method() === 'GET') return;
     if (/checkout|inquiries|download/.test(path)) sideEffects.push(path);
   });
+  return sideEffects;
+}
+
+test('saved course opens a standalone private storefront preview, never public checkout or curriculum', async ({page}, testInfo) => {
+  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires an isolated seeded creator course');
+  const courseId = process.env.LINKET_E2E_COURSE_ID;
+  if (!courseId || !/^[1-9]\d*$/.test(courseId)) throw new Error('Missing isolated course fixture');
+  await loginAsSeededCreator(page);
+  const sideEffects = trackPreviewSideEffects(page);
   for (const viewport of [{width: 320, height: 700}, {width: 1440, height: 900}]) {
-    await page.setViewportSize(viewport);
-    const response = await page.goto(`/dashboard/items/${courseId}/course/preview`);
-    expect(response?.headers()['x-robots-tag']).toContain('noindex');
-    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
-    await expect(page.locator('[data-slot="section-header"]')).toHaveCount(0);
-    await expect(page.getByRole('link', {name: 'Back to builder'})).toBeVisible();
-    await expect(page.getByRole('button', {name: /Buy now|Get for free/})).toBeDisabled();
-    await page.getByRole('tab', {name: 'Curriculum'}).click();
-    await expect(page.getByRole('heading', {name: 'Course curriculum'})).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-    const path = testInfo.outputPath(`private-course-preview-${viewport.width}.png`);
-    await page.screenshot({path, fullPage: true});
-    await testInfo.attach(`Private course preview ${viewport.width}px`, {path, contentType: 'image/png'});
+    await assertPrivateCoursePreviewAtViewport(page, courseId, viewport, testInfo);
   }
   expect(sideEffects).toEqual([]);
 });
