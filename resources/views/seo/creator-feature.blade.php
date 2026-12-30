@@ -24,6 +24,7 @@
             background: var(--feature-surface);
         }
         .feature-media img { display: block; width: 100%; height: auto; }
+        .feature-media figcaption { padding: .6rem .8rem; font-size: .875rem; color: var(--guide-muted); }
         .feature-body { max-width: 43rem; margin-inline: auto; padding: 0 0 2rem; overflow-wrap: anywhere; }
         .feature-body h2 { margin-top: 2rem; font-size: clamp(1.45rem, 3vw, 2rem); }
         .feature-body h3 { margin-bottom: .3rem; font-size: 1.07rem; }
@@ -56,9 +57,12 @@
                 <a class="start" data-creator-cta="feature" href="{{ $urls->platform('register') }}">{{ $page['cta'] }}</a>
             @endunless
         </div>
-        <div class="feature-media">
+        <figure class="feature-media">
             <img src="{{ $urls->platform($page['image']) }}" alt="{{ $page['image_alt'] }}" width="{{ $page['image_width'] }}" height="{{ $page['image_height'] }}" fetchpriority="high" decoding="async" />
-        </div>
+            @if (!empty($page['image_caption']))
+                <figcaption>{{ $page['image_caption'] }}</figcaption>
+            @endif
+        </figure>
     </section>
 
     <div class="feature-body">

@@ -163,7 +163,7 @@ function CreatorShowcaseHero({config}: Props) {
         <section className="creator-showcase-statement">
           <div>
             <p className="creator-showcase-eyebrow"><Trans message="Linket for creators" /></p>
-            <h2><Trans message="Give your products, courses, and services a home you can share." /></h2>
+            <h2><Trans message="One home for everything you sell." /></h2>
           </div>
           {config.buttons?.[0] ? <Buttons buttons={[config.buttons[0]]} className="creator-showcase-actions" /> : null}
         </section>
@@ -216,7 +216,7 @@ function CreatorShowcaseHero({config}: Props) {
           <div className="max-w-xl">
             <p className="text-xs font-semibold tracking-widest text-muted-foreground uppercase"><Trans message="Linket for creators" /></p>
             <h2 className="mt-3 text-2xl font-bold tracking-tight text-balance sm:text-3xl"><Trans message="Everything you create, in one place." /></h2>
-            <p className="mt-2 text-base/7 text-muted-foreground"><Trans message="Give your products, courses, and services a home you can share." /></p>
+            <p className="mt-2 text-base/7 text-muted-foreground"><Trans message="One home for everything you sell." /></p>
           </div>
           {config.buttons?.[0] ? <Buttons buttons={[config.buttons[0]]} className="shrink-0 [&>a]:min-h-12 [&>a]:px-5" /> : null}
         </div>

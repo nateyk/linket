@@ -42,6 +42,7 @@ return [
         'description' => 'Build an online course on Linket with lessons and resources. Share it on your storefront and give learners a place to return after enrollment.',
         'image' => 'images/landing/feature-courses.webp',
         'image_alt' => 'Linket course page showing an online course and its curriculum',
+        'image_caption' => 'The interface shown is an earlier version. Learners now open their courses from Purchases.',
         'image_width' => 1120,
         'image_height' => 800,
         'cta' => 'Create your first course',

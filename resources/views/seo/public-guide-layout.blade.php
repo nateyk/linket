@@ -3,6 +3,24 @@
   $guideLanguage ??= 'en';
   app()->setLocale($guideLanguage);
   $bootstrapData = app(\Common\Core\Bootstrap\BootstrapData::class)->init();
+  // The explicitly localized guide has a usable header even when an
+  // existing installation has not yet imported the new curated UI strings.
+  // Keep administrator-translated values; this does not write settings.
+  if ($guideLanguage === 'am') {
+      $catalog = json_decode(file_get_contents(resource_path('amharic-translations.json')), true, flags: JSON_THROW_ON_ERROR);
+      $locales = collect($bootstrapData->get('i18n.locales'));
+      if (!$locales->contains('language', 'am')) {
+          $locales->push(['language' => 'am', 'name' => 'አማርኛ', 'direction' => 'ltr', 'lines' => []]);
+      }
+      $bootstrapData->set('i18n.locales', $locales->map(function (array $locale) use ($catalog) {
+          if ($locale['language'] === 'am') {
+              $custom = array_filter($locale['lines'] ?? [], fn ($value, $source) => $value !== $source && $value !== '', ARRAY_FILTER_USE_BOTH);
+              $locale['lines'] = array_replace($catalog, $custom);
+          }
+          return $locale;
+      })->values());
+  }
+
 @endphp
 <html lang="{{ $guideLanguage ?? 'en' }}" dir="{{ $bootstrapData->get('i18n.direction') }}" @class(['dark' => $bootstrapData->initialTheme->is_dark, 'light' => ! $bootstrapData->initialTheme->is_dark, 'radius-' . ($bootstrapData->initialTheme->radius ?? 'default')])>
 <head>

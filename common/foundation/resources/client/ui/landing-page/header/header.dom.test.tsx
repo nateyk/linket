@@ -130,13 +130,19 @@ describe('Linket landing Header', () => {
       screen.getByRole('link', {name: 'Sign in'}).getAttribute('href'),
     ).toBe('/login');
     expect(
-      screen.getByRole('link', {name: 'Get started'}).getAttribute('href'),
+      screen.getByRole('link', {name: 'Start free'}).getAttribute('href'),
     ).toBe('/register');
     expect(screen.queryByRole('link', {name: 'Dashboard'})).toBeNull();
     expect(screen.queryByRole('link', {name: 'My Portal'})).toBeNull();
     expect(screen.queryByRole('link', {name: /Creator Stories/i})).toBeNull();
     expect(screen.queryByRole('link', {name: /Contact Us/i})).toBeNull();
     expect(screen.getByRole('link', {name: /^Blog/i})).toBeTruthy();
+  });
+
+  test('keeps Amharic when an anonymous guide visitor signs in or registers', () => {
+    renderWithProviders(<Header />, ['/am/features/courses']);
+    expect(screen.getByRole('link', {name: 'Start free'}).getAttribute('href')).toBe('/register?lang=am');
+    expect(screen.getByRole('link', {name: 'Sign in'}).getAttribute('href')).toBe('/login?lang=am');
   });
 
   test.each(['/', '/pricing', '/contact', '/blog', '/hc', '/features/downloads'])(
@@ -259,7 +265,7 @@ describe('Linket landing Header', () => {
     expect(screen.getByRole('button', {name: 'Account menu'})).toBeTruthy();
     expect(screen.queryByRole('link', {name: 'My Portal'})).toBeNull();
     expect(screen.queryByRole('link', {name: 'Sign in'})).toBeNull();
-    expect(screen.queryByRole('link', {name: 'Get started'})).toBeNull();
+    expect(screen.queryByRole('link', {name: 'Start free'})).toBeNull();
   });
 
   test('opens mobile navigation with feature drill-in tabs and resource links', async () => {

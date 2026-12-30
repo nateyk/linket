@@ -3,6 +3,7 @@ import {Footer} from '@common/ui/footer/footer';
 import {Header} from '@common/ui/landing-page/header/header';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
+import {ContactPageHeading} from './contact-page-hydration-fallback';
 import {Field} from '@shadcn/forms/field';
 import {HookForm} from '@shadcn/forms/form/hook-form';
 import {Input} from '@shadcn/forms/input/input';
@@ -31,16 +32,9 @@ export function Component() {
 
       <Header />
 
-      <main className="flex w-full flex-auto items-center justify-center p-6 md:p-10">
+      <main className="flex w-full flex-auto items-start justify-center p-6 md:p-10">
         <Card.Root className="w-full max-w-155">
-          <Card.Header>
-            <h1 data-slot="card-title" className="text-base font-medium">
-              <Trans message="Contact us" />
-            </h1>
-            <Card.Description>
-              <Trans message="Please use the form below to send us a message and we'll get back to you as soon as possible." />
-            </Card.Description>
-          </Card.Header>
+          <ContactPageHeading />
           <Card.Content>
             <HookForm.Root
               form={form}

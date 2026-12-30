@@ -47,12 +47,14 @@ async function expectPublicHeader(page: Page, pathname: string): Promise<void> {
   const response = await page.goto(pathname);
 
   expect(response?.status(), `${pathname} response`).toBe(200);
-  await expect(page.locator('[aria-label="Main navigation"]')).toHaveCount(1);
+  const localized = pathname.startsWith('/am/features/');
+  const navLabel = localized ? 'ዋና ምናሌ' : 'Main navigation';
+  await expect(page.locator(`[aria-label="${navLabel}"]`)).toHaveCount(1);
 
   if (await page.evaluate(() => window.innerWidth >= 1024)) {
-    await expect(page.getByRole('navigation', {name: 'Main navigation'})).toBeVisible();
+    await expect(page.getByRole('navigation', {name: navLabel})).toBeVisible();
   } else {
-    await expect(page.getByRole('button', {name: 'Open navigation menu'})).toBeVisible();
+    await expect(page.getByRole('button', {name: localized ? 'ምናሌውን ክፈቱ' : 'Open navigation menu'})).toBeVisible();
   }
 
   if (pathname.startsWith('/features/') || pathname.startsWith('/am/features/')) {
@@ -72,14 +74,15 @@ test('guest desktop pages share the canonical header and keep Blade SEO content'
   let canonicalLinks: (string | null)[] | undefined;
   for (const pathname of publicPaths) {
     await expectPublicHeader(page, pathname);
-    const nav = page.getByRole('navigation', {name: 'Main navigation'});
+    const localized = pathname.startsWith('/am/features/');
+    const nav = page.getByRole('navigation', {name: localized ? 'ዋና ምናሌ' : 'Main navigation'});
     const links = await nav.locator('a').evaluateAll(elements =>
       elements.map(element => element.getAttribute('href')),
     );
     expect(links, `${pathname} legacy portal menu`).not.toContain('/myportal');
     await expect(nav.getByRole('link', {name: 'My Portal', exact: true})).toHaveCount(0);
-    await expect(nav.getByRole('link', {name: 'Pricing', exact: true})).toHaveAttribute('href', '/pricing');
-    await expect(nav.getByRole('link', {name: 'Contact', exact: true})).toHaveAttribute('href', '/contact');
+    await expect(nav.getByRole('link', {name: localized ? 'ዋጋዎች' : 'Pricing', exact: true})).toHaveAttribute('href', '/pricing');
+    await expect(nav.getByRole('link', {name: localized ? 'አግኙን' : 'Contact', exact: true})).toHaveAttribute('href', '/contact');
     if (canonicalLinks) {
       expect(links, `${pathname} navigation destinations`).toEqual(canonicalLinks);
     } else {
@@ -159,16 +162,17 @@ test.describe('guest mobile header', () => {
         await page.evaluate(() => document.documentElement.scrollWidth),
         `${pathname} horizontal overflow`,
       ).toBeLessThanOrEqual(390);
-      const trigger = page.getByRole('button', {name: 'Open navigation menu'});
+      const localized = pathname.startsWith('/am/features/');
+      const trigger = page.getByRole('button', {name: localized ? 'ምናሌውን ክፈቱ' : 'Open navigation menu'});
       await expect(trigger).toBeVisible();
       await trigger.click();
-      const nav = page.getByRole('navigation', {name: 'Mobile navigation'});
-      await expect(nav.getByRole('link', {name: 'Pricing'})).toHaveAttribute('href', '/pricing');
-      await expect(nav.getByRole('link', {name: 'Contact', exact: true})).toHaveAttribute('href', '/contact');
+      const nav = page.getByRole('navigation', {name: localized ? 'የሞባይል ምናሌ' : 'Mobile navigation'});
+      await expect(nav.getByRole('link', {name: localized ? 'ዋጋዎች' : 'Pricing'})).toHaveAttribute('href', '/pricing');
+      await expect(nav.getByRole('link', {name: localized ? 'አግኙን' : 'Contact', exact: true})).toHaveAttribute('href', '/contact');
       await expect(nav.getByRole('link', {name: 'My Portal', exact: true})).toHaveCount(0);
       await expect(nav.locator('a[href="/myportal"]')).toHaveCount(0);
       await expect(nav.getByRole('list', {name: 'More'})).toHaveCount(0);
-      await page.getByRole('button', {name: 'Close menu'}).click();
+      await page.getByRole('button', {name: localized ? 'ምናሌውን ዝጉ' : 'Close menu'}).click();
     }
 
     await page.goto('/features/downloads');
@@ -258,7 +262,7 @@ async function headerVisualStyle(page: Page) {
   const nav = header.getByRole('navigation', {name: 'Main navigation'});
   await expect(nav.getByRole('link', {name: 'My Portal', exact: true})).toHaveCount(0);
   await expect(nav.locator('a[href="/myportal"]')).toHaveCount(0);
-  const signup = header.getByRole('link', {name: 'Get started', exact: true});
+  const signup = header.getByRole('link', {name: 'Start free', exact: true});
   const signupStyle = await settledSignupStyle(page, signup);
   return {
     header: await visualStyle(header),
@@ -269,6 +273,8 @@ async function headerVisualStyle(page: Page) {
     signup: signupStyle,
     navItem: await visualStyle(nav.locator('[data-slot="navigation-menu-item"]').first()),
     height: await header.evaluate(element => element.getBoundingClientRect().height),
+    contentX: await header.locator(':scope > div').evaluate(element => element.getBoundingClientRect().x),
+    contentWidth: await header.locator(':scope > div').evaluate(element => element.getBoundingClientRect().width),
   };
 }
 
@@ -276,7 +282,7 @@ async function drawerVisualStyle(page: Page) {
   await page.getByRole('button', {name: 'Open navigation menu'}).click();
   const dialog = page.getByRole('dialog');
   const nav = dialog.getByRole('navigation', {name: 'Mobile navigation'});
-  const signup = await settledSignupStyle(page, dialog.getByRole('link', {name: 'Get started', exact: true}));
+  const signup = await settledSignupStyle(page, dialog.getByRole('link', {name: 'Start free', exact: true}));
   await expect(nav.getByRole('link', {name: 'My Portal', exact: true})).toHaveCount(0);
   await expect(nav.locator('a[href="/myportal"]')).toHaveCount(0);
   await expect(nav.getByRole('link', {name: 'Contact', exact: true})).toBeVisible();
@@ -418,4 +424,46 @@ test('creator homepage visual parity: hero corners follow the theme card radius'
       if (theme === 'radius-none') expect(radii.outer).toBe('0px');
     }
   }
+});
+
+
+test('contact visual parity keeps the heading visible during a delayed lazy form', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => (release = resolve));
+  await page.route(/contact-us-page(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/, async route => {
+    await gate;
+    await route.continue();
+  });
+  const heading = page.getByRole('heading', {name: 'Contact us', level: 1});
+  try {
+    await page.goto('/contact', {waitUntil: 'commit'});
+    await expect(page.locator('[data-contact-loading]')).toBeVisible({timeout: 30000});
+    await expect(heading).toBeInViewport();
+    await expect(page.getByRole('textbox', {name: 'Message'})).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.locator('[data-contact-loading]')).toHaveCount(0);
+  await expect(heading).toBeInViewport();
+  await expect(page.getByRole('textbox', {name: 'Message'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Send message'})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('Amharic guide visual parity keeps localized navigation and authentication destinations', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await expectPublicHeader(page, '/am/features/courses');
+  const header = page.locator('[data-slot="public-header"]');
+  await expect(header.getByRole('navigation', {name: 'ዋና ምናሌ'})).toBeVisible();
+  await expect(header.getByRole('button', {name: 'ባህሪያት'})).toBeVisible();
+  await expect(header.getByRole('link', {name: 'በነፃ ይጀምሩ'})).toHaveAttribute('href', '/register?lang=am');
+  await expect(header.getByRole('link', {name: 'ይግቡ'})).toHaveAttribute('href', '/login?lang=am');
+  await expect(page.locator('main [data-creator-cta="feature"]')).toHaveAttribute('href', /register\?lang=am$/);
+  await page.setViewportSize({width: 390, height: 844});
+  await header.getByRole('button', {name: 'ምናሌውን ክፈቱ'}).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.getByRole('navigation', {name: 'የሞባይል ምናሌ'})).toBeVisible();
+  await expect(drawer.getByRole('link', {name: 'በነፃ ይጀምሩ'})).toHaveAttribute('href', '/register?lang=am');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

@@ -63,7 +63,7 @@
               @guest
                 <a href="/login">{{ __('Sign in') }}</a>
                 @unless (settings('registration.disable'))
-                  <a href="/register" class="hidden rounded-md bg-primary px-4 py-2 text-primary-foreground sm:inline-flex">{{ __('Get started') }}</a>
+                  <a href="/register" class="hidden rounded-md bg-primary px-4 py-2 text-primary-foreground sm:inline-flex">{{ __('Start free') }}</a>
                 @endunless
               @endguest
             </div>

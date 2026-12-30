@@ -3,6 +3,7 @@ import {cleanup, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {afterEach, expect, test, vi} from 'vitest';
 import {Component} from './contact-us-page';
+import {ContactPageHydrationFallback} from './contact-page-hydration-fallback';
 
 const submit = vi.hoisted(() => vi.fn());
 vi.mock('@common/ui/landing-page/header/header', () => ({Header: () => null}));
@@ -57,4 +58,16 @@ test('contact has one heading, labeled fields and submits through the existing h
     },
     expect.anything(),
   );
+});
+
+test('while loading, the same public heading remains and no placeholder can submit', () => {
+  const {rerender} = render(<ContactPageHydrationFallback />);
+  const heading = screen.getByRole('heading', {level: 1, name: 'Contact us'});
+  expect(screen.getByRole('status').textContent).toContain('Loading contact form');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('button', {name: 'Send message'})).toBeNull();
+  const headingStyles = heading.className;
+  rerender(<Component />);
+  expect(screen.getByRole('heading', {level: 1, name: 'Contact us'}).className).toBe(headingStyles);
+  expect(screen.getByRole('textbox', {name: 'Message'})).toBeTruthy();
 });

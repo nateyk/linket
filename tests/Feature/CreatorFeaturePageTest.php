@@ -56,6 +56,13 @@ class CreatorFeaturePageTest extends TestCase
         $this->get('https://store.example.test/features/services')->assertNotFound();
     }
 
+    public function test_course_feature_describes_current_purchases_area_beside_the_older_screenshot(): void
+    {
+        $this->get(app(CanonicalUrl::class)->platform('features/courses'))
+            ->assertOk()
+            ->assertSeeText('Learners now open their courses from Purchases.');
+    }
+
     public function test_marketing_refresh_updates_only_the_original_feature_seed(): void
     {
         $slug = CustomPage::FEATURE_SLUG_PREFIX.'services';

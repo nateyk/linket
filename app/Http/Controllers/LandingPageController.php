@@ -38,6 +38,21 @@ class LandingPageController extends Controller
             $sections = $landingPage['sections'] ?? [];
         }
 
+        // Admin uploads can replace the stock screenshot without updating
+        // its original Mela Studio alt text. Only correct that exact stale
+        // default on a replacement image, preserving custom descriptions.
+        foreach ($sections as &$section) {
+            $src = $section['showcaseImage']['src'] ?? null;
+            if (
+                is_string($src) && $src !== '' &&
+                ltrim((string) parse_url($src, PHP_URL_PATH), '/') !== 'linket-mela-storefront.png' &&
+                ($section['imageAlt'] ?? null) === 'Mela Studio storefront with its profile and three design products'
+            ) {
+                $section['imageAlt'] = 'Linket storefront preview with a creator profile and product listings';
+            }
+        }
+        unset($section);
+
         return $this->clientSideOrPrerenderedResponse([
             'pageName' => 'landing-page',
             'loader' => 'landingPage',
