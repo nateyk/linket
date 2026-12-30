@@ -177,10 +177,18 @@ beforeEach(() => {
   h.reset();
 });
 
-function mount() {
+function mount(recoveryErrors?: Record<string, string>) {
   const router = createMemoryRouter(
     [{path: '/dashboard/items/:productId/edit', element: <Component />}],
-    {initialEntries: ['/dashboard/items/1/edit']},
+    {
+      initialEntries: recoveryErrors ? [{
+        pathname: '/dashboard/items/1/edit',
+        state: {
+          productSubmissionRecovery: 'failed',
+          productSubmissionErrors: recoveryErrors,
+        },
+      }] : ['/dashboard/items/1/edit'],
+    },
   );
   const queryClient = new QueryClient({
     defaultOptions: {queries: {retry: false}},
@@ -274,6 +282,89 @@ test('failed submission after a confirmed draft save keeps the save and field er
   } finally {
     releaseSubmit();
     focusSpy.mockRestore();
+  }
+});
+
+
+test('recovered saved draft focuses the first invalid title after hydration instead of opening SEO', async () => {
+  mount({title: 'Correct the recovered title.', seo_title: 'Correct the search title.'});
+  await waitFor(() => expect(h.itemGetCount).toBe(1));
+  expect(document.activeElement?.id).not.toBe('product-title');
+
+  const title = await loadProduct({...serverProduct, status: 'draft'});
+  expect(await screen.findByText('Correct the recovered title.')).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(title));
+  expect(screen.queryByRole('dialog', {name: 'Search and sharing'})).toBeNull();
+});
+
+test('rejected submission focuses an invalid SEO field in the opened dialog', async () => {
+  h.updatedProduct = {...serverProduct, status: 'draft'};
+  h.submitError = new AxiosError(
+    'Synthetic rejected SEO',
+    'ERR_BAD_REQUEST',
+    undefined,
+    undefined,
+    {
+      status: 422,
+      data: {errors: {seo_title: ['Correct the search title.']}},
+      statusText: 'Unprocessable Content',
+      headers: {},
+      config: {} as never,
+    },
+  );
+  mount();
+  await loadProduct({...serverProduct, status: 'draft'});
+  await userEvent.click(screen.getByRole('button', {name: 'Submit for review'}));
+
+  expect(await screen.findByRole('dialog', {name: 'Search and sharing'})).toBeTruthy();
+  expect(await screen.findByText('Correct the search title.')).toBeTruthy();
+  const searchTitle = screen.getByRole('textbox', {name: 'Search title'});
+  await waitFor(() => expect(document.activeElement).toBe(searchTitle));
+  expect(h.putCalls).toBe(1);
+  expect(h.submitCalls).toBe(1);
+});
+
+test('legacy currency conversion points to the price without making a save request', async () => {
+  mount();
+  await loadProduct({...serverProduct, status: 'draft', currency: 'usd'});
+  await userEvent.click(screen.getByRole('button', {name: 'Save draft'}));
+  expect(await screen.findByText('Enter the correct ETB price and confirm the currency conversion before saving this product.')).toBeTruthy();
+  await waitFor(() => expect(document.activeElement?.id).toBe('product-price'));
+  expect(h.putCalls).toBe(0);
+});
+
+test('validation focus stops retrying when its control stays unavailable', async () => {
+  const originalGet = document.getElementById.bind(document);
+  let unavailable = true;
+  let misses = 0;
+  const lookup = vi.spyOn(document, 'getElementById').mockImplementation(id => {
+    const field = originalGet(id);
+    if (unavailable && id === 'product-title' && field?.getAttribute('aria-invalid') === 'true') {
+      misses++;
+      return null;
+    }
+    return field;
+  });
+
+  try {
+    mount({title: 'Correct the recovered title.'});
+    await waitFor(() => expect(h.itemGetCount).toBe(1));
+    await act(async () => { h.resolvePendingItems({...serverProduct, status: 'draft'}); });
+    expect(await screen.findByText('Correct the recovered title.')).toBeTruthy();
+    await waitFor(() => expect(misses).toBeGreaterThan(0));
+    // A temporarily unregistered or removed field must not cause focus to
+    // be stolen long after the error was announced.
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+    const completedMisses = misses;
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)); });
+    expect(misses).toBe(completedMisses);
+    unavailable = false;
+    const save = screen.getByRole('button', {name: 'Save draft'});
+    save.focus();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)); });
+    expect(document.activeElement).toBe(save);
+  } finally {
+    lookup.mockRestore();
   }
 });
 

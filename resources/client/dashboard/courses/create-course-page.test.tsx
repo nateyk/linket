@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import {createMemoryRouter, RouterProvider} from 'react-router';
 import {beforeAll, beforeEach, describe, expect, test, vi} from 'vitest';
 import {Component} from './create-course-page';
+import {CourseSettingsCoverField} from './course-settings-fields';
 
 const source = fs.readFileSync(
   path.resolve('resources/client/dashboard/courses/create-course-page.tsx'),
@@ -182,14 +183,28 @@ vi.mock('@common/uploads/components/cropped-image-selector', () => ({
     value: string;
     onChange: (url: string, entry?: {id: number}) => void;
   }) => (
-    <button
-      type="button"
-      onClick={() => onChange('https://cdn.test/cover.png', {id: 456})}
-    >
-      Set cover
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => onChange('https://cdn.test/cover.png', {id: 456})}
+      >
+        Set cover
+      </button>
+      <button type="button" onClick={() => onChange('')}>
+        Clear cover
+      </button>
+    </>
   ),
 }));
+
+test.each([true, false])('course cover field forwards upload and removal (compact=%s)', async compact => {
+  const onChange = vi.fn();
+  render(<CourseSettingsCoverField value="" compact={compact} onChange={onChange} />);
+  await userEvent.click(screen.getByRole('button', {name: 'Set cover'}));
+  expect(onChange).toHaveBeenLastCalledWith('https://cdn.test/cover.png', 456);
+  await userEvent.click(screen.getByRole('button', {name: 'Clear cover'}));
+  expect(onChange).toHaveBeenLastCalledWith('', null);
+});
 
 function mount(url = '/dashboard/items/new/course?billing=free') {
   const router = createMemoryRouter(

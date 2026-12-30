@@ -1919,6 +1919,7 @@ function DescriptionEditor({
   return (
     <TipTapEditorProvider
       extensions={articleEditorTipTapExtensions}
+      autoFocus={false}
       initialContent={value}
       onChange={onChange}
     >

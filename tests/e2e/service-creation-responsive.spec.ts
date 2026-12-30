@@ -10,6 +10,16 @@ const isIsolated = process.env.LINKET_ISOLATED_E2E === '1'
   && process.env.DB_DATABASE === 'belink_test'
   && process.env.E2E_BASE_URL === 'http://127.0.0.1:8081';
 
+const serviceCreationViewports = [
+  {name: '320px reflow', width: 320, height: 900},
+  {name: '360px mobile', width: 360, height: 800},
+  {name: '375px mobile', width: 375, height: 812},
+  {name: '430px large phone', width: 430, height: 932},
+  {name: '768px tablet', width: 768, height: 1024},
+  {name: '1024px small desktop', width: 1024, height: 768},
+  {name: '1440px desktop', width: 1440, height: 900},
+] as const;
+
 async function signIn(page: Page) {
   await page.goto('/login');
   await expect(page.getByRole('heading', {name: 'Login to your account'})).toBeVisible();
@@ -127,35 +137,9 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
   test.skip(!isIsolated, 'Requires disposable belink_test and loopback server');
   test.setTimeout(90_000);
 
-  for (const viewport of [
-    {name: '320px reflow', width: 320, height: 900},
-    {name: '360px mobile', width: 360, height: 800},
-    {name: '375px mobile', width: 375, height: 812},
-    {name: '430px large phone', width: 430, height: 932},
-    {name: '768px tablet', width: 768, height: 1024},
-    {name: '1024px small desktop', width: 1024, height: 768},
-    {name: '1440px desktop', width: 1440, height: 900},
-  ]) {
+  for (const viewport of serviceCreationViewports) {
     test(`${viewport.name}: readable editor and keyboard-safe customer preview`, async ({page}, testInfo) => {
-      await page.setViewportSize({width: viewport.width, height: viewport.height});
-      await signIn(page);
-      await page.goto('/dashboard/services/new');
-
-      const heading = page.getByRole('heading', {name: 'Create a service', level: 1});
-      await expect(heading).toBeVisible();
-      const tabs = serviceTabs(page);
-      await expect(tabs).toBeVisible();
-      const detailTab = page.getByRole('tab', {name: 'Details & media', exact: true});
-      const packagesTab = page.getByRole('tab', {name: 'Packages & settings', exact: true});
-      await expect(detailTab).toHaveAttribute('aria-selected', 'true');
-      await expect(packagesTab).toBeVisible();
-      await expect(page.getByRole('heading', {name: 'Basics'})).toBeVisible();
-      await expect(page.getByRole('heading', {name: 'Media and links'})).toBeVisible();
-
-      await verifyResponsiveServiceSetup(page, tabs, viewport.width, testInfo);
-      await verifyServiceCover(page);
-
-      await verifyServiceBreadcrumb(page);
+      const tabs = await openServiceCreationAtViewport(page, viewport, testInfo);
 
       // Switching tabs is local-only and retains unsaved details.
       await page.locator('#title').fill('E2E preview draft');
@@ -215,128 +199,167 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
       await expect(tabs).toBeInViewport({ratio: 0.5});
       await expect(page.getByRole('heading', {name: 'Basics'})).toBeInViewport();
 
-      const horizontalOverflow = await page.evaluate(() =>
-        Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
-      );
-      expect(horizontalOverflow, `No page overflow at ${viewport.width}px`).toBeLessThanOrEqual(1);
-
-      const preview = page.getByRole('button', {name: 'Preview', exact: true});
-      await expect(preview).toBeVisible();
-      await preview.click();
-      const dialog = page.getByRole('dialog', {name: 'Customer preview'});
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByText('E2E preview draft')).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-      await expect(preview).toBeFocused();
-
-      const screenshot = testInfo.outputPath(`service-create-${viewport.width}px.png`);
-      await page.screenshot({path: screenshot, fullPage: true});
-      await testInfo.attach(`Service create ${viewport.width}px`, {
-        path: screenshot,
-        contentType: 'image/png',
-      });
+      await verifyServicePreview(page, viewport.width, testInfo);
     });
   }
 
   test('a temporary storefront API failure shows Retry without making a service', async ({page}) => {
-    await signIn(page);
-    let outageActive = true;
-    let interceptedStoreRequests = 0;
-    let attemptedCreates = 0;
-
-    page.on('request', request => {
-      if (request.method() === 'POST'
-        && new URL(request.url()).pathname === '/api/v1/services') {
-        attemptedCreates++;
-      }
-    });
-
-    // Keep the simulated outage active until the creator clicks Retry.
-    // Failing only the first request is race-prone if the page retries or
-    // remounts while initialization is still settling.
-    await page.route(
-      url => url.pathname === '/api/v1/stores'
-        && url.searchParams.get('per_page') === '100',
-      async route => {
-        interceptedStoreRequests++;
-        if (outageActive) {
-          await route.fulfill({
-            status: 503,
-            contentType: 'application/json',
-            body: JSON.stringify({message: 'Synthetic storefront outage'}),
-          });
-        } else {
-          await route.continue();
-        }
-      },
-    );
-
-    await page.goto('/dashboard/services/new');
-    await expect(page.getByText('Unable to load service')).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Try again'})).toBeVisible();
-    expect(interceptedStoreRequests).toBeGreaterThan(0);
-    await expect(page.getByText('Create a storefront first')).toHaveCount(0);
-
-    outageActive = false;
-    await page.getByRole('button', {name: 'Try again'}).click();
-    await expect(page.getByRole('heading', {name: 'Create a service', level: 1})).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Preview', exact: true})).toBeVisible();
-    expect(interceptedStoreRequests).toBeGreaterThan(1);
-    expect(attemptedCreates).toBe(0);
+    await verifyStorefrontRetry(page);
   });
 
   test('isolated creator publishes an optional-package service then edits and deletes it', async ({page}) => {
-    await signIn(page);
-    await page.goto('/dashboard/services/new');
-    await expect(page.getByRole('heading', {name: 'Create a service', level: 1})).toBeVisible();
-    const name = `E2E Service Creation ${Date.now()}`;
-    await page.locator('#title').fill(name);
-    await page.locator('#short_description').fill('A service supplied directly by the creator.');
-
-    // Preview must read unsaved form state without making an API write.
-    await page.getByRole('button', {name: 'Preview', exact: true}).click();
-    await expect(page.getByRole('dialog', {name: 'Customer preview'}).getByText(name)).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    const createdPromise = page.waitForResponse(response =>
-      new URL(response.url()).pathname === '/api/v1/services'
-      && response.request().method() === 'POST',
-    );
-    await page.getByRole('button', {name: 'Publish service'}).click();
-    const created = await createdPromise;
-    expect(created.status(), 'Service create endpoint with no packages/cover').toBe(201);
-
-    const result = await created.json() as {data: {id: number; status: string; title: string}};
-    expect(result.data.id).toBeGreaterThan(0);
-    expect(result.data.status).toBe('published');
-    expect(result.data.title).toBe(name);
-    await expect(page).toHaveURL(/\/dashboard\/services(?:\?.*)?$/);
-
-    const id = result.data.id;
-    await page.goto(`/dashboard/services/${id}/edit`);
-    await expect(page.getByRole('heading', {name: 'Edit service', level: 1})).toBeVisible();
-    await expect(page.locator('#title')).toHaveValue(name);
-    await page.getByRole('button', {name: 'Preview', exact: true}).click();
-    await expect(page.getByRole('dialog', {name: 'Customer preview'}).getByText(name)).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    // Exercise the owner-scoped delete UI; all writes are on disposable belink_test.
-    await page.getByRole('button', {name: 'Delete', exact: true}).click();
-    const deletion = page.waitForResponse(response => {
-      const url = new URL(response.url());
-      const method = response.request().method();
-      // Linket's shared HTTP client uses Laravel method override for DELETE:
-      // POST /api/v1/services/:id?_method=DELETE (204), not native DELETE.
-      return url.pathname === `/api/v1/services/${id}`
-        && (method === 'DELETE'
-          || (method === 'POST' && url.searchParams.get('_method')?.toUpperCase() === 'DELETE'));
-    });
-    await page.getByRole('button', {name: 'Delete service'}).click();
-    expect((await deletion).status()).toBe(204);
-    await expect(page).toHaveURL(/\/dashboard\/services(?:\?.*)?$/);
+    await verifyServiceLifecycle(page);
   });
 });
+
+async function openServiceCreationAtViewport(
+  page: Page,
+  viewport: (typeof serviceCreationViewports)[number],
+  testInfo: TestInfo,
+): Promise<Locator> {
+  await page.setViewportSize({width: viewport.width, height: viewport.height});
+  await signIn(page);
+  await page.goto('/dashboard/services/new');
+
+  const heading = page.getByRole('heading', {name: 'Create a service', level: 1});
+  await expect(heading).toBeVisible();
+  const tabs = serviceTabs(page);
+  await expect(tabs).toBeVisible();
+  const detailTab = page.getByRole('tab', {name: 'Details & media', exact: true});
+  const packagesTab = page.getByRole('tab', {name: 'Packages & settings', exact: true});
+  await expect(detailTab).toHaveAttribute('aria-selected', 'true');
+  await expect(packagesTab).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Basics'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Media and links'})).toBeVisible();
+
+  await verifyResponsiveServiceSetup(page, tabs, viewport.width, testInfo);
+  await verifyServiceCover(page);
+
+  await verifyServiceBreadcrumb(page);
+  return tabs;
+}
+
+async function verifyServicePreview(page: Page, width: number, testInfo: TestInfo) {
+  const horizontalOverflow = await page.evaluate(() =>
+    Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  );
+  expect(horizontalOverflow, `No page overflow at ${width}px`).toBeLessThanOrEqual(1);
+
+  const preview = page.getByRole('button', {name: 'Preview', exact: true});
+  await expect(preview).toBeVisible();
+  await preview.click();
+  const dialog = page.getByRole('dialog', {name: 'Customer preview'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('E2E preview draft')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(preview).toBeFocused();
+
+  const screenshot = testInfo.outputPath(`service-create-${width}px.png`);
+  await page.screenshot({path: screenshot, fullPage: true});
+  await testInfo.attach(`Service create ${width}px`, {
+    path: screenshot,
+    contentType: 'image/png',
+  });
+}
+
+async function verifyStorefrontRetry(page: Page) {
+  await signIn(page);
+  let outageActive = true;
+  let interceptedStoreRequests = 0;
+  let attemptedCreates = 0;
+
+  page.on('request', request => {
+    if (request.method() === 'POST'
+      && new URL(request.url()).pathname === '/api/v1/services') {
+      attemptedCreates++;
+    }
+  });
+
+  // Keep the simulated outage active until the creator clicks Retry.
+  // Failing only the first request is race-prone if the page retries or
+  // remounts while initialization is still settling.
+  await page.route(
+    url => url.pathname === '/api/v1/stores'
+      && url.searchParams.get('per_page') === '100',
+    async route => {
+      interceptedStoreRequests++;
+      if (outageActive) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({message: 'Synthetic storefront outage'}),
+        });
+      } else {
+        await route.continue();
+      }
+    },
+  );
+
+  await page.goto('/dashboard/services/new');
+  await expect(page.getByText('Unable to load service')).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Try again'})).toBeVisible();
+  expect(interceptedStoreRequests).toBeGreaterThan(0);
+  await expect(page.getByText('Create a storefront first')).toHaveCount(0);
+
+  outageActive = false;
+  await page.getByRole('button', {name: 'Try again'}).click();
+  await expect(page.getByRole('heading', {name: 'Create a service', level: 1})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Preview', exact: true})).toBeVisible();
+  expect(interceptedStoreRequests).toBeGreaterThan(1);
+  expect(attemptedCreates).toBe(0);
+}
+
+async function verifyServiceLifecycle(page: Page) {
+  await signIn(page);
+  await page.goto('/dashboard/services/new');
+  await expect(page.getByRole('heading', {name: 'Create a service', level: 1})).toBeVisible();
+  const name = `E2E Service Creation ${Date.now()}`;
+  await page.locator('#title').fill(name);
+  await page.locator('#short_description').fill('A service supplied directly by the creator.');
+
+  // Preview must read unsaved form state without making an API write.
+  await page.getByRole('button', {name: 'Preview', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: 'Customer preview'}).getByText(name)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const createdPromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/services'
+    && response.request().method() === 'POST',
+  );
+  await page.getByRole('button', {name: 'Publish service'}).click();
+  const created = await createdPromise;
+  expect(created.status(), 'Service create endpoint with no packages/cover').toBe(201);
+
+  const result = await created.json() as {data: {id: number; status: string; title: string}};
+  expect(result.data.id).toBeGreaterThan(0);
+  expect(result.data.status).toBe('published');
+  expect(result.data.title).toBe(name);
+  await expect(page).toHaveURL(/\/dashboard\/services(?:\?.*)?$/);
+
+  const id = result.data.id;
+  await page.goto(`/dashboard/services/${id}/edit`);
+  await expect(page.getByRole('heading', {name: 'Edit service', level: 1})).toBeVisible();
+  await expect(page.locator('#title')).toHaveValue(name);
+  await page.getByRole('button', {name: 'Preview', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: 'Customer preview'}).getByText(name)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Exercise the owner-scoped delete UI; all writes are on disposable belink_test.
+  await page.getByRole('button', {name: 'Delete', exact: true}).click();
+  const deletion = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    const method = response.request().method();
+    // Linket's shared HTTP client uses Laravel method override for DELETE:
+    // POST /api/v1/services/:id?_method=DELETE (204), not native DELETE.
+    return url.pathname === `/api/v1/services/${id}`
+      && (method === 'DELETE'
+        || (method === 'POST' && url.searchParams.get('_method')?.toUpperCase() === 'DELETE'));
+  });
+  await page.getByRole('button', {name: 'Delete service'}).click();
+  expect((await deletion).status()).toBe(204);
+  await expect(page).toHaveURL(/\/dashboard\/services(?:\?.*)?$/);
+}
 
 test('category outage is nonblocking and unsaved navigation retains entered content', async ({page}) => {
   test.skip(!isIsolated, 'Requires disposable belink_test and loopback server');
