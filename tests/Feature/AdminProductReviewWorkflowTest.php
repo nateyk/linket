@@ -225,6 +225,104 @@ class AdminProductReviewWorkflowTest extends TestCase
         $file->getDisk()->delete($file->getStoragePath());
     }
 
+    public function testAdminFilePreparationAndNativeDownloadRequireTheSessionAndAttachedFile(): void
+    {
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $product = $this->product($workspace, $creator);
+        $file = FileEntry::query()->create([
+            'name' => 'የፈተና ፋይል.pdf',
+            'file_name' => Str::random(20).'.pdf',
+            'mime' => 'application/pdf',
+            'file_size' => 19,
+            'extension' => 'pdf',
+            'user_id' => $creator->id,
+            'workspace_id' => $workspace->id,
+            'type' => 'file',
+        ]);
+        $other = $this->product($workspace, $creator);
+        $product->files()->attach($file->id);
+        $disk = $file->getDisk();
+        $path = $file->getStoragePath();
+        $disk->put($path, 'synthetic pdf bytes');
+        $api = "/api/v1/admin/items/{$product->id}/files/{$file->id}";
+        $web = "/admin/items/{$product->id}/files/{$file->id}/download";
+
+        try {
+            // The browser attachment route must not depend on Origin or Referer.
+            $this->get($web)->assertRedirect();
+            $this->actingAs($creator, 'web')->getJson($web)->assertForbidden();
+            $this->stateful()->actingAs($creator)->getJson($api.'?prepare=1')->assertForbidden();
+
+            $requireEmail = settings('require_email_confirmation');
+            try {
+                settings()->save(['require_email_confirmation' => true]);
+                $unverifiedAdmin = $this->createAdmin();
+                $unverifiedAdmin->forceFill(['email_verified_at' => null])->save();
+                // Switching actors in one Laravel test must not retain the
+                // prior creator's password_hash_web, which correctly revokes
+                // the new test session before the verified middleware runs.
+                $this->flushSession();
+                $this->app['auth']->forgetGuards();
+                $this->actingAs($unverifiedAdmin, 'web')->getJson($web)->assertForbidden();
+            } finally {
+                settings()->save(['require_email_confirmation' => $requireEmail]);
+            }
+
+            $this->app['auth']->forgetGuards();
+            $this->stateful()->actingAs($admin)->getJson($api.'?prepare=1')
+                ->assertOk()->assertJsonPath('url', $web);
+            $native = $this->actingAs($admin, 'web')->get($web, ['Referer' => '', 'Origin' => '']);
+            $native->assertOk();
+            $this->assertStringContainsString('attachment;', $native->headers->get('Content-Disposition'));
+            $this->assertStringContainsString("filename*=utf-8''", strtolower($native->headers->get('Content-Disposition')));
+            $this->assertStringContainsString('no-store', $native->headers->get('Cache-Control'));
+            $this->assertSame('synthetic pdf bytes', $native->streamedContent());
+
+            $this->getJson("/admin/items/{$other->id}/files/{$file->id}/download")->assertNotFound();
+            $this->getJson("/api/v1/admin/items/{$other->id}/files/{$file->id}?prepare=1")
+                ->assertNotFound()->assertJsonPath('message', 'This file is not attached to the item.');
+            $this->getJson("/admin/items/{$product->id}/files/999999999/download")->assertNotFound();
+
+            $disk->delete($path);
+            $this->getJson($api.'?prepare=1')->assertNotFound()
+                ->assertJsonPath('message', 'The uploaded file is no longer available.');
+            $this->getJson($web)->assertNotFound();
+        } finally {
+            $disk->delete($path);
+        }
+    }
+
+    public function testAdminFileStorageFailureReturnsAnActionableErrorBeforeStreaming(): void
+    {
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $product = $this->product($workspace, $creator);
+        $file = FileEntry::query()->create([
+            'name' => 'Unavailable.pdf',
+            'file_name' => Str::random(20).'.pdf',
+            'mime' => 'application/pdf',
+            'file_size' => 12,
+            'extension' => 'pdf',
+            'user_id' => $creator->id,
+            'workspace_id' => $workspace->id,
+            'type' => 'file',
+        ]);
+        $product->files()->attach($file->id);
+        $disk = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $disk->shouldReceive('exists')->andReturn(true);
+        $disk->shouldReceive('readStream')->andReturn(null);
+        \Illuminate\Support\Facades\Storage::shouldReceive('build')->andReturn($disk);
+
+        $this->stateful()->actingAs($admin)
+            ->getJson("/api/v1/admin/items/{$product->id}/files/{$file->id}?prepare=1")
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'The file could not be opened. Please try again later.');
+        $this->actingAs($admin, 'web')
+            ->getJson("/admin/items/{$product->id}/files/{$file->id}/download")
+            ->assertStatus(503);
+    }
+
     private function product(Workspace $workspace, User $creator, array $attributes = []): DigitalProduct
     {
         return DigitalProduct::query()->create(array_merge([

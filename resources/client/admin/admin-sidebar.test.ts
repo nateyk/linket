@@ -12,6 +12,11 @@ const itemsPageSource = fs.readFileSync(
   'utf8',
 );
 
+const queueSource = fs.readFileSync(
+  path.resolve('resources/client/admin/digital-products/admin-item-review-queue.tsx'),
+  'utf8',
+);
+
 describe('admin Items navigation', () => {
   test('renders one direct Items link without a Products dropdown', () => {
     expect(source).toContain('render={<NavLink to={DIGITAL_PRODUCTS_PATH} />}');
@@ -25,12 +30,12 @@ describe('admin Items navigation', () => {
     expect(source).toContain('item.action !== DIGITAL_PRODUCTS_PATH');
   });
 
-  test('shows All items and Updated as tabs on the Items page', () => {
-    expect(itemsPageSource).toContain('<Tabs.Tab value="all">');
-    expect(itemsPageSource).toContain('<Trans message="All items" />');
-    expect(itemsPageSource).toContain('<Tabs.Tab value="updated">');
-    expect(itemsPageSource).toContain('<Trans message="Updated" />');
-    expect(itemsPageSource).toContain("scope: value === 'updated' ? 'updated' : null");
+  test('keeps All items and Updates pending in a single actionable review queue', () => {
+    expect(itemsPageSource).toContain('<ItemReviewQueue');
+    expect(itemsPageSource).not.toContain('<Tabs.Tab');
+    expect(queueSource).toContain("label: 'All items'");
+    expect(queueSource).toContain("label: 'Updates pending'");
+    expect(queueSource).toContain("scope: next === 'updated' ? 'updated' : null");
     expect(itemsPageSource).toContain('{resetPage: true}');
   });
 });

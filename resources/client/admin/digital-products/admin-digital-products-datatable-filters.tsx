@@ -21,7 +21,9 @@ export const AdminDigitalProductsDatatableFilters: BackendFilter[] = [
           {label: <Trans message="Pending review" />, value: 'pending_approval'},
           {label: <Trans message="Approved" />, value: 'approved'},
           {label: <Trans message="Rejected" />, value: 'rejected'},
-          {label: <Trans message="Published" />, value: 'published'},
+          {label: <Trans message="Draft" />, value: 'draft'},
+          {label: <Trans message="Approved (no updates)" />, value: 'published'},
+          {label: <Trans message="Archived" />, value: 'archived'},
         ]}
       />
     ),

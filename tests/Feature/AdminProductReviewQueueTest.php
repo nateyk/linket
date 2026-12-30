@@ -105,6 +105,50 @@ class AdminProductReviewQueueTest extends TestCase
         $this->assertFalse($rows->get($clean->id)['has_pending_update']);
     }
 
+    public function testQueueIncludesDraftAndArchivedWithoutAllowingModerationOfInactiveItems(): void
+    {
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $draft = $this->product($workspace, $creator, ['status' => 'draft', 'type' => 'ebook']);
+        $archived = $this->product($workspace, $creator, ['status' => 'archived', 'type' => 'audio']);
+        $pending = $this->product($workspace, $creator, ['status' => 'pending_approval']);
+        $approved = $this->product($workspace, $creator, ['status' => 'approved', 'type' => 'course']);
+        $updated = $this->product($workspace, $creator, [
+            'status' => 'approved',
+            'review_requested_at' => now(),
+            'pending_review_snapshot' => ['title' => 'Previous title'],
+        ]);
+        $this->stateful()->actingAs($admin);
+
+        foreach ([
+            ['status=draft', 'draft', [$draft->id]],
+            ['status=archived', 'archived', [$archived->id]],
+            ['status=pending_approval', 'pending_approval', [$pending->id]],
+            ['scope=updated', 'updated', [$updated->id]],
+            ['status=published', 'published', [$approved->id]],
+            ['status=approved', 'approved', [$approved->id, $updated->id]],
+        ] as [$filter, $counter, $expected]) {
+            $response = $this->getJson('/api/v1/admin/items?'.$filter)->assertOk();
+            $this->assertEqualsCanonicalizing($expected, collect($response->json('data'))->pluck('id')->all());
+            $response->assertJsonPath('meta.counters.'.$counter.'.total', count($expected));
+        }
+
+        $this->getJson('/api/v1/admin/items?scope=updated')->assertJsonPath('data.0.update_reverts_on_rejection', true);
+        $page = $this->getJson('/api/v1/admin/items?status=approved&perPage=1&page=2')->assertOk();
+        $page->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.per_page', 1)
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('meta.counters.approved.total', 2);
+
+        foreach ([$draft, $archived] as $inactive) {
+            $this->postJson("/api/v1/admin/items/{$inactive->id}/approve")->assertStatus(422);
+            $this->postJson("/api/v1/admin/items/{$inactive->id}/reject", ['reason' => 'Not actionable'])->assertStatus(422);
+            $this->assertSame($inactive->status, $inactive->fresh()->status);
+        }
+    }
+
     public function testAdminCanApproveAPendingUpdate(): void
     {
         $admin = $this->createAdmin();

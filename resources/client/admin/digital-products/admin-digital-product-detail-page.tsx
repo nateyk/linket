@@ -20,6 +20,7 @@ import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
   CheckIcon,
+  ChevronDownIcon,
   FileIcon,
   XIcon,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ import {
   type AdminDigitalProductStatus,
   looksLikeHtml,
   ProductStatusBadge,
+  ProductTypeLabel,
 } from './admin-digital-product-display';
 import {
   adminDigitalProductDetailBaseKey,
@@ -46,7 +48,7 @@ type HistoryEvent = {
   from_status: string | null;
   to_status: string | null;
   reason: string | null;
-  meta: {changed?: string[]; review_requested?: boolean} | null;
+  meta: {changed?: string[]; restored?: string[]; review_requested?: boolean} | null;
   created_at: string | null;
 };
 
@@ -61,6 +63,7 @@ type AdminProductDetail = {
   rejection_reason?: string | null;
   review_requested_at?: string | null;
   has_pending_update?: boolean;
+  update_reverts_on_rejection?: boolean;
   pending_changes?: Array<{
     field: string;
     label: string;
@@ -158,7 +161,10 @@ export function Component() {
     product.status === 'pending_approval' || !!product.has_pending_update;
   const isPublished = product.status === 'approved' && !product.has_pending_update;
   const primaryStore = product.stores?.[0];
-  const publicUrl = primaryStore
+  const isListed = product.status === 'approved' && (product.is_course
+    ? !!product.course?.published_at
+    : !!product.files?.length);
+  const publicUrl = primaryStore && isListed
     ? `${primaryStore.short_url.replace(/\/$/, '')}/products/${product.id}`
     : null;
 
@@ -168,93 +174,89 @@ export function Component() {
 
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
-        <DashboardLayout.SectionTitle>
-          <span className="flex items-center gap-2">
-            {product.title}
-            <ProductStatusBadge
-              status={product.status}
-              hasPendingUpdate={product.has_pending_update}
-            />
-          </span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          nativeButton={false}
+          render={<Link to="/admin/items" aria-label={trans({message: 'Back to products'})} />}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+        </Button>
+        <DashboardLayout.SectionTitle render={<h1 />} className="min-w-0">
+          <span className="truncate" title={product.title}>{product.title}</span>
         </DashboardLayout.SectionTitle>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link to="/admin/items" />}
-          >
-            <ArrowLeftIcon />
-            <Trans message="Back to products" />
-          </Button>
-          {publicUrl && (
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={<a href={publicUrl} target="_blank" rel="noreferrer" />}
-            >
-              <ArrowUpRightIcon />
-              <Trans message="View live" />
-            </Button>
-          )}
-          {isPublished && (
-            <Button variant="outline" onClick={() => { setReason(''); setReReviewOpen(true); }}>
-              <Trans message="Send back for review" />
-            </Button>
-          )}
-          {isActionable && (
-            <>
-              <Button
-                variant="outline"
-                color="danger"
-                disabled={reject.isPending}
-                onClick={() => { setReason(''); setRejectOpen(true); }}
-              >
-                <XIcon />
-                <Trans message="Reject" />
-              </Button>
-              <Button disabled={approve.isPending} onClick={() => approve.mutate()}>
-                <CheckIcon />
-                <Trans message="Approve" />
-              </Button>
-            </>
-          )}
-        </div>
       </DashboardLayout.SectionHeader>
 
-      <DashboardLayout.SectionContent>
-        <Tabs.Root defaultValue="details" className="mx-auto w-full max-w-6xl">
-          <Tabs.List variant="line" className="mb-4">
-            <Tabs.Tab value="details">
-              <Trans message="Details" />
-            </Tabs.Tab>
-            <Tabs.Tab value="history">
-              <Trans message="History" />
-            </Tabs.Tab>
-            <Tabs.Tab value="statistics">
-              <Trans message="Statistics" />
-            </Tabs.Tab>
-            <Tabs.Tab value="reviews">
-              <Trans message="Reviews" />
-            </Tabs.Tab>
-          </Tabs.List>
-          <Tabs.Panel value="details">
-            <DetailsPanel product={product} />
-          </Tabs.Panel>
-          <Tabs.Panel value="history">
-            <HistoryPanel history={product.history ?? []} />
-          </Tabs.Panel>
-          <Tabs.Panel value="statistics">
-            <StatisticsPanel
-              productId={String(product.id)}
-              queryKey={['adminProductStatistics']}
-              endpoint={`/api/v1/admin/items/${product.id}/statistics`}
-              currency={product.currency}
+      <DashboardLayout.SectionContent className="min-w-0 overflow-y-auto">
+        <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,300px)]">
+          <aside className="min-w-0 self-start lg:order-last lg:sticky lg:top-0" aria-label={trans({message: 'Product info'})}>
+            <ReviewRail
+              product={product}
+              publicUrl={publicUrl}
+              actions={
+                <>
+                  {isPublished && (
+                    <Button variant="outline" className="w-full" disabled={reReview.isPending} onClick={() => { setReason(''); setReReviewOpen(true); }}>
+                      <Trans message="Send back for review" />
+                    </Button>
+                  )}
+                  {isActionable && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        variant="outline"
+                        color="danger"
+                        disabled={reject.isPending || approve.isPending}
+                        onClick={() => { setReason(''); setRejectOpen(true); }}
+                      >
+                        <XIcon aria-hidden="true" />
+                        <Trans message="Reject" />
+                      </Button>
+                      <Button disabled={approve.isPending || reject.isPending} onClick={() => approve.mutate()}>
+                        <CheckIcon aria-hidden="true" />
+                        <Trans message="Approve" />
+                      </Button>
+                    </div>
+                  )}
+                </>
+              }
             />
-          </Tabs.Panel>
-          <Tabs.Panel value="reviews">
-            <AdminProductReviewsTable productId={String(product.id)} />
-          </Tabs.Panel>
-        </Tabs.Root>
+          </aside>
+          <Tabs.Root defaultValue="details" className="min-w-0">
+            <div className="min-w-0 overflow-x-auto border-b">
+              <Tabs.List variant="line" className="w-max justify-start">
+                <Tabs.Tab value="details">
+                  <Trans message="Details" />
+                </Tabs.Tab>
+                <Tabs.Tab value="history">
+                  <Trans message="History" />
+                </Tabs.Tab>
+                <Tabs.Tab value="statistics">
+                  <Trans message="Statistics" />
+                </Tabs.Tab>
+                <Tabs.Tab value="reviews">
+                  <Trans message="Reviews" />
+                </Tabs.Tab>
+              </Tabs.List>
+            </div>
+            <Tabs.Panel value="details" className="min-w-0">
+              <DetailsPanel product={product} />
+            </Tabs.Panel>
+            <Tabs.Panel value="history">
+              <HistoryPanel history={product.history ?? []} />
+            </Tabs.Panel>
+            <Tabs.Panel value="statistics">
+              <StatisticsPanel
+                productId={String(product.id)}
+                queryKey={['adminProductStatistics']}
+                endpoint={`/api/v1/admin/items/${product.id}/statistics`}
+                currency={product.currency}
+              />
+            </Tabs.Panel>
+            <Tabs.Panel value="reviews">
+              <AdminProductReviewsTable productId={String(product.id)} />
+            </Tabs.Panel>
+          </Tabs.Root>
+        </div>
       </DashboardLayout.SectionContent>
 
       <Dialog.Root open={rejectOpen} onOpenChange={setRejectOpen}>
@@ -266,7 +268,15 @@ export function Component() {
                 <Trans message="Reject product" />
               </Dialog.Title>
               <Dialog.Description>
-                <Trans message="Explain what the creator should change. This is sent with the rejection." />
+                {product.has_pending_update ? (
+                  product.update_reverts_on_rejection ? (
+                    <Trans message="Rejecting this update restores the previous approved version. Your reason will be sent to the creator." />
+                  ) : (
+                    <Trans message="No previous approved snapshot is available. Rejecting this update removes the product from publication." />
+                  )
+                ) : (
+                  <Trans message="Explain what the creator should change. This is sent with the rejection." />
+                )}
               </Dialog.Description>
             </Dialog.Header>
             <Dialog.Body>
@@ -351,214 +361,181 @@ export function Component() {
 
 function DetailsPanel({product}: {product: AdminProductDetail}) {
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="space-y-4 lg:col-span-2">
-        {product.pending_changes && product.pending_changes.length > 0 && (
-          <Card.Root>
-            <Card.Header>
-              <Card.Title>
-                <Trans message="Pending changes" />
-              </Card.Title>
-            </Card.Header>
-            <Card.Content className="space-y-2 text-sm">
-              {product.pending_changes.map(change => (
-                <div
-                  key={change.field}
-                  className="flex flex-wrap items-baseline gap-2"
-                >
-                  <span className="font-medium">{change.label}</span>
-                  <span className="text-muted-foreground line-through">
-                    {change.before}
-                  </span>
-                  <span aria-hidden="true">→</span>
-                  <span>{change.after}</span>
+    <div className="min-w-0 space-y-3">
+      {!!product.pending_changes?.length && (
+        <Card.Root size="sm" className="min-w-0">
+          <Card.Header>
+            <h2 className="font-semibold"><Trans message="Pending changes" /></h2>
+          </Card.Header>
+          <Card.Content className="divide-y text-sm">
+            {product.pending_changes.map(change => (
+              <div key={change.field} className="grid min-w-0 grid-cols-2 gap-2 py-2 first:pt-0 last:pb-0">
+                <p className="col-span-2 min-w-0 font-medium [overflow-wrap:anywhere]">{change.label}</p>
+                <div className="min-w-0 rounded-card-sm bg-muted/50 p-2">
+                  <p className="text-xs text-muted-foreground"><Trans message="Before" /></p>
+                  <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{change.before}</p>
                 </div>
-              ))}
-            </Card.Content>
-          </Card.Root>
-        )}
-        <Card.Root>
-          <Card.Content className="space-y-4 p-4">
-            {product.cover?.url ? (
-              <img
-                src={product.cover.url}
-                alt={product.title}
-                className="aspect-video w-full rounded-card border object-cover"
-              />
-            ) : (
-              <div className="flex aspect-video w-full items-center justify-center rounded-card border bg-muted text-muted-foreground">
-                <FileIcon className="size-6" aria-hidden="true" />
+                <div className="min-w-0 rounded-card-sm border bg-card p-2">
+                  <p className="text-xs text-muted-foreground"><Trans message="After" /></p>
+                  <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{change.after}</p>
+                </div>
               </div>
-            )}
+            ))}
+          </Card.Content>
+        </Card.Root>
+      )}
+
+      <Card.Root size="sm" className="min-w-0">
+        <Card.Content className="space-y-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-card-sm border bg-muted sm:size-24">
+              {product.cover?.url ? (
+                <img src={product.cover.url} alt="" className="size-full object-cover" />
+              ) : (
+                <FileIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
+              <h2 className="text-base font-semibold [overflow-wrap:anywhere]">{product.title}</h2>
+              <p className="text-sm text-muted-foreground"><ProductTypeLabel type={product.type} /> · #{product.id}</p>
+              <p className="text-sm font-medium tabular-nums">
+                {product.price_cents === 0 ? <Trans message="Free" /> : formatMoney(product.price_cents, product.currency)}
+              </p>
+            </div>
+          </div>
+          <details open className="group min-w-0 border-t pt-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              <Trans message="Description" />
+              <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
             {product.description ? (
               looksLikeHtml(product.description) ? (
                 <div
-                  className="prose prose-sm max-w-none dark:prose-invert"
+                  className="prose prose-sm mt-2 max-w-none min-w-0 [overflow-wrap:anywhere] [&_img]:h-auto [&_img]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto dark:prose-invert"
                   dangerouslySetInnerHTML={{__html: product.description}}
                 />
               ) : (
-                <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                  {product.description}
-                </p>
+                <p className="mt-2 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{product.description}</p>
               )
             ) : (
-              <p className="text-sm text-muted-foreground">
-                <Trans message="No description provided." />
-              </p>
+              <p className="mt-2 text-sm text-muted-foreground"><Trans message="No description provided." /></p>
             )}
-          </Card.Content>
-        </Card.Root>
+          </details>
+        </Card.Content>
+      </Card.Root>
 
-        {product.learning_outcomes && product.learning_outcomes.length > 0 && (
-          <Card.Root>
-            <Card.Header>
-              <Card.Title>
-                <Trans message="Learning outcomes" />
-              </Card.Title>
-            </Card.Header>
-            <Card.Content>
-              <ul className="list-disc space-y-1 ps-5 text-sm">
-                {product.learning_outcomes.map((outcome, index) => (
-                  <li key={index}>{outcome}</li>
-                ))}
-              </ul>
-            </Card.Content>
-          </Card.Root>
-        )}
-
-        <Card.Root>
+      {!!product.learning_outcomes?.length && (
+        <Card.Root size="sm" className="min-w-0">
           <Card.Header>
-            <Card.Title>
-              <Trans message="Files" />
-            </Card.Title>
+            <h2 className="font-semibold"><Trans message="Learning outcomes" /></h2>
           </Card.Header>
-          <Card.Content className="space-y-2">
-            {product.files && product.files.length > 0 ? (
-              product.files.map(file => (
-                <div
-                  key={file.id}
-                  className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{file.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {file.extension.toUpperCase()} •{' '}
-                      {prettyBytes(file.file_size)}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    nativeButton={false}
-                    render={
-                      <a href={file.download_path} target="_blank" rel="noreferrer" />
-                    }
-                  >
-                    <Trans message="Download" />
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                <Trans message="No files attached." />
-              </p>
-            )}
+          <Card.Content>
+            <ul className="list-disc space-y-1 ps-5 text-sm [overflow-wrap:anywhere]">
+              {product.learning_outcomes.map((outcome, index) => <li key={index}>{outcome}</li>)}
+            </ul>
           </Card.Content>
         </Card.Root>
+      )}
 
-        {product.is_course && product.course && (
-          <Card.Root>
-            <Card.Header>
-              <Card.Title>
-                <Trans message="Course" />
-              </Card.Title>
-            </Card.Header>
-            <Card.Content className="grid gap-3 sm:grid-cols-3">
-              <DetailStat
-                label="Chapters"
-                value={String(product.course.chapters_count)}
-              />
-              <DetailStat
-                label="Lessons"
-                value={String(product.course.lessons_count)}
-              />
-              <DetailStat
-                label="Published lessons"
-                value={String(product.course.published_lessons_count)}
-              />
-            </Card.Content>
-          </Card.Root>
-        )}
-      </div>
-
-      <Card.Root className="h-fit">
+      <Card.Root size="sm" className="min-w-0">
         <Card.Header>
-          <Card.Title>
-            <Trans message="Product info" />
-          </Card.Title>
+          <h2 className="font-semibold"><Trans message="Files" /> <span className="font-normal text-muted-foreground">({product.files?.length ?? 0})</span></h2>
         </Card.Header>
-        <Card.Content className="space-y-3 text-sm">
-          <DetailRow label="ID">
-            {String(product.id).padStart(4, '0')}
-          </DetailRow>
-          <DetailRow label="Type">{product.type ?? 'digital'}</DetailRow>
-          <DetailRow label="Price">
-            {product.price_cents === 0 ? (
-              <Trans message="Free" />
-            ) : (
-              formatMoney(product.price_cents, product.currency)
-            )}
-          </DetailRow>
+        <Card.Content className="divide-y text-sm">
+          {product.files?.length ? product.files.map(file => (
+            <div key={file.id} className="flex min-w-0 items-center gap-2 py-2 first:pt-0 last:pb-0">
+              <FileIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium [overflow-wrap:anywhere]">{file.name}</p>
+                <p className="text-xs text-muted-foreground">{file.extension?.toUpperCase()} · {prettyBytes(file.file_size)}</p>
+              </div>
+              <AdminFileDownload path={file.download_path} />
+            </div>
+          )) : (
+            <p className="text-sm text-muted-foreground"><Trans message="No files attached." /></p>
+          )}
+        </Card.Content>
+      </Card.Root>
+
+      {product.is_course && product.course && (
+        <Card.Root size="sm" className="min-w-0">
+          <Card.Header>
+            <h2 className="font-semibold"><Trans message="Course" /></h2>
+          </Card.Header>
+          <Card.Content className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <DetailStat label="Chapters" value={String(product.course.chapters_count)} />
+            <DetailStat label="Lessons" value={String(product.course.lessons_count)} />
+            <DetailStat label="Published lessons" value={String(product.course.published_lessons_count)} />
+          </Card.Content>
+        </Card.Root>
+      )}
+    </div>
+  );
+}
+
+function ReviewRail({
+  product,
+  publicUrl,
+  actions,
+}: {
+  product: AdminProductDetail;
+  publicUrl: string | null;
+  actions: ReactNode;
+}) {
+  return (
+    <Card.Root size="sm" className="min-w-0">
+      <Card.Header>
+        <h2 className="font-semibold"><Trans message="Review status" /></h2>
+      </Card.Header>
+      <Card.Content className="min-w-0 space-y-3 text-sm">
+        <ProductStatusBadge status={product.status} hasPendingUpdate={product.has_pending_update} />
+        {product.rejection_reason && (
+          <div className="rounded-card-sm border border-destructive/30 bg-destructive/5 p-2 [overflow-wrap:anywhere]">
+            <p className="font-medium text-destructive">
+              {product.status === 'rejected' ? <Trans message="Rejection reason" /> : <Trans message="Review reason" />}
+            </p>
+            <p className="mt-1 whitespace-pre-wrap">{product.rejection_reason}</p>
+          </div>
+        )}
+        {actions}
+        {publicUrl && (
+          <Button variant="outline" size="sm" className="w-full" nativeButton={false} render={<a href={publicUrl} target="_blank" rel="noreferrer" />}>
+            <ArrowUpRightIcon aria-hidden="true" />
+            <Trans message="View live" />
+          </Button>
+        )}
+        <dl className="space-y-2 border-t pt-3">
+          <DetailRow label="ID">#{product.id}</DetailRow>
+          <DetailRow label="Type"><ProductTypeLabel type={product.type} /></DetailRow>
           <DetailRow label="Creator">
             {product.creator ? (
-              <span>
+              <>
                 {product.creator.name}
-                <span className="block text-xs text-muted-foreground">
-                  {product.creator.email}
-                </span>
-              </span>
-            ) : (
-              '—'
-            )}
+                <span className="block text-xs text-muted-foreground">{product.creator.email}</span>
+              </>
+            ) : '—'}
           </DetailRow>
-          <DetailRow label="Status">{product.status}</DetailRow>
-          {product.rejection_reason && (
-            <DetailRow label="Rejection reason">
-              <span className="text-destructive">
-                {product.rejection_reason}
-              </span>
-            </DetailRow>
+          <DetailRow label="Created">{product.created_at ? <FormattedDate date={product.created_at} /> : '—'}</DetailRow>
+          {product.review_requested_at && (
+            <DetailRow label="Submitted"><FormattedDate date={product.review_requested_at} /></DetailRow>
           )}
-          <DetailRow label="Created">
-            <FormattedDate date={product.created_at} />
-          </DetailRow>
-          <DetailRow label="Approved">
-            <FormattedDate date={product.approved_at} />
-          </DetailRow>
+          <DetailRow label="Approved">{product.approved_at ? <FormattedDate date={product.approved_at} /> : '—'}</DetailRow>
           <DetailRow label="Stores">
-            {product.stores && product.stores.length > 0 ? (
+            {product.stores?.length ? (
               <span className="flex flex-col gap-1">
                 {product.stores.map(store => (
-                  <a
-                    key={store.id}
-                    href={store.short_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:underline"
-                  >
+                  <a key={store.id} href={store.short_url} target="_blank" rel="noreferrer" className="hover:underline [overflow-wrap:anywhere]">
                     {store.name}
                   </a>
                 ))}
               </span>
-            ) : (
-              '—'
-            )}
+            ) : '—'}
           </DetailRow>
-          <DetailRow label="Sales">{String(product.sales_count)}</DetailRow>
-          <DetailRow label="Reviews">{String(product.reviews_count)}</DetailRow>
-        </Card.Content>
-      </Card.Root>
-    </div>
+          <DetailRow label="Sales">{product.sales_count}</DetailRow>
+          <DetailRow label="Reviews">{product.reviews_count}</DetailRow>
+        </dl>
+      </Card.Content>
+    </Card.Root>
   );
 }
 
@@ -578,7 +555,7 @@ function HistoryPanel({history}: {history: HistoryEvent[]}) {
       <Card.Content className="divide-y p-0">
         {history.map(event => (
           <div key={event.id} className="flex gap-3 p-4 text-sm">
-            <div className="min-w-0 flex-1 space-y-1">
+            <div className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">
                   {eventLabel(event.event)}
@@ -608,6 +585,11 @@ function HistoryPanel({history}: {history: HistoryEvent[]}) {
                     message="Changed: :fields"
                     values={{fields: event.meta.changed.join(', ')}}
                   />
+                </p>
+              )}
+              {!!event.meta?.restored?.length && (
+                <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  <Trans message="Restored: :fields" values={{fields: event.meta.restored.join(', ')}} />
                 </p>
               )}
               {event.meta?.review_requested && (
@@ -641,6 +623,12 @@ function eventLabel(event: string) {
       return <Trans message="Rejected" />;
     case 'update_rejected':
       return <Trans message="Update rejected" />;
+    case 'update_reverted':
+      return <Trans message="Update rejected; previous version restored" />;
+    case 'archived':
+      return <Trans message="Archived" />;
+    case 'unarchived':
+      return <Trans message="Restored to draft" />;
     case 're_review':
       return <Trans message="Sent back for review" />;
     default:
@@ -656,22 +644,52 @@ function DetailRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="text-muted-foreground">
-        <Trans message={label} />
-      </span>
-      <span className="text-end">{children}</span>
+    <div className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-2">
+      <dt className="text-muted-foreground [overflow-wrap:anywhere]"><Trans message={label} /></dt>
+      <dd className="min-w-0 text-end [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
 
 function DetailStat({label, value}: {label: string; value: string}) {
   return (
-    <div className="rounded-md border p-3">
+    <div className="min-w-0">
       <p className="text-xs text-muted-foreground">
         <Trans message={label} />
       </p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
+      <p className="text-base font-semibold tabular-nums">{value}</p>
     </div>
+  );
+}
+
+
+function AdminFileDownload({path}: {path: string}) {
+  const download = useMutation({
+    mutationFn: async () => {
+      const {data} = await apiClient.get<{url: string}>(path, {params: {prepare: 1}});
+      const expectedPath = path.replace(/^\/api\/v1/, '') + '/download';
+      if (data.url !== expectedPath) throw new Error('Invalid download route');
+      // Native navigation keeps even large files out of the JavaScript heap.
+      // The web route still verifies the session and item attachment.
+      const link = document.createElement('a');
+      link.href = data.url;
+      link.download = '';
+      link.click();
+    },
+    onError: error => showHttpErrorToast(
+      error,
+      <Trans message="Could not download the file. Please try again." />,
+    ),
+  });
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="shrink-0"
+      disabled={download.isPending}
+      onClick={() => download.mutate()}
+    >
+      <Trans message={download.isPending ? 'Preparing…' : 'Download'} />
+    </Button>
   );
 }

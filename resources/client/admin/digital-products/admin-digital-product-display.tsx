@@ -6,7 +6,8 @@ export type AdminDigitalProductStatus =
   | 'pending_approval'
   | 'approved'
   | 'rejected'
-  | 'draft';
+  | 'draft'
+  | 'archived';
 
 export type AdminDigitalProduct = {
   id: number;
@@ -18,7 +19,8 @@ export type AdminDigitalProduct = {
   rejection_reason?: string | null;
   review_requested_at?: string | null;
   has_pending_update?: boolean;
-  created_at?: string;
+  update_reverts_on_rejection?: boolean;
+  created_at?: string | null;
   creator?: {name: string; email: string};
   cover?: {url: string} | null;
   files?: Array<{id: number; name: string}>;
@@ -31,6 +33,15 @@ export function looksLikeHtml(value: string) {
   return /<[a-z][\s\S]*>/i.test(value);
 }
 
+export function ProductTypeLabel({type}: {type?: string | null}) {
+  switch (type) {
+    case 'course': return <Trans message="Course" />;
+    case 'ebook': return <Trans message="Ebook" />;
+    case 'audio': return <Trans message="Audio" />;
+    default: return <Trans message="Digital download" />;
+  }
+}
+
 export function ProductStatusBadge({
   status,
   hasPendingUpdate = false,
@@ -40,19 +51,10 @@ export function ProductStatusBadge({
 }) {
   if (status === 'approved' && hasPendingUpdate) {
     return (
-      <div className="flex items-center gap-1.5">
-        <Badge variant="positive" className="font-medium">
-          <BadgeCheckIcon className="size-3.5" aria-hidden="true" />
-          <Trans message="Approved" />
-        </Badge>
-        <Badge
-          variant="outline"
-          className="border-amber-200 bg-amber-50 font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-300"
-        >
-          <ClockIcon className="size-3.5" aria-hidden="true" />
-          <Trans message="Update" />
-        </Badge>
-      </div>
+      <Badge variant="outline" className="border-border bg-muted font-medium text-foreground">
+        <ClockIcon className="size-3.5" aria-hidden="true" />
+        <Trans message="Updates pending" />
+      </Badge>
     );
   }
   if (status === 'approved') {
@@ -71,6 +73,9 @@ export function ProductStatusBadge({
       </Badge>
     );
   }
+  if (status === 'archived') {
+    return <Badge variant="secondary" className="font-medium"><Trans message="Archived" /></Badge>;
+  }
   if (status === 'draft') {
     return (
       <Badge variant="secondary" className="font-medium">
@@ -82,7 +87,7 @@ export function ProductStatusBadge({
   return (
     <Badge
       variant="outline"
-      className="border-amber-200 bg-amber-50 font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-300"
+      className="border-border bg-muted font-medium text-foreground"
     >
       <ClockIcon className="size-3.5" aria-hidden="true" />
       <Trans message="Pending" />
