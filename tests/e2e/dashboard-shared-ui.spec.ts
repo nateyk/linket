@@ -403,3 +403,22 @@ test('messages distinguishes failed inbox fetch from an empty inbox and retries 
   await expect(page.getByText('Unable to load conversations')).toHaveCount(0);
   expect(await page.locator('body').getAttribute('data-inbox-retry')).toBe('same-document');
 });
+
+test('tracking pixels replaces the previous title and exposes its H1 during SPA navigation', async ({page}) => {
+  test.skip(!isolatedDashboardQA, 'Requires disposable belink_test and loopback server');
+  await page.setViewportSize({width: 1440, height: 900});
+  await signIn(page);
+  await page.goto('/dashboard/withdrawals');
+  await expect(page.getByRole('heading', {name: /^Withdrawals/})).toBeVisible();
+  await expect(page).toHaveTitle(/^Withdrawals - /);
+  await page.evaluate(() => { document.body.dataset.pixelsNavigation = 'same-document'; });
+
+  await page.getByRole('navigation', {name: 'Main navigation'})
+    .getByRole('link', {name: 'Tracking pixels', exact: true}).click();
+  await expect(page).toHaveURL(/\/dashboard\/pixels(?:\?|$)/);
+  await expect(page.getByRole('heading', {level: 1, name: 'Tracking pixels', exact: true})).toBeVisible();
+  await expect(page).toHaveTitle(/^Tracking pixels - /);
+  await expect(page.getByRole('button', {name: 'About tracking pixels'})).toBeVisible();
+  await expect(page.getByText('No tracking pixels yet')).toBeVisible();
+  expect(await page.locator('body').getAttribute('data-pixels-navigation')).toBe('same-document');
+});
