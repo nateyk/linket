@@ -15,6 +15,7 @@ import {useShowGlobalLoadingBar} from '@common/core/use-show-global-loading-bar'
 import {AddFilterButton} from '@common/datatable/filters/add-filter-button';
 import {FilterList} from '@common/datatable/filters/filter-list/filter-list';
 import {showHttpErrorToast} from '@common/http/errors/show-http-error-toast';
+import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Footer} from '@common/ui/footer/footer';
 import {Button} from '@shadcn/button/button';
@@ -84,15 +85,17 @@ export function Component() {
     listTrackingPixelsOptions(routeType, searchParams),
   );
   const items = query.data?.data ?? [];
+  const title = <Trans message="Tracking pixels" />;
 
   useShowGlobalLoadingBar({isLoading});
 
   return (
     <DashboardLayout.MainSection>
+      <StaticPageTitle>{title}</StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle>
-          <Trans message="Tracking pixels" />
+          <h1 className="min-w-0 truncate">{title}</h1>
           <InfoTrigger />
         </DashboardLayout.SectionTitle>
         <NewTrackingPixelButton />
