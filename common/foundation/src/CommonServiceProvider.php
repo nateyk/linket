@@ -329,7 +329,7 @@ class CommonServiceProvider extends ServiceProvider
             'fortify',
             'log-viewer',
             'geoip',
-            'sentry',
+            // Sentry keeps the application release and per-host configuration.
             'sanctum',
             // "default" for cache will not get overridden, otherwise
             'cache',
