@@ -72,7 +72,7 @@ class UsageController extends Controller
         );
 
         $storesUsed = Store::query()
-            ->where('workspace_id', $workspaceId)
+            ->where('user_id', $owner->id)
             ->whereNull('deleted_at')
             ->count();
 
@@ -82,6 +82,15 @@ class UsageController extends Controller
         $workspacesUsed = Workspace::where('owner_id', $owner->id)->count();
 
         $storesUsage = $this->getUsage(Store::class);
+        $storefrontLimit = $benefits['max_storefronts'];
+        if ($storefrontLimit !== null) {
+            $storesUsage['total'] = $storesUsage['total'] === null
+                ? $storefrontLimit
+                : min($storefrontLimit, $storesUsage['total']);
+            if ($storesUsed >= $storefrontLimit && $storesUsage['create']['allowed']) {
+                $storesUsage['create'] = ['allowed' => false, 'reason' => PolicyFailReason::OVER_QUOTA];
+            }
+        }
 
         return response()->json([
             'data' => [
@@ -138,7 +147,7 @@ class UsageController extends Controller
                 'storefronts' => [
                     'used' => $storefrontsUsed,
                     /** @var int|null */
-                    'total' => $benefits['max_stores'] ?? $benefits['max_storefronts'] ?? null,
+                    'total' => $benefits['max_storefronts'],
                 ],
                 'workspaces' => [
                     'used' => $workspacesUsed,

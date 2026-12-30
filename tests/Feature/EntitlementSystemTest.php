@@ -227,6 +227,148 @@ class EntitlementSystemTest extends TestCase
         $response->assertStatus(422);
     }
 
+    public function testLaunchPricingUsageAndStoreCreationAgreeWithLegacyNullStorefrontCaps(): void
+    {
+        $creator = $this->createCreator();
+        $plan = $creator->getSubscriptionProduct();
+        $plan->update([
+            'hidden' => false,
+            'active' => true,
+            'storefront_benefits' => [
+                'max_products' => 5,
+                'max_storefronts' => null,
+                'max_stores' => null,
+                'commission_bps' => 375,
+            ],
+        ]);
+
+        $pro = Product::query()->where('system_key', 'pro')->first()
+            ?? Product::query()->create([
+                'uuid' => Str::uuid(),
+                'name' => 'Pro',
+                'system_key' => 'pro',
+                'free' => false,
+            ]);
+        $pro->update([
+            'hidden' => false,
+            'active' => true,
+            'storefront_benefits' => [
+                'max_products' => null,
+                'max_storefronts' => null,
+                'max_stores' => null,
+                'commission_bps' => 125,
+            ],
+        ]);
+
+        $pricing = $this->withHeader('Referer', config('app.url'))
+            ->getJson('/api/v1/billing/products?fields_preset=pricing-page')
+            ->assertOk();
+        foreach ([$plan, $pro] as $tier) {
+            $publicPlan = collect($pricing->json('data'))->firstWhere('id', $tier->id);
+            $this->assertNotNull($publicPlan);
+            $this->assertSame(1, $publicPlan['storefront_benefits']['max_storefronts']);
+            $this->assertSame(1, $publicPlan['storefront_benefits']['max_stores']);
+            $this->assertContains('1 storefront', $publicPlan['pricing_features']);
+            $this->assertNotContains('Unlimited storefronts', $publicPlan['pricing_features']);
+        }
+
+        $this->withoutVite();
+        $html = $this->get(app(\App\Core\Seo\CanonicalUrl::class)->platform('pricing'))
+            ->assertOk()->getContent();
+        $this->assertGreaterThanOrEqual(2, substr_count($html, '<p>1 storefront</p>'));
+
+        \App\Biolinks\Models\Biolink::query()->create([
+            'back_half' => Str::random(5),
+            'name' => 'First Storefront',
+            'user_id' => $creator->id,
+            'workspace_id' => $creator->workspaces()->first()->id,
+        ]);
+        foreach (['stores.create', 'biolinks.create'] as $permission) {
+            $creator->permissions()->syncWithoutDetaching([
+                Permission::query()->firstOrCreate(['name' => $permission])->id => [
+                    'restrictions' => json_encode([['name' => 'count', 'value' => 999999]]),
+                ],
+            ]);
+        }
+        $this->stateful()->actingAs($creator->fresh())->get('/api/v1/usage')
+            ->assertOk()
+            ->assertJsonPath('data.storefronts.total', 1)
+            ->assertJsonPath('data.storefronts.used', 1)
+            ->assertJsonPath('data.stores.create.allowed', false)
+            ->assertJsonPath('data.biolinks.create.allowed', false);
+
+        foreach (['stores', 'biolinks'] as $route) {
+            $this->stateful()->actingAs($creator->fresh())
+                ->postJson('/api/v1/'.$route, ['name' => 'Second Storefront'])
+                ->assertStatus(422);
+        }
+
+        $this->assertNull($plan->fresh()->storefront_benefits['max_storefronts']);
+        $this->assertNull($pro->fresh()->storefront_benefits['max_storefronts']);
+        $this->assertSame(375, $plan->fresh()->storefront_benefits['commission_bps']);
+        $this->assertSame(125, $pro->fresh()->storefront_benefits['commission_bps']);
+    }
+
+    public function testCanonicalProStorefrontUsageIsCreatorWideAndBothRoutesEnforceIt(): void
+    {
+        $creator = $this->createCreator();
+        $pro = Product::query()->where('system_key', 'pro')->first()
+            ?? Product::query()->create([
+                'name' => 'Pro',
+                'uuid' => Str::uuid(),
+                'free' => false,
+                'system_key' => 'pro',
+            ]);
+        $pro->update(['storefront_benefits' => ['max_storefronts' => null]]);
+        \Common\Billing\Subscription::query()->create([
+            'user_id' => $creator->id,
+            'product_id' => $pro->id,
+            'price_id' => \Common\Billing\Models\Price::query()->create([
+                'product_id' => $pro->id,
+                'amount' => 299,
+                'currency' => 'ETB',
+                'interval' => 'month',
+                'interval_count' => 1,
+            ])->id,
+            'gateway_name' => 'none',
+            'gateway_status' => 'active',
+            'renews_at' => now()->addDays(30),
+        ]);
+        // Give the synthetic actor unrestricted legacy permissions so that
+        // the test exercises the storefront entitlement, not Gate's old quota.
+        foreach (['stores.create', 'biolinks.create'] as $permission) {
+            $creator->permissions()->syncWithoutDetaching([
+                Permission::query()->firstOrCreate(['name' => $permission])->id => [
+                    'restrictions' => json_encode([['name' => 'count', 'value' => 999999]]),
+                ],
+            ]);
+        }
+
+        $creator->refresh();
+        $this->assertSame($pro->id, $creator->getSubscriptionProduct()->id);
+        $otherWorkspace = (new CreateWorkspace())->execute([
+            'owner_id' => $creator->id,
+            'name' => 'Second workspace',
+        ]);
+        \App\Biolinks\Models\Biolink::query()->create([
+            'back_half' => Str::random(5),
+            'name' => 'Other workspace store',
+            'user_id' => $creator->id,
+            'workspace_id' => $otherWorkspace->id,
+        ]);
+
+        $this->stateful()->actingAs($creator->fresh())->get('/api/v1/usage')
+            ->assertOk()
+            ->assertJsonPath('data.storefronts.total', 1)
+            ->assertJsonPath('data.storefronts.used', 1)
+            ->assertJsonPath('data.stores.create.allowed', false);
+        foreach (['stores', 'biolinks'] as $route) {
+            $this->stateful()->actingAs($creator->fresh())
+                ->postJson('/api/v1/'.$route, ['name' => 'Another storefront'])
+                ->assertUnprocessable();
+        }
+    }
+
     public function testTrackingPixelsBlockedWhenDisabled(): void
     {
         $creator = $this->createCreator();

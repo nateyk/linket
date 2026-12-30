@@ -47,13 +47,15 @@ const positionItems = [
   {value: 4, label: <Trans message="Fifth" />},
 ];
 
-export function CrupdatePlanForm() {
+export function CrupdatePlanForm({
+  canonicalPro = false,
+}: {canonicalPro?: boolean}) {
   return (
     <div className="flex flex-col gap-10">
       <GeneralSection />
       <PricingListForm />
       <CommerceSection />
-      <CreatorSection />
+      <CreatorSection canonicalPro={canonicalPro} />
       <GrowthSection />
       <AdvancedSection />
     </div>
@@ -370,7 +372,8 @@ function CommerceSection() {
   );
 }
 
-function CreatorSection() {
+function CreatorSection({canonicalPro}: {canonicalPro: boolean}) {
+  const free = useWatch<CrupdatePlanFormValues>({name: 'free'});
   return (
     <FieldSet.Root>
       <FieldSet.Legend>
@@ -381,8 +384,10 @@ function CreatorSection() {
           name="storefront_benefits.max_storefronts"
           label={<Trans message="Storefronts" />}
           description={
-            <Trans message="Maximum number of storefronts (link in bio) per workspace." />
+            <Trans message="Maximum number of storefronts per creator across all workspaces." />
           }
+          finiteOnly={canonicalPro || !!free}
+          fixedValue={free ? 1 : undefined}
         />
         <LimitField
           name="storefront_benefits.max_workspaces"
@@ -428,12 +433,20 @@ type LimitFieldProps = {
     | 'storefront_benefits.max_workspaces';
   label: ReactNode;
   description?: ReactNode;
+  finiteOnly?: boolean;
+  fixedValue?: number;
 };
 
-function LimitField({name, label, description}: LimitFieldProps) {
+function LimitField({
+  name,
+  label,
+  description,
+  finiteOnly = false,
+  fixedValue,
+}: LimitFieldProps) {
   const {watch, setValue} = useFormContext<CrupdatePlanFormValues>();
-  const value = watch(name) as number | null | undefined;
-  const unlimited = value === null || value === undefined;
+  const value = fixedValue ?? (watch(name) as number | null | undefined);
+  const unlimited = !finiteOnly && (value === null || value === undefined);
 
   return (
     <Field.Root>
@@ -444,21 +457,23 @@ function LimitField({name, label, description}: LimitFieldProps) {
           min={0}
           step={1}
           className="max-w-32"
-          value={unlimited ? '' : value}
-          disabled={unlimited}
+          value={unlimited ? '' : value ?? 1}
+          disabled={unlimited || fixedValue !== undefined}
           onChange={e =>
             setValue(name, Number(e.target.value), {shouldDirty: true})
           }
         />
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-          <Switch
-            checked={unlimited}
-            onCheckedChange={checked =>
-              setValue(name, checked ? null : 1, {shouldDirty: true})
-            }
-          />
-          <Trans message="Unlimited" />
-        </label>
+        {!finiteOnly && (
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+            <Switch
+              checked={unlimited}
+              onCheckedChange={checked =>
+                setValue(name, checked ? null : 1, {shouldDirty: true})
+              }
+            />
+            <Trans message="Unlimited" />
+          </label>
+        )}
       </div>
       {description && <Field.Description>{description}</Field.Description>}
     </Field.Root>

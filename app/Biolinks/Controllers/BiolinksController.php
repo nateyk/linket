@@ -78,7 +78,7 @@ class BiolinksController extends Controller
             $creator = User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $entitlements = app(Entitlements::class);
             $plan = $entitlements->planFor($creator);
-            $maxStorefronts = $plan?->free ? 1 : $entitlements->limit($creator, 'max_storefronts');
+            $maxStorefronts = $entitlements->limit($creator, 'max_storefronts');
             if ($maxStorefronts !== null) {
                 $count = Biolink::query()->where('user_id', $creator->id)->whereNull('deleted_at')->count();
                 abort_if($count >= $maxStorefronts, 422, __(
