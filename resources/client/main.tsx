@@ -199,6 +199,7 @@ async function mountApplication() {
           tracesSampleRate: 0.2,
           ignoreErrors: ignoredSentryErrors,
           release: data.sentry_release,
+          environment: data.sentry_environment,
         });
         return Sentry;
       }).catch(error => {

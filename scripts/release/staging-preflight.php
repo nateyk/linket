@@ -25,6 +25,44 @@ try {
     $revision = preg_match('/^[a-f0-9]{40}$/D', $sha) ? $sha : null;
     $checks['release_revision'] = $revision !== null;
 
+    // Advisory only. The workflow's script can be newer than the deployed
+    // artifact, so use only existing Laravel/Sentry facilities here.
+    $diagnostics['sentry'] = ['inspection_complete' => false];
+    try {
+        $projectMatches = static function (mixed $value, string $expected): bool {
+            if (! is_string($value) || trim($value) === '') {
+                return false;
+            }
+
+            try {
+                return Sentry\Dsn::createFromString(trim($value))->getProjectId() === $expected;
+            } catch (Throwable) {
+                // SDK parser errors may contain the original DSN; never log them.
+                return false;
+            }
+        };
+        $traceRate = config('sentry.traces_sample_rate');
+        $traceRate = is_numeric($traceRate) && (float) $traceRate >= 0 && (float) $traceRate <= 1
+            ? (float) $traceRate
+            : null;
+        $configuredPublicPath = realpath(public_path());
+        $artifactPublicPath = realpath(getcwd().'/public');
+        $diagnostics['sentry'] = [
+            'inspection_complete' => true,
+            'release_sha_readable' => is_readable('RELEASE_SHA'),
+            'configured_release_matches_artifact' => $revision !== null && config('sentry.release') === $revision,
+            'configured_release_is_placeholder' => config('sentry.release') === 'xx',
+            'laravel_project_matches' => $projectMatches(config('sentry.dsn'), '4512400565731408'),
+            'react_project_matches' => $projectMatches(config('sentry.react_dsn'), '4512400565796944'),
+            'backend_trace_sample_rate' => $traceRate,
+            'environment_is_qa' => config('sentry.environment') === 'qa',
+            'config_cached' => $app->configurationIsCached(),
+            'cli_public_path_matches_artifact' => $configuredPublicPath !== false && $configuredPublicPath === $artifactPublicPath,
+        ];
+    } catch (Throwable) {
+        // Telemetry diagnostic failure must not change required isolation checks.
+    }
+
     $references = json_decode(base64_decode((string) getenv('PREFLIGHT_REFERENCES_B64'), true) ?: '{}', true) ?: [];
     foreach (['database', 'storage', 'cache', 'queue'] as $kind) {
         $values = $references[$kind] ?? null;
