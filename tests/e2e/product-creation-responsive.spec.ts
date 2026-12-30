@@ -604,6 +604,67 @@ async function mockSyntheticDraftEdit(
   return {get updates() {return updates;}, get submissions() {return submissions;}, methods};
 }
 
+test('manual Save cannot overtake an in-flight isolated draft autosave', async ({page}) => {
+  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires isolated creator fixture');
+  await page.setViewportSize({width: 1280, height: 900});
+  await loginAsSeededCreator(page);
+  const id = 999994;
+  const itemPath = `/api/v1/items/${id}`;
+  const draftPath = `${itemPath}/draft`;
+  const product = {
+    id, title: 'Original draft', description: 'Original copy',
+    price_cents: 1500, currency: 'etb', type: 'digital', status: 'draft',
+    cover: null, cover_file_entry_id: null,
+    files: [{id: 551, name: 'guide.pdf', file_size: 2000, extension: 'pdf'}],
+    samples: [], biolink_ids: [],
+  };
+  let releaseDraft!: () => void;
+  const pending = new Promise<void>(resolve => { releaseDraft = resolve; });
+  let draftCalls = 0;
+  let manualCalls = 0;
+  let manualTitle = '';
+  await page.route('**/api/v1/items**', async route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname !== itemPath && pathname !== draftPath) {
+      await route.continue();
+      return;
+    }
+    if (request.method() === 'GET') {
+      await route.fulfill({json: {data: product}});
+      return;
+    }
+    if (pathname === draftPath) {
+      draftCalls++;
+      if (draftCalls === 1) await pending;
+    } else {
+      manualCalls++;
+      const payload = request.postDataJSON() as {title: string};
+      manualTitle = payload.title;
+    }
+    await route.fulfill({json: {data: {...product, title: manualTitle || product.title}}});
+  });
+  try {
+    await page.goto(`/dashboard/items/${id}/edit`);
+    const title = page.locator('#product-title');
+    const save = page.getByRole('button', {name: 'Save draft'});
+    await expect(title).toHaveValue('Original draft');
+    await title.fill('Older autosave');
+    await expect.poll(() => draftCalls).toBe(1);
+    await expect(save).toBeDisabled();
+    await title.fill('Latest manual edit');
+    await page.keyboard.press('Control+s');
+    expect(manualCalls).toBe(0);
+    releaseDraft();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect.poll(() => manualCalls).toBe(1);
+    expect(manualTitle).toBe('Latest manual edit');
+  } finally {
+    releaseDraft();
+  }
+});
+
 test('a saved draft reports submission validation failure and focuses the invalid field', async ({page}) => {
   test.skip(
     process.env.LINKET_ISOLATED_E2E !== '1',

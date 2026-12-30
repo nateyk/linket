@@ -340,22 +340,32 @@ class PrepareHcE2eCommand extends Command
             ['name' => 'E2E Getting Started'],
             [
                 'description' => 'Synthetic HC category for isolated E2E',
-                // The default article-grid landing displays only the first
-                // root. Place the synthetic fixture first in disposable DBs
+                // Place the synthetic fixture first in disposable DBs
                 // so actual public landing journeys exercise it.
-                'position' => -1,
+                'position' => -3,
             ],
         );
+        $category->update(['position' => -3]);
 
-        // A second root keeps landing `hide_from_structure` from forcing the
-        // only category invisible in articleGrid (BeDesk single-root quirk).
-        HcCategory::query()->firstOrCreate(
+        // The second root exercises discovery-to-hydration category parity.
+        $secondaryRoot = HcCategory::query()->firstOrCreate(
             ['name' => 'E2E Secondary Root'],
             [
                 'description' => 'Synthetic companion root for landing layout',
-                'position' => 2,
+                'position' => 0,
             ],
         );
+        $secondaryRoot->update(['position' => -2]);
+        $secondaryArticle = HcArticle::query()->updateOrCreate(
+            ['slug' => 'e2e-secondary-root-guide'],
+            [
+                'title' => 'E2E Secondary Root Guide',
+                'body' => '<h2>Root guide</h2><p>Visible directly in the second root.</p>',
+                'draft' => false,
+                'author_id' => $author->id,
+            ],
+        );
+        $secondaryArticle->categories()->sync([$secondaryRoot->id]);
 
         $section = HcCategory::query()->firstOrCreate(
             [

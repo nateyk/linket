@@ -118,7 +118,7 @@ beforeEach(() => {
     if (url.startsWith('/api/v1/services/')) {
       return Promise.resolve({data: {data: serverService}});
     }
-    return Promise.resolve({data: {data: stores}});
+    return Promise.resolve({data: {data: url.includes('service-categories') ? [] : stores}});
   });
   api.post.mockResolvedValue({data: {data: serverService}});
   api.put.mockResolvedValue({data: {data: serverService}});
@@ -154,6 +154,7 @@ function mountPage(path: '/dashboard/services/new' | '/dashboard/services/3/edit
       </DashboardLayoutContextProvider>
     </QueryClientProvider>,
   );
+  return router;
 }
 
 /** The loading skeleton is replaced once the stores + service GETs settle. */
@@ -370,8 +371,8 @@ describe('the service form shell', () => {
     mountPage('/dashboard/services/3/edit');
     await waitForForm();
 
-    expect(api.get).toHaveBeenCalledWith('/api/v1/services/3');
-    expect(api.get).toHaveBeenCalledWith('/api/v1/stores?per_page=100');
+    expect(api.get).toHaveBeenCalledWith('/api/v1/services/3', expect.objectContaining({signal: expect.any(AbortSignal)}));
+    expect(api.get).toHaveBeenCalledWith('/api/v1/stores?per_page=100', expect.objectContaining({signal: expect.any(AbortSignal)}));
     expect(
       screen.getByRole('heading', {level: 1, name: /Edit service/}),
     ).toBeTruthy();
@@ -465,6 +466,94 @@ describe('load failure recovery', () => {
     await user.click(screen.getByRole('button', {name: 'Try again'}));
     await waitForForm();
     expect(screen.getByRole('button', {name: 'Preview'})).toBeTruthy();
+  });
+});
+
+describe('isolated service editor resilience', () => {
+  test('pending categories do not block service hydration and Retry keeps edits', async () => {
+    const user = userEvent.setup();
+    let rejectCategories!: (reason: unknown) => void;
+    let categoryCalls = 0;
+    api.get.mockImplementation((url: string) => {
+      if (url.includes('service-categories')) {
+        categoryCalls++;
+        return categoryCalls === 1
+          ? new Promise((_, reject) => { rejectCategories = reject; })
+          : Promise.resolve({data: {data: [{id: 1, name: 'Design', subcategories: []}]}});
+      }
+      return Promise.resolve({data: {data: url.startsWith('/api/v1/services/') ? serverService : stores}});
+    });
+    mountPage('/dashboard/services/3/edit');
+    await waitForForm();
+    expect(titleInput().value).toBe(serverService.title);
+    expect(categoryCalls).toBe(1);
+    await user.clear(titleInput());
+    await user.type(titleInput(), 'Keep this edit');
+    await act(async () => rejectCategories(new Error('Category outage')));
+    expect(await screen.findByText('Categories could not load. Other fields are still available.')).toBeTruthy();
+    await user.click(screen.getByRole('button', {name: 'Retry categories'}));
+    await waitFor(() => expect(categoryCalls).toBe(2));
+    expect(titleInput().value).toBe('Keep this edit');
+    expect(api.get.mock.calls.filter(([url]) => url === '/api/v1/services/3')).toHaveLength(1);
+  });
+
+  test('malformed storefront response is an error, not an empty account', async () => {
+    api.get.mockImplementationOnce(async () => ({data: {unexpected: []}}));
+    mountPage('/dashboard/services/new');
+    expect(await screen.findByText('Unable to load service')).toBeTruthy();
+    expect(screen.queryByText('Create a storefront first')).toBeNull();
+  });
+
+  test('leaving with unsaved edits prompts and Stay keeps the form', async () => {
+    const user = userEvent.setup();
+    const router = mountPage('/dashboard/services/new');
+    await waitForForm();
+    await user.type(titleInput(), 'Unsaved consulting');
+    await act(async () => { await router.navigate('/dashboard/services'); });
+    expect(await screen.findByText('You have unsaved changes')).toBeTruthy();
+    await user.click(screen.getByRole('button', {name: 'Stay here'}));
+    expect(titleInput().value).toBe('Unsaved consulting');
+    expect(router.state.location.pathname).toBe('/dashboard/services/new');
+  });
+
+  test('description validation focuses and names the actual editable control', async () => {
+    const user = userEvent.setup();
+    mountPage('/dashboard/services/3/edit');
+    await waitForForm();
+    const editor = screen.getByRole('textbox', {name: 'Description'});
+    expect(editor.getAttribute('contenteditable')).toBe('true');
+    await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
+    api.put.mockRejectedValueOnce(new AxiosError(
+      'Request failed with status code 422', 'ERR_BAD_REQUEST', undefined, undefined,
+      {status: 422, data: {message: 'The given data was invalid.', errors: {description: ['Description is invalid.']}},
+        statusText: 'Unprocessable Content', headers: {}, config: {} as never},
+    ));
+    await user.click(screen.getByRole('button', {name: 'Save draft'}));
+    expect(await screen.findByText('Description is invalid.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    expect(editor.getAttribute('aria-invalid')).toBe('true');
+    expect(editor.getAttribute('aria-describedby')).toBe('description-error');
+  });
+
+  test('save response cannot overwrite a newer local field', async () => {
+    const user = userEvent.setup();
+    let finish!: (value: unknown) => void;
+    api.put.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    mountPage('/dashboard/services/3/edit');
+    await waitForForm();
+    await user.clear(titleInput());
+    await user.type(titleInput(), 'Before save');
+    await user.click(screen.getByRole('button', {name: 'Save draft'}));
+    expect(titleInput().closest('[role="tabpanel"]')?.hasAttribute('inert')).toBe(true);
+    // jsdom does not enforce inert. Drive a late update to verify the
+    // response reconciliation independently of browser interaction blocking.
+    await user.clear(titleInput());
+    await user.type(titleInput(), 'Later edit');
+    await act(async () => finish({data: {data: {...serverService, title: 'Before save'}}}));
+    expect(titleInput().value).toBe('Later edit');
+    expect(titleInput().closest('[role="tabpanel"]')?.hasAttribute('inert')).toBe(false);
+    await pressSaveShortcut();
+    expect(api.put.mock.calls[1][1]).toMatchObject({title: 'Later edit'});
   });
 });
 

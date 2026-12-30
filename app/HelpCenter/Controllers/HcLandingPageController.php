@@ -8,14 +8,9 @@ class HcLandingPageController extends BaseController
 {
     public function __invoke()
     {
-        $variant = settings('hcLanding.content.variant', 'articleGrid');
-
-        $data = (new HcLandingPageLoader())->loadData([
-            'categoryLimit' => settings('hcLanding.children_per_category', 6),
-            'articleLimit' => settings('hcLanding.articles_per_category', 5),
-            'rootCategoryLimit' => $variant === 'multiProduct' ? 10 : 1,
-            'loadArticles' => $variant === 'categoryGrid',
-        ]);
+        $data = (new HcLandingPageLoader())->loadData(
+            HcLandingPageLoader::landingOptions(),
+        );
 
         $seoTags = app(HelpCenterMetadata::class)->landing();
         if ($seoTags !== null) {

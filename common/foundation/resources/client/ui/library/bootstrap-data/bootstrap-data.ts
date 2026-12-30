@@ -4,6 +4,7 @@ import {CssTheme} from '@ui/themes/css-theme';
 
 export interface BootstrapData {
   sentry_release?: string;
+  sentry_environment?: string;
   is_mobile_device?: boolean;
   settings: Settings;
   user: User | null;

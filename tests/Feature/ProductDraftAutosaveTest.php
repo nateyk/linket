@@ -41,6 +41,41 @@ class ProductDraftAutosaveTest extends TestCase
         $this->assertSame([], $fresh->files()->pluck('file_entries.id')->all());
     }
 
+    public function test_explicitly_cleared_cover_and_description_stay_removed_after_reload(): void
+    {
+        [$creator, $workspace] = $this->creatorContext();
+        $cover = $this->createFile($creator, $workspace, [
+            'name' => 'cover.png',
+            'file_name' => 'cover.png',
+            'mime' => 'image/png',
+            'extension' => 'png',
+        ]);
+        $product = $this->draftProduct($workspace, $creator);
+        $product->update(['cover_file_entry_id' => $cover->id, 'description' => '<p>Original copy</p>']);
+
+        // Omission is a partial update, not a request to unset values.
+        $this->draftResponse($creator, $product, ['price_cents' => 0])->assertOk()
+            ->assertJsonPath('data.cover_file_entry_id', $cover->id)
+            ->assertJsonPath('data.description', '<p>Original copy</p>');
+
+        // The editor sends a null cover and an empty description when cleared.
+        $this->draftResponse($creator, $product, [
+            'cover_file_entry_id' => null,
+            'description' => '',
+        ])->assertOk()
+            ->assertJsonPath('data.cover_file_entry_id', null)
+            ->assertJsonPath('data.description', null);
+
+        $this->stateful()->actingAs($creator)->getJson("/api/v1/items/{$product->id}")
+            ->assertOk()
+            ->assertJsonPath('data.cover_file_entry_id', null)
+            ->assertJsonPath('data.cover', null)
+            ->assertJsonPath('data.description', null);
+        $this->assertNull($product->fresh()->cover_file_entry_id);
+        $this->assertNull($product->fresh()->description);
+        $this->assertSame('Original Draft', $product->fresh()->title);
+    }
+
     public function test_draft_endpoint_accepts_payload_that_strict_update_rejects(): void
     {
         [$creator, $workspace] = $this->creatorContext();

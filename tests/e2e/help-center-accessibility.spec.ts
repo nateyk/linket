@@ -24,19 +24,56 @@ test.describe('Help Center accessibility acceptance (isolated browser)', () => {
     'Requires an explicitly isolated, disposable Help Center database',
   );
 
-  test('public article uses named heading and main landmark at mobile widths', async ({
+  test('public landing retains both roots after hydration and opens a root-only article on first click', async ({page}) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({width: 1363, height: 936});
+    const response = await page.goto('/hc');
+    expect(response?.ok()).toBe(true);
+    const html = await response!.text();
+    expect(html).toContain('E2E Getting Started');
+    expect(html).toContain('E2E Secondary Root Guide');
+    await expect(page.locator('[data-help-discovery]')).toHaveCount(0);
+    await expect(page.getByRole('heading', {name: 'E2E Getting Started'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'E2E Secondary Root', exact: true})).toBeVisible();
+    const articleLink = page.getByRole('link', {name: 'E2E Secondary Root Guide'});
+    await expect(articleLink).toBeVisible();
+    await articleLink.click();
+    await expect(page.getByRole('heading', {level: 1, name: 'E2E Secondary Root Guide'})).toBeVisible();
+    await expect(page).toHaveURL(/\/hc\/articles\/\d+\/e2e-secondary-root-guide$/);
+    const current = page.getByRole('navigation', {name: 'Help Center articles'})
+      .getByRole('link', {name: 'E2E Secondary Root Guide'});
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    await expect(current).toHaveAttribute('href', /\/hc\/articles\/\d+\/e2e-secondary-root-guide$/);
+  });
+
+  test('public article heading and main are inside the first viewport on desktop and mobile', async ({
     page,
   }, testInfo) => {
     test.setTimeout(90_000);
     const {published_article: article} = fixture();
-    await page.goto(article.url);
-    await expect(page.getByRole('main')).toBeVisible();
-    await expect(page.getByRole('heading', {level: 1, name: article.title})).toBeVisible();
-    await expect(page.getByRole('heading', {level: 1})).toHaveCount(1);
 
-    for (const width of [320, 390, 640]) {
+    for (const width of [1440, 1363, 1024, 640, 390, 320]) {
+      await page.setViewportSize({width, height: 900});
+      await page.goto(article.url);
+      const heading = page.getByRole('heading', {level: 1, name: article.title});
+      await expect(page.getByRole('main')).toBeVisible();
+      await expect(heading).toBeInViewport({ratio: 1});
+      await expect(page.getByRole('heading', {level: 1})).toHaveCount(1);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await expectNoHorizontalOverflow(page, width);
     }
+
+    await page.setViewportSize({width: 390, height: 844});
+    await page.reload();
+    const navToggle = page.getByRole('button', {name: 'Help Center navigation'});
+    await expect(navToggle).toBeVisible();
+    await navToggle.press('Enter');
+    const nav = page.getByRole('navigation', {name: 'Help Center articles'});
+    await expect(nav).toBeVisible();
+    const current = nav.getByRole('link', {name: article.title});
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('button', {name: 'Close Help Center navigation'}).press('Enter');
+    await expect(nav).not.toBeVisible();
     await testInfo.attach('public-help-center-390px', {
       body: await page.screenshot({fullPage: true}),
       contentType: 'image/png',

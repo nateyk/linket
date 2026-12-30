@@ -8,6 +8,7 @@ const ignoredElements = ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'];
 
 export interface SearchTriggerButtonProps {
   onTrigger: () => void;
+  'aria-label'?: string;
   onClick?: () => void;
   bg?: string;
   radius?: string;
@@ -48,13 +49,13 @@ export const SearchTriggerButton = forwardRef<
         display="block"
         onClick={e => onTrigger()}
         justify="justify-none"
-        className="flex-shrink-0"
+        className="min-h-11 flex-shrink-0"
       >
         <span
           className={clsx(
             'hidden items-center border bg-background text-muted shadow-sm transition-shadow focus:border-primary/60 focus:outline-none focus:ring focus:ring-primary/focus md:flex',
-            size === 'sm' && 'h-36 gap-6 px-12 text-sm',
-            size === 'lg' && 'text-md h-15 gap-12 px-24',
+            size === 'sm' && 'h-9 gap-2 px-3 text-sm',
+            size === 'lg' && 'text-md h-15 gap-3 px-6',
             bg,
             width,
             radius,

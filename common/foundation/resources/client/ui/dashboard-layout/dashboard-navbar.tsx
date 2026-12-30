@@ -9,11 +9,13 @@ import {MenuOpenIcon} from '@ui/icons/material/MenuOpen';
 export interface DashboardNavbarProps
   extends Omit<NavbarProps, 'toggleButton'> {
   hideToggleButton?: boolean;
+  toggleButtonLabel?: string;
 }
 export function DashboardNavbar({
   children,
   className,
   hideToggleButton,
+  toggleButtonLabel,
   ...props
 }: DashboardNavbarProps) {
   const {
@@ -47,6 +49,8 @@ export function DashboardNavbar({
         shouldShowToggle ? (
           <IconButton
             size="md"
+            aria-label={toggleButtonLabel}
+            aria-expanded={toggleButtonLabel ? leftSidenavStatus === 'open' : undefined}
             onClick={() => {
               if (shouldToggleCompactMode) {
                 handleCompactModeToggle();

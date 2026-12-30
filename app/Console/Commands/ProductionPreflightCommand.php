@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Console\QueueRuntimePolicy;
+use App\Support\SentryRelease;
+use App\Support\SentryRuntimeDiagnostics;
 use Common\Logging\Schedule\ScheduleHealthCommand;
 use Common\Logging\Schedule\ScheduleLogItem;
 use Illuminate\Console\Command;
@@ -49,6 +51,13 @@ class ProductionPreflightCommand extends Command
         $this->checkScheduler($add, $strict);
         $this->checkStorage($add);
         $this->checkOperationalDiagnostics($add);
+        $sentryChecks = SentryRuntimeDiagnostics::checks(
+            config('sentry', []),
+            SentryRelease::resolve(base_path('RELEASE_SHA')),
+        );
+        foreach ($sentryChecks as $name => $check) {
+            $add($name, $check['ok'], $check['detail'], false);
+        }
 
         if ($this->option('json')) {
             $this->line(json_encode([
