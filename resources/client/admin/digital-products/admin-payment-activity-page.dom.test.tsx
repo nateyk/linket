@@ -110,8 +110,10 @@ vi.mock('@shadcn/forms/select/select', async () => {
           {children}
         </Context.Provider>
       ),
-      Trigger: () => null,
-      Value: () => null,
+      Trigger: ({children}: {children: ReactNode}) => (
+        <div data-testid="selected-option">{children}</div>
+      ),
+      Value: ({children}: {children: ReactNode}) => <>{children}</>,
       Content: ({children}: any) => {
         const {value, onValueChange} = React.useContext(Context);
         return (
@@ -245,6 +247,9 @@ it('opens direct transaction details and preserves verification identifiers and 
 it('pages the existing API and resets to page one when filtering, retaining date, type and search', async () => {
   render(<Component />);
   await screen.findByText('Page 1 of 2 · 32 transactions');
+  expect(
+    screen.getAllByTestId('selected-option').map(node => node.textContent),
+  ).toEqual(['All statuses', 'All payment types']);
   fireEvent.click(screen.getByRole('button', {name: 'Next'}));
   await screen.findByText('Page 2 of 2 · 32 transactions');
   expect(screen.getByRole('button', {name: 'Next'})).toHaveProperty(
@@ -260,6 +265,9 @@ it('pages the existing API and resets to page one when filtering, retaining date
   const [status, type] = screen.getAllByRole('combobox');
   fireEvent.change(status, {target: {value: 'paid'}});
   fireEvent.change(type, {target: {value: 'subscription'}});
+  expect(
+    screen.getAllByTestId('selected-option').map(node => node.textContent),
+  ).toEqual(['Paid', 'Subscriptions']);
   fireEvent.change(screen.getByLabelText('Search transactions'), {
     target: {value: 'test-ref'},
   });

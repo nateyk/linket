@@ -244,7 +244,7 @@ function WithdrawalTotals({
       <p className="text-xs text-muted-foreground">
         <Trans message="Amounts by status · matching current filters" />
       </p>
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border bg-border min-[1400px]:grid-cols-5 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border bg-border lg:grid-cols-3 xl:grid-cols-5">
         {statuses.map(item => {
           const counter = counters?.[item.key];
           const amounts = Object.entries(counter?.amounts_by_currency ?? {});

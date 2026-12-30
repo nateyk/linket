@@ -58,7 +58,7 @@ export function PaymentTotals({
       <p className="text-xs text-muted-foreground">
         <Trans message="Payment transactions · matching current filters" />
       </p>
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border bg-border sm:grid-cols-4 2xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border bg-border sm:grid-cols-4 xl:grid-cols-6">
         <Metric
           label="Chapa transactions"
           value={summary?.total_count.toString()}
@@ -88,7 +88,7 @@ export function PaymentTotals({
             undefined
           }
           note="Gross payments, not platform net revenue"
-          className="col-span-2 sm:col-span-4 2xl:col-span-1"
+          className="col-span-2 sm:col-span-4 xl:col-span-2"
         />
       </div>
     </section>
@@ -127,6 +127,21 @@ function Metric({
   );
 }
 
+const statusOptions = {
+  all: 'All statuses',
+  paid: 'Paid',
+  pending: 'Pending',
+  failed: 'Failed',
+} as const;
+
+const purposeOptions = {
+  all: 'All payment types',
+  digital_product: 'Items',
+  subscription: 'Subscriptions',
+  subscription_initial: 'Initial subscriptions',
+  subscription_renewal: 'Subscription renewals',
+} as const;
+
 type Filters = {
   search: string;
   dateFrom: string;
@@ -144,8 +159,8 @@ export function PaymentFilters({
 }) {
   const {search, dateFrom, dateTo, status, purpose} = filters;
   return (
-    <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 2xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
-      <label className="min-w-0 space-y-1 min-[400px]:col-span-2 2xl:col-span-1">
+    <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
+      <label className="min-w-0 space-y-1 min-[400px]:col-span-2 xl:col-span-1">
         <span className="text-xs text-muted-foreground">
           <Trans message="Search" />
         </span>
@@ -203,21 +218,21 @@ export function PaymentFilters({
           }}
         >
           <Select.Trigger aria-label="Status" className="w-full min-w-0">
-            <Select.Value />
+            <Select.Value>
+              <Trans
+                message={
+                  statusOptions[status as keyof typeof statusOptions] ??
+                  statusOptions.all
+                }
+              />
+            </Select.Value>
           </Select.Trigger>
           <Select.Content>
-            <Select.Item value="all">
-              <Trans message="All statuses" />
-            </Select.Item>
-            <Select.Item value="paid">
-              <Trans message="Paid" />
-            </Select.Item>
-            <Select.Item value="pending">
-              <Trans message="Pending" />
-            </Select.Item>
-            <Select.Item value="failed">
-              <Trans message="Failed" />
-            </Select.Item>
+            {Object.entries(statusOptions).map(([value, label]) => (
+              <Select.Item key={value} value={value}>
+                <Trans message={label} />
+              </Select.Item>
+            ))}
           </Select.Content>
         </Select.Root>
       </div>
@@ -232,24 +247,21 @@ export function PaymentFilters({
           }}
         >
           <Select.Trigger aria-label="Payment type" className="w-full min-w-0">
-            <Select.Value />
+            <Select.Value>
+              <Trans
+                message={
+                  purposeOptions[purpose as keyof typeof purposeOptions] ??
+                  purposeOptions.all
+                }
+              />
+            </Select.Value>
           </Select.Trigger>
           <Select.Content>
-            <Select.Item value="all">
-              <Trans message="All payment types" />
-            </Select.Item>
-            <Select.Item value="digital_product">
-              <Trans message="Items" />
-            </Select.Item>
-            <Select.Item value="subscription">
-              <Trans message="Subscriptions" />
-            </Select.Item>
-            <Select.Item value="subscription_initial">
-              <Trans message="Initial subscriptions" />
-            </Select.Item>
-            <Select.Item value="subscription_renewal">
-              <Trans message="Subscription renewals" />
-            </Select.Item>
+            {Object.entries(purposeOptions).map(([value, label]) => (
+              <Select.Item key={value} value={value}>
+                <Trans message={label} />
+              </Select.Item>
+            ))}
           </Select.Content>
         </Select.Root>
       </div>
