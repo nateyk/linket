@@ -40,3 +40,21 @@ test('uses the selected authorized storefront appearance and sample preview with
   expect(screen.queryByRole('link')).toBeNull();
   expect(get.mock.calls.map(call => call[0])).toEqual(['/api/v1/stores/2']);
 });
+
+test('an unexpected storefront identity cannot enter the private preview', async () => {
+  get.mockResolvedValueOnce({data: {data: {id: 99, name: 'Other private storefront', profile_config: {display_name: 'Other creator'}}}});
+  const user = userEvent.setup();
+  render(<MemoryRouter><StorefrontProductPreview store={{id: 2, name: 'Selected studio'}} draft={{
+    title: 'Draft PDF', description: '', type: 'ebook', priceCents: 0, currency: 'ETB',
+    samples: [{kind: 'pdf', title: ''}, {kind: 'audio', title: ''}],
+  }} /></MemoryRouter>);
+  expect(await screen.findByText('By Selected studio', {}, {timeout: 10000})).toBeTruthy();
+  expect(screen.queryByText('By Other creator')).toBeNull();
+  expect(screen.getByText(/Storefront appearance is loading or unavailable/)).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Get for free'})).toHaveProperty('disabled', true);
+  await user.click(screen.getByRole('tab', {name: 'Samples'}));
+  expect(screen.getByText('Sample PDF')).toBeTruthy();
+  expect(screen.getByText('Audio sample')).toBeTruthy();
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(get.mock.calls.map(call => call[0])).toEqual(['/api/v1/stores/2']);
+});

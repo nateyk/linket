@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import {render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {MemoryRouter, Route, Routes} from 'react-router';
 import {afterEach, expect, test, vi} from 'vitest';
 import {Component} from './course-preview-page';
@@ -43,4 +44,29 @@ test('authorization failure does not display course content', async () => {
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Unable to load your course preview.');
   expect(screen.queryByRole('button', {name: 'Buy now'})).toBeNull();
   expect(get).toHaveBeenCalledTimes(1);
+});
+
+
+test('a mismatched item id never requests another course; retry resolves only matching course data', async () => {
+  get.mockResolvedValueOnce({data: {data: {id: 6, course: {id: 8}}}})
+    .mockResolvedValueOnce({data: {data: {id: 5, course: {id: 7}}}})
+    .mockResolvedValueOnce({data: {data: {product: {
+      id: 5, title: 'Verified retry', price_cents: 0, currency: 'ETB',
+    }, chapters: []}}});
+  const user = userEvent.setup();
+  renderRoute();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(get).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button', {name: 'Retry'}));
+  expect(await screen.findByRole('heading', {name: 'Verified retry'}, {timeout: 10000})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Get for free'})).toHaveProperty('disabled', true);
+  expect(get.mock.calls.map(call => call[0])).toEqual(['/api/v1/items/5', '/api/v1/items/5', '/api/v1/courses/7/preview?surface=storefront']);
+});
+
+test('mismatched private curriculum response is discarded', async () => {
+  get.mockResolvedValueOnce({data: {data: {id: 5, course: {id: 7}}}})
+    .mockResolvedValueOnce({data: {data: {product: {id: 6, title: 'Other course'}, chapters: []}}});
+  renderRoute();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.queryByText('Other course')).toBeNull();
 });
