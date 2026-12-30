@@ -1,12 +1,13 @@
 import {AdminReportOutletContext} from '@app/admin/reports/admin-insights-page-layout';
 import {apiClient} from '@common/http/query-client';
 import {Badge} from '@shadcn/badge/badge';
+import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
 import {Chart} from '@shadcn/chart/chart';
 import {Empty} from '@shadcn/empty/empty';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Table} from '@shadcn/table/table';
-import {keepPreviousData, useQuery} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 import {FormattedCurrency} from '@ui/i18n/formatted-currency';
 import {FormattedDate} from '@ui/i18n/formatted-date';
 import {FormattedNumber} from '@ui/i18n/formatted-number';
@@ -100,20 +101,21 @@ export function Component() {
     end_date: dateRange.end.toAbsoluteString(),
     timezone: dateRange.start.timeZone,
   };
-  const {data, isLoading, isError} = useQuery({
+  const {data, isPending, isFetching, isError, refetch} = useQuery({
     queryKey: ['admin-commerce-insights', params],
-    queryFn: async () => {
+    queryFn: async ({signal}) => {
       const response = await apiClient.get<CommerceInsightsResponse>(
         '/api/v1/admin/analytics/commerce',
-        {params},
+        {params, signal},
       );
       return response.data.data;
     },
-    placeholderData: keepPreviousData,
   });
 
-  if (isLoading && !data) return <InsightsLoadingState />;
-  if (isError || !data) return <InsightsErrorState />;
+  if (isPending || isFetching) return <InsightsLoadingState />;
+  if (isError || !data) {
+    return <InsightsErrorState onRetry={() => void refetch()} />;
+  }
 
   return <InsightsDashboard data={data} />;
 }
@@ -587,7 +589,7 @@ function CompactEmptyState({message}: {message: ReactNode}) {
 
 function InsightsLoadingState() {
   return (
-    <div className="flex flex-col gap-5" aria-label="Loading Linket insights">
+    <div className="flex flex-col gap-5" role="status" aria-label="Loading Linket insights">
       <div className="flex flex-col gap-2"><Skeleton className="h-7 w-64" /><Skeleton className="h-4 w-full max-w-xl" /></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map(item => <Skeleton key={item} className="h-32" />)}
@@ -598,14 +600,19 @@ function InsightsLoadingState() {
   );
 }
 
-function InsightsErrorState() {
+function InsightsErrorState({onRetry}: {onRetry: () => void}) {
   return (
     <Empty className="min-h-96">
       <Empty.Header>
         <Empty.Media variant="icon"><CircleAlertIcon /></Empty.Media>
         <Empty.Title><Trans message="Unable to load Linket insights" /></Empty.Title>
-        <Empty.Description><Trans message="Refresh the page to try the report again." /></Empty.Description>
+        <Empty.Description><Trans message="This report could not be loaded. Please try again." /></Empty.Description>
       </Empty.Header>
+      <Empty.Content>
+        <Button variant="outline" onClick={onRetry}>
+          <Trans message="Retry" />
+        </Button>
+      </Empty.Content>
     </Empty>
   );
 }
