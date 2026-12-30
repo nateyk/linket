@@ -28,7 +28,9 @@ export function ServicePackagePanel({
   onRequest,
   onSelect,
   requestButtonRef,
+  previewOnly = false,
 }: {
+  previewOnly?: boolean;
   packages: PublicServicePackage[];
   appearance?: BiolinkAppearanceConfig | null;
   selectedPackageId?: number;
@@ -54,6 +56,7 @@ export function ServicePackagePanel({
             variant="ghost"
             className={cn('min-h-11 w-full', buttonAppearance.className)}
             style={buttonAppearance.style}
+            disabled={previewOnly}
             onClick={() => onRequest()}
           >
             <Trans message="Send inquiry" />
@@ -67,6 +70,7 @@ export function ServicePackagePanel({
     return (
       <Card.Root className={biolinkSurfaceCard}>
         <PackageContent
+          previewOnly={previewOnly}
           packageItem={packages[0]}
           buttonAppearance={buttonAppearance}
           onRequest={() => onRequest(packages[0].id)}
@@ -120,6 +124,7 @@ export function ServicePackagePanel({
             className={biolinkTabPanelClassName}
           >
             <PackageContent
+              previewOnly={previewOnly}
               packageItem={packageItem}
               buttonAppearance={buttonAppearance}
               onRequest={() => onRequest(packageItem.id)}
@@ -141,7 +146,9 @@ function PackageContent({
   buttonAppearance,
   onRequest,
   requestButtonRef,
+  previewOnly = false,
 }: {
+  previewOnly?: boolean;
   packageItem: PublicServicePackage;
   buttonAppearance: ReturnType<typeof resolveBiolinkButtonAppearance>;
   onRequest: () => void;
@@ -176,6 +183,7 @@ function PackageContent({
           buttonAppearance.className,
         )}
         style={buttonAppearance.style}
+        disabled={previewOnly}
         onClick={onRequest}
       >
         <Trans message="Request this package" />

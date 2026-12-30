@@ -806,6 +806,7 @@ describe('builder surfaces avoid nested cards', () => {
     expect(source).toContain(
       'prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert',
     );
+    expect(source).toContain('min-w-0 w-full [overflow-wrap:anywhere]');
     expect(settingsFields).not.toContain('overflow-hidden rounded-card-sm border');
     expect(settingsFields).not.toContain('max-w-none');
   });

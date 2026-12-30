@@ -7,6 +7,7 @@ export interface ProductPreviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
+  description?: ReactNode;
 }
 
 /**
@@ -17,28 +18,27 @@ export function ProductPreviewDialog({
   open,
   onOpenChange,
   children,
+  description,
 }: ProductPreviewDialogProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Content className="max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] gap-3 p-4 sm:max-w-lg sm:gap-4 sm:p-5">
-          <Dialog.Header>
-            <Dialog.Title>
-              <Trans message="Customer preview" />
-            </Dialog.Title>
-            <Dialog.Description>
-              <Trans message="Preview only. Buying and downloading are unavailable here." />
-            </Dialog.Description>
-          </Dialog.Header>
-          <Dialog.Body className="-mx-4 max-h-[70dvh] min-h-0 overflow-y-auto px-4 sm:-mx-5 sm:px-5">
-            {children}
-          </Dialog.Body>
-          <Dialog.Footer className="-mx-4 -mb-4 px-4 pb-4 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
-            <Dialog.CloseButton render={<Button variant="outline" />}>
+        <Dialog.Content showCloseButton={false} className="fixed inset-0 m-0 h-dvh max-h-dvh w-screen max-w-none scale-100 gap-0 overflow-hidden rounded-none p-0 ring-0 sm:max-w-none">
+          <Dialog.Header className="relative z-40 flex shrink-0 flex-row items-center justify-between gap-3 border-b bg-background px-4 py-3 text-foreground sm:px-6">
+            <div className="min-w-0">
+              <Dialog.Title><Trans message="Customer preview" /></Dialog.Title>
+              <Dialog.Description className="mt-1 text-xs">
+                {description ?? <Trans message="Preview only. Buying and downloading are unavailable here." />}
+              </Dialog.Description>
+            </div>
+            <Dialog.CloseButton render={<Button variant="outline" className="min-h-11 shrink-0" />}>
               <Trans message="Close" />
             </Dialog.CloseButton>
-          </Dialog.Footer>
+          </Dialog.Header>
+          <Dialog.Body className="relative mx-0 min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-0">
+            {open && children}
+          </Dialog.Body>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

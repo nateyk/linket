@@ -27,7 +27,7 @@ type FaqEntry = {
  * with the creator. No window, guarantee, or support promise is offered
  * because none exists to state.
  */
-export function ProductFaq({product}: {product: PublicDigitalProduct}) {
+export function ProductFaq({product, previewOnly = false}: {product: PublicDigitalProduct; previewOnly?: boolean}) {
   const isCourse = !!product.is_course;
   const isFree = product.payment_mode === 'free';
   const formats = getBootstrapData()?.product_file_formats;
@@ -53,7 +53,7 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
       answer: (
         <Trans
           message="Sign in to :link with your checkout email. If you purchased as a guest, use :recovery to recover your purchase by email."
-          values={{link: <PurchasesLink />, recovery: <PurchaseRecoveryLink />}}
+          values={{link: <PurchasesLink previewOnly={previewOnly} />, recovery: <PurchaseRecoveryLink previewOnly={previewOnly} />}}
         />
       ),
     },
@@ -65,7 +65,7 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
       answer: (
         <Trans
           message="Course access is added to the account with your checkout email. Create or sign in to that account to find your course in :link."
-          values={{link: <PurchasesLink courses />}}
+          values={{link: <PurchasesLink courses previewOnly={previewOnly} />}}
         />
       ),
     });
@@ -130,7 +130,8 @@ export function ProductFaq({product}: {product: PublicDigitalProduct}) {
   );
 }
 
-function PurchasesLink({courses = false}: {courses?: boolean}) {
+function PurchasesLink({courses = false, previewOnly = false}: {courses?: boolean; previewOnly?: boolean}) {
+  if (previewOnly) return <Trans message="Purchases" />;
   return (
     <a
       href={courses ? "/account/purchases?section=courses" : "/account/purchases?section=orders"}
@@ -141,7 +142,8 @@ function PurchasesLink({courses = false}: {courses?: boolean}) {
   );
 }
 
-function PurchaseRecoveryLink() {
+function PurchaseRecoveryLink({previewOnly = false}: {previewOnly?: boolean}) {
+  if (previewOnly) return <Trans message="purchase recovery" />;
   return (
     <a
       href="/myportal?recovery=1"

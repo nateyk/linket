@@ -140,7 +140,7 @@ describe('painted-panel colors and locale safety', () => {
     );
     expect(page).toContain('function ProductBranding');
     expect(page).toContain('appearance?.hideBranding');
-    expect(page).toContain('<ProductBranding appearance={appearance} />');
+    expect(page).toContain('<ProductBranding appearance={appearance} previewOnly={previewOnly} />');
   });
 
   test('uses the shared locale-aware formatters', () => {

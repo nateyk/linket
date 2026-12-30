@@ -5,7 +5,6 @@ import {Alert} from '@shadcn/alert/alert';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Breadcrumb} from '@shadcn/breadcrumb/breadcrumb';
 import {Button} from '@shadcn/button/button';
-import {Dialog} from '@shadcn/dialog/dialog';
 import {Input} from '@shadcn/forms/input/input';
 import {Select} from '@shadcn/forms/select/select';
 import {Spinner} from '@shadcn/spinner/spinner';
@@ -49,7 +48,8 @@ import {ServiceFormField} from './service-form/service-form-field';
 import {ServiceFormSection, type ServiceFormSectionId} from './service-form/service-form-section';
 import {ServiceGalleryField} from './service-form/service-gallery-field';
 import {ServicePackagesField} from './service-form/service-packages-field';
-import {ServicePreview} from './service-form/service-preview';
+import {ProductPreviewDialog} from '../digital-products/product-preview-dialog';
+import {StorefrontServicePreview} from '../preview/storefront-preview';
 
 type StoreOption = {id: number; name: string};
 
@@ -1095,29 +1095,11 @@ function ServiceFormPage() {
         {hasPendingUploads ? <Trans message="Uploading files. Wait before saving." /> : announcement}
       </span>
 
-      <Dialog.Root open={previewOpen} onOpenChange={setPreviewOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop />
-          <Dialog.Content className="sm:max-w-2xl">
-            <Dialog.Header>
-              <Dialog.Title>
-                <Trans message="Customer preview" />
-              </Dialog.Title>
-              <Dialog.Description>
-                <Trans message="Preview only. Contact and inquiry actions are unavailable here." />
-              </Dialog.Description>
-            </Dialog.Header>
-            <Dialog.Body className="min-h-0 max-h-[70dvh] overflow-y-auto">
-              <ServicePreview state={form} />
-            </Dialog.Body>
-            <Dialog.Footer>
-              <Dialog.CloseButton render={<Button variant="outline" />}>
-                <Trans message="Close" />
-              </Dialog.CloseButton>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ProductPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen}
+        description={<Trans message="Preview only. Contact and inquiry actions are unavailable here." />}
+      >
+        <StorefrontServicePreview form={{...form, title: form.title.trim() || trans({message: 'Untitled service'})}} store={stores.find(store => String(store.id) === form.store_id)} />
+      </ProductPreviewDialog>
 
       <AlertDialog.Root open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialog.Portal>

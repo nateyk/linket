@@ -216,3 +216,20 @@ test('a 403 on the course load names the ownership problem and offers a retry', 
     screen.queryByText('This course belongs to another account or workspace'),
   ).toBeNull();
 });
+
+test('preview changes uses unsaved settings and returns focus without saving', async () => {
+  const user = userEvent.setup();
+  mount();
+  await user.click(await screen.findByRole('tab', {name: 'Course settings'}));
+  const settings = screen.getByRole('tabpanel', {name: 'Course settings'});
+  fireEvent.change(within(settings).getByRole('textbox', {name: 'Course title'}), {target: {value: 'Private course settings draft'}});
+  const preview = within(settings).getByRole('button', {name: 'Preview changes'});
+  await user.click(preview);
+  const dialog = screen.getByRole('dialog', {name: 'Customer preview'});
+  expect(await within(dialog).findByRole('heading', {name: 'Private course settings draft'}, {timeout: 10000})).toBeTruthy();
+  expect(put).not.toHaveBeenCalled();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog', {name: 'Customer preview'})).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(preview));
+  expect(within(settings).getByRole('textbox', {name: 'Course title'})).toHaveProperty('value', 'Private course settings draft');
+});
