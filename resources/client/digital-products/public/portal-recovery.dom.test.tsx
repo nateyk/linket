@@ -134,7 +134,10 @@ describe('RecoveryRequest and PurchaseCodeInput DOM', () => {
       .toContain('That sign-in code is invalid or has expired.');
 
     fireEvent.click(screen.getByRole('button', {name: 'Change'}));
-    expect(document.activeElement).toBe(screen.getByLabelText('Email address'));
+    // Focus is restored by the form's post-commit effect after the input remounts.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText('Email address'));
+    });
   });
 
   test('keeps the email form available when a code request is throttled', async () => {
