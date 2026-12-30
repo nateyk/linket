@@ -27,7 +27,8 @@ import {
   XCircleIcon,
 } from 'lucide-react';
 import {parseAsInteger, parseAsString, useQueryStates} from 'nuqs';
-import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {type ReactNode, useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router';
 
 type Overview = {
@@ -69,63 +70,56 @@ const filterParsers = {
 
 export function Component() {
   const [filters, setFilters] = useQueryStates(filterParsers, {shallow: false});
-  const [overview, setOverview] = useState<Overview>();
-  const [creators, setCreators] = useState<CreatorRow[]>([]);
-  const [lastPage, setLastPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
   const [searchDraft, setSearchDraft] = useState(filters.search);
 
   const attention = filters.attention === '1';
   const isFiltering = Boolean(
     filters.search ||
-      filters.plan ||
-      filters.status ||
-      filters.subscription ||
-      attention,
+    filters.plan ||
+    filters.status ||
+    filters.subscription ||
+    attention,
   );
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [overviewResponse, listResponse] = await Promise.all([
-        apiClient.get('/api/v1/admin/storefront/creators/overview'),
-        apiClient.get('/api/v1/admin/storefront/creators', {
-          params: {
-            page: filters.page,
-            search: filters.search.trim() || undefined,
-            plan: filters.plan || undefined,
-            status: filters.status || undefined,
-            subscription: filters.subscription || undefined,
-            attention: attention ? 1 : undefined,
-            sort: filters.sort || undefined,
-          },
-        }),
-      ]);
-      setOverview(overviewResponse.data.data);
-      setCreators(listResponse.data.data?.data ?? []);
-      setLastPage(listResponse.data.data?.last_page ?? 1);
-      setTotal(listResponse.data.data?.total ?? 0);
-      setError(undefined);
-    } catch (reason) {
-      setError(getApiErrorMessage(reason));
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    attention,
-    filters.page,
-    filters.plan,
-    filters.search,
-    filters.sort,
-    filters.status,
-    filters.subscription,
-  ]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const overviewQuery = useQuery({
+    queryKey: ['admin-creators', 'overview'],
+    staleTime: 30_000,
+    queryFn: async ({signal}) => {
+      const response = await apiClient.get<{data: Overview}>(
+        '/api/v1/admin/storefront/creators/overview',
+        {signal},
+      );
+      return response.data.data;
+    },
+  });
+  const params = {
+    page: filters.page,
+    search: filters.search.trim() || undefined,
+    plan: filters.plan || undefined,
+    status: filters.status || undefined,
+    subscription: filters.subscription || undefined,
+    attention: attention ? 1 : undefined,
+    sort: filters.sort || undefined,
+  };
+  const listQuery = useQuery({
+    queryKey: ['admin-creators', 'list', params],
+    queryFn: async ({signal}) => {
+      const response = await apiClient.get<{
+        data: {data: CreatorRow[]; last_page: number; total: number};
+      }>('/api/v1/admin/storefront/creators', {params, signal});
+      return response.data.data;
+    },
+  });
+  const overview = overviewQuery.isError ? undefined : overviewQuery.data;
+  const creators = listQuery.data?.data ?? [];
+  const lastPage = listQuery.data?.last_page ?? 1;
+  const total = listQuery.data?.total ?? 0;
+  const loading = listQuery.isFetching;
+  const error = listQuery.isError;
+  const load = () => {
+    void overviewQuery.refetch();
+    void listQuery.refetch();
+  };
 
   useEffect(() => {
     setSearchDraft(filters.search);
@@ -218,7 +212,8 @@ export function Component() {
         label: 'Needs attention',
         value: needingAttention,
         icon: <AlertTriangleIcon />,
-        tone: needingAttention > 0 ? ('warning' as const) : ('default' as const),
+        tone:
+          needingAttention > 0 ? ('warning' as const) : ('default' as const),
         active: attention,
         onClick: () =>
           void setFilters({
@@ -302,36 +297,46 @@ export function Component() {
       </DashboardLayout.SectionHeader>
       <DashboardLayout.SectionContent className="overflow-y-auto">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5">
-          {error && (
+          {overviewQuery.isError && (
             <Alert.Root variant="destructive">
               <Alert.Title>
-                <Trans message="Unable to load creators" />
+                <Trans message="Creator overview unavailable" />
               </Alert.Title>
-              <Alert.Description>{error}</Alert.Description>
+              <Alert.Description>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void overviewQuery.refetch()}
+                >
+                  <Trans message="Retry overview" />
+                </Button>
+              </Alert.Description>
             </Alert.Root>
           )}
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            {overview
-              ? metricFilters.map(metric => (
-                  <MetricCard
-                    key={metric.key}
-                    label={metric.label}
-                    value={String(metric.value)}
-                    icon={metric.icon}
-                    tone={metric.tone}
-                    active={metric.active}
-                    onClick={metric.onClick}
-                  />
-                ))
-              : Array.from({length: 6}).map((_, index) => (
-                  <Skeleton key={index} className="h-20 rounded-card" />
-                ))}
-          </div>
+          {!overviewQuery.isError && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              {overview
+                ? metricFilters.map(metric => (
+                    <MetricCard
+                      key={metric.key}
+                      label={metric.label}
+                      value={String(metric.value)}
+                      icon={metric.icon}
+                      tone={metric.tone}
+                      active={metric.active}
+                      onClick={metric.onClick}
+                    />
+                  ))
+                : Array.from({length: 6}).map((_, index) => (
+                    <Skeleton key={index} className="h-20 rounded-card" />
+                  ))}
+            </div>
+          )}
 
-          {(overview?.expiring_subscriptions ||
-            overview?.expired_subscriptions ||
-            overview?.pending_renewal_subscriptions) ? (
+          {overview?.expiring_subscriptions ||
+          overview?.expired_subscriptions ||
+          overview?.pending_renewal_subscriptions ? (
             <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
               <span>
                 <Trans
@@ -373,253 +378,194 @@ export function Component() {
               )}
             </Card.Header>
             <Card.Content className="flex flex-col gap-4">
-                  <form
-                    className="grid gap-3 md:grid-cols-2 xl:grid-cols-6"
-                    onSubmit={event => {
-                      event.preventDefault();
-                      applySearch();
-                    }}
-                  >
-                    <div className="relative md:col-span-2 xl:col-span-2">
-                      <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        value={searchDraft}
-                        onChange={event => setSearchDraft(event.target.value)}
-                        placeholder="Search name or email"
-                        aria-label="Search"
-                        className="ps-9"
-                      />
-                    </div>
-                    <Select.Root
-                      value={filters.plan || 'all'}
-                      onValueChange={value =>
-                        void setFilters({
-                          plan: value && value !== 'all' ? String(value) : null,
-                          page: 1,
-                        })
-                      }
-                    >
-                      <Select.Trigger className="w-full">
-                        <Select.Value placeholder={<Trans message="All plans" />} />
-                      </Select.Trigger>
-                      <Select.Content>
-                        <Select.Item value="all">
-                          <Trans message="All plans" />
-                        </Select.Item>
-                        <Select.Item value="free">
-                          <Trans message="Free" />
-                        </Select.Item>
-                        <Select.Item value="pro">
-                          <Trans message="Pro" />
-                        </Select.Item>
-                      </Select.Content>
-                    </Select.Root>
-                    <Select.Root
-                      value={filters.status || 'all'}
-                      onValueChange={value =>
-                        void setFilters({
-                          status:
-                            value && value !== 'all' ? String(value) : null,
-                          page: 1,
-                        })
-                      }
-                    >
-                      <Select.Trigger className="w-full">
-                        <Select.Value
-                          placeholder={<Trans message="All statuses" />}
-                        />
-                      </Select.Trigger>
-                      <Select.Content>
-                        <Select.Item value="all">
-                          <Trans message="All statuses" />
-                        </Select.Item>
-                        <Select.Item value="active">
-                          <Trans message="Active" />
-                        </Select.Item>
-                        <Select.Item value="suspended">
-                          <Trans message="Suspended" />
-                        </Select.Item>
-                      </Select.Content>
-                    </Select.Root>
-                    <Select.Root
-                      value={filters.subscription || 'all'}
-                      onValueChange={value =>
-                        void setFilters({
-                          subscription:
-                            value && value !== 'all' ? String(value) : null,
-                          page: 1,
-                        })
-                      }
-                    >
-                      <Select.Trigger className="w-full">
-                        <Select.Value
-                          placeholder={<Trans message="All subscriptions" />}
-                        />
-                      </Select.Trigger>
-                      <Select.Content>
-                        <Select.Item value="all">
-                          <Trans message="All subscriptions" />
-                        </Select.Item>
-                        <Select.Item value="expiring">
-                          <Trans message="Expiring" />
-                        </Select.Item>
-                        <Select.Item value="expired">
-                          <Trans message="Expired" />
-                        </Select.Item>
-                        <Select.Item value="pending_renewal">
-                          <Trans message="Pending renewal" />
-                        </Select.Item>
-                      </Select.Content>
-                    </Select.Root>
-                    <Select.Root
-                      value={attention ? 'attention' : 'all'}
-                      onValueChange={value =>
-                        void setFilters({
-                          attention: value === 'attention' ? '1' : null,
-                          page: 1,
-                        })
-                      }
-                    >
-                      <Select.Trigger className="w-full">
-                        <Select.Value
-                          placeholder={<Trans message="All creators" />}
-                        />
-                      </Select.Trigger>
-                      <Select.Content>
-                        <Select.Item value="all">
-                          <Trans message="All creators" />
-                        </Select.Item>
-                        <Select.Item value="attention">
-                          <Trans message="Needs attention" />
-                        </Select.Item>
-                      </Select.Content>
-                    </Select.Root>
-                  </form>
-
-                  {loading ? (
-                    <div className="flex flex-col gap-2">
-                      {Array.from({length: 5}).map((_, index) => (
-                        <Skeleton key={index} className="h-14 w-full rounded-card-sm" />
-                      ))}
-                    </div>
-                  ) : creators.length === 0 ? (
-                    <CreatorsEmptyState
-                      isFiltering={isFiltering}
-                      onClearFilters={clearFilters}
+              <form
+                className="grid gap-3 md:grid-cols-2 xl:grid-cols-6"
+                onSubmit={event => {
+                  event.preventDefault();
+                  applySearch();
+                }}
+              >
+                <div className="relative md:col-span-2 xl:col-span-2">
+                  <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={searchDraft}
+                    onChange={event => setSearchDraft(event.target.value)}
+                    placeholder="Search name or email"
+                    aria-label="Search"
+                    className="ps-9"
+                  />
+                </div>
+                <Select.Root
+                  value={filters.plan || 'all'}
+                  onValueChange={value =>
+                    void setFilters({
+                      plan: value && value !== 'all' ? String(value) : null,
+                      page: 1,
+                    })
+                  }
+                >
+                  <Select.Trigger className="w-full">
+                    <Select.Value placeholder={<Trans message="All plans" />} />
+                  </Select.Trigger>
+                  <Select.Content>
+                    <Select.Item value="all">
+                      <Trans message="All plans" />
+                    </Select.Item>
+                    <Select.Item value="free">
+                      <Trans message="Free" />
+                    </Select.Item>
+                    <Select.Item value="pro">
+                      <Trans message="Pro" />
+                    </Select.Item>
+                  </Select.Content>
+                </Select.Root>
+                <Select.Root
+                  value={filters.status || 'all'}
+                  onValueChange={value =>
+                    void setFilters({
+                      status: value && value !== 'all' ? String(value) : null,
+                      page: 1,
+                    })
+                  }
+                >
+                  <Select.Trigger className="w-full">
+                    <Select.Value
+                      placeholder={<Trans message="All statuses" />}
                     />
-                  ) : (
-                    <>
-                      <div className="hidden overflow-x-auto md:block">
-                        <Table.Root>
-                          <Table.Header>
-                            <Table.Row>
-                              <Table.Head>
-                                <Trans message="Creator" />
-                              </Table.Head>
-                              <Table.Head>
-                                <Trans message="Status" />
-                              </Table.Head>
-                              <Table.Head>
-                                <Trans message="Plan" />
-                              </Table.Head>
-                              <Table.Head>
-                                <Trans message="Storefront" />
-                              </Table.Head>
-                              <Table.Head>
-                                <Trans message="Pending actions" />
-                              </Table.Head>
-                              <Table.Head className="text-end">
-                                <Trans message="Actions" />
-                              </Table.Head>
-                            </Table.Row>
-                          </Table.Header>
-                          <Table.Body>
-                            {creators.map(creator => (
-                              <Table.Row key={creator.id}>
-                                <Table.Cell>
-                                  <p className="font-medium">{creator.name}</p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {creator.email}
-                                  </p>
-                                </Table.Cell>
-                                <Table.Cell>
-                                  <div className="flex flex-wrap gap-1">
-                                    {creator.is_suspended ? (
-                                      <Badge variant="destructive">
-                                        <Trans message="Suspended" />
-                                      </Badge>
-                                    ) : (
-                                      <Badge variant="secondary">
-                                        <Trans message="Active" />
-                                      </Badge>
-                                    )}
-                                    {creator.needs_attention && (
-                                      <Badge variant="outline">
-                                        <Trans message="Needs review" />
-                                      </Badge>
-                                    )}
-                                  </div>
-                                </Table.Cell>
-                                <Table.Cell>
-                                  <div className="flex flex-col gap-1">
-                                    <span>
-                                      {creator.is_pro ? (
-                                        <Trans message="Pro" />
-                                      ) : (
-                                        creator.plan_name ?? (
-                                          <Trans message="Free" />
-                                        )
-                                      )}
-                                    </span>
-                                    {creator.subscription_lifecycle && (
-                                      <Badge variant="outline">
-                                        {subscriptionLifecycleLabel(
-                                          creator.subscription_lifecycle,
-                                        )}
-                                      </Badge>
-                                    )}
-                                  </div>
-                                </Table.Cell>
-                                <Table.Cell>
-                                  <Trans
-                                    message=":stores stores · :products products"
-                                    values={{
-                                      stores: creator.stores_count,
-                                      products: creator.products_count,
-                                    }}
-                                  />
-                                </Table.Cell>
-                                <Table.Cell>
-                                  {creator.pending_receiving_accounts_count ?? 0}
-                                </Table.Cell>
-                                <Table.Cell className="text-end">
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    nativeButton={false}
-                                    render={
-                                      <Link to={'/admin/creators/' + creator.id} />
-                                    }
-                                  >
-                                    <Trans message="Manage" />
-                                  </Button>
-                                </Table.Cell>
-                              </Table.Row>
-                            ))}
-                          </Table.Body>
-                        </Table.Root>
-                      </div>
+                  </Select.Trigger>
+                  <Select.Content>
+                    <Select.Item value="all">
+                      <Trans message="All statuses" />
+                    </Select.Item>
+                    <Select.Item value="active">
+                      <Trans message="Active" />
+                    </Select.Item>
+                    <Select.Item value="suspended">
+                      <Trans message="Suspended" />
+                    </Select.Item>
+                  </Select.Content>
+                </Select.Root>
+                <Select.Root
+                  value={filters.subscription || 'all'}
+                  onValueChange={value =>
+                    void setFilters({
+                      subscription:
+                        value && value !== 'all' ? String(value) : null,
+                      page: 1,
+                    })
+                  }
+                >
+                  <Select.Trigger className="w-full">
+                    <Select.Value
+                      placeholder={<Trans message="All subscriptions" />}
+                    />
+                  </Select.Trigger>
+                  <Select.Content>
+                    <Select.Item value="all">
+                      <Trans message="All subscriptions" />
+                    </Select.Item>
+                    <Select.Item value="expiring">
+                      <Trans message="Expiring" />
+                    </Select.Item>
+                    <Select.Item value="expired">
+                      <Trans message="Expired" />
+                    </Select.Item>
+                    <Select.Item value="pending_renewal">
+                      <Trans message="Pending renewal" />
+                    </Select.Item>
+                  </Select.Content>
+                </Select.Root>
+                <Select.Root
+                  value={attention ? 'attention' : 'all'}
+                  onValueChange={value =>
+                    void setFilters({
+                      attention: value === 'attention' ? '1' : null,
+                      page: 1,
+                    })
+                  }
+                >
+                  <Select.Trigger className="w-full">
+                    <Select.Value
+                      placeholder={<Trans message="All creators" />}
+                    />
+                  </Select.Trigger>
+                  <Select.Content>
+                    <Select.Item value="all">
+                      <Trans message="All creators" />
+                    </Select.Item>
+                    <Select.Item value="attention">
+                      <Trans message="Needs attention" />
+                    </Select.Item>
+                  </Select.Content>
+                </Select.Root>
+              </form>
 
-                      <div className="flex flex-col gap-3 md:hidden">
+              {loading ? (
+                <div className="flex flex-col gap-2">
+                  {Array.from({length: 5}).map((_, index) => (
+                    <Skeleton
+                      key={index}
+                      className="h-14 w-full rounded-card-sm"
+                    />
+                  ))}
+                </div>
+              ) : error ? (
+                <Alert.Root variant="destructive">
+                  <Alert.Title>
+                    <Trans message="Unable to load creators" />
+                  </Alert.Title>
+                  <Alert.Description>
+                    {getApiErrorMessage(listQuery.error)}
+                  </Alert.Description>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void listQuery.refetch()}
+                  >
+                    <Trans message="Retry creators" />
+                  </Button>
+                </Alert.Root>
+              ) : creators.length === 0 ? (
+                <CreatorsEmptyState
+                  isFiltering={isFiltering}
+                  onClearFilters={clearFilters}
+                />
+              ) : (
+                <>
+                  <div className="hidden overflow-x-auto md:block">
+                    <Table.Root>
+                      <Table.Header>
+                        <Table.Row>
+                          <Table.Head>
+                            <Trans message="Creator" />
+                          </Table.Head>
+                          <Table.Head>
+                            <Trans message="Status" />
+                          </Table.Head>
+                          <Table.Head>
+                            <Trans message="Plan" />
+                          </Table.Head>
+                          <Table.Head>
+                            <Trans message="Storefront" />
+                          </Table.Head>
+                          <Table.Head>
+                            <Trans message="Pending actions" />
+                          </Table.Head>
+                          <Table.Head className="text-end">
+                            <Trans message="Actions" />
+                          </Table.Head>
+                        </Table.Row>
+                      </Table.Header>
+                      <Table.Body>
                         {creators.map(creator => (
-                          <Card.Root key={creator.id} size="sm">
-                            <Card.Header>
-                              <Card.Title className="text-base">
-                                {creator.name}
-                              </Card.Title>
-                              <Card.Description>{creator.email}</Card.Description>
-                            </Card.Header>
-                            <Card.Content className="flex flex-col gap-3 text-sm">
+                          <Table.Row key={creator.id}>
+                            <Table.Cell>
+                              <p className="font-medium">{creator.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {creator.email}
+                              </p>
+                            </Table.Cell>
+                            <Table.Cell>
                               <div className="flex flex-wrap gap-1">
                                 {creator.is_suspended ? (
                                   <Badge variant="destructive">
@@ -630,35 +576,49 @@ export function Component() {
                                     <Trans message="Active" />
                                   </Badge>
                                 )}
-                                <Badge variant="outline">
-                                  {creator.is_pro ? (
-                                    <Trans message="Pro" />
-                                  ) : (
-                                    <Trans message="Free" />
-                                  )}
-                                </Badge>
                                 {creator.needs_attention && (
                                   <Badge variant="outline">
                                     <Trans message="Needs review" />
                                   </Badge>
                                 )}
                               </div>
-                              <p className="text-muted-foreground">
-                                <Trans
-                                  message=":stores stores · :products products · :pending pending reviews"
-                                  values={{
-                                    stores: creator.stores_count,
-                                    products: creator.products_count,
-                                    pending:
-                                      creator.pending_receiving_accounts_count ??
-                                      0,
-                                  }}
-                                />
-                              </p>
+                            </Table.Cell>
+                            <Table.Cell>
+                              <div className="flex flex-col gap-1">
+                                <span>
+                                  {creator.is_pro ? (
+                                    <Trans message="Pro" />
+                                  ) : (
+                                    (creator.plan_name ?? (
+                                      <Trans message="Free" />
+                                    ))
+                                  )}
+                                </span>
+                                {creator.subscription_lifecycle && (
+                                  <Badge variant="outline">
+                                    {subscriptionLifecycleLabel(
+                                      creator.subscription_lifecycle,
+                                    )}
+                                  </Badge>
+                                )}
+                              </div>
+                            </Table.Cell>
+                            <Table.Cell>
+                              <Trans
+                                message=":stores stores · :products products"
+                                values={{
+                                  stores: creator.stores_count,
+                                  products: creator.products_count,
+                                }}
+                              />
+                            </Table.Cell>
+                            <Table.Cell>
+                              {creator.pending_receiving_accounts_count ?? 0}
+                            </Table.Cell>
+                            <Table.Cell className="text-end">
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="w-full"
                                 nativeButton={false}
                                 render={
                                   <Link to={'/admin/creators/' + creator.id} />
@@ -666,41 +626,103 @@ export function Component() {
                               >
                                 <Trans message="Manage" />
                               </Button>
-                            </Card.Content>
-                          </Card.Root>
+                            </Table.Cell>
+                          </Table.Row>
                         ))}
-                      </div>
-                    </>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm text-muted-foreground">
-                      <Trans
-                        message="Page :page of :last · :total creators"
-                        values={{page: filters.page, last: lastPage, total}}
-                      />
-                    </p>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        disabled={filters.page <= 1 || loading}
-                        onClick={() =>
-                          void setFilters({page: Math.max(1, filters.page - 1)})
-                        }
-                      >
-                        <Trans message="Previous" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={filters.page >= lastPage || loading}
-                        onClick={() =>
-                          void setFilters({page: filters.page + 1})
-                        }
-                      >
-                        <Trans message="Next" />
-                      </Button>
-                    </div>
+                      </Table.Body>
+                    </Table.Root>
                   </div>
+
+                  <div className="flex flex-col gap-3 md:hidden">
+                    {creators.map(creator => (
+                      <Card.Root key={creator.id} size="sm">
+                        <Card.Header>
+                          <Card.Title className="text-base">
+                            {creator.name}
+                          </Card.Title>
+                          <Card.Description>{creator.email}</Card.Description>
+                        </Card.Header>
+                        <Card.Content className="flex flex-col gap-3 text-sm">
+                          <div className="flex flex-wrap gap-1">
+                            {creator.is_suspended ? (
+                              <Badge variant="destructive">
+                                <Trans message="Suspended" />
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">
+                                <Trans message="Active" />
+                              </Badge>
+                            )}
+                            <Badge variant="outline">
+                              {creator.is_pro ? (
+                                <Trans message="Pro" />
+                              ) : (
+                                <Trans message="Free" />
+                              )}
+                            </Badge>
+                            {creator.needs_attention && (
+                              <Badge variant="outline">
+                                <Trans message="Needs review" />
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-muted-foreground">
+                            <Trans
+                              message=":stores stores · :products products · :pending pending reviews"
+                              values={{
+                                stores: creator.stores_count,
+                                products: creator.products_count,
+                                pending:
+                                  creator.pending_receiving_accounts_count ?? 0,
+                              }}
+                            />
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full"
+                            nativeButton={false}
+                            render={
+                              <Link to={'/admin/creators/' + creator.id} />
+                            }
+                          >
+                            <Trans message="Manage" />
+                          </Button>
+                        </Card.Content>
+                      </Card.Root>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {!error && !loading && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-muted-foreground">
+                    <Trans
+                      message="Page :page of :last · :total creators"
+                      values={{page: filters.page, last: lastPage, total}}
+                    />
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={filters.page <= 1 || loading}
+                      onClick={() =>
+                        void setFilters({page: Math.max(1, filters.page - 1)})
+                      }
+                    >
+                      <Trans message="Previous" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={filters.page >= lastPage || loading}
+                      onClick={() => void setFilters({page: filters.page + 1})}
+                    >
+                      <Trans message="Next" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </Card.Content>
           </Card.Root>
         </div>
@@ -815,6 +837,7 @@ function CreatorsEmptyState({
 function subscriptionLifecycleLabel(lifecycle: string) {
   if (lifecycle === 'expiring') return <Trans message="Expiring" />;
   if (lifecycle === 'expired') return <Trans message="Expired" />;
-  if (lifecycle === 'pending_renewal') return <Trans message="Pending renewal" />;
+  if (lifecycle === 'pending_renewal')
+    return <Trans message="Pending renewal" />;
   return lifecycle;
 }

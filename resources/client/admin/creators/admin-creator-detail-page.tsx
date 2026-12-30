@@ -17,7 +17,7 @@ import {Table} from '@shadcn/table/table';
 import {Tabs} from '@shadcn/tabs/tabs';
 import {toast} from '@shadcn/toast/toast';
 import {Trans} from '@ui/i18n/trans';
-import {useMutation} from '@tanstack/react-query';
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {EllipsisVerticalIcon} from 'lucide-react';
 import {parseAsString, useQueryState} from 'nuqs';
 import {useCallback, useEffect, useState} from 'react';
@@ -54,7 +54,12 @@ type CreatorDetail = {
     checkout_eligible: boolean;
   }[];
   sales: SaleRow[];
-  disputes: {uuid: string; status: string; reason: string; created_at: string}[];
+  disputes: {
+    uuid: string;
+    status: string;
+    reason: string;
+    created_at: string;
+  }[];
   support_conversations_count: number;
   subscription_payments: {
     uuid: string;
@@ -100,39 +105,40 @@ function isTabValue(value: string | null): value is TabValue {
 
 export function Component() {
   const {userId} = useParams();
+  return <CreatorDetailPage key={userId} userId={userId ?? ''} />;
+}
+
+function CreatorDetailPage({userId}: {userId: string}) {
   const [tab, setTab] = useQueryState(
     'tab',
     parseAsString.withDefault('overview'),
   );
-  const [detail, setDetail] = useState<CreatorDetail>();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
   const [banOpen, setBanOpen] = useState(false);
   const unban = useMutation(unbanUsersOptions);
-
+  const queryClient = useQueryClient();
   const activeTab: TabValue = isTabValue(tab) ? tab : 'overview';
-
-  const load = useCallback(async () => {
-    if (!userId) {
-      return;
-    }
-    setLoading(true);
-    try {
-      const response = await apiClient.get(
+  const validId = /^[1-9]\d*$/.test(userId);
+  const query = useQuery({
+    queryKey: ['admin-creator-details', userId],
+    enabled: validId,
+    queryFn: async ({signal}) => {
+      const response = await apiClient.get<{data: CreatorDetail}>(
         '/api/v1/admin/storefront/creators/' + userId,
+        {signal},
       );
-      setDetail(response.data.data);
-      setError(undefined);
-    } catch (reason) {
-      setError(getApiErrorMessage(reason));
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
+      if (String(response.data.data?.profile?.id) !== userId) {
+        throw new Error('Creator response does not match requested account');
+      }
+      return response.data.data;
+    },
+  });
+  const detail = query.data;
+  const loading = validId && query.isFetching;
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const load = () => {
+    void queryClient.invalidateQueries({queryKey: ['admin-creators']});
+    void query.refetch();
+  };
 
   if (loading) {
     return (
@@ -151,7 +157,7 @@ export function Component() {
     );
   }
 
-  if (!detail) {
+  if (!detail || query.isError) {
     return (
       <DashboardLayout.MainSection>
         <DashboardLayout.SectionHeader>
@@ -164,14 +170,25 @@ export function Component() {
           <div className="mx-auto max-w-6xl px-4 py-5">
             <Alert.Root variant="destructive">
               <Alert.Title>
-                <Trans message="Creator not found" />
+                <Trans message="Unable to load creator" />
               </Alert.Title>
               <Alert.Description>
-                {error ?? (
+                {query.isError ? (
+                  getApiErrorMessage(query.error)
+                ) : (
                   <Trans message="This account is not a creator or could not be loaded." />
                 )}
               </Alert.Description>
             </Alert.Root>
+            {validId && (
+              <Button
+                className="me-2 mt-4"
+                variant="outline"
+                onClick={() => void query.refetch()}
+              >
+                <Trans message="Retry" />
+              </Button>
+            )}
             <Button
               className="mt-4"
               variant="outline"
@@ -187,9 +204,7 @@ export function Component() {
   }
 
   const {profile} = detail;
-  const planLabel = detail.plan.is_pro
-    ? 'Pro'
-    : (detail.plan.name ?? 'Free');
+  const planLabel = detail.plan.is_pro ? 'Pro' : (detail.plan.name ?? 'Free');
 
   return (
     <DashboardLayout.MainSection>
@@ -284,12 +299,6 @@ export function Component() {
       </DashboardLayout.SectionHeader>
       <DashboardLayout.SectionContent className="overflow-y-auto">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-5">
-          {error && (
-            <Alert.Root variant="destructive">
-              <Alert.Description>{error}</Alert.Description>
-            </Alert.Root>
-          )}
-
           <Card.Root size="sm">
             <Card.Content className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -358,10 +367,7 @@ export function Component() {
                   <Card.Content className="flex flex-col gap-2 text-sm">
                     <p>{profile.email}</p>
                     <p>
-                      <Trans
-                        message="Plan: :plan"
-                        values={{plan: planLabel}}
-                      />
+                      <Trans message="Plan: :plan" values={{plan: planLabel}} />
                     </p>
                     {detail.subscription && (
                       <>
@@ -389,8 +395,7 @@ export function Component() {
                           <Trans
                             message="Gateway: :gateway · :status"
                             values={{
-                              gateway:
-                                detail.subscription.gateway_name ?? '—',
+                              gateway: detail.subscription.gateway_name ?? '—',
                               status: friendlyStatus(
                                 detail.subscription.gateway_status,
                               ),
@@ -481,7 +486,10 @@ export function Component() {
                     ) : (
                       <ul className="flex flex-col gap-2 text-sm">
                         {detail.stores.map(store => (
-                          <li key={store.id} className="rounded-card-sm border px-3 py-2">
+                          <li
+                            key={store.id}
+                            className="rounded-card-sm border px-3 py-2"
+                          >
                             <p className="font-medium">{store.name}</p>
                             {store.back_half && (
                               <p className="text-muted-foreground">
@@ -800,7 +808,11 @@ function CreatorSalesTable({
           <Card.Description>
             <Trans
               message=":paid paid · :pending pending · :total total recorded orders."
-              values={{paid: paidCount, pending: pendingCount, total: totalCount}}
+              values={{
+                paid: paidCount,
+                pending: pendingCount,
+                total: totalCount,
+              }}
             />
           </Card.Description>
         </div>
