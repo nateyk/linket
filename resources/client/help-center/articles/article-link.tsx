@@ -51,7 +51,7 @@ export function getArticleLink(
     section = article.path[1];
   }
   const slug = article.slug ?? slugifyString(article.title);
-  let link = !section
+  let link = !section?.parent_id
     ? `/hc/articles/${article.id}/${slug}`
     : `/hc/articles/${section?.parent_id}/${section?.id}/${article.id}/${slug}`;
 

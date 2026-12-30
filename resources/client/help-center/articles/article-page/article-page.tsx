@@ -44,7 +44,7 @@ export function Component() {
 
   // Keep headings clear of the sticky navigation when following anchors.
   useEffect(() => {
-    document.documentElement.style.setProperty('--html-spt', '84px');
+    document.documentElement.style.setProperty('--html-spt', '144px');
     return () => {
       document.documentElement.style.removeProperty('--html-spt');
     };
@@ -58,11 +58,11 @@ export function Component() {
     >
       <PageMetaTags query={query} />
       <article className="min-w-0">
-        <header className="mb-28 sm:mb-36">
+        <header className="mb-6 sm:mb-8">
           {!!query.data.article.path?.length && (
             <ArticlePageBreadcrumb path={query.data.article.path} />
           )}
-          <div className="mt-12 flex min-w-0 items-start gap-8">
+          <div className="mt-3 flex min-w-0 items-start gap-2">
             <h1 className="min-w-0 flex-1 break-words text-3xl font-bold leading-tight sm:text-4xl">
               {query.data.article.title}
             </h1>
@@ -87,7 +87,7 @@ export function Component() {
         />
       </article>
       {!settings.article?.hide_new_ticket_link && (
-        <div className="my-48 border-y py-32 sm:py-48">
+        <div className="my-12 border-y py-8 sm:py-12">
           <Trans
             message="Have more questions? <a>Submit a request</a>"
             values={{
@@ -117,22 +117,22 @@ function MobileTableOfContents({nav}: RightSidenavProps) {
   }
 
   return (
-    <details className="group mb-28 rounded-panel border border-divider-lighter bg-alt/30 px-16 py-12 xl:hidden">
+    <details className="group mb-6 rounded-panel border border-divider-lighter bg-alt/30 px-4 py-3 xl:hidden">
       <summary
         id={titleId}
-        className="flex min-h-44 cursor-pointer items-center gap-8 rounded-panel text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="flex min-h-11 cursor-pointer items-center gap-2 rounded-panel text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <AlignLeftIcon size="xs" aria-hidden="true" />
         <Trans message="On this page" />
         <ChevronDownIcon aria-hidden="true" className="ml-auto size-4 transition-transform group-open:rotate-180" />
       </summary>
-      <nav aria-labelledby={titleId} className="mt-12 border-t pt-12">
-        <ol role="list" className="space-y-4">
+      <nav aria-labelledby={titleId} className="mt-3 border-t pt-3">
+        <ol role="list" className="space-y-1">
           {nav.map(item => (
-            <li key={item.slug} className={item.indent ? 'pl-16' : undefined}>
+            <li key={item.slug} className={item.indent ? 'pl-4' : undefined}>
               <Link
                 to={`#${item.slug}`}
-                className="block min-h-40 break-words rounded-panel px-8 py-8 text-sm text-muted-foreground hover:bg-hover hover:text-main focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="block min-h-10 break-words rounded-panel px-2 py-2 text-sm text-muted-foreground hover:bg-hover hover:text-main focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 {item.display_name}
               </Link>
@@ -176,25 +176,25 @@ function RightSidenav({nav}: RightSidenavProps) {
   }
 
   return (
-    <div className="dashboard-grid-sidenav-right compact-scrollbar hidden w-56 xl:flex xl:w-72">
+    <div className="dashboard-grid-sidenav-right compact-scrollbar hidden w-56 xl:flex">
       <nav
         aria-labelledby={titleId}
-        className="sticky top-64 h-[calc(100dvh-64px)] w-full overflow-y-auto py-64 pr-32 xl:pr-64"
+        className="sticky top-32 h-[calc(100dvh-8rem)] w-full overflow-y-auto py-10 pr-6"
       >
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-2">
           <AlignLeftIcon size="xs" aria-hidden="true" />
           <h2 id={titleId} className="font-display text-sm font-medium">
             <Trans message="On this page" />
           </h2>
         </div>
-        <ol role="list" className="mt-16 space-y-4 text-sm">
+        <ol role="list" className="mt-4 space-y-1 text-sm">
           {nav.map(item => {
             const isActive = item.slug === activeItem;
             return (
-              <li key={item.slug} className={item.indent ? 'pl-20' : undefined}>
+              <li key={item.slug} className={item.indent ? 'pl-5' : undefined}>
                 <Link
                   className={clsx(
-                    'block break-words rounded-panel px-8 py-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                    'block break-words rounded-panel px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                     isActive
                       ? 'bg-selected font-medium text-main'
                       : 'text-muted-foreground hover:bg-hover hover:text-main',

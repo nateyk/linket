@@ -162,7 +162,7 @@ class HcArticleLoader
             return collect([]);
         }
 
-        return HcCategory::where('parent_id', $categoryId)
+        $sections = HcCategory::where('parent_id', $categoryId)
             ->filterByVisibleToRole()
             ->orderByPosition()
             ->with([
@@ -173,21 +173,33 @@ class HcArticleLoader
                 },
             ])
             ->limit(20)
-            ->get()
-            ->map(
-                fn(HcCategory $section) => [
-                    'id' => $section->id,
-                    'name' => $section->name,
-                    'parent_id' => $section->parent_id,
-                    'articles' => $section->articles->map(
-                        fn(HcArticle $article) => [
-                            'id' => $article->id,
-                            'title' => $article->title,
-                            'slug' => $article->slug,
-                        ],
-                    ),
-                ],
-            );
+            ->get();
+
+        $root->load(['articles' => function ($q) use ($isAgent) {
+            $q->whereDoesntHave('sections');
+            if (! $isAgent) {
+                $q->visibleToAudience();
+            }
+        }]);
+
+        if ($root->articles->isNotEmpty()) {
+            $sections->prepend($root);
+        }
+
+        return $sections->map(
+            fn (HcCategory $section) => [
+                'id' => $section->id,
+                'name' => $section->name,
+                'parent_id' => $section->parent_id,
+                'articles' => $section->articles->map(
+                    fn (HcArticle $article) => [
+                        'id' => $article->id,
+                        'title' => $article->title,
+                        'slug' => $article->slug,
+                    ],
+                ),
+            ],
+        );
     }
 
     protected function loadPreviewArticle(): array

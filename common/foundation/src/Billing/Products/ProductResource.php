@@ -121,7 +121,7 @@ class ProductResource extends JsonResource
         $storefronts = $benefits['max_storefronts'] ?? null;
         $features[] = $storefronts === null
             ? 'Unlimited storefronts'
-            : "$storefronts storefronts";
+            : ($storefronts === 1 ? '1 storefront' : "$storefronts storefronts");
 
         $workspaces = $benefits['max_workspaces'] ?? null;
         $features[] = $workspaces === null

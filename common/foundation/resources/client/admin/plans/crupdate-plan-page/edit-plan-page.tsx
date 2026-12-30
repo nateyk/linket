@@ -97,7 +97,7 @@ export function Component() {
 
       <DashboardLayout.SectionContent>
         <DashboardLayout.ContainedContent>
-          <CrupdatePlanForm />
+          <CrupdatePlanForm canonicalPro={product.system_key === 'pro'} />
           <PlanManagementDetails
             productId={product.id}
             product={product}
