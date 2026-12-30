@@ -12,7 +12,7 @@ use Common\Database\Seeders\RolesTableSeeder;
 use Common\Permissions\Models\Permission;
 use Common\Roles\Models\Role;
 use Common\Workspaces\Actions\CreateWorkspace;
-use Common\Workspaces\Models\Workspace;
+use Common\Workspaces\ActiveWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -74,7 +74,7 @@ class StorefrontEntitlementParityTest extends TestCase
         $this->grantCreateWithoutLegacyQuota($creator);
         $this->store($creator, $creator->workspaces()->first()->id);
 
-        $this->stateful()->actingAs($creator->fresh())->get('/api/v1/usage')
+        $this->asCreator($creator)->get('/api/v1/usage')
             ->assertOk()
             ->assertJsonPath('data.storefronts.total', 1)
             ->assertJsonPath('data.storefronts.used', 1)
@@ -98,7 +98,7 @@ class StorefrontEntitlementParityTest extends TestCase
         ]);
         $this->store($creator, $otherWorkspace->id);
 
-        $this->stateful()->actingAs($creator->fresh())->get('/api/v1/usage')
+        $this->asCreator($creator)->get('/api/v1/usage')
             ->assertOk()
             ->assertJsonPath('data.storefronts.total', 1)
             ->assertJsonPath('data.storefronts.used', 1)
@@ -110,7 +110,7 @@ class StorefrontEntitlementParityTest extends TestCase
     public function testDelegatedStorefrontCreationUsesOwnerQuotaAndPreservesActor(): void
     {
         [$owner, $editor, $workspace] = $this->delegatedWorkspace();
-        $this->stateful()->actingAs($editor->fresh())->postJson('/api/v1/stores', [
+        $this->asCreator($editor)->postJson('/api/v1/stores', [
             'name' => 'Delegated store',
             'workspace_id' => $workspace->id,
         ])->assertSuccessful();
@@ -121,12 +121,12 @@ class StorefrontEntitlementParityTest extends TestCase
             'workspace_id' => $workspace->id,
         ]);
 
-        $this->stateful()->actingAs($editor->fresh())
+        $this->asCreator($editor)
             ->get('/api/v1/usage?workspace_id='.$workspace->id)
             ->assertOk()
             ->assertJsonPath('data.storefronts.used', 1)
             ->assertJsonPath('data.storefronts.total', 1);
-        $this->stateful()->actingAs($owner->fresh())->get('/api/v1/usage')
+        $this->asCreator($owner)->get('/api/v1/usage')
             ->assertOk()
             ->assertJsonPath('data.storefronts.used', 1)
             ->assertJsonPath('data.stores.used', 1);
@@ -274,7 +274,7 @@ class StorefrontEntitlementParityTest extends TestCase
             if ($workspaceId !== null) {
                 $payload['workspace_id'] = $workspaceId;
             }
-            $this->stateful()->actingAs($actor->fresh())
+            $this->asCreator($actor)
                 ->postJson('/api/v1/'.$route, $payload)
                 ->assertUnprocessable();
         }
@@ -302,6 +302,17 @@ class StorefrontEntitlementParityTest extends TestCase
         (new CreateWorkspace())->createPersonalWorkspace($creator);
 
         return $creator;
+    }
+
+    /** Reset the browser session when changing synthetic authenticated actors. */
+    private function asCreator(User $creator): static
+    {
+        $this->app['auth']->forgetGuards();
+        $this->app['auth']->shouldUse('web');
+        $this->flushSession();
+        ActiveWorkspace::clearCache();
+
+        return $this->stateful()->actingAs($creator->fresh(), 'web');
     }
 
     private function stateful(): static
