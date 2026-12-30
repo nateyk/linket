@@ -181,6 +181,19 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {conversationsQuery.isError && (
+            <div role="alert" className="flex flex-col items-start gap-2 border-b border-border p-4 text-sm">
+              <Trans message="Unable to load conversations" />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={conversationsQuery.isFetching}
+                onClick={() => void conversationsQuery.refetch()}
+              >
+                <Trans message="Retry" />
+              </Button>
+            </div>
+          )}
           {conversationsQuery.isLoading ? (
             <ConversationListSkeleton />
           ) : conversationsQuery.data?.data.length ? (
@@ -201,7 +214,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
                 />
               ))}
             </div>
-          ) : (
+          ) : conversationsQuery.isSuccess ? (
             <Empty.Root className="min-h-64 rounded-none border-0 p-8">
               <Empty.Header>
                 <Empty.Media variant="icon">
@@ -215,7 +228,7 @@ export function MessagingWorkspace({role}: {role: 'customer' | 'creator'}) {
                 </Empty.Description>
               </Empty.Header>
             </Empty.Root>
-          )}
+          ) : null}
         </div>
       </section>
 
