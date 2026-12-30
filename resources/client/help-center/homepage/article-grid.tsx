@@ -12,17 +12,12 @@ import clsx from 'clsx';
 import {Fragment} from 'react';
 
 export function ArticleGrid() {
-  const {hcLanding} = useSettings();
   const query = useSuspenseQuery(
     helpCenterQueries.categories.landingPageData(),
   );
 
-  const variant = hcLanding?.content?.variant ?? 'articleGrid';
-  // hide_from_structure only hides the parent header (e.g. single-root HC),
-  // not the category's sections/articles.
-  const visibleRoots = query.data.categories;
-  const rootCategories =
-    variant === 'multiProduct' ? visibleRoots : visibleRoots.slice(0, 1);
+  // hide_from_structure hides only the heading, never sections or articles.
+  const rootCategories = query.data.categories;
 
   if (rootCategories.length === 0) {
     return null;
@@ -35,6 +30,9 @@ export function ArticleGrid() {
           {!category.hide_from_structure ? (
             <ParentCategoryHeader category={category} />
           ) : null}
+          {!!category.articles?.length && (
+            <ArticleGridItem category={category} showHeading={false} />
+          )}
           <CategoriesGrid categories={category.sections ?? []} />
         </div>
       ))}
@@ -58,7 +56,7 @@ function ParentCategoryHeader({category}: ParentCategoryHeaderProps) {
         )}
       >
         {category.image && (
-          <HcCategoryImage src={category.image} className="h-30 w-30 rounded" />
+          <HcCategoryImage src={category.image} className="size-8 shrink-0 rounded" />
         )}
         <CategoryLink category={category} />
       </h2>
@@ -93,32 +91,35 @@ function CategoriesGrid({categories}: CategoriesGridProps) {
 
 interface ArticleGridItemProps {
   category: LandingPageDataCategory;
+  showHeading?: boolean;
 }
-function ArticleGridItem({category}: ArticleGridItemProps) {
+function ArticleGridItem({category, showHeading = true}: ArticleGridItemProps) {
   return (
     <div className="flex min-w-0 flex-col">
-      <div className="mb-4 border-b border-border pb-3">
-        <div className="flex items-center gap-3">
-          {category.image ? (
-            <HcCategoryImage src={category.image} iconSize="w-20 h-20" />
-          ) : null}
-          <h3 className="text-lg font-semibold">
-            <CategoryLink category={category} />
-          </h3>
-        </div>
-        {category.description ? (
-          <div className="mt-1 text-sm text-muted-foreground">
-            {category.description}
+      {showHeading && (
+        <div className="mb-4 border-b border-border pb-3">
+          <div className="flex items-center gap-3">
+            {category.image ? (
+              <HcCategoryImage src={category.image} iconSize="size-5" />
+            ) : null}
+            <h3 className="text-lg font-semibold">
+              <CategoryLink category={category} />
+            </h3>
           </div>
-        ) : null}
-      </div>
+          {category.description ? (
+            <div className="mt-1 text-sm text-muted-foreground">
+              {category.description}
+            </div>
+          ) : null}
+        </div>
+      )}
 
       <div className="mb-6">
         {(category.articles ?? []).map(article => (
           <ArticleLink
             key={article.id}
             article={article}
-            section={category}
+            section={category.parent_id == null ? undefined : category}
             className="group flex items-center gap-3 border-b border-border py-3 text-sm last:border-b-0 md:text-base"
           >
             <span className="mr-auto block min-w-0 truncate">

@@ -3,6 +3,7 @@
 namespace App\Core\Seo;
 
 use App\HelpCenter\Models\HcCategory;
+use App\HelpCenter\Actions\HcLandingPageLoader;
 use Illuminate\Database\Eloquent\Collection;
 
 final class HelpCenterDiscovery
@@ -15,21 +16,9 @@ final class HelpCenterDiscovery
      */
     public function categories(): Collection
     {
-        $articles = static fn ($query) => $query->visibleToAudience(forGuest: true)->limit(10);
-
-        return HcCategory::query()
-            ->rootOnly()
-            ->filterByVisibleToRole(forGuest: true)
-            ->orderByPosition()
-            ->limit(10)
-            ->with([
-                'articles' => static fn ($query) => $articles($query)->whereDoesntHave('sections'),
-                'sections' => static fn ($query) => $query
-                    ->filterByVisibleToRole(forGuest: true)
-                    ->select(['categories.id', 'categories.name', 'categories.parent_id'])
-                    ->limit(10)
-                    ->with(['articles' => $articles]),
-            ])
-            ->get(['categories.id', 'categories.name', 'categories.parent_id']);
+        return app(HcLandingPageLoader::class)->categories(
+            HcLandingPageLoader::landingOptions(),
+            forGuest: true,
+        );
     }
 }
