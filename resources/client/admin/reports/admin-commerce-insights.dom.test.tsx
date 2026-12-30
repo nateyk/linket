@@ -1,18 +1,18 @@
 /** @vitest-environment jsdom */
-import {cleanup, render, screen} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {Component} from './admin-commerce-insights';
 
-const fixture = vi.hoisted(() => ({mode: 'success', response: {} as any, requestParams: [] as any[]}));
+const fixture = vi.hoisted(() => ({mode: 'success', response: {} as any, requestParams: [] as any[], start: '2026-10-01', end: '2026-10-31', resolvePending: undefined as ((value: unknown) => void) | undefined}));
 vi.mock('@common/http/query-client', () => ({apiClient: {get: async (_url: string, options: any) => {
   fixture.requestParams.push(options.params);
-  if (fixture.mode === 'loading') return new Promise(() => {});
+  if (fixture.mode === 'loading') return new Promise(resolve => {fixture.resolvePending = resolve;});
   if (fixture.mode === 'error') throw new Error('network error');
   return {data: fixture.response};
 }}}));
-vi.mock('react-router', async importOriginal => ({...(await importOriginal() as any), useOutletContext: () => ({dateRange: {start: {toAbsoluteString: () => '2026-10-01', timeZone: 'UTC'}, end: {toAbsoluteString: () => '2026-10-31'}}})}));
+vi.mock('react-router', async importOriginal => ({...(await importOriginal() as any), useOutletContext: () => ({dateRange: {start: {toAbsoluteString: () => fixture.start, timeZone: 'UTC'}, end: {toAbsoluteString: () => fixture.end}}})}));
 vi.mock('@ui/i18n/trans', () => ({Trans: ({message}: any) => <>{message}</>}));
 vi.mock('@ui/i18n/formatted-number', () => ({FormattedNumber: ({value}: any) => <>{value}</>}));
 vi.mock('@ui/i18n/formatted-currency', () => ({FormattedCurrency: ({valueInCents}: any) => <>{valueInCents} cents</>}));
@@ -30,9 +30,17 @@ const empty = {
   },
 };
 
-beforeEach(() => { fixture.mode = 'success'; fixture.response = structuredClone(empty); fixture.requestParams = []; });
+beforeEach(() => { fixture.mode = 'success'; fixture.response = structuredClone(empty); fixture.requestParams = []; fixture.start = '2026-10-01'; fixture.end = '2026-10-31'; fixture.resolvePending = undefined; });
 afterEach(cleanup);
-function renderPage() { const client = new QueryClient({defaultOptions: {queries: {retry: false}}}); render(<QueryClientProvider client={client}><MemoryRouter><Component /></MemoryRouter></QueryClientProvider>); }
+function renderPage() {
+  const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+  const wrapper = ({children}: {children: React.ReactNode}) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
+  return render(<Component />, {wrapper});
+}
 
 it('renders Chapa net sales, subscription revenue and product rankings from API data', async () => {
   fixture.response.data.sales = {
@@ -65,4 +73,45 @@ it('renders loading and error states', async () => {
   expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
   cleanup(); fixture.mode = 'error'; renderPage();
   expect(await screen.findByText('Unable to load Linket insights')).toBeTruthy();
+});
+
+it('does not label previous-date financial values as current while another range loads', async () => {
+  fixture.response.data.sales.net_sales_cents = 12500;
+  const view = renderPage();
+  expect((await screen.findAllByText('12500 cents')).length).toBeGreaterThan(0);
+
+  fixture.start = '2026-11-01';
+  fixture.end = '2026-11-30';
+  fixture.mode = 'loading';
+  view.rerender(<Component />);
+  expect(await screen.findByRole('status', {name: 'Loading Linket insights'})).toBeTruthy();
+  expect(screen.queryAllByText('12500 cents')).toHaveLength(0);
+
+  await waitFor(() => expect(fixture.resolvePending).toBeTypeOf('function'));
+  await act(async () => {
+    fixture.resolvePending?.({data: structuredClone(empty)});
+  });
+  expect(await screen.findByText('No sales in this period')).toBeTruthy();
+  expect(screen.queryAllByText('12500 cents')).toHaveLength(0);
+  expect(fixture.requestParams).toContainEqual({start_date: '2026-11-01', end_date: '2026-11-30', timezone: 'UTC'});
+});
+
+it('retries a failed current date range without exposing prior financial results', async () => {
+  fixture.response.data.sales.net_sales_cents = 12500;
+  const view = renderPage();
+  expect((await screen.findAllByText('12500 cents')).length).toBeGreaterThan(0);
+
+  fixture.start = '2026-11-01';
+  fixture.end = '2026-11-30';
+  fixture.mode = 'error';
+  view.rerender(<Component />);
+  expect(await screen.findByText('Unable to load Linket insights')).toBeTruthy();
+  expect(screen.queryAllByText('12500 cents')).toHaveLength(0);
+  expect(screen.queryByText('No sales in this period')).toBeNull();
+
+  fixture.mode = 'success';
+  fixture.response = structuredClone(empty);
+  fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+  expect(await screen.findByText('No sales in this period')).toBeTruthy();
+  expect(fixture.requestParams.at(-1)).toEqual({start_date: '2026-11-01', end_date: '2026-11-30', timezone: 'UTC'});
 });
