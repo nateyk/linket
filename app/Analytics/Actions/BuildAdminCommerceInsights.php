@@ -11,6 +11,7 @@ use App\Storefront\Models\StorefrontOrder;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Common\Billing\Subscription;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class BuildAdminCommerceInsights
@@ -81,14 +82,22 @@ class BuildAdminCommerceInsights
             ->values()->all();
     }
 
+    /** A completed refund does not erase its original captured sale. */
+    private function capturedChapaOrders(): Builder
+    {
+        return StorefrontOrder::query()
+            ->whereIn('status', ['paid', 'completed', 'fulfilled', 'refunded'])
+            ->where('payment_gateway', 'chapa')
+            ->where('gross_amount_cents', '>', 0)
+            ->whereNotNull('paid_at');
+    }
+
     private function paidOrders(
         CarbonImmutable $start,
         CarbonImmutable $end,
         string $currency,
-    ): \Illuminate\Database\Eloquent\Builder {
-        return StorefrontOrder::query()
-            ->where('status', 'paid')
-            ->where('payment_gateway', 'chapa')
+    ): Builder {
+        return $this->capturedChapaOrders()
             ->whereRaw('UPPER(currency) = ?', [$currency])
             ->whereBetween('paid_at', [$start, $end]);
     }
@@ -97,10 +106,10 @@ class BuildAdminCommerceInsights
         CarbonImmutable $start,
         CarbonImmutable $end,
         string $currency,
-    ): \Illuminate\Database\Eloquent\Builder {
+    ): Builder {
         return DigitalProductPaymentRefund::query()
             ->where('status', DigitalProductPaymentRefund::STATUS_COMPLETED)
-            ->whereHas('order', fn ($query) => $query->where('payment_gateway', 'chapa'))
+            ->whereIn('storefront_order_id', $this->capturedChapaOrders()->whereRaw('UPPER(currency) = ?', [$currency])->select('id'))
             ->whereRaw('UPPER(currency) = ?', [$currency])
             ->whereBetween('refunded_at', [$start, $end]);
     }
@@ -113,7 +122,7 @@ class BuildAdminCommerceInsights
     ): array {
         $revenue = PaymentTransaction::query()
             ->where('gateway', 'chapa')
-            ->where('purpose', 'subscription')
+            ->whereIn('purpose', PaymentTransaction::SUBSCRIPTION_PURPOSES)
             ->where('status', 'paid')
             ->whereRaw('UPPER(currency) = ?', [$currency])
             ->whereBetween('verified_at', [$start, $end])
@@ -175,14 +184,10 @@ class BuildAdminCommerceInsights
             'total_users' => User::query()->count(),
             'total_products' => DigitalProduct::query()->withTrashed()->count(),
             'published_products' => DigitalProduct::query()->where('status', 'approved')->count(),
-            'selling_creators' => StorefrontOrder::query()
-                ->where('status', 'paid')
-                ->where('payment_gateway', 'chapa')
+            'selling_creators' => $this->capturedChapaOrders()
                 ->distinct()
                 ->count('creator_id'),
-            'active_creators' => StorefrontOrder::query()
-                ->where('status', 'paid')
-                ->where('payment_gateway', 'chapa')
+            'active_creators' => $this->capturedChapaOrders()
                 ->whereBetween('paid_at', [$start, $end])
                 ->distinct()
                 ->count('creator_id'),
@@ -237,24 +242,17 @@ class BuildAdminCommerceInsights
         CarbonImmutable $end,
         string $currency,
     ): array {
-        $sales = DB::table('storefront_orders')
+        $sales = $this->paidOrders($start, $end, $currency)->toBase()
             ->select('digital_product_id')
             ->selectRaw('COUNT(*) as paid_orders')
             ->selectRaw('SUM(gross_amount_cents) as gross_sales_cents')
-            ->where('status', 'paid')
-            ->whereRaw('UPPER(currency) = ?', [$currency])
-            ->whereBetween('paid_at', [$start, $end])
-            ->where('payment_gateway', 'chapa')
             ->groupBy('digital_product_id');
 
-        $refunds = DB::table('digital_product_payment_refunds as refunds')
-            ->join('storefront_orders as orders', 'orders.id', '=', 'refunds.storefront_order_id')
+        $refunds = DB::query()
+            ->fromSub($this->refunds($start, $end, $currency)->select('storefront_order_id', 'amount_cents'), 'period_refunds')
+            ->join('storefront_orders as orders', 'orders.id', '=', 'period_refunds.storefront_order_id')
             ->select('orders.digital_product_id')
-            ->selectRaw('SUM(refunds.amount_cents) as refunds_cents')
-            ->whereRaw('UPPER(refunds.currency) = ?', [$currency])
-            ->whereBetween('refunds.refunded_at', [$start, $end])
-            ->where('orders.payment_gateway', 'chapa')
-            ->where('refunds.status', DigitalProductPaymentRefund::STATUS_COMPLETED)
+            ->selectRaw('SUM(period_refunds.amount_cents) as refunds_cents')
             ->groupBy('orders.digital_product_id');
 
         $activity = DB::query()
@@ -297,18 +295,16 @@ class BuildAdminCommerceInsights
     ): array {
         $refunds = DB::table('digital_product_payment_refunds')
             ->where('status', DigitalProductPaymentRefund::STATUS_COMPLETED)
+            ->whereRaw('UPPER(currency) = ?', [$currency])
             ->select('storefront_order_id')
             ->selectRaw('SUM(amount_cents) as refunds_cents')
             ->groupBy('storefront_order_id');
 
-        return DB::table('storefront_orders as orders')
+        return DB::query()
+            ->fromSub($this->paidOrders($start, $end, $currency), 'orders')
             ->join('digital_products as products', 'products.id', '=', 'orders.digital_product_id')
             ->join('users as creators', 'creators.id', '=', 'orders.creator_id')
             ->leftJoinSub($refunds, 'refunds', 'refunds.storefront_order_id', '=', 'orders.id')
-            ->where('orders.status', 'paid')
-            ->where('orders.payment_gateway', 'chapa')
-            ->whereRaw('UPPER(orders.currency) = ?', [$currency])
-            ->whereBetween('orders.paid_at', [$start, $end])
             ->orderByDesc('orders.paid_at')
             ->orderByDesc('orders.id')
             ->limit(8)
