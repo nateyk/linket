@@ -83,6 +83,7 @@ import {DigitalProductEditor} from './digital-product-editor';
 import {EbookEditor} from './ebook-editor';
 import {AudioEditor} from './audio-editor';
 import {ProductPreviewDialog} from './product-preview-dialog';
+import {StorefrontProductPreview, previewPriceCents} from '../preview/storefront-preview';
 import {BillingModePicker} from './billing-mode-picker';
 import {
   ProductCreationProvider,
@@ -1570,7 +1571,13 @@ function DigitalProductForm() {
       </DashboardLayout.SectionContent>
 
       <ProductPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <ProductPreview buyerOnly />
+        <StorefrontProductPreview
+          store={biolinks.find(store => biolinkIds.includes(store.id))}
+          draft={{title: title.trim() || trans({message: 'Your digital product'}), description,
+            priceCents: previewPriceCents(price), freeAccess: effectiveBilling === 'free', currency: product?.currency ?? 'ETB',
+            type: productType ?? 'digital', coverUrl, fileCount: files.length,
+            samples: samples.map(sample => ({kind: productType === 'audio' ? 'audio' : 'pdf', title: sample.title || sample.name}))}}
+        />
       </ProductPreviewDialog>
 
       <Dialog.Root open={seoOpen} onOpenChange={setSeoOpen}>

@@ -30,6 +30,13 @@ import {
   type BootstrapDataState,
 } from '@ui/bootstrap-data/bootstrap-data-store';
 import {describe, expect, test, vi} from 'vitest';
+import {render} from '@testing-library/react';
+import {MemoryRouter} from 'react-router';
+
+vi.mock('@common/core/common-provider', async importOriginal => ({
+  ...await importOriginal<typeof import('@common/core/common-provider')>(),
+  RootRoute: () => null,
+}));
 
 vi.mock('@common/http/query-client', async () => {
   const actual =
@@ -129,4 +136,26 @@ describe('account purchase route loaders', () => {
     expect(loader('myportal/orders')(request('/myportal/orders'))?.headers.get('location')).toBe('/account/purchases?section=orders');
     expect(loader('myportal/orders')(request('/myportal/orders?recovery=1'))?.headers.get('location')).toBe('/myportal?recovery=1&section=orders');
   });
+});
+
+
+test('private preview route never sends a creator pageview; normal navigation still does', () => {
+  setFixture({user: {id: 99}, settings: {}});
+  const pageView = vi.fn();
+  window.linketCreatorAnalytics = {pageView, consent: () => true, track: () => true};
+  const root = appRouter.routes.find(r => r.id === 'root');
+  const config = document.createElement('div');
+  config.id = 'creator-analytics-config';
+  document.body.append(config);
+  try {
+    const privatePreview = render(<MemoryRouter initialEntries={['/dashboard/items/5/course/preview']}>{root?.element}</MemoryRouter>);
+    expect(config.dataset.authenticated).toBe('true');
+    expect(pageView).not.toHaveBeenCalled();
+    privatePreview.unmount();
+    render(<MemoryRouter initialEntries={['/dashboard/items/5/course']}>{root?.element}</MemoryRouter>);
+    expect(pageView).toHaveBeenCalledWith('/dashboard/items/5/course');
+  } finally {
+    delete window.linketCreatorAnalytics;
+    config.remove();
+  }
 });

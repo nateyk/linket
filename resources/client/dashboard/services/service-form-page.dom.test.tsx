@@ -421,8 +421,8 @@ describe('the service form shell', () => {
     // The on-demand dialog uses the same hydrated form state.
     await user.click(screen.getByRole('button', {name: 'Preview'}));
     const dialog = screen.getByRole('dialog', {name: 'Customer preview'});
-    expect(within(dialog).getByText('Brand identity sprint')).toBeTruthy();
-    expect(within(dialog).getByText('Starter')).toBeTruthy();
+    expect(await within(dialog).findByRole('heading', {name: 'Brand identity sprint'}, {timeout: 10000})).toBeTruthy();
+    expect(within(dialog).getByRole('heading', {name: 'Starter'})).toBeTruthy();
   });
 
   test('the header carries both save actions, named for screen readers too', async () => {
@@ -471,12 +471,10 @@ describe('the preview is on-demand and live', () => {
     expect(screen.queryByRole('dialog', {name: 'Customer preview'})).toBeNull();
     await user.click(screen.getByRole('button', {name: 'Preview'}));
     const dialog = screen.getByRole('dialog', {name: 'Customer preview'});
-    expect(within(dialog).getByText('Untitled service')).toBeTruthy();
+    expect(await within(dialog).findByRole('heading', {name: 'Untitled service'}, {timeout: 10000})).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
 
-    // Both the footer action and the dialog's accessible X are named Close.
-    // Choose the visible footer action deliberately.
-    await user.click(screen.getAllByRole('button', {name: 'Close'})[0]);
+    await user.click(screen.getByRole('button', {name: 'Close'}));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.type(titleInput(), 'Logo design');
@@ -484,7 +482,7 @@ describe('the preview is on-demand and live', () => {
     expect(screen.queryByRole('complementary', {name: 'Service preview'})).toBeNull();
     await user.click(screen.getByRole('button', {name: 'Preview'}));
 
-    expect(within(screen.getByRole('dialog', {name: 'Customer preview'})).getByText('Logo design')).toBeTruthy();
+    expect(await within(screen.getByRole('dialog', {name: 'Customer preview'})).findByRole('heading', {name: 'Logo design'}, {timeout: 10000})).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
     expect(api.put).not.toHaveBeenCalled();
   });

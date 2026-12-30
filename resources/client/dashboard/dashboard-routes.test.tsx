@@ -3,7 +3,7 @@ import {
   normalizeHomepageValue,
   sharedDashboardRoutes,
 } from '@app/dashboard/dashboard-routes';
-import {mergeBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
+import {getBootstrapData, mergeBootstrapData, setBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import fs from 'node:fs';
 import {afterEach, describe, test, expect, vi} from 'vitest';
 import {queryClient} from '@common/http/query-client';
@@ -256,5 +256,42 @@ describe('dashboard homepage setting', () => {
     mergeBootstrapData({settings: {dashboard: {homepage: 'items'}}} as any);
     const redirected = await indexRoute().loader();
     expect(redirected.headers.get('Location')).toBe('/dashboard/items');
+  });
+});
+
+
+describe('standalone private course preview authorization and workspace context', () => {
+  test('route shares creator auth and resolves an active workspace before loading', async () => {
+    const route = dashboardRoutes.find(r => r.path === 'dashboard/items/:productId/course/preview')!;
+    expect(route.middleware).toBe(dashboardRoutes[0].middleware);
+    const [requireCreator, initWorkspace] = route.middleware as unknown as [() => void, () => Promise<void>];
+    const originalBootstrap = getBootstrapData();
+    const originalWorkspaces = useWorkspaceStore.getState().workspaces;
+    const ensure = vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue({data: [{id: 7}]});
+    const init = vi.spyOn(useWorkspaceStore.getState(), 'init').mockImplementation(() => {});
+    try {
+      mergeBootstrapData({user: null} as never);
+      try {
+        requireCreator();
+        throw new Error('Expected authentication redirect');
+      } catch (response) {
+        expect(response).toBeInstanceOf(Response);
+        expect((response as Response).headers.get('Location')).toBe('/login');
+      }
+      mergeBootstrapData({user: {id: 99}} as never);
+      expect(requireCreator()).toBeUndefined();
+      useWorkspaceStore.setState({workspaces: []});
+      await initWorkspace();
+      expect(ensure).toHaveBeenCalledTimes(1);
+      expect(init).toHaveBeenCalledWith([{id: 7}]);
+      useWorkspaceStore.setState({workspaces: [{id: 7}] as never});
+      await initWorkspace();
+      expect(ensure).toHaveBeenCalledTimes(1);
+    } finally {
+      ensure.mockRestore();
+      init.mockRestore();
+      useWorkspaceStore.setState({workspaces: originalWorkspaces});
+      setBootstrapData(originalBootstrap);
+    }
   });
 });

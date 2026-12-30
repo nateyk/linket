@@ -1,80 +1,72 @@
+/** @vitest-environment jsdom */
+import {render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {MemoryRouter, Route, Routes} from 'react-router';
+import {afterEach, expect, test, vi} from 'vitest';
+import {Component} from './course-preview-page';
 import fs from 'node:fs';
 import path from 'node:path';
-import {describe, expect, test} from 'vitest';
 
-describe('course preview page', () => {
-  test('registers a human-readable owner preview route', () => {
-    const routes = fs.readFileSync(
-      path.resolve('resources/client/dashboard/dashboard-routes.tsx'),
-      'utf8',
-    );
-    const builder = fs.readFileSync(
-      path.resolve('resources/client/dashboard/courses/course-builder-page.tsx'),
-      'utf8',
-    );
-    const preview = fs.readFileSync(
-      path.resolve('resources/client/dashboard/courses/course-preview-page.tsx'),
-      'utf8',
-    );
+const {get} = vi.hoisted(() => ({get: vi.fn()}));
+vi.mock('@common/http/query-client', () => ({apiClient: {get}}));
+vi.mock('@ui/settings/use-settings', () => ({
+  useSettings: () => ({branding: {site_name: 'Linket'}, biolink: {}}),
+}));
+vi.mock('@ui/themes/use-is-dark-mode', () => ({useIsDarkMode: () => false}));
 
-    expect(routes).toContain("path: 'items/:productId/course/preview'");
-    expect(builder).toContain('course/preview');
-    expect(builder).not.toContain('/preview?preview=1');
-    expect(preview).toContain('/api/v1/courses/${courseId}/preview');
-    expect(preview).toContain('ProductCover');
-    expect(preview).toContain('Preview mode');
-    expect(preview).toContain('Course curriculum');
-    expect(preview).toContain('max-w-3xl');
-  });
+afterEach(() => get.mockReset());
 
-  test('description is shown as plain text, never raw HTML', () => {
-    const preview = fs.readFileSync(
-      path.resolve(
-        'resources/client/dashboard/courses/course-preview-page.tsx',
-      ),
-      'utf8',
-    );
+function renderRoute() {
+  render(<MemoryRouter initialEntries={['/dashboard/items/5/course/preview']}>
+    <Routes><Route path="/dashboard/items/:productId/course/preview" element={<Component />} /></Routes>
+  </MemoryRouter>);
+}
 
-    // The description is stored as rich text; rendering it raw would show
-    // literal <p>… tags. It must be stripped, like the digital/e-book
-    // customer preview does.
-    expect(preview).toContain('plainText(course.product.description)');
-    expect(preview).not.toContain('{course.product.description}</p>');
-  });
+test('course preview is standalone, authenticated, and uses the private minimal preview surface', async () => {
+  const routes = fs.readFileSync(path.resolve('resources/client/dashboard/dashboard-routes.tsx'), 'utf8');
+  expect(routes).toContain("path: 'dashboard/items/:productId/course/preview'");
+  expect(routes).not.toContain("path: 'items/:productId/course/preview'");
+  get.mockResolvedValueOnce({data: {data: {id: 5, course: {id: 7}}}})
+    .mockResolvedValueOnce({data: {data: {product: {
+      id: 5, title: 'Course landing', price_cents: 10000, currency: 'ETB', description: '<p>Long URL https://example.test/' + 'a'.repeat(220) + '</p>',
+    }, chapters: [{id: 1, title: 'Chapter', lessons: [{id: 2, title: 'Lesson'}]}]}}});
+  renderRoute();
+  expect(await screen.findByRole('heading', {name: 'Course landing'}, {timeout: 10000})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Buy now'})).toHaveProperty('disabled', true);
+  expect(screen.getByRole('link', {name: 'Back to builder'})).toHaveProperty('href', expect.stringContaining('/dashboard/items/5/course'));
+  expect(get.mock.calls.map(call => call[0])).toEqual(['/api/v1/items/5', '/api/v1/courses/7/preview?surface=storefront']);
+  expect(screen.queryByText('Dashboard')).toBeNull();
+});
 
-  test('lesson and chapter counts pluralise and the price reads in ETB', () => {
-    const preview = fs.readFileSync(
-      path.resolve(
-        'resources/client/dashboard/courses/course-preview-page.tsx',
-      ),
-      'utf8',
-    );
+test('authorization failure does not display course content', async () => {
+  get.mockRejectedValueOnce(new Error('Forbidden'));
+  renderRoute();
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Unable to load your course preview.');
+  expect(screen.queryByRole('button', {name: 'Buy now'})).toBeNull();
+  expect(get).toHaveBeenCalledTimes(1);
+});
 
-    expect(preview).not.toContain(':lessons lessons in :chapters chapters');
-    expect(preview).not.toContain("':count total lessons'");
-    expect(preview).toContain('[one :count lesson|other :count lessons]');
-    expect(preview).toContain('[one :count chapter|other :count chapters]');
-    // The edit form prices in ETB; the preview must not switch to "Br".
-    expect(preview).toContain("symbol: 'ETB'");
-    expect(preview).not.toContain('formatMoney(course.product.price_cents');
-    expect(preview).toContain('course.product.price_cents === 0');
-    expect(preview).toContain('<Trans message="Free" />');
-    expect(preview).toContain('Add a cover image in course settings.');
-  });
 
-  test('one Back to builder action and a disabled Buy now affordance', () => {
-    const preview = fs.readFileSync(
-      path.resolve(
-        'resources/client/dashboard/courses/course-preview-page.tsx',
-      ),
-      'utf8',
-    );
+test('a mismatched item id never requests another course; retry resolves only matching course data', async () => {
+  get.mockResolvedValueOnce({data: {data: {id: 6, course: {id: 8}}}})
+    .mockResolvedValueOnce({data: {data: {id: 5, course: {id: 7}}}})
+    .mockResolvedValueOnce({data: {data: {product: {
+      id: 5, title: 'Verified retry', price_cents: 0, currency: 'ETB',
+    }, chapters: []}}});
+  const user = userEvent.setup();
+  renderRoute();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(get).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button', {name: 'Retry'}));
+  expect(await screen.findByRole('heading', {name: 'Verified retry'}, {timeout: 10000})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Get for free'})).toHaveProperty('disabled', true);
+  expect(get.mock.calls.map(call => call[0])).toEqual(['/api/v1/items/5', '/api/v1/items/5', '/api/v1/courses/7/preview?surface=storefront']);
+});
 
-    expect(preview.match(/Back to builder/g)?.length).toBe(1);
-    expect(preview).toContain('<Button disabled');
-    expect(preview).toContain("message=\"Buy now\"");
-    expect(preview).toContain(
-      'Preview only. Buying and downloading are unavailable here.',
-    );
-  });
+test('mismatched private curriculum response is discarded', async () => {
+  get.mockResolvedValueOnce({data: {data: {id: 5, course: {id: 7}}}})
+    .mockResolvedValueOnce({data: {data: {product: {id: 6, title: 'Other course'}, chapters: []}}});
+  renderRoute();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.queryByText('Other course')).toBeNull();
 });

@@ -220,6 +220,38 @@ class CoursesController extends Controller
     public function preview(Request $request, Course $course)
     {
         $this->assertCanPreview($course, $request);
+        if ($request->query('surface') === 'storefront') {
+            $this->assertOwner($course, $request);
+            // Customer-facing outline only. Do not load lesson bodies,
+            // resources, video files or issue any signed private-media URLs.
+            $course->load([
+                'product.cover',
+                'chapters.lessons' => fn ($query) => $query
+                    ->where('status', 'published')
+                    ->select(['id', 'chapter_id', 'title', 'duration_seconds', 'sort_order']),
+            ]);
+            $product = $course->product;
+            return response()->json(['data' => [
+                'product' => [
+                    'id' => $product->id,
+                    'title' => $product->title,
+                    'description' => $product->description,
+                    'learning_outcomes' => $product->learning_outcomes,
+                    'price_cents' => $product->price_cents,
+                    'currency' => $product->currency,
+                    'cover' => $product->cover ? ['url' => $product->cover->url] : null,
+                ],
+                'chapters' => $course->chapters->map(fn ($chapter) => [
+                    'id' => $chapter->id,
+                    'title' => $chapter->title,
+                    'lessons' => $chapter->lessons->map(fn ($lesson) => [
+                        'id' => $lesson->id,
+                        'title' => $lesson->title,
+                        'duration_seconds' => $lesson->duration_seconds,
+                    ]),
+                ]),
+            ]])->header('Cache-Control', 'private, no-store');
+        }
         $course->load([
             'product.cover',
             'chapters.lessons.resources.file',

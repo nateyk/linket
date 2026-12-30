@@ -361,25 +361,22 @@ export function normalizeHomepageValue(value: string | undefined): string {
   return value ?? '';
 }
 
+const creatorPreviewMiddleware: NonNullable<RouteObject['middleware']> = [
+  () => {
+    if (!auth.isLoggedIn) throw redirect('/login');
+  },
+  async () => {
+    if (!useWorkspaceStore.getState().workspaces.length) {
+      const response = await queryClient.ensureQueryData(listWorkspacesOptions());
+      useWorkspaceStore.getState().init(response.data);
+    }
+  },
+];
+
 export const dashboardRoutes: RouteObject[] = [
   {
     path: 'dashboard',
-    middleware: [
-      () => {
-        if (!auth.isLoggedIn) {
-          throw redirect('/login');
-        }
-      },
-      async () => {
-        if (!useWorkspaceStore.getState().workspaces.length) {
-          // will be loaded already via bootstrap data
-          const response = await queryClient.ensureQueryData(
-            listWorkspacesOptions(),
-          );
-          useWorkspaceStore.getState().init(response.data);
-        }
-      },
-    ],
+    middleware: creatorPreviewMiddleware,
     lazy: () => import('@app/dashboard/layout/app-dasbboard-layout'),
     handle: {linketRoutesType: 'dashboard'},
     loader: () => {
@@ -505,10 +502,6 @@ export const dashboardRoutes: RouteObject[] = [
         lazy: () => import('@app/dashboard/courses/course-builder-page'),
       },
       {
-        path: 'items/:productId/course/preview',
-        lazy: () => import('@app/dashboard/courses/course-preview-page'),
-      },
-      {
         path: 'items/:productId/course/analytics',
         lazy: async () => {
           const m = await import('@app/dashboard/courses/course-analytics-page');
@@ -583,5 +576,10 @@ export const dashboardRoutes: RouteObject[] = [
       ...creatorSupportRoutes,
       ...sharedDashboardRoutes('dashboard'),
     ],
+  },
+  {
+    path: 'dashboard/items/:productId/course/preview',
+    middleware: creatorPreviewMiddleware,
+    lazy: () => import('@app/dashboard/courses/course-preview-page'),
   },
 ];

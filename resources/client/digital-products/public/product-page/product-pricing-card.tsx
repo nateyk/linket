@@ -29,6 +29,7 @@ export function ProductPricingCard({
   checkoutFailed,
   submitting,
   completed = false,
+  previewOnly = false,
   onBuy,
   actionRef,
 }: {
@@ -38,6 +39,7 @@ export function ProductPricingCard({
   checkoutFailed: boolean;
   submitting: boolean;
   completed?: boolean;
+  previewOnly?: boolean;
   onBuy: () => void;
   actionRef?: Ref<HTMLDivElement>;
 }) {
@@ -73,7 +75,7 @@ export function ProductPricingCard({
             className={cn('w-full', buttonAppearance.className)}
             style={buttonAppearance.style}
             size="lg"
-            disabled={submitting || product.can_buy === false || completed}
+            disabled={previewOnly || submitting || product.can_buy === false || completed}
             onClick={onBuy}
           >
             {isFree ? (

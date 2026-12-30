@@ -98,6 +98,8 @@ Route::get('dashboard/messages/{conversationId?}', [HomeController::class, 'rend
 
 // Keep client-side dashboard/admin URLs from being captured by the public
 // `{storeSlug}/services` routes below.
+Route::get('dashboard/items/{productId}/course/preview', [HomeController::class, 'render'])
+    ->whereNumber('productId')->middleware('auth');
 Route::get('dashboard/{any?}', [HomeController::class, 'render'])->where('any', '.*');
 Route::get('admin/{any?}', [HomeController::class, 'render'])->where('any', '.*');
 

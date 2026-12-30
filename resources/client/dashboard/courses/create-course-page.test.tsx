@@ -88,7 +88,7 @@ describe('wizard handoff continuity', () => {
   });
 
   test('customer preview opens through the shared read-only dialog', () => {
-    expect(source).toContain('ProductFormCustomerPreview');
+    expect(source).toContain('StorefrontProductPreview');
     expect(source).not.toContain('<Card.Root>');
     expect(source).toContain('<ProductPreviewDialog');
     expect(source).toContain('<Trans message="Preview" />');
