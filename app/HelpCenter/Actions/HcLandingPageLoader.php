@@ -15,9 +15,10 @@ class HcLandingPageLoader
     public static function landingOptions(): array
     {
         return [
-            'categoryLimit' => max(1, (int) settings('hcLanding.children_per_category', 6)),
-            'articleLimit' => max(1, (int) settings('hcLanding.articles_per_category', 5)),
+            'categoryLimit' => min(50, max(1, (int) settings('hcLanding.children_per_category', 6))),
+            'articleLimit' => min(50, max(1, (int) settings('hcLanding.articles_per_category', 5))),
             'rootCategoryLimit' => 10,
+            'hideSingleRoot' => false,
             'loadArticles' => settings('hcLanding.content.variant', 'articleGrid') === 'categoryGrid',
         ];
     }
@@ -61,7 +62,7 @@ class HcLandingPageLoader
             ->with([
                 'articles' => static fn ($query) => $rootArticles($query)->limit($articleLimit),
                 'sections' => static fn (HasMany $query) => $query
-                    ->withCount(['articles' => $visibleArticles])
+                    ->withCount(['articles' => static fn ($articles) => $articles->visibleToAudience($forGuest)])
                     ->filterByVisibleToRole($forGuest)
                     ->limit($categoryLimit)
                     ->with(['articles' => static fn ($query) => $visibleArticles($query)->limit($articleLimit)]),
@@ -72,6 +73,9 @@ class HcLandingPageLoader
     private function formatCategories(Collection $categories, array $options)
     {
         $categoryId = $options['categoryId'] ?? null;
+        // Preserve automatic single-root flattening for the livechat widget.
+        $hideSingleRoot = Arr::get($options, 'hideSingleRoot', true) && $categories->count() === 1;
+
         return $categories->map(
             fn(HcCategory $category) => [
                 'id' => $category->id,
@@ -83,7 +87,8 @@ class HcLandingPageLoader
                 'description' => $category->description,
                 'hide_from_structure' =>
                     $category->hide_from_structure ||
-                    $categoryId === $category->id,
+                    $categoryId === $category->id ||
+                    $hideSingleRoot,
                 'sections' => $category->sections->map(
                     fn (HcCategory $section) => [
                         'id' => $section->id,

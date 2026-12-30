@@ -40,6 +40,10 @@ test.describe('Help Center accessibility acceptance (isolated browser)', () => {
     await articleLink.click();
     await expect(page.getByRole('heading', {level: 1, name: 'E2E Secondary Root Guide'})).toBeVisible();
     await expect(page).toHaveURL(/\/hc\/articles\/\d+\/e2e-secondary-root-guide$/);
+    const current = page.getByRole('navigation', {name: 'Help Center articles'})
+      .getByRole('link', {name: 'E2E Secondary Root Guide'});
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    await expect(current).toHaveAttribute('href', /\/hc\/articles\/\d+\/e2e-secondary-root-guide$/);
   });
 
   test('public article heading and main are inside the first viewport on desktop and mobile', async ({

@@ -1,5 +1,6 @@
 <?php
 
+use App\HelpCenter\Actions\HcLandingPageLoader;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
 use Common\Permissions\Models\Permission;
@@ -141,6 +142,40 @@ test('guest discovery and API list every visible root including root-only articl
         $api->assertDontSee($hidden);
     }
 
-    statefulHcLanding()->getJson('/api/v1/hc/categories/'.$publicRoots->last()->id)
-        ->assertOk()->assertJsonFragment(['title' => $rootOnly->title]);
+    $rootId = $publicRoots->last()->id;
+    statefulHcLanding()->getJson('/api/v1/hc/categories/'.$rootId)
+        ->assertOk()
+        ->assertJsonPath('categoryNav.0.id', $rootId)
+        ->assertJsonPath('categoryNav.0.articles.0.id', $rootOnly->id);
+    statefulHcLanding()->getJson('/api/v1/hc/articles/'.$rootOnly->id)
+        ->assertOk()
+        ->assertJsonPath('categoryNav.0.id', $rootId)
+        ->assertJsonPath('categoryNav.0.articles.0.slug', $rootOnly->slug);
+
+    // The widget still flattens a scoped or single-root directory without
+    // broadening the query or leaking draft/restricted articles.
+    $loader = app(HcLandingPageLoader::class);
+    $widget = $loader->loadData([
+        'categoryLimit' => 30,
+        'articleLimit' => 50,
+        'categoryId' => $rootId,
+    ]);
+    expect($widget['categories'])->toHaveCount(1);
+    expect($widget['categories'][0]['id'])->toBe($rootId);
+    expect($widget['categories'][0]['hide_from_structure'])->toBeTrue();
+    expect($widget['categories'][0]['articles'])->toHaveCount(1);
+    expect($widget['categories'][0]['sections'])->toHaveCount(1);
+
+    $unscopedWidget = $loader->loadData([
+        'categoryLimit' => 30,
+        'articleLimit' => 50,
+        'rootCategoryLimit' => 1,
+    ]);
+    expect($unscopedWidget['categories'][0]['hide_from_structure'])->toBeTrue();
+
+    $singlePublicRoot = $loader->loadData([
+        ...HcLandingPageLoader::landingOptions(),
+        'rootCategoryLimit' => 1,
+    ]);
+    expect($singlePublicRoot['categories'][0]['hide_from_structure'])->toBeFalse();
 });
