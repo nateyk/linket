@@ -30,7 +30,7 @@ class AdminCommerceRefundReportingTest extends TestCase
         $this->refund($order, $date->addHours(2), 10000);
 
         $report = $this->report($date);
-        $this->assertSalesDelta($before, $report, 10000, 10000, 0, 1);
+        $this->assertSalesDelta($before, $report, ['gross' => 10000, 'refunds' => 10000, 'net' => 0, 'orders' => 1]);
 
         $top = collect($report['top_products'])->firstWhere('id', $product->id);
         $this->assertSame(10000, $top['gross_sales_cents']);
@@ -55,10 +55,10 @@ class AdminCommerceRefundReportingTest extends TestCase
         $this->refund($partial, $refundDate->addHours(2), 4000);
 
         $saleReport = $this->report($saleDate);
-        $this->assertSalesDelta($beforeSale, $saleReport, 20000, 0, 20000, 2);
+        $this->assertSalesDelta($beforeSale, $saleReport, ['gross' => 20000, 'refunds' => 0, 'net' => 20000, 'orders' => 2]);
         // A later refund-only period legitimately has negative net movement.
         $refundReport = $this->report($refundDate);
-        $this->assertSalesDelta($beforeRefund, $refundReport, 0, 12000, -12000, 0);
+        $this->assertSalesDelta($beforeRefund, $refundReport, ['gross' => 0, 'refunds' => 12000, 'net' => -12000, 'orders' => 0]);
         $top = collect($refundReport['top_products'])->firstWhere('id', $product->id);
         $this->assertSame(0, $top['gross_sales_cents']);
         $this->assertSame(12000, $top['refunds_cents']);
@@ -78,7 +78,7 @@ class AdminCommerceRefundReportingTest extends TestCase
         $this->order($product, $date->addHour(), 6000, 'paid', ['currency' => 'USD']);
 
         $report = $this->report($date);
-        $this->assertSalesDelta($before, $report, 7000, 0, 7000, 1);
+        $this->assertSalesDelta($before, $report, ['gross' => 7000, 'refunds' => 0, 'net' => 7000, 'orders' => 1]);
         $this->assertNotNull(collect($report['recent_orders'])->firstWhere('id', $legacy->id));
     }
 
@@ -111,19 +111,19 @@ class AdminCommerceRefundReportingTest extends TestCase
         return app(BuildAdminCommerceInsights::class)->execute($date->startOfDay(), $date->endOfDay());
     }
 
-    private function assertSalesDelta(array $before, array $report, int $gross, int $refunds, int $net, int $orders): void
+    private function assertSalesDelta(array $before, array $report, array $delta): void
     {
         foreach ([
-            'gross_sales_cents' => $gross,
-            'refunds_cents' => $refunds,
-            'net_sales_cents' => $net,
-            'platform_fees_cents' => (int) round($net * 0.1),
-            'creator_earnings_cents' => (int) round($net * 0.9),
-            'paid_orders' => $orders,
-        ] as $field => $delta) {
-            $this->assertSame($before['sales'][$field] + $delta, $report['sales'][$field], $field);
+            'gross_sales_cents' => $delta['gross'],
+            'refunds_cents' => $delta['refunds'],
+            'net_sales_cents' => $delta['net'],
+            'platform_fees_cents' => (int) round($delta['net'] * 0.1),
+            'creator_earnings_cents' => (int) round($delta['net'] * 0.9),
+            'paid_orders' => $delta['orders'],
+        ] as $field => $change) {
+            $this->assertSame($before['sales'][$field] + $change, $report['sales'][$field], $field);
         }
-        $this->assertSame(collect($before['trend'])->sum('net_sales_cents') + $net, collect($report['trend'])->sum('net_sales_cents'));
+        $this->assertSame(collect($before['trend'])->sum('net_sales_cents') + $delta['net'], collect($report['trend'])->sum('net_sales_cents'));
     }
 
     private function product(): DigitalProduct

@@ -25,15 +25,15 @@ class AdminPaymentTransactionsTest extends TestCase
         $admin = $this->admin();
         $subscription = $this->subscription();
         $search = Str::lower(Str::random(16));
-        $this->transaction($subscription, $search, 'subscription', 'paid', '15.25', 'ETB');
-        $this->transaction($subscription, $search, 'subscription_initial', 'paid', '299.00', 'ETB');
-        $this->transaction($subscription, $search, 'subscription_renewal', 'paid', '2699.00', 'etb');
-        $this->transaction($subscription, $search, 'subscription', 'paid', '7.50', 'USD');
-        $this->transaction($subscription, $search, 'subscription_renewal', 'pending', '299.00', 'ETB');
-        $this->transaction($subscription, $search, 'subscription_renewal', 'failed', '299.00', 'ETB');
-        $this->transaction($subscription, $search, 'digital_product', 'paid', '900.00', 'ETB');
-        $this->transaction($subscription, $search, 'subscription', 'paid', '900.00', 'ETB', ['gateway' => 'other']);
-        $this->transaction($subscription, $search, 'subscription', 'paid', '900.00', 'ETB', ['created_at' => now()->subDays(2)]);
+        $this->transaction($subscription, $search, 'subscription', ['status' => 'paid', 'amount' => '15.25', 'currency' => 'ETB']);
+        $this->transaction($subscription, $search, 'subscription_initial', ['status' => 'paid', 'amount' => '299.00', 'currency' => 'ETB']);
+        $this->transaction($subscription, $search, 'subscription_renewal', ['status' => 'paid', 'amount' => '2699.00', 'currency' => 'etb']);
+        $this->transaction($subscription, $search, 'subscription', ['status' => 'paid', 'amount' => '7.50', 'currency' => 'USD']);
+        $this->transaction($subscription, $search, 'subscription_renewal', ['status' => 'pending', 'amount' => '299.00', 'currency' => 'ETB']);
+        $this->transaction($subscription, $search, 'subscription_renewal', ['status' => 'failed', 'amount' => '299.00', 'currency' => 'ETB']);
+        $this->transaction($subscription, $search, 'digital_product', ['status' => 'paid', 'amount' => '900.00', 'currency' => 'ETB']);
+        $this->transaction($subscription, $search, 'subscription', ['status' => 'paid', 'amount' => '900.00', 'currency' => 'ETB', 'gateway' => 'other']);
+        $this->transaction($subscription, $search, 'subscription', ['status' => 'paid', 'amount' => '900.00', 'currency' => 'ETB', 'created_at' => now()->subDays(2)]);
 
         $filters = [
             'purpose' => 'subscription',
@@ -69,9 +69,9 @@ class AdminPaymentTransactionsTest extends TestCase
         $admin = $this->admin();
         $subscription = $this->subscription();
         $search = Str::lower(Str::random(16));
-        $this->transaction($subscription, $search, 'subscription_initial', 'paid', '299.00', 'ETB');
-        $this->transaction($subscription, $search, 'subscription_renewal', 'paid', '2699.00', 'ETB');
-        $this->transaction($subscription, $search, 'subscription_initial', 'pending', '299.00', 'ETB');
+        $this->transaction($subscription, $search, 'subscription_initial', ['status' => 'paid', 'amount' => '299.00', 'currency' => 'ETB']);
+        $this->transaction($subscription, $search, 'subscription_renewal', ['status' => 'paid', 'amount' => '2699.00', 'currency' => 'ETB']);
+        $this->transaction($subscription, $search, 'subscription_initial', ['status' => 'pending', 'amount' => '299.00', 'currency' => 'ETB']);
 
         $this->asAdmin($admin)->getJson($this->url([
             'search' => $search,
@@ -185,10 +185,7 @@ class AdminPaymentTransactionsTest extends TestCase
         Subscription $subscription,
         string $search,
         string $purpose,
-        string $status,
-        string $amount,
-        string $currency,
-        array $overrides = [],
+        array $attributes,
     ): PaymentTransaction {
         return PaymentTransaction::query()->create([
             'uuid' => (string) Str::uuid(),
@@ -198,11 +195,8 @@ class AdminPaymentTransactionsTest extends TestCase
             'purpose' => $purpose,
             'tx_ref' => 'report-'.Str::uuid(),
             'buyer_email' => $search.'@example.test',
-            'amount' => $amount,
-            'currency' => $currency,
-            'status' => $status,
-            'verified_at' => $status === 'paid' ? now() : null,
-            ...$overrides,
+            'verified_at' => $attributes['status'] === 'paid' ? now() : null,
+            ...$attributes,
         ]);
     }
 
