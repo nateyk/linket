@@ -26,7 +26,7 @@ class AdminCommerceRefundReportingTest extends TestCase
         $date = CarbonImmutable::parse('2025-06-12', 'UTC');
         $before = $this->report($date);
         $product = $this->product();
-        $order = $this->order($product, $date->addHour(), 10000, 'refunded');
+        $order = $this->order($product, $date->addHour(), ['gross_amount_cents' => 10000, 'status' => 'refunded']);
         $this->refund($order, $date->addHours(2), 10000);
 
         $report = $this->report($date);
@@ -49,8 +49,8 @@ class AdminCommerceRefundReportingTest extends TestCase
         $beforeSale = $this->report($saleDate);
         $beforeRefund = $this->report($refundDate);
         $product = $this->product();
-        $full = $this->order($product, $saleDate->addHour(), 8000, 'refunded');
-        $partial = $this->order($product, $saleDate->addHours(2), 12000, 'paid');
+        $full = $this->order($product, $saleDate->addHour(), ['gross_amount_cents' => 8000, 'status' => 'refunded']);
+        $partial = $this->order($product, $saleDate->addHours(2), ['gross_amount_cents' => 12000, 'status' => 'paid']);
         $this->refund($full, $refundDate->addHour(), 8000);
         $this->refund($partial, $refundDate->addHours(2), 4000);
 
@@ -70,12 +70,12 @@ class AdminCommerceRefundReportingTest extends TestCase
         $date = CarbonImmutable::parse('2025-06-17', 'UTC');
         $before = $this->report($date);
         $product = $this->product();
-        $legacy = $this->order($product, $date->addHour(), 7000, 'fulfilled');
-        $this->order($product, $date->addHour(), 0, 'paid', ['payment_gateway' => null, 'collection_owner' => StorefrontOrder::COLLECTION_OWNER_FREE]);
-        $this->order($product, $date->addHour(), 3000, 'pending_payment');
-        $this->order($product, null, 4000, 'completed');
-        $this->order($product, $date->addHour(), 5000, 'paid', ['payment_gateway' => 'other']);
-        $this->order($product, $date->addHour(), 6000, 'paid', ['currency' => 'USD']);
+        $legacy = $this->order($product, $date->addHour(), ['gross_amount_cents' => 7000, 'status' => 'fulfilled']);
+        $this->order($product, $date->addHour(), ['gross_amount_cents' => 0, 'status' => 'paid', 'payment_gateway' => null, 'collection_owner' => StorefrontOrder::COLLECTION_OWNER_FREE]);
+        $this->order($product, $date->addHour(), ['gross_amount_cents' => 3000, 'status' => 'pending_payment']);
+        $this->order($product, null, ['gross_amount_cents' => 4000, 'status' => 'completed']);
+        $this->order($product, $date->addHour(), ['gross_amount_cents' => 5000, 'status' => 'paid', 'payment_gateway' => 'other']);
+        $this->order($product, $date->addHour(), ['gross_amount_cents' => 6000, 'status' => 'paid', 'currency' => 'USD']);
 
         $report = $this->report($date);
         $this->assertSalesDelta($before, $report, ['gross' => 7000, 'refunds' => 0, 'net' => 7000, 'orders' => 1]);
@@ -94,12 +94,12 @@ class AdminCommerceRefundReportingTest extends TestCase
             'gateway_name' => 'chapa',
             'gateway_status' => 'active',
         ]);
-        $this->payment($subscription, $date, 'subscription', '15.25');
-        $this->payment($subscription, $date, 'subscription_initial', '299.00');
-        $this->payment($subscription, $date, 'subscription_renewal', '2699.00');
-        $this->payment($subscription, $date, 'subscription_initial', '299.00', ['status' => 'pending']);
-        $this->payment($subscription, $date, 'subscription_renewal', '299.00', ['currency' => 'USD']);
-        $this->payment($subscription, $date, 'subscription_renewal', '299.00', ['gateway' => 'other']);
+        $this->payment($subscription, $date, 'subscription', ['amount' => '15.25']);
+        $this->payment($subscription, $date, 'subscription_initial', ['amount' => '299.00']);
+        $this->payment($subscription, $date, 'subscription_renewal', ['amount' => '2699.00']);
+        $this->payment($subscription, $date, 'subscription_initial', ['amount' => '299.00', 'status' => 'pending']);
+        $this->payment($subscription, $date, 'subscription_renewal', ['amount' => '299.00', 'currency' => 'USD']);
+        $this->payment($subscription, $date, 'subscription_renewal', ['amount' => '299.00', 'gateway' => 'other']);
 
         $report = $this->report($date);
         $this->assertSame($before['subscriptions']['revenue_cents'] + 301325, $report['subscriptions']['revenue_cents']);
@@ -143,10 +143,9 @@ class AdminCommerceRefundReportingTest extends TestCase
     private function order(
         DigitalProduct $product,
         ?CarbonImmutable $paidAt,
-        int $gross,
-        string $status,
-        array $attributes = [],
+        array $attributes,
     ): StorefrontOrder {
+        $gross = $attributes['gross_amount_cents'];
         return StorefrontOrder::query()->create([
             'uuid' => (string) Str::uuid(),
             'digital_product_id' => $product->id,
@@ -158,7 +157,6 @@ class AdminCommerceRefundReportingTest extends TestCase
             'platform_fee_percent' => 10,
             'platform_fee_cents' => (int) round($gross * 0.1),
             'creator_earnings_cents' => (int) round($gross * 0.9),
-            'status' => $status,
             'payment_gateway' => 'chapa',
             'paid_at' => $paidAt,
             ...$attributes,
@@ -181,7 +179,7 @@ class AdminCommerceRefundReportingTest extends TestCase
         ]);
     }
 
-    private function payment(Subscription $subscription, CarbonImmutable $date, string $purpose, string $amount, array $overrides = []): void
+    private function payment(Subscription $subscription, CarbonImmutable $date, string $purpose, array $attributes): void
     {
         PaymentTransaction::query()->create([
             'uuid' => (string) Str::uuid(),
@@ -190,11 +188,10 @@ class AdminCommerceRefundReportingTest extends TestCase
             'payable_id' => $subscription->id,
             'purpose' => $purpose,
             'tx_ref' => 'synthetic-'.Str::uuid(),
-            'amount' => $amount,
             'currency' => 'ETB',
             'status' => 'paid',
             'verified_at' => $date,
-            ...$overrides,
+            ...$attributes,
         ]);
     }
 }
