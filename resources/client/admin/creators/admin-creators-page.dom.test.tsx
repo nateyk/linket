@@ -1,6 +1,14 @@
 /** @vitest-environment jsdom */
-import {cleanup, render, screen} from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {Component} from './admin-creators-page';
 
 const api = vi.hoisted(() => ({get: vi.fn()}));
@@ -113,7 +121,16 @@ vi.mock('react-router', () => ({
   Link: 'a',
 }));
 
+function renderPage() {
+  const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+  const wrapper = ({children}: {children: React.ReactNode}) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return render(<Component />, {wrapper});
+}
+
 afterEach(() => {
+  queryState.filters.search = '';
   cleanup();
   vi.clearAllMocks();
 });
@@ -163,8 +180,10 @@ describe('admin creators page', () => {
         },
       });
     });
-    render(<Component />);
-    expect((await screen.findAllByText('Creator One')).length).toBeGreaterThan(0);
+    renderPage();
+    expect((await screen.findAllByText('Creator One')).length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getByText('Total creators')).toBeTruthy();
     expect(screen.getByText('Expiring Pro: :count')).toBeTruthy();
     expect(screen.getAllByText('Pending renewal').length).toBeGreaterThan(0);
@@ -175,5 +194,149 @@ describe('admin creators page', () => {
     expect(screen.getByText('Creator directory')).toBeTruthy();
     expect(screen.queryByText('Verified sales')).toBeNull();
     expect(screen.queryByText('Verified sales used: :count')).toBeNull();
+  });
+
+  it('keeps directory accessible when overview fails', async () => {
+    api.get.mockImplementation((url: string) =>
+      url.endsWith('/overview')
+        ? Promise.reject(new Error('Unavailable'))
+        : Promise.resolve({
+            data: {
+              data: {
+                data: [
+                  {
+                    id: 1,
+                    name: 'Current Creator',
+                    email: 'one@example.test',
+                    stores_count: 0,
+                    products_count: 0,
+                  },
+                ],
+                last_page: 1,
+                total: 1,
+              },
+            },
+          }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText('Creator overview unavailable'),
+    ).toBeTruthy();
+    expect(
+      (await screen.findAllByText('Current Creator')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('Total creators')).toBeNull();
+  });
+
+  it('does not show late results for prior filters or refetch overview for every filter', async () => {
+    let resolveOld: (result: unknown) => void = () => {};
+    const old = new Promise(resolve => {
+      resolveOld = resolve;
+    });
+    const result = (name: string) => ({
+      data: {
+        data: {
+          data: [
+            {
+              id: 1,
+              name,
+              email: 'one@example.test',
+              stores_count: 0,
+              products_count: 0,
+            },
+          ],
+          last_page: 1,
+          total: 1,
+        },
+      },
+    });
+    api.get.mockImplementation(
+      (url: string, config: {params?: {search?: string}}) =>
+        url.endsWith('/overview')
+          ? Promise.resolve({data: {data: {total_creators: 2}}})
+          : config.params?.search === 'new'
+            ? Promise.resolve(result('New Creator'))
+            : old,
+    );
+    const view = renderPage();
+    await screen.findByText('Total creators');
+    queryState.filters.search = 'new';
+    view.rerender(<Component />);
+    expect((await screen.findAllByText('New Creator')).length).toBeGreaterThan(
+      0,
+    );
+    await act(async () => {
+      resolveOld(result('Old Creator'));
+    });
+    expect(screen.queryByText('Old Creator')).toBeNull();
+    expect(
+      api.get.mock.calls.filter(([url]) => url.endsWith('/overview')),
+    ).toHaveLength(1);
+  });
+
+  it('retries only the failing directory and then independently refreshes both datasets', async () => {
+    let listAttempts = 0;
+    let overviewAttempts = 0;
+    api.get.mockImplementation((url: string) => {
+      if (url.endsWith('/overview')) {
+        overviewAttempts++;
+        return Promise.resolve({data: {data: {total_creators: 0}}});
+      }
+      listAttempts++;
+      return listAttempts === 1
+        ? Promise.reject(new Error('Unavailable'))
+        : Promise.resolve({data: {data: {data: [], last_page: 1, total: 0}}});
+    });
+    renderPage();
+    await screen.findByText('Unable to load creators');
+    expect(
+      screen.queryByText('Page :page of :last · :total creators'),
+    ).toBeNull();
+    fireEvent.click(screen.getByText('Retry creators'));
+    await screen.findByText('Page :page of :last · :total creators');
+    expect(screen.queryByText('Unable to load creators')).toBeNull();
+    expect(listAttempts).toBe(2);
+    expect(overviewAttempts).toBe(1);
+    fireEvent.click(screen.getAllByText('Refresh')[0]!);
+    await waitFor(() => expect(listAttempts).toBe(3));
+    expect(overviewAttempts).toBe(2);
+  });
+
+  it('retries unavailable overview without replacing successful directory rows', async () => {
+    let overviewAttempts = 0;
+    api.get.mockImplementation((url: string) => {
+      if (url.endsWith('/overview')) {
+        overviewAttempts++;
+        return overviewAttempts === 1
+          ? Promise.reject(new Error('Unavailable'))
+          : Promise.resolve({data: {data: {total_creators: 1}}});
+      }
+      return Promise.resolve({
+        data: {
+          data: {
+            data: [
+              {
+                id: 1,
+                name: 'Available Creator',
+                email: 'one@example.test',
+                stores_count: 0,
+                products_count: 0,
+              },
+            ],
+            last_page: 1,
+            total: 1,
+          },
+        },
+      });
+    });
+    renderPage();
+    await screen.findByText('Creator overview unavailable');
+    await screen.findAllByText('Available Creator');
+    fireEvent.click(screen.getByText('Retry overview'));
+    await screen.findByText('Total creators');
+    expect(screen.getAllByText('Available Creator').length).toBeGreaterThan(0);
+    expect(
+      api.get.mock.calls.filter(([url]) => !url.endsWith('/overview')),
+    ).toHaveLength(1);
   });
 });
