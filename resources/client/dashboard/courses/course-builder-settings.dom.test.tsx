@@ -229,7 +229,7 @@ test('preview changes uses unsaved settings and returns focus without saving', a
   expect(await within(dialog).findByRole('heading', {name: 'Private course settings draft'}, {timeout: 10000})).toBeTruthy();
   expect(put).not.toHaveBeenCalled();
   await user.keyboard('{Escape}');
-  expect(screen.queryByRole('dialog', {name: 'Customer preview'})).toBeNull();
-  expect(document.activeElement).toBe(preview);
+  await waitFor(() => expect(screen.queryByRole('dialog', {name: 'Customer preview'})).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(preview));
   expect(within(settings).getByRole('textbox', {name: 'Course title'})).toHaveProperty('value', 'Private course settings draft');
 });
