@@ -9,6 +9,8 @@ use App\Storefront\Models\DigitalProductPaymentRefund;
 
 class PaymentTransaction extends Model
 {
+    public const SUBSCRIPTION_PURPOSES = ['subscription', 'subscription_initial', 'subscription_renewal'];
+
     protected $guarded = [];
 
     protected $casts = [

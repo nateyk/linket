@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Payments\Models\PaymentTransaction;
+use Common\Billing\Models\Price;
+use Common\Billing\Models\Product;
+use Common\Billing\Subscription;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\DigitalProductPayoutMethod;
 use App\Stores\Models\Store;
@@ -97,6 +101,56 @@ class AdminCreatorManagementTest extends TestCase
         $this->stateful()->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/storefront/creators/'.$creator->id.'/sales')
             ->assertOk()
             ->assertJsonStructure(['data' => ['data', 'current_page', 'last_page']]);
+    }
+
+    public function test_creator_subscription_history_includes_current_and_legacy_purposes_without_other_users(): void
+    {
+        $creator = $this->createUser();
+        $workspace = app(CreateWorkspace::class)->createPersonalWorkspace($creator);
+        Store::factory()->create(['user_id' => $creator->id, 'workspace_id' => $workspace->id]);
+        $subscription = $this->subscriptionFor($creator);
+        $other = $this->subscriptionFor($this->createUser());
+        $expected = [];
+        foreach (PaymentTransaction::SUBSCRIPTION_PURPOSES as $purpose) {
+            $expected[] = $this->recordSubscriptionPayment($subscription, $purpose)->uuid;
+        }
+        $excluded = $this->recordSubscriptionPayment($other, 'subscription_renewal');
+        $admin = $this->createAdmin();
+        $payments = $this->stateful()->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/storefront/creators/'.$creator->id)
+            ->assertOk()->json('data.subscription_payments');
+
+        $this->assertEqualsCanonicalizing(array_map('strval', $expected), array_column($payments, 'uuid'));
+        $this->assertNotContains((string) $excluded->uuid, array_column($payments, 'uuid'));
+    }
+
+    private function subscriptionFor(User $user): Subscription
+    {
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        return Subscription::query()->create([
+            'user_id' => $user->id,
+            'product_id' => $plan->id,
+            'price_id' => Price::query()->where('product_id', $plan->id)->firstOrFail()->id,
+            'gateway_name' => 'chapa',
+            'gateway_status' => 'active',
+            'renews_at' => now()->addMonth(),
+        ]);
+    }
+
+    private function recordSubscriptionPayment(Subscription $subscription, string $purpose): PaymentTransaction
+    {
+        return PaymentTransaction::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'gateway' => 'chapa',
+            'payable_type' => Subscription::class,
+            'payable_id' => $subscription->id,
+            'purpose' => $purpose,
+            'tx_ref' => 'creator-history-'.Str::uuid(),
+            'amount' => '299.00',
+            'currency' => 'ETB',
+            'status' => 'paid',
+            'verified_at' => now(),
+        ]);
     }
 
     public function test_non_admin_cannot_access_creator_management(): void

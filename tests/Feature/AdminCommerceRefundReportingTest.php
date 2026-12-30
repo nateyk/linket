@@ -1,0 +1,200 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Analytics\Actions\BuildAdminCommerceInsights;
+use App\Models\User;
+use App\Payments\Models\PaymentTransaction;
+use App\Storefront\Models\DigitalProduct;
+use App\Storefront\Models\DigitalProductPaymentRefund;
+use App\Storefront\Models\StorefrontOrder;
+use Carbon\CarbonImmutable;
+use Common\Billing\Models\Price;
+use Common\Billing\Models\Product;
+use Common\Billing\Subscription;
+use Common\Workspaces\Actions\CreateWorkspace;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class AdminCommerceRefundReportingTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    public function testSameDayFullRefundPreservesGrossAndAllReportsNetToZero(): void
+    {
+        $date = CarbonImmutable::parse('2025-06-12', 'UTC');
+        $before = $this->report($date);
+        $product = $this->product();
+        $order = $this->order($product, $date->addHour(), 10000, 'refunded');
+        $this->refund($order, $date->addHours(2), 10000);
+
+        $report = $this->report($date);
+        $this->assertSalesDelta($before, $report, 10000, 10000, 0, 1);
+
+        $top = collect($report['top_products'])->firstWhere('id', $product->id);
+        $this->assertSame(10000, $top['gross_sales_cents']);
+        $this->assertSame(10000, $top['refunds_cents']);
+        $this->assertSame(0, $top['net_sales_cents']);
+        $recent = collect($report['recent_orders'])->firstWhere('id', $order->id);
+        $this->assertSame(10000, $recent['gross_amount_cents']);
+        $this->assertSame(10000, $recent['refunds_cents']);
+        $this->assertSame('refunded', $order->fresh()->status);
+    }
+
+    public function testLaterFullAndPartialRefundsRespectOriginalSaleAndRefundDates(): void
+    {
+        $saleDate = CarbonImmutable::parse('2025-06-15', 'UTC');
+        $refundDate = $saleDate->addDay();
+        $beforeSale = $this->report($saleDate);
+        $beforeRefund = $this->report($refundDate);
+        $product = $this->product();
+        $full = $this->order($product, $saleDate->addHour(), 8000, 'refunded');
+        $partial = $this->order($product, $saleDate->addHours(2), 12000, 'paid');
+        $this->refund($full, $refundDate->addHour(), 8000);
+        $this->refund($partial, $refundDate->addHours(2), 4000);
+
+        $saleReport = $this->report($saleDate);
+        $this->assertSalesDelta($beforeSale, $saleReport, 20000, 0, 20000, 2);
+        // A later refund-only period legitimately has negative net movement.
+        $refundReport = $this->report($refundDate);
+        $this->assertSalesDelta($beforeRefund, $refundReport, 0, 12000, -12000, 0);
+        $top = collect($refundReport['top_products'])->firstWhere('id', $product->id);
+        $this->assertSame(0, $top['gross_sales_cents']);
+        $this->assertSame(12000, $top['refunds_cents']);
+        $this->assertSame(-12000, $top['net_sales_cents']);
+    }
+
+    public function testGrossOnlyIncludesPositiveCapturedChapaOrdersWithPaidTimestamp(): void
+    {
+        $date = CarbonImmutable::parse('2025-06-17', 'UTC');
+        $before = $this->report($date);
+        $product = $this->product();
+        $legacy = $this->order($product, $date->addHour(), 7000, 'fulfilled');
+        $this->order($product, $date->addHour(), 0, 'paid', ['payment_gateway' => null, 'collection_owner' => StorefrontOrder::COLLECTION_OWNER_FREE]);
+        $this->order($product, $date->addHour(), 3000, 'pending_payment');
+        $this->order($product, null, 4000, 'completed');
+        $this->order($product, $date->addHour(), 5000, 'paid', ['payment_gateway' => 'other']);
+        $this->order($product, $date->addHour(), 6000, 'paid', ['currency' => 'USD']);
+
+        $report = $this->report($date);
+        $this->assertSalesDelta($before, $report, 7000, 0, 7000, 1);
+        $this->assertNotNull(collect($report['recent_orders'])->firstWhere('id', $legacy->id));
+    }
+
+    public function testSubscriptionRevenueIncludesAllVerifiedPurposesAndExcludesUnpaidOrOtherCurrency(): void
+    {
+        $date = CarbonImmutable::parse('2025-06-18', 'UTC');
+        $before = $this->report($date);
+        $plan = Product::query()->where('system_key', 'pro')->firstOrFail();
+        $subscription = Subscription::query()->create([
+            'user_id' => User::factory()->create()->id,
+            'product_id' => $plan->id,
+            'price_id' => Price::query()->where('product_id', $plan->id)->firstOrFail()->id,
+            'gateway_name' => 'chapa',
+            'gateway_status' => 'active',
+        ]);
+        $this->payment($subscription, $date, 'subscription', '15.25');
+        $this->payment($subscription, $date, 'subscription_initial', '299.00');
+        $this->payment($subscription, $date, 'subscription_renewal', '2699.00');
+        $this->payment($subscription, $date, 'subscription_initial', '299.00', ['status' => 'pending']);
+        $this->payment($subscription, $date, 'subscription_renewal', '299.00', ['currency' => 'USD']);
+        $this->payment($subscription, $date, 'subscription_renewal', '299.00', ['gateway' => 'other']);
+
+        $report = $this->report($date);
+        $this->assertSame($before['subscriptions']['revenue_cents'] + 301325, $report['subscriptions']['revenue_cents']);
+    }
+
+    private function report(CarbonImmutable $date): array
+    {
+        config()->set('storefront.currency', 'ETB');
+        return app(BuildAdminCommerceInsights::class)->execute($date->startOfDay(), $date->endOfDay());
+    }
+
+    private function assertSalesDelta(array $before, array $report, int $gross, int $refunds, int $net, int $orders): void
+    {
+        foreach ([
+            'gross_sales_cents' => $gross,
+            'refunds_cents' => $refunds,
+            'net_sales_cents' => $net,
+            'platform_fees_cents' => (int) round($net * 0.1),
+            'creator_earnings_cents' => (int) round($net * 0.9),
+            'paid_orders' => $orders,
+        ] as $field => $delta) {
+            $this->assertSame($before['sales'][$field] + $delta, $report['sales'][$field], $field);
+        }
+        $this->assertSame(collect($before['trend'])->sum('net_sales_cents') + $net, collect($report['trend'])->sum('net_sales_cents'));
+    }
+
+    private function product(): DigitalProduct
+    {
+        $creator = User::factory()->create();
+        $workspace = app(CreateWorkspace::class)->createPersonalWorkspace($creator);
+        return DigitalProduct::query()->create([
+            'user_id' => $creator->id,
+            'workspace_id' => $workspace->id,
+            'title' => 'Synthetic refund reporting product',
+            'status' => 'approved',
+            'price_cents' => 10000,
+            'currency' => 'ETB',
+        ]);
+    }
+
+    private function order(
+        DigitalProduct $product,
+        ?CarbonImmutable $paidAt,
+        int $gross,
+        string $status,
+        array $attributes = [],
+    ): StorefrontOrder {
+        return StorefrontOrder::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'digital_product_id' => $product->id,
+            'creator_id' => $product->user_id,
+            'buyer_email' => 'customer-'.Str::random(8).'@example.test',
+            'currency' => 'ETB',
+            'gross_amount_cents' => $gross,
+            'commission_bps' => 1000,
+            'platform_fee_percent' => 10,
+            'platform_fee_cents' => (int) round($gross * 0.1),
+            'creator_earnings_cents' => (int) round($gross * 0.9),
+            'status' => $status,
+            'payment_gateway' => 'chapa',
+            'paid_at' => $paidAt,
+            ...$attributes,
+        ]);
+    }
+
+    private function refund(StorefrontOrder $order, CarbonImmutable $refundedAt, int $amount): void
+    {
+        DigitalProductPaymentRefund::query()->create([
+            'storefront_order_id' => $order->id,
+            'recorded_by' => $order->creator_id,
+            'amount_cents' => $amount,
+            'creator_earnings_reversal_cents' => (int) round($amount * 0.9),
+            'platform_fee_reversal_cents' => (int) round($amount * 0.1),
+            'currency' => $order->currency,
+            'external_reference' => 'synthetic-'.Str::uuid(),
+            'reason' => 'Synthetic recorded refund',
+            'status' => DigitalProductPaymentRefund::STATUS_COMPLETED,
+            'refunded_at' => $refundedAt,
+        ]);
+    }
+
+    private function payment(Subscription $subscription, CarbonImmutable $date, string $purpose, string $amount, array $overrides = []): void
+    {
+        PaymentTransaction::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'gateway' => 'chapa',
+            'payable_type' => Subscription::class,
+            'payable_id' => $subscription->id,
+            'purpose' => $purpose,
+            'tx_ref' => 'synthetic-'.Str::uuid(),
+            'amount' => $amount,
+            'currency' => 'ETB',
+            'status' => 'paid',
+            'verified_at' => $date,
+            ...$overrides,
+        ]);
+    }
+}
