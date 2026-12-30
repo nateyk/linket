@@ -5,7 +5,6 @@ namespace App\Analytics\Controllers;
 use App\Analytics\Actions\GetAnalyticsCardsData;
 use Common\Admin\Analytics\Actions\BuildDemoAnalyticsReport;
 use Common\Admin\Analytics\Actions\BuildGoogleAnalyticsReport;
-use Common\Admin\Analytics\Actions\BuildNullAnalyticsReport;
 use Common\API\ExcludeRoutesFromPublicDocs;
 use Exception;
 use Illuminate\Http\Request;
@@ -144,12 +143,14 @@ class AdminAnalyticsController extends Controller
                 ? BuildDemoAnalyticsReport::class
                 : BuildGoogleAnalyticsReport::class;
             $data = Cache::remember(
-                "adminReport.main.$cacheKey",
+                "adminReport.main.v2.$cacheKey",
                 now()->addDay(),
-                fn() => (new $builder($validated))->execute(),
+                fn() => app()->makeWith($builder, ['params' => $validated])->execute(),
             );
         } catch (Exception $e) {
-            $data = (new BuildNullAnalyticsReport($validated))->execute();
+            return response()->json([
+                'message' => __('Analytics reporting is temporarily unavailable.'),
+            ], 503);
         }
 
         return response()->json(['data' => $data]);

@@ -116,7 +116,7 @@ class BuildGoogleAnalyticsReport extends BuildAnalyticsReport
         }
 
         return [
-            'pageViews' => $pageViews,
+            'page_views' => $pageViews,
             'browsers' => $browsers,
             'locations' => $locations,
             'devices' => $devices,
