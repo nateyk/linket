@@ -14,7 +14,7 @@ class KycVerificationResource extends JsonResource
     public function toArray(Request $request): array
     {
         $isOwner = $request->user()?->id === $this->user_id;
-        $isAdmin = $request->user()?->hasPermission('admin');
+        $isAdmin = $request->user()?->can('admin.access') ?? false;
         return [
             'id' => $this->id,
             'document_type' => $this->document_type,
@@ -25,7 +25,7 @@ class KycVerificationResource extends JsonResource
             'reviewed_at' => $this->reviewed_at,
             'documents' => $this->when(
                 $isOwner || $isAdmin,
-                fn(): array => $this->documentUrls($isOwner),
+                fn(): array => $this->documentUrls($isOwner && !$isAdmin),
             ),
             'user' => $this->whenLoaded('user', fn() => [
                 'id' => $this->user->id,

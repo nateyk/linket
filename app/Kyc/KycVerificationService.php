@@ -91,6 +91,12 @@ class KycVerificationService
             $creator = User::query()->lockForUpdate()->findOrFail($reference->user_id);
             $verification = $creator->kycVerifications()->lockForUpdate()->findOrFail($reference->id);
             $this->assertPending($verification);
+            abort_unless(
+                $creator->kyc_status === KycVerification::STATUS_PENDING &&
+                $this->isCurrentVerification($creator, $verification),
+                409,
+                __('This verification is no longer the current request. Refresh and review the account.'),
+            );
 
             $verification->update([
                 'status' => $status,
@@ -110,6 +116,50 @@ class KycVerificationService
         }, 3);
     }
 
+    /**
+     * Discard an unapproved submission without stranding its creator or
+     * erasing the evidence behind an approved identity.
+     */
+    public function delete(KycVerification $reference): void
+    {
+        DB::transaction(function () use ($reference): void {
+            $creator = User::query()->lockForUpdate()->findOrFail($reference->user_id);
+            $verification = $creator->kycVerifications()->lockForUpdate()->findOrFail($reference->id);
+
+            abort_if($verification->isApproved(), 409, __('Approved verification evidence cannot be deleted.'));
+
+            if ($this->isCurrentVerification($creator, $verification)) {
+                $this->restoreStatusAfterDeletion($creator, $verification);
+            }
+
+            app(AdminInbox::class)->resolve(NotificationEventType::KycReviewRequested, $verification->id);
+            $verification->delete();
+        }, 3);
+    }
+
+    private function isCurrentVerification(User $creator, KycVerification $verification): bool
+    {
+        $latestId = $creator->kycVerifications()->latest('id')->lockForUpdate()->value('id');
+
+        return (int) $latestId === $verification->id;
+    }
+
+    private function restoreStatusAfterDeletion(User $creator, KycVerification $verification): void
+    {
+        // An inconsistent current record must not silently change approval
+        // or re-open an older pending submission.
+        abort_unless($creator->kyc_status === $verification->status, 409, __('Verification status is inconsistent. Refresh and review the account.'));
+
+        $previous = $creator->kycVerifications()
+            ->where('id', '<', $verification->id)
+            ->latest('id')->lockForUpdate()->value('status');
+
+        abort_unless($previous === null || $previous === KycVerification::STATUS_REJECTED, 409, __('An earlier verification requires review before deletion.'));
+
+        $creator->kyc_status = $previous;
+        $creator->save();
+    }
+
     private function sendDecisionEmail(User $creator, int $verificationId, string $status, ?string $reason): void
     {
         try {
@@ -124,13 +174,15 @@ class KycVerificationService
 
     public function documentPath(KycVerification $kycVerification, string $key): ?string
     {
-        return Arr::get((array) $kycVerification->documents, $key);
+        $path = Arr::get((array) $kycVerification->documents, $key);
+
+        return is_string($path) && dirname($path) === "kyc/docs/{$kycVerification->user_id}" ? $path : null;
     }
 
     public function deleteDocumentFiles(KycVerification $kycVerification): void
     {
         foreach ((array) $kycVerification->documents as $path) {
-            if (is_string($path)) {
+            if (is_string($path) && dirname($path) === "kyc/docs/{$kycVerification->user_id}") {
                 Storage::disk(self::DISK)->delete($path);
             }
         }

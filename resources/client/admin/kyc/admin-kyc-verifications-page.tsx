@@ -1,5 +1,8 @@
 import {useSearchParams} from 'react-router';
-import {apiClient} from '@common/http/query-client';
+import {useKycReviewActions} from './use-kyc-review-actions';
+import {kycQueueOptions, type KycStatus, type KycVerification} from './admin-kyc-verification-queries';
+import {StaticPageTitle} from '@common/seo/static-page-title';
+import {useQuery} from '@tanstack/react-query';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
@@ -23,43 +26,14 @@ import {
   FileClockIcon,
   FileX2Icon,
   HashIcon,
+  RefreshCwIcon,
   SearchIcon,
   ShieldCheckIcon,
   TrashIcon,
   XCircleIcon,
   XIcon,
 } from 'lucide-react';
-import {useCallback, useEffect, useState} from 'react';
-
-type KycStatus = 'pending' | 'approved' | 'rejected';
-type DocumentType = 'national_id' | 'passport';
-
-type KycVerification = {
-  id: number;
-  document_type: DocumentType;
-  document_number: string;
-  status: KycStatus;
-  rejection_reason?: string | null;
-  created_at?: string;
-  reviewed_at?: string | null;
-  documents?: Record<string, string>;
-  user?: {id: number; name: string; email: string; image?: string | null};
-};
-
-type PaginationLinks = Record<string, string | null>;
-type PaginationMeta = {
-  current_page: number;
-  last_page: number;
-  total: number;
-};
-
-type CountersMeta = {
-  counters: {
-    pending: {total: number};
-    approved: {total: number};
-    rejected: {total: number};
-  };
-};
+import {useState} from 'react';
 
 function formatDate(value?: string) {
   if (!value) return '—';
@@ -75,74 +49,21 @@ export function Component() {
   const verificationId = verification && /^[1-9][0-9]*$/.test(verification)
     ? verification
     : undefined;
-  const [verifications, setVerifications] = useState<KycVerification[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
-
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [status, setStatus] = useState('all');
   const [documentType, setDocumentType] = useState('all');
 
-  const [links, setLinks] = useState<PaginationLinks>();
-  const [meta, setMeta] = useState<PaginationMeta & CountersMeta>();
-
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [selected, setSelected] = useState<KycVerification>();
-  const [deleteTarget, setDeleteTarget] = useState<KycVerification>();
-  const [reason, setReason] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const query = useQuery(kycQueueOptions({
+    verificationId, search, status, documentType, page: currentPage,
+  }));
+  const verifications = query.data?.data ?? [];
+  const meta = query.data?.meta;
+  const loading = query.isPending || query.isFetching;
 
-  const load = useCallback(
-    async (page: number = currentPage) => {
-      setLoading(true);
-      try {
-        const params = new URLSearchParams({perPage: '15'});
-        if (verificationId) {
-          params.set('verification', verificationId);
-        } else {
-          if (search) params.set('search', search);
-          if (status !== 'all') params.set('status', status);
-          if (documentType !== 'all') params.set('document_type', documentType);
-          if (page > 1) params.set('page', String(page));
-        }
-
-        const response = await apiClient.get(
-          `/api/v1/admin/kyc-verifications?${params.toString()}`,
-        );
-        setVerifications(response.data.data ?? []);
-        setLinks(response.data.links ?? {});
-        setMeta({
-          ...response.data.meta,
-          counters: response.data.meta?.counters ?? {
-            pending: {total: 0},
-            approved: {total: 0},
-            rejected: {total: 0},
-          },
-        });
-        setCurrentPage(response.data.meta?.current_page ?? 1);
-        setError(undefined);
-      } catch {
-        setError('Unable to load verification requests.');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [search, status, documentType, currentPage, verificationId],
-  );
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const applyFilters = () => {
-    setSearch(searchInput);
-    setCurrentPage(1);
-  };
-
-  const resetFilters = () => {
+  const clearVerification = () => {
     if (verificationId) {
       setParams(current => {
         const next = new URLSearchParams(current);
@@ -150,97 +71,72 @@ export function Component() {
         return next;
       });
     }
+    setCurrentPage(1);
+  };
+
+  const applyFilters = () => {
+    setSearch(searchInput.trim());
+    clearVerification();
+  };
+
+  const resetFilters = () => {
+    clearVerification();
     setSearchInput('');
     setSearch('');
     setStatus('all');
     setDocumentType('all');
-    setCurrentPage(1);
   };
 
-  const approve = async (verification: KycVerification) => {
-    setSaving(true);
-    try {
-      await apiClient.post(
-        `/api/v1/admin/kyc-verifications/${verification.id}/approve`,
-      );
-      setSelected(undefined);
-      await load();
-    } catch {
-      setError('Unable to approve verification request.');
-    } finally {
-      setSaving(false);
+  const review = useKycReviewActions(() => {
+    if (currentPage > 1 && verifications.length === 1) {
+      setCurrentPage(page => page - 1);
     }
-  };
+  });
+  const {selected, deleteTarget, reason, setReason, actionError, saving, deleting} = review;
 
-  const reject = async () => {
-    if (!selected) return;
-    setSaving(true);
-    try {
-      await apiClient.post(
-        `/api/v1/admin/kyc-verifications/${selected.id}/reject`,
-        {reason: reason.trim() || 'Documents did not pass verification.'},
-      );
-      setSelected(undefined);
-      setReason('');
-      await load();
-    } catch {
-      setError('Unable to reject verification request.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const destroy = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      await apiClient.delete(
-        `/api/v1/admin/kyc-verifications/${deleteTarget.id}`,
-      );
-      setDeleteTarget(undefined);
-      await load();
-    } catch {
-      setError('Unable to delete verification request.');
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  const counters = meta?.counters;
+  const counters = query.isError ? undefined : meta?.counters;
 
   return (
     <DashboardLayout.MainSection>
+      <StaticPageTitle><Trans message="KYC Verifications" /></StaticPageTitle>
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle>
           <Trans message="KYC Verifications" />
           <InfoTrigger />
         </DashboardLayout.SectionTitle>
+        <Button variant="outline" size="sm" disabled={loading} onClick={() => void query.refetch()}>
+          <RefreshCwIcon data-icon="inline-start" />
+          <Trans message="Refresh" />
+        </Button>
       </DashboardLayout.SectionHeader>
       <DashboardLayout.SectionContent className="overflow-y-auto">
         <div className="mx-auto w-full max-w-6xl py-6">
-          {error && (
-            <div className="mb-5 rounded-input border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-              {error}
+          {query.isError && (
+            <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-input border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+              <Trans message="Unable to load verification requests." />
+              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+                <Trans message="Retry" />
+              </Button>
             </div>
           )}
 
           <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CounterCard
               title="Pending"
-              count={counters?.pending?.total ?? 0}
+              count={counters?.pending?.total ?? '—'}
               icon={<ClockIcon className="size-6" />}
               tone="amber"
             />
             <CounterCard
               title="Approved"
-              count={counters?.approved?.total ?? 0}
+              count={counters?.approved?.total ?? '—'}
               icon={<BadgeCheckIcon className="size-6" />}
               tone="green"
             />
             <CounterCard
               title="Rejected"
-              count={counters?.rejected?.total ?? 0}
+              count={counters?.rejected?.total ?? '—'}
               icon={<XCircleIcon className="size-6" />}
               tone="red"
             />
@@ -265,14 +161,16 @@ export function Component() {
                     value={searchInput}
                     onChange={e => setSearchInput(e.target.value)}
                     placeholder="Search..."
+                    aria-label="Search verification requests"
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <Select.Root
                     value={documentType}
-                    onValueChange={value =>
-                      setDocumentType(String(value ?? 'all'))
-                    }
+                    onValueChange={value => {
+                      setDocumentType(String(value ?? 'all'));
+                      clearVerification();
+                    }}
                   >
                     <Select.Trigger>
                       <Select.Value placeholder="Document Type" />
@@ -293,7 +191,10 @@ export function Component() {
                 <div className="sm:col-span-2">
                   <Select.Root
                     value={status}
-                    onValueChange={value => setStatus(String(value ?? 'all'))}
+                    onValueChange={value => {
+                      setStatus(String(value ?? 'all'));
+                      clearVerification();
+                    }}
                   >
                     <Select.Trigger>
                       <Select.Value placeholder="Status" />
@@ -315,7 +216,7 @@ export function Component() {
                   </Select.Root>
                 </div>
                 <div className="sm:col-span-1">
-                  <Button type="submit" className="w-full">
+                  <Button type="submit" className="w-full" aria-label="Search">
                     <SearchIcon />
                   </Button>
                 </div>
@@ -366,14 +267,14 @@ export function Component() {
                         <Trans message="Loading…" />
                       </Table.Cell>
                     </Table.Row>
-                  ) : verifications.length ? (
+                  ) : query.isError ? null : verifications.length ? (
                     verifications.map(v => (
                       <Table.Row key={v.id}>
                         <Table.Cell>
                           <button
                             type="button"
                             className="inline-flex items-center gap-1.5 text-foreground hover:underline"
-                            onClick={() => setSelected(v)}
+                            onClick={() => review.openReview(v)}
                           >
                             <HashIcon className="size-3.5 text-muted-foreground" />
                             <span>{v.id}</span>
@@ -428,18 +329,22 @@ export function Component() {
                                 <EllipsisVerticalIcon className="size-4 text-muted-foreground" />
                               </Dropdown.Trigger>
                               <Dropdown.Content align="end">
-                                <Dropdown.Item onClick={() => setSelected(v)}>
+                                <Dropdown.Item onClick={() => review.openReview(v)}>
                                   <EyeIcon />
                                   <Trans message="Details" />
                                 </Dropdown.Item>
-                                <Dropdown.Separator />
-                                <Dropdown.Item
-                                  className="text-destructive focus:text-destructive"
-                                  onClick={() => setDeleteTarget(v)}
-                                >
-                                  <TrashIcon />
-                                  <Trans message="Delete" />
-                                </Dropdown.Item>
+                                {v.status !== 'approved' && (
+                                  <>
+                                    <Dropdown.Separator />
+                                    <Dropdown.Item
+                                      className="text-destructive focus:text-destructive"
+                                      onClick={() => review.openDelete(v)}
+                                    >
+                                      <TrashIcon />
+                                      <Trans message="Delete" />
+                                    </Dropdown.Item>
+                                  </>
+                                )}
                               </Dropdown.Content>
                             </Dropdown>
                           </div>
@@ -459,7 +364,7 @@ export function Component() {
                 </Table.Body>
               </Table.Root>
             </div>
-            {meta && meta.last_page > 1 && (
+            {!loading && !query.isError && meta && meta.last_page > 1 && (
               <div className="flex items-center justify-between border-t px-4 py-3">
                 <p className="text-sm text-muted-foreground">
                   <Trans
@@ -475,20 +380,16 @@ export function Component() {
                   <Button
                     size="xs"
                     variant="outline"
-                    disabled={!links?.prev}
-                    onClick={() => {
-                      if (links?.prev) void load(currentPage - 1);
-                    }}
+                    disabled={meta.current_page <= 1}
+                    onClick={() => setCurrentPage(meta.current_page - 1)}
                   >
                     <Trans message="Previous" />
                   </Button>
                   <Button
                     size="xs"
                     variant="outline"
-                    disabled={!links?.next}
-                    onClick={() => {
-                      if (links?.next) void load(currentPage + 1);
-                    }}
+                    disabled={meta.current_page >= meta.last_page}
+                    onClick={() => setCurrentPage(meta.current_page + 1)}
                   >
                     <Trans message="Next" />
                   </Button>
@@ -505,16 +406,17 @@ export function Component() {
           reason={reason}
           setReason={setReason}
           saving={saving}
-          onClose={() => setSelected(undefined)}
-          onApprove={() => void approve(selected)}
-          onReject={() => void reject()}
+          error={actionError}
+          onClose={review.closeReview}
+          onApprove={review.approve}
+          onReject={review.reject}
         />
       )}
 
       {deleteTarget && (
         <Dialog.Root
           open={!!deleteTarget}
-          onOpenChange={open => !open && setDeleteTarget(undefined)}
+          onOpenChange={open => { if (!open) review.closeDelete(); }}
         >
           <Dialog.Portal>
             <Dialog.Backdrop />
@@ -533,17 +435,18 @@ export function Component() {
                   }}
                 />
               </Dialog.Body>
+              {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
               <Dialog.Footer>
                 <Button
                   variant="outline"
-                  onClick={() => setDeleteTarget(undefined)}
+                  onClick={review.closeDelete}
                   disabled={deleting}
                 >
                   <Trans message="Cancel" />
                 </Button>
                 <Button
                   color="danger"
-                  onClick={() => void destroy()}
+                  onClick={review.destroy}
                   disabled={deleting}
                 >
                   <TrashIcon />
@@ -565,7 +468,7 @@ function CounterCard({
   tone,
 }: {
   title: string;
-  count: number;
+  count: number | string;
   icon: React.ReactNode;
   tone: 'amber' | 'green' | 'red';
 }) {
@@ -624,6 +527,7 @@ interface ReviewDialogProps {
   reason: string;
   setReason: (value: string) => void;
   saving: boolean;
+  error?: string;
   onClose: () => void;
   onApprove: () => void;
   onReject: () => void;
@@ -634,6 +538,7 @@ function ReviewDialog({
   reason,
   setReason,
   saving,
+  error,
   onClose,
   onApprove,
   onReject,
@@ -710,6 +615,7 @@ function ReviewDialog({
               </Field.Root>
             </div>
           )}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Dialog.Footer>
             <Button variant="outline" onClick={onClose} disabled={saving}>
               <Trans message="Close" />
