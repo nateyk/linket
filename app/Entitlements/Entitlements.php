@@ -19,7 +19,7 @@ final class Entitlements
             $configured = json_decode($configured, true);
         }
         if (is_array($configured) && !empty($configured)) {
-            return self::normalize($configured);
+            return $this->normalizePlanBenefits($plan, $configured);
         }
 
         $defaultPlan = Product::where('is_default', true)
@@ -31,11 +31,31 @@ final class Entitlements
                 $defaultBenefits = json_decode($defaultBenefits, true);
             }
             if (is_array($defaultBenefits) && !empty($defaultBenefits)) {
-                return self::normalize($defaultBenefits);
+                return $this->normalizePlanBenefits($plan, $defaultBenefits, inherited: true);
             }
         }
 
-        return self::normalize(config('store.default_benefits', config('storefront.default_benefits', [])));
+        return $this->normalizePlanBenefits($plan, config('store.default_benefits', config('storefront.default_benefits', [])), inherited: true);
+    }
+
+    /**
+     * The launch tiers have one storefront by default. Older canonical Pro
+     * records can have a missing/null cap from before storefront quotas were
+     * stored explicitly. Retain an explicit finite Pro allowance and preserve
+     * unlimited semantics for noncanonical paid plans.
+     */
+    private function normalizePlanBenefits(Product $plan, array $configured, bool $inherited = false): array
+    {
+        $benefits = self::normalize($configured);
+        if ($plan->free || $plan->system_key === 'free') {
+            // Free has always been enforced at one storefront by both create routes.
+            $benefits['max_storefronts'] = 1;
+        } elseif ($plan->system_key === 'pro' && ($inherited || $benefits['max_storefronts'] === null)) {
+            $benefits['max_storefronts'] = (int) config('store.demo_benefits.pro.max_storefronts', 1);
+        }
+        $benefits['max_stores'] = $benefits['max_storefronts'];
+
+        return $benefits;
     }
 
     public function limit(User $creator, string $key): ?int
@@ -44,14 +64,6 @@ final class Entitlements
         $benefits = $plan
             ? $this->benefitsFor($plan)
             : self::normalize(config('store.default_benefits', config('storefront.default_benefits', [])));
-
-        // Alias handling: max_stores <-> max_storefronts
-        if (!array_key_exists($key, $benefits) || $benefits[$key] === null) {
-            $alias = $key === 'max_stores' ? 'max_storefronts' : ($key === 'max_storefronts' ? 'max_stores' : null);
-            if ($alias && isset($benefits[$alias])) {
-                return $benefits[$alias];
-            }
-        }
 
         return $benefits[$key] ?? null;
     }
@@ -90,8 +102,10 @@ final class Entitlements
     {
         $commissionBps = $raw['commission_bps'] ?? (int) round(($raw['platform_fee_percent'] ?? 0) * 100);
 
-        $maxStores = $raw['max_stores'] ?? $raw['max_storefronts'] ?? null;
+        // max_storefronts is the current write key. A finite legacy alias
+        // remains a fallback for old records; both read keys must agree.
         $maxStorefronts = $raw['max_storefronts'] ?? $raw['max_stores'] ?? null;
+        $maxStorefronts = $maxStorefronts === null ? null : (int) $maxStorefronts;
 
         return [
             'platform_fee_percent' => (float) ($raw['platform_fee_percent'] ?? round($commissionBps / 100, 4)),
@@ -106,7 +120,7 @@ final class Entitlements
                 ? $raw['max_private_storage_bytes']
                 : ($raw['max_upload_bytes'] ?? null),
             'max_storefronts' => $maxStorefronts,
-            'max_stores' => $maxStores,
+            'max_stores' => $maxStorefronts,
             'max_workspaces' => $raw['max_workspaces'] ?? null,
             'course_creation_enabled' => $raw['course_creation_enabled'] ?? true,
             'course_video_upload_enabled' => $raw['course_video_upload_enabled'] ?? true,

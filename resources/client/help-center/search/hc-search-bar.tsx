@@ -36,6 +36,7 @@ export function HcSearchBar({
   ...buttonProps
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const {trans} = useTrans();
 
   const handleOpen = useCallback(() => {
     setIsOpen(true);
@@ -49,6 +50,7 @@ export function HcSearchBar({
       placement="top"
     >
       <SearchTriggerButton
+        aria-label={trans(placeholder)}
         {...buttonProps}
         onTrigger={handleOpen}
         size={size}

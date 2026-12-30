@@ -102,6 +102,34 @@ class AdminPlanManagementTest extends TestCase
         $this->assertSame(0, $benefits['max_private_storage_bytes']);
     }
 
+    public function testAdminStorefrontCapUpdatesDoNotLeaveStaleLegacyAliases(): void
+    {
+        $admin = $this->createAdmin();
+        $custom = Product::query()->create([
+            'uuid' => Str::uuid(),
+            'name' => 'Custom paid plan',
+            'free' => false,
+            'storefront_benefits' => ['max_stores' => 4, 'commission_bps' => 175],
+        ]);
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$custom->id}", [
+            'name' => $custom->name,
+            'storefront_benefits' => ['max_storefronts' => 7],
+        ])->assertOk()
+            ->assertJsonPath('data.storefront_benefits.max_storefronts', 7)
+            ->assertJsonPath('data.storefront_benefits.max_stores', 7);
+        $this->assertSame(7, $custom->fresh()->storefront_benefits['max_stores']);
+
+        $this->stateful()->actingAs($admin)->putJson("/api/v1/billing/products/{$custom->id}", [
+            'name' => $custom->name,
+            'storefront_benefits' => ['max_storefronts' => null],
+        ])->assertOk()
+            ->assertJsonPath('data.storefront_benefits.max_storefronts', null)
+            ->assertJsonPath('data.storefront_benefits.max_stores', null)
+            ->assertJsonPath('data.storefront_benefits.commission_bps', 175);
+        $this->assertNull($custom->fresh()->storefront_benefits['max_stores']);
+    }
+
     public function testAdminCanSetCombinedPrivateStorageToUnlimited(): void
     {
         $admin = $this->createAdmin();

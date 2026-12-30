@@ -4,6 +4,7 @@ import {DashboardLayoutContext} from '@common/ui/dashboard-layout/dashboard-layo
 import {Logo} from '@common/ui/navigation/navbar/logo';
 import {IconButton} from '@ui/buttons/icon-button';
 import {Trans} from '@ui/i18n/trans';
+import {useTrans} from '@ui/i18n/use-trans';
 import {CloseIcon} from '@ui/icons/material/Close';
 import {useIsDarkMode} from '@ui/themes/use-is-dark-mode';
 import clsx from 'clsx';
@@ -17,17 +18,23 @@ interface Props {
 export function HcSidenav({categoryNav, isCompact}: Props) {
   const {articleId} = useParams();
   const isDarkMode = useIsDarkMode();
+  const {trans} = useTrans();
   const {setLeftSidenavStatus} = useContext(DashboardLayoutContext);
   const scrollContainer = useRef<HTMLDivElement>(null);
   const scrolledOnce = useRef(false);
 
   useEffect(() => {
     if (scrollContainer.current && articleId && !scrolledOnce.current) {
-      scrollContainer.current
-        .querySelector(`[data-id="${articleId}"]`)
-        ?.scrollIntoView({
-          block: 'center',
-        });
+      const active = scrollContainer.current.querySelector(`[data-id="${articleId}"]`);
+      if (active instanceof HTMLElement) {
+        // Scroll only the sidebar, never the article document.
+        const container = scrollContainer.current;
+        container.scrollTop +=
+          active.getBoundingClientRect().top -
+          container.getBoundingClientRect().top -
+          container.clientHeight / 2 +
+          active.offsetHeight / 2;
+      }
       scrolledOnce.current = true;
     }
   }, [articleId]);
@@ -35,36 +42,37 @@ export function HcSidenav({categoryNav, isCompact}: Props) {
   return (
     <Fragment>
       <div
-        className="compact-scrollbar sticky w-87.5 overflow-y-auto overflow-x-hidden bg py-24 pl-24 pr-32 stable-scrollbar md:h-[calc(100dvh-64px)] lg:top-64 lg:py-64 lg:pl-32 xl:pl-48 xl:pr-64"
+        className="compact-scrollbar stable-scrollbar sticky top-0 h-[calc(100dvh-4rem)] w-full overflow-y-auto overflow-x-hidden bg-background px-4 py-6 min-[1025px]:top-32 min-[1025px]:h-[calc(100dvh-8rem)] min-[1025px]:py-10"
         id="article-sidenav"
         ref={scrollContainer}
       >
-        <div className="mb-34 flex items-center justify-between gap-8 lg:hidden">
+        <div className="mb-6 flex items-center justify-between gap-2 min-[1025px]:hidden">
           <Logo
             color={isDarkMode ? 'light' : 'dark'}
             logoType={isCompact ? 'compact' : 'wide'}
-            size="h-36"
+            size="h-9"
           />
-          <IconButton onClick={() => setLeftSidenavStatus('closed')}>
+          <IconButton aria-label={trans({message: 'Close Help Center navigation'})} onClick={() => setLeftSidenavStatus('closed')}>
             <CloseIcon />
           </IconButton>
         </div>
-        <nav className="text-base lg:text-sm">
-          <ul role="list" className="space-y-36">
+        <nav aria-label={trans({message: 'Help Center articles'})} className="text-base lg:text-sm">
+          <ul role="list" className="space-y-6">
             {categoryNav.map(section => (
               <li key={section.id}>
-                <h2 className="pl-16 font-semibold">
+                <h2 className="pl-3 font-semibold">
                   <Trans message={section.name} />
                 </h2>
-                <ul className="mt-8 space-y-2 lg:mt-16">
+                <ul className="mt-2 space-y-1 lg:mt-4">
                   {section.articles?.map(article => {
                     const isActive = `${article.id}` === articleId;
                     return (
                       <li key={article.id} data-id={article.id}>
                         <Link
                           to={getArticleLink(article, {section})}
+                          aria-current={isActive ? 'page' : undefined}
                           className={clsx(
-                            'block w-full rounded-panel py-6 pl-16 pr-12 leading-6 hover:bg-hover',
+                            'block w-full break-words rounded-panel px-3 py-2 leading-6 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                             isActive
                               ? 'bg-selected font-semibold text-main'
                               : 'text-muted',

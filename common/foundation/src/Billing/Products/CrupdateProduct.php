@@ -56,6 +56,11 @@ class CrupdateProduct
             );
             unset($benefits['free_verified_sales']);
             if (is_array($data['storefront_benefits'] ?? null)) {
+                if (array_key_exists('max_storefronts', $data['storefront_benefits'])) {
+                    // Updating the canonical field must not leave a stale
+                    // alias which would override an intentional unlimited cap.
+                    $benefits['max_stores'] = $benefits['max_storefronts'];
+                }
                 if (array_key_exists('commission_bps', $data['storefront_benefits']) && !array_key_exists('platform_fee_percent', $data['storefront_benefits'])) {
                     $benefits['platform_fee_percent'] = round(((int) $benefits['commission_bps']) / 100, 4);
                 } elseif (array_key_exists('platform_fee_percent', $data['storefront_benefits']) && !array_key_exists('commission_bps', $data['storefront_benefits'])) {
