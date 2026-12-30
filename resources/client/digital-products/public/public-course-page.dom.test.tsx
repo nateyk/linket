@@ -171,7 +171,7 @@ describe('public course reading layout', () => {
   });
 });
 
-test('creator preview renders the real buyer layout without checkout, reviews, or public curriculum requests', async () => {
+it('creator preview renders the real buyer layout without checkout, reviews, or public curriculum requests', async () => {
   const user = userEvent.setup();
   render(<MemoryRouter><PublicDigitalProductPage
     previewOnly previewCurriculum={chapters}

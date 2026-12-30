@@ -408,7 +408,7 @@ describe('public service page', () => {
 
 });
 
-test('creator preview uses storefront service layout while contact and request actions cannot activate', () => {
+it('creator preview uses storefront service layout while contact and request actions cannot activate', () => {
   render(<PublicServicePage previewOnly data={data} />);
   expect(screen.getByRole('heading', {name: 'Logo design'})).toBeTruthy();
   expect(screen.getByRole('button', {name: 'Request this package'})).toHaveProperty('disabled', true);
