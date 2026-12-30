@@ -170,3 +170,18 @@ describe('public course reading layout', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 });
+
+test('creator preview renders the real buyer layout without checkout, reviews, or public curriculum requests', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><PublicDigitalProductPage
+    previewOnly previewCurriculum={chapters}
+    data={{biolink: {id: 1, name: 'Demo store'}, product: {...course, payment_mode: 'chapa', price_cents: 10000},
+      reviews_enabled: true, back_url: 'https://public.example.test'}}
+  /></MemoryRouter>);
+  expect(screen.getByRole('button', {name: 'Buy now'})).toHaveProperty('disabled', true);
+  expect(screen.queryByRole('tab', {name: 'Reviews'})).toBeNull();
+  expect(screen.queryByRole('link', {name: 'Back to bio'})).toBeNull();
+  await user.click(screen.getByRole('tab', {name: 'Curriculum'}));
+  expect(screen.getByText('Find a buyer')).toBeTruthy();
+  expect(get).not.toHaveBeenCalled();
+});

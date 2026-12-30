@@ -18,7 +18,7 @@ import {BillingModePicker} from '../digital-products/billing-mode-picker';
 import {isUncertainMutationOutcome} from '../digital-products/request-outcome';
 import {ProductFormField} from '../digital-products/product-form-field';
 import {ProductEditorSection} from '../digital-products/product-editor-section';
-import {ProductFormCustomerPreview} from '../digital-products/product-preview';
+import {StorefrontProductPreview, previewPriceCents} from '../preview/storefront-preview';
 import {ProductPreviewDialog} from '../digital-products/product-preview-dialog';
 import {
   CourseSettingsCoverField,
@@ -118,9 +118,6 @@ export function Component() {
       setCreating(false);
     }
   };
-  const previewPrice = isFree
-    ? trans({message: 'Free'})
-    : `ETB ${(Number(price) || 0).toFixed(2)}`;
   // The settings panel mounts CroppedCover, whose upload hook reads the
   // FileUploadContext — same provider wrap as the builder and the
   // digital-product form, or opening the section throws during render.
@@ -292,22 +289,10 @@ export function Component() {
           </CreateCoursePanel>
         </div>
         <ProductPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <ProductFormCustomerPreview
-            title={title}
-            emptyTitle="Your course title"
-            price={previewPrice}
-            productType="course"
-            coverUrl={coverUrl || undefined}
-            description={description || undefined}
-            hideHeading
-            imageFallback={
-              <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
-                <GraduationCapIcon className="size-8" aria-hidden="true" />
-                <span className="text-xs">
-                  <Trans message="Add a cover image" />
-                </span>
-              </div>
-            }
+          <StorefrontProductPreview
+            draft={{title: title.trim() || trans({message: 'Your course title'}), description,
+              priceCents: isFree ? 0 : previewPriceCents(price), freeAccess: isFree, currency: 'ETB',
+              type: 'course', coverUrl, outcomes: outcomes.map(item => item.text)}}
           />
         </ProductPreviewDialog>
       </form>

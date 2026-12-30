@@ -172,8 +172,14 @@ export type DigitalProductOrderSuccessPageData = DigitalProductPageData & {
 
 export function PublicDigitalProductPage({
   data,
+  previewOnly = false,
+  previewCurriculum,
+  previewSamples = [],
 }: {
   data: DigitalProductPageData;
+  previewOnly?: boolean;
+  previewCurriculum?: CurriculumChapter[];
+  previewSamples?: Array<{kind: 'audio' | 'pdf'; title: string}>;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [buyerDialogOpen, setBuyerDialogOpen] = useState(false);
@@ -190,7 +196,7 @@ export function PublicDigitalProductPage({
   const [reviewsSummary, setReviewsSummary] = useState<ProductReviewsSummary>();
   const isCourse = !!data.product.is_course;
   const checkoutCancelled =
-    new URLSearchParams(window.location.search).get('checkout') === 'cancelled';
+    !previewOnly && new URLSearchParams(window.location.search).get('checkout') === 'cancelled';
   const buttonAppearance = resolveBiolinkButtonAppearance(data.appearance);
   const buyActionRef = useRef<HTMLDivElement | null>(null);
   const [railInView, setRailInView] = useState(true);
@@ -214,7 +220,7 @@ export function PublicDigitalProductPage({
   const beginCheckout = async () => {
     // A completed free claim must never be re-submitted (also guard rapid
     // double-clicks while the first checkout request is in flight).
-    if (submitting || freeCheckoutComplete) return;
+    if (previewOnly || submitting || freeCheckoutComplete) return;
     if (checkoutInFlight.current) return;
     if (buyerName.trim().length < 2) {
       setBuyerError('name');
@@ -281,84 +287,16 @@ export function PublicDigitalProductPage({
     }
   };
 
-  const audioSamples = (data.product.samples ?? []).filter(
+  const audioSamples = (previewOnly ? [] : data.product.samples ?? []).filter(
     sample => sample.kind === 'audio' && sample.url,
   );
-  const pdfSample = (data.product.samples ?? []).find(
+  const pdfSample = (previewOnly ? [] : data.product.samples ?? []).find(
     sample => sample.kind === 'pdf' && sample.url,
   );
-  const reviewsEnabled = data.reviews_enabled !== false;
-  const tabSections: ProductTabSection[] = [];
-
-  // The overview card always renders: even with no description or learning
-  // outcomes it carries the system FAQ (receipt, Purchases, formats,
-  // guest checkout), which must stay reachable pre-purchase.
-  tabSections.push({
-    value: 'overview',
-    label: <Trans message="Overview" />,
-    content: <ProductOverview product={data.product} />,
+  const tabSections = productTabSections({
+    data, audioSamples, pdfSample, previewOnly, previewCurriculum, previewSamples,
+    onReviewsSummary: setReviewsSummary,
   });
-
-  if (audioSamples.length > 0 || pdfSample) {
-    const hasAudio = audioSamples.length > 0;
-    tabSections.push({
-      value: 'sample',
-      label: hasAudio ? (
-        <Trans message="Samples" />
-      ) : (
-        <Trans message="Sample" />
-      ),
-      content:
-        hasAudio && pdfSample ? (
-          <div className="flex min-w-0 flex-col gap-5">
-            <ProductSampleTracklist appearance={data.appearance} />
-            <ProductSamplePdf
-              sample={pdfSample}
-              appearance={data.appearance}
-            />
-          </div>
-        ) : hasAudio ? (
-          <ProductSampleTracklist appearance={data.appearance} />
-        ) : (
-          <ProductSamplePdf
-            sample={pdfSample!}
-            appearance={data.appearance}
-          />
-        ),
-    });
-  }
-
-  if (isCourse && data.product.course_id) {
-    tabSections.push({
-      value: 'curriculum',
-      label: <Trans message="Curriculum" />,
-      content: (
-        <CourseCurriculum
-          courseId={data.product.course_id}
-          appearance={data.appearance}
-        />
-      ),
-    });
-  }
-
-  if (reviewsEnabled) {
-    tabSections.push({
-      value: 'reviews',
-      label: <Trans message="Reviews" />,
-      content: (
-        <Card.Root className={biolinkSurfaceCard}>
-          <Card.Content className="flex min-w-0 flex-col gap-4 p-5 sm:p-6">
-            <ProductReviewsBlock
-              product={data.product}
-              biolinkId={data.biolink.id}
-              appearance={data.appearance}
-              onSummary={setReviewsSummary}
-            />
-          </Card.Content>
-        </Card.Root>
-      ),
-    });
-  }
 
   const summary = (
     <Card.Content
@@ -382,6 +320,7 @@ export function PublicDigitalProductPage({
       backUrl={data.back_url}
       backLabel={<Trans message="Back to bio" />}
       wide
+      previewOnly={previewOnly}
     >
       <div
         className="flex w-full flex-col gap-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:gap-5 lg:pb-0"
@@ -436,7 +375,8 @@ export function PublicDigitalProductPage({
               checkoutFailed={checkoutFailed}
               submitting={submitting}
               completed={freeCheckoutComplete}
-              onBuy={() => setBuyerDialogOpen(true)}
+              previewOnly={previewOnly}
+              onBuy={() => { if (!previewOnly) setBuyerDialogOpen(true); }}
               actionRef={buyActionRef}
             />
           </aside>
@@ -447,6 +387,7 @@ export function PublicDigitalProductPage({
         </div>
         </ProductSamplePlayer>
 
+        {!previewOnly && (
         <div
           className={cn(
             biolinkSurfaceClassName,
@@ -474,8 +415,8 @@ export function PublicDigitalProductPage({
               className={cn('h-auto min-h-11 max-w-2/3 whitespace-normal', buttonAppearance.className)}
               style={buttonAppearance.style}
               size="lg"
-              disabled={submitting || data.product.can_buy === false || freeCheckoutComplete}
-              onClick={() => setBuyerDialogOpen(true)}
+              disabled={previewOnly || submitting || data.product.can_buy === false || freeCheckoutComplete}
+              onClick={() => { if (!previewOnly) setBuyerDialogOpen(true); }}
             >
               {data.product.payment_mode === 'free' ? (
                 <ShoppingBagIcon aria-hidden="true" />
@@ -492,8 +433,9 @@ export function PublicDigitalProductPage({
             </Button>
           </div>
         </div>
+        )}
       </div>
-      <BuyerDetailsDialog
+      {!previewOnly && <BuyerDetailsDialog
         appearance={data.appearance}
         product={data.product}
         biolink={data.biolink}
@@ -510,7 +452,7 @@ export function PublicDigitalProductPage({
         onEmailChange={setBuyerEmail}
         onPhoneChange={setBuyerPhone}
         onSubmit={() => void beginCheckout()}
-      />
+      />}
       {freeOrder && (
         <OrderConfirmationDialog
           data={data}
@@ -523,6 +465,119 @@ export function PublicDigitalProductPage({
       )}
     </PublicProductShell>
   );
+}
+
+type PrivateSample = {kind: 'audio' | 'pdf'; title: string};
+
+function PrivateSampleMetadata({samples}: {samples: PrivateSample[]}) {
+  return (
+    <Card.Root className={biolinkSurfaceCard}>
+      <Card.Content className="flex min-w-0 flex-col gap-3 p-5">
+        <h2 className={biolinkSectionTitle}><Trans message="Samples" /></h2>
+        <ul className="flex min-w-0 flex-col divide-y">
+          {samples.map((sample, index) => (
+            <li key={index} className="min-w-0 py-2 text-sm [overflow-wrap:anywhere]">
+              {sample.title || (sample.kind === 'audio' ? <Trans message="Audio sample" /> : <Trans message="Sample PDF" />)}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-[var(--biolink-muted-text)]"><Trans message="Sample playback and downloads are unavailable in this private preview." /></p>
+      </Card.Content>
+    </Card.Root>
+  );
+}
+
+function productTabSections({data, audioSamples, pdfSample, previewOnly, previewCurriculum, previewSamples, onReviewsSummary}: {
+  data: DigitalProductPageData;
+  audioSamples: PublicProductSample[];
+  pdfSample?: PublicProductSample;
+  previewOnly: boolean;
+  previewCurriculum?: CurriculumChapter[];
+  previewSamples: PrivateSample[];
+  onReviewsSummary: (summary: ProductReviewsSummary) => void;
+}) {
+  const tabSections: ProductTabSection[] = [];
+
+  // The overview card always renders: even with no description or learning
+  // outcomes it carries the system FAQ (receipt, Purchases, formats,
+  // guest checkout), which must stay reachable pre-purchase.
+  tabSections.push({
+    value: 'overview',
+    label: <Trans message="Overview" />,
+    content: <ProductOverview product={data.product} previewOnly={previewOnly} />,
+  });
+
+  if (audioSamples.length > 0 || pdfSample) {
+    const hasAudio = audioSamples.length > 0;
+    tabSections.push({
+      value: 'sample',
+      label: hasAudio ? (
+        <Trans message="Samples" />
+      ) : (
+        <Trans message="Sample" />
+      ),
+      content:
+        hasAudio && pdfSample ? (
+          <div className="flex min-w-0 flex-col gap-5">
+            <ProductSampleTracklist appearance={data.appearance} />
+            <ProductSamplePdf
+              sample={pdfSample}
+              appearance={data.appearance}
+            />
+          </div>
+        ) : hasAudio ? (
+          <ProductSampleTracklist appearance={data.appearance} />
+        ) : (
+          <ProductSamplePdf
+            sample={pdfSample!}
+            appearance={data.appearance}
+          />
+        ),
+    });
+  }
+
+  if (previewOnly && previewSamples.length) {
+    tabSections.push({
+      value: 'sample',
+      label: <Trans message="Samples" />,
+      content: <PrivateSampleMetadata samples={previewSamples} />,
+    });
+  }
+
+  if (data.product.is_course && (previewOnly || data.product.course_id)) {
+    tabSections.push({
+      value: 'curriculum',
+      label: <Trans message="Curriculum" />,
+      content: (
+        previewOnly ? (
+          <CurriculumContent chapters={previewCurriculum ?? []} />
+        ) : (
+          <CourseCurriculum courseId={data.product.course_id!} appearance={data.appearance} />
+        )
+      ),
+    });
+  }
+
+  if (!previewOnly && data.reviews_enabled !== false) {
+    tabSections.push({
+      value: 'reviews',
+      label: <Trans message="Reviews" />,
+      content: (
+        <Card.Root className={biolinkSurfaceCard}>
+          <Card.Content className="flex min-w-0 flex-col gap-4 p-5 sm:p-6">
+            <ProductReviewsBlock
+              product={data.product}
+              biolinkId={data.biolink.id}
+              appearance={data.appearance}
+              onSummary={onReviewsSummary}
+            />
+          </Card.Content>
+        </Card.Root>
+      ),
+    });
+  }
+
+  return tabSections;
 }
 
 export function PublicDigitalProductOrderSuccessPage({
@@ -1159,12 +1214,14 @@ function PublicProductShell({
   backUrl,
   backLabel,
   wide = false,
+  previewOnly = false,
   children,
 }: {
   appearance?: BiolinkAppearanceConfig | null;
   backUrl?: string | null;
   backLabel: ReactNode;
   wide?: boolean;
+  previewOnly?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -1191,11 +1248,11 @@ function PublicProductShell({
             wide ? 'max-w-6xl' : 'max-w-xl',
           )}
         >
-          <BackToBio backUrl={backUrl}>
+          {!previewOnly && <BackToBio backUrl={backUrl}>
             {backLabel}
-          </BackToBio>
+          </BackToBio>}
           {children}
-          <ProductBranding appearance={appearance} />
+          <ProductBranding appearance={appearance} previewOnly={previewOnly} />
         </main>
       </div>
     </MotionConfig>
@@ -1204,12 +1261,24 @@ function PublicProductShell({
 
 function ProductBranding({
   appearance,
+  previewOnly = false,
 }: {
   appearance?: BiolinkAppearanceConfig | null;
+  previewOnly?: boolean;
 }) {
-  const {branding, biolink} = useSettings();
+  const settings = useSettings();
+  if (!settings?.branding) return null;
+  return <ProductBrandingLogo appearance={appearance} previewOnly={previewOnly} settings={settings} />;
+}
+
+function ProductBrandingLogo({appearance, previewOnly, settings}: {
+  appearance?: BiolinkAppearanceConfig | null;
+  previewOnly: boolean;
+  settings: NonNullable<ReturnType<typeof useSettings>>;
+}) {
   const {trans} = useTrans();
   const isDarkMode = useIsDarkMode();
+  const {branding, biolink} = settings;
   const useLightLogo = shouldUseLightBiolinkLogo(appearance, isDarkMode);
   const src =
     biolink?.branding_img ||
@@ -1220,6 +1289,8 @@ function ProductBranding({
   if (!src || appearance?.hideBranding) {
     return null;
   }
+
+  if (previewOnly) return <div className="flex justify-center pt-2 pb-1"><img className="h-4.5 w-auto" src={brandingLogoUrl(src)} alt={branding.site_name} /></div>;
 
   return (
     <div className="flex justify-center pt-2 pb-1">
@@ -1404,7 +1475,7 @@ type CurriculumLesson = {
   title: string;
   duration_seconds?: number | null;
 };
-type CurriculumChapter = {
+export type CurriculumChapter = {
   id: number;
   title: string;
   lessons: CurriculumLesson[];
@@ -1503,6 +1574,10 @@ function CourseCurriculum({
     );
   }
 
+  return <CurriculumContent key={courseId} chapters={chapters} />;
+}
+
+function CurriculumContent({chapters}: {chapters: CurriculumChapter[]}) {
   if (!chapters.length) {
     return (
       <CurriculumCard>
@@ -1517,7 +1592,6 @@ function CourseCurriculum({
   return (
     <CurriculumCard duration={completeDuration(lessons)}>
       <Accordion.Root
-        key={courseId}
         defaultValue={[String(chapters[0].id)]}
         className={biolinkAccordionRoot}
       >

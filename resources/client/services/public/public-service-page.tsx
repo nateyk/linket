@@ -50,7 +50,7 @@ const secondaryLinkClassName = cn(
   'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-button px-2 text-sm leading-snug font-medium text-[var(--biolink-text)] no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--biolink-focus)]',
 );
 
-export function PublicServicePage({data}: {data: PublicServicePageData}) {
+export function PublicServicePage({data, previewOnly = false}: {data: PublicServicePageData; previewOnly?: boolean}) {
   const {store, appearance, service, inquiry_endpoint, back_url} = data;
   const {trans} = useTrans();
   const profile = store.profile_config ?? {};
@@ -112,7 +112,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
     });
   }, [appearance?.fontConfig]);
 
-  if (store.password && !passwordValid) {
+  if (!previewOnly && store.password && !passwordValid) {
     return (
       <PasswordPage
         linkeable={store}
@@ -122,6 +122,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
   }
 
   const requestQuote = (nextPackageId?: number) => {
+    if (previewOnly) return;
     setPackageId(nextPackageId);
     setInquiryOpen(true);
   };
@@ -145,7 +146,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
         </div>
 
         <main className="relative z-1 mx-auto flex w-full max-w-5xl flex-col gap-3 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:gap-4 lg:pb-0">
-          <a
+          {!previewOnly && <a
             href={back_url}
             className={cn(
               biolinkBackLinkClassName,
@@ -154,7 +155,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
           >
             <ArrowLeftIcon className="size-4" aria-hidden="true" />
             <Trans message="Back to services" />
-          </a>
+          </a>}
 
           <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-6">
             <div className="flex min-w-0 flex-col gap-5">
@@ -216,7 +217,8 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                       <div className="flex min-w-0 flex-wrap gap-x-4">
                         {service.video_url && (
                           <a
-                            href={service.video_url}
+                            href={previewOnly ? undefined : service.video_url}
+                            aria-disabled={previewOnly || undefined}
                             target="_blank"
                             rel="noopener noreferrer"
                             className={secondaryLinkClassName}
@@ -230,7 +232,8 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                         )}
                         {service.live_demo_url && (
                           <a
-                            href={service.live_demo_url}
+                            href={previewOnly ? undefined : service.live_demo_url}
+                            aria-disabled={previewOnly || undefined}
                             target="_blank"
                             rel="noopener noreferrer"
                             className={secondaryLinkClassName}
@@ -311,6 +314,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
 
             <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
               <ServicePackagePanel
+                previewOnly={previewOnly}
                 packages={service.packages}
                 appearance={appearance}
                 selectedPackageId={activeOffer?.id}
@@ -353,7 +357,8 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                       {contactChannels.map(({channel, href}) => (
                         <li key={href} className="min-w-0">
                           <a
-                            href={href}
+                            href={previewOnly ? undefined : href}
+                            aria-disabled={previewOnly || undefined}
                             target={
                               /^https?:/.test(href) ? '_blank' : undefined
                             }
@@ -389,6 +394,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
 
         {/* On a phone the rail is below the fold, so the same action gets a
             bar the visitor can reach at any scroll position. */}
+        {!previewOnly && (
         <div
           data-testid="service-mobile-action"
           className={cn(
@@ -414,6 +420,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
                 buttonAppearance.className,
               )}
               style={buttonAppearance.style}
+              disabled={previewOnly}
               onClick={() => requestQuote(activeOffer?.id)}
             >
               <Trans message="Request a quote" />
@@ -421,7 +428,8 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
           </div>
         </div>
 
-        <ServiceInquiryDialog
+        )}
+        {!previewOnly && <ServiceInquiryDialog
           open={inquiryOpen}
           onOpenChange={setInquiryOpen}
           endpoint={inquiry_endpoint}
@@ -429,7 +437,7 @@ export function PublicServicePage({data}: {data: PublicServicePageData}) {
           packageName={selectedPackage?.name}
           buyerQuestions={service.buyer_questions}
           appearance={appearance}
-        />
+        />}
       </div>
     </MotionConfig>
   );

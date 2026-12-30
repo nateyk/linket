@@ -1,3 +1,5 @@
+import {ProductPreviewDialog} from '../digital-products/product-preview-dialog';
+import {StorefrontProductPreview, previewPriceCents} from '../preview/storefront-preview';
 import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
 import {useLogout} from '@common/auth/requests/use-logout';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
@@ -892,7 +894,7 @@ function CourseBuilder() {
               onClick={() =>
                 window.open(
                   `/dashboard/items/${productId}/course/preview`,
-                  '_blank',
+                  '_blank', 'noopener,noreferrer',
                 )
               }
             >
@@ -926,7 +928,7 @@ function CourseBuilder() {
                 onClick={() =>
                   window.open(
                     `/dashboard/items/${productId}/course/preview`,
-                    '_blank',
+                    '_blank', 'noopener,noreferrer',
                   )
                 }
               >
@@ -2357,7 +2359,7 @@ function LessonEditor({
                     <Divider />
                     <ClearFormatButton />
                   </div>
-                  <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert" />
+                  <TiptapEditorContent className="prose prose-sm min-w-0 min-h-[180px] max-w-full [overflow-wrap:anywhere] p-3 dark:prose-invert" />
                 </div>
               </TipTapEditorProvider>
               {publishErrors.content && (
@@ -2396,7 +2398,7 @@ function LessonEditor({
                     <Divider />
                     <ClearFormatButton />
                   </div>
-                  <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert" />
+                  <TiptapEditorContent className="prose prose-sm min-w-0 min-h-[180px] max-w-full [overflow-wrap:anywhere] p-3 dark:prose-invert" />
                 </div>
               </TipTapEditorProvider>
               {publishErrors.content && (
@@ -2449,7 +2451,7 @@ function LessonEditor({
                           <Button
                             size="icon-sm"
                             variant="ghost"
-                            className="size-7 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                            className="size-11 shrink-0"
                             onClick={async () => {
                               await apiClient.delete(`/api/v1/course-lesson-resources/${r.id}`);
                               setResources(prev => prev.filter(x => x.id !== r.id));
@@ -2968,7 +2970,7 @@ function CourseSettingsContent({
                     {biolink.name}
                   </span>
                   {biolink.short_url && (
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block min-w-0 [overflow-wrap:anywhere] text-xs text-muted-foreground">
                       {biolink.short_url}
                     </span>
                   )}
@@ -3012,6 +3014,8 @@ type CourseSettingsPanelProps = {
 
 function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsPanelProps) {
   const inputId = useId();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const {trans} = useTrans();
   const [descriptionRevision, setDescriptionRevision] = useState(0);
   const [title, setTitle] = useState(course.product.title);
   const [description, setDescription] = useState(
@@ -3167,6 +3171,7 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
               id={inputId + '-settings'}
               icon={BookOpenIcon}
               title={<Trans message="Course details" />}
+              headerAction={<Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setPreviewOpen(true)}><EyeIcon data-icon="inline-start" /><Trans message="Preview changes" /></Button>}
             >
               <div className="flex flex-col gap-5">
                 <Field.Root invalid={!!settingsErrors.title}>
@@ -3297,7 +3302,7 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
                             {biolink.name}
                           </span>
                           {biolink.short_url && (
-                            <span className="block truncate text-xs text-muted-foreground">
+                            <span className="block min-w-0 [overflow-wrap:anywhere] text-xs text-muted-foreground">
                               {biolink.short_url}
                             </span>
                           )}
@@ -3321,8 +3326,8 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
                   />
                 }
               >
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex flex-col gap-0.5">
+                <div className="flex min-w-0 items-center justify-between gap-4">
+                  <div className="flex min-w-0 flex-col gap-0.5">
                     <label
                       htmlFor={`${inputId}-require-lesson-completion`}
                       className="text-sm font-medium"
@@ -3344,6 +3349,15 @@ function CourseSettingsPanel({course, biolinks, saving, onSave}: CourseSettingsP
           }
         />
       </fieldset>
+      <ProductPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <StorefrontProductPreview store={biolinks.find(store => biolinkIds.includes(store.id))} draft={{
+          title: title.trim() || trans({message: 'Your course title'}), type: 'course', description,
+          priceCents: previewPriceCents(price), currency: convertToEtb ? 'ETB' : course.product.currency,
+          coverUrl, outcomes: learningOutcomes.map(outcome => outcome.text),
+          curriculum: course.chapters.map(chapter => ({id: chapter.id, title: chapter.title,
+            lessons: chapter.lessons.filter(lesson => lesson.status === 'published').map(lesson => ({id: lesson.id, title: lesson.title}))})),
+        }} />
+      </ProductPreviewDialog>
     </div>
   );
 }

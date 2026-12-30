@@ -441,6 +441,15 @@ test('keyboard-only product choice and Preview support focus return', async ({pa
   const dialog = page.getByRole('dialog', {name: 'Customer preview'});
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', {name: 'Close', exact: true}).first()).toBeVisible();
+  await expect.poll(async () => {
+    const box = await dialog.boundingBox();
+    return box && [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];
+  }).toEqual([0, 0, 360, 800]);
+  await expect(dialog.getByRole('heading', {level: 1})).toBeVisible();
+  await expect.poll(() => dialog.evaluate(node => {
+    const body = node.querySelector('[data-slot="dialog-body"]')!;
+    return body.scrollWidth - body.clientWidth;
+  })).toBeLessThanOrEqual(1);
   // The customer preview is modal: keyboard focus must remain inside it.
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
@@ -1028,4 +1037,33 @@ test('compact product picker modal exposes all choices and actions on mobile and
     await dialog.getByRole('button', {name: 'Cancel'}).click();
     await expect(dialog).toBeHidden();
   }
+});
+
+
+test('saved course opens a standalone private storefront preview, never public checkout or curriculum', async ({page}, testInfo) => {
+  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires an isolated seeded creator course');
+  const courseId = process.env.LINKET_E2E_COURSE_ID;
+  if (!courseId || !/^[1-9]\d*$/.test(courseId)) throw new Error('Missing isolated course fixture');
+  await loginAsSeededCreator(page);
+  const sideEffects: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/api/v1/public/') || /checkout|inquiries|download/.test(path) && request.method() !== 'GET') sideEffects.push(path);
+  });
+  for (const viewport of [{width: 320, height: 700}, {width: 1440, height: 900}]) {
+    await page.setViewportSize(viewport);
+    const response = await page.goto(`/dashboard/items/${courseId}/course/preview`);
+    expect(response?.headers()['x-robots-tag']).toContain('noindex');
+    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+    await expect(page.locator('[data-slot="section-header"]')).toHaveCount(0);
+    await expect(page.getByRole('link', {name: 'Back to builder'})).toBeVisible();
+    await expect(page.getByRole('button', {name: /Buy now|Get for free/})).toBeDisabled();
+    await page.getByRole('tab', {name: 'Curriculum'}).click();
+    await expect(page.getByRole('heading', {name: 'Course curriculum'})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    const path = testInfo.outputPath(`private-course-preview-${viewport.width}.png`);
+    await page.screenshot({path, fullPage: true});
+    await testInfo.attach(`Private course preview ${viewport.width}px`, {path, contentType: 'image/png'});
+  }
+  expect(sideEffects).toEqual([]);
 });

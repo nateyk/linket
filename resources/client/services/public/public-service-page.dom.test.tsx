@@ -407,3 +407,13 @@ describe('public service page', () => {
   });
 
 });
+
+test('creator preview uses storefront service layout while contact and request actions cannot activate', () => {
+  render(<PublicServicePage previewOnly data={data} />);
+  expect(screen.getByRole('heading', {name: 'Logo design'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Request this package'})).toHaveProperty('disabled', true);
+  expect(screen.getByText('WhatsApp').closest('a')).toHaveProperty('href', '');
+  expect(screen.getByText('Email').closest('a')).toHaveProperty('href', '');
+  expect(screen.queryByRole('link', {name: 'Back to services'})).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

@@ -220,7 +220,7 @@ describe('course setup customer preview on demand', () => {
     const preview = screen.getByRole('button', {name: 'Preview'});
     await user.click(preview);
     expect(screen.getByRole('dialog', {name: 'Customer preview'})).not.toBeNull();
-    expect(screen.getByText('Your course title')).not.toBeNull();
+    expect(await screen.findByRole('heading', {name: 'Your course title'}, {timeout: 10000})).not.toBeNull();
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', {name: 'Customer preview'})).toBeNull();
@@ -231,7 +231,7 @@ describe('course setup customer preview on demand', () => {
     mount('/dashboard/items/new/course?billing=paid&price_cents=1000');
     typeTitle();
     fireEvent.click(screen.getByRole('button', {name: 'Preview'}));
-    expect(screen.getByText('Ethiopian coffee course')).not.toBeNull();
+    expect(await screen.findByRole('heading', {name: 'Ethiopian coffee course'}, {timeout: 10000})).not.toBeNull();
     expect(mockPost).not.toHaveBeenCalled();
   });
 });
