@@ -1,0 +1,313 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Storefront\StorefrontBenefits;
+use App\Stores\Models\Store;
+use Common\Billing\Models\Price;
+use Common\Billing\Models\Product;
+use Common\Billing\Subscription;
+use Common\Database\Seeders\RolesTableSeeder;
+use Common\Permissions\Models\Permission;
+use Common\Roles\Models\Role;
+use Common\Workspaces\Actions\CreateWorkspace;
+use Common\Workspaces\Models\Workspace;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class StorefrontEntitlementParityTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesTableSeeder::class);
+        settings()->save(['billing.enable' => true]);
+
+        if (!Product::where('is_default', true)->exists()) {
+            $free = Product::where('free', true)->first()
+                ?? Product::create([
+                    'name' => 'Free',
+                    'uuid' => Str::uuid(),
+                    'free' => true,
+                ]);
+            $free->update(['is_default' => true]);
+        }
+    }
+
+    public function testLegacyNullCapsHaveTheSamePublicApiAndSsrPricingLabel(): void
+    {
+        $free = $this->legacyFreePlan($this->creator());
+        $pro = $this->legacyProPlan();
+
+        $response = $this->withHeader('Referer', config('app.url'))
+            ->getJson('/api/v1/billing/products?fields_preset=pricing-page')
+            ->assertOk();
+
+        foreach ([$free, $pro] as $tier) {
+            $public = collect($response->json('data'))->firstWhere('id', $tier->id);
+            $this->assertNotNull($public);
+            $this->assertSame(1, $public['storefront_benefits']['max_storefronts']);
+            $this->assertSame(1, $public['storefront_benefits']['max_stores']);
+            $this->assertContains('1 storefront', $public['pricing_features']);
+            $this->assertNotContains('Unlimited storefronts', $public['pricing_features']);
+        }
+
+        $this->withoutVite();
+        $html = $this->get(app(\App\Core\Seo\CanonicalUrl::class)->platform('pricing'))
+            ->assertOk()->getContent();
+        $this->assertGreaterThanOrEqual(2, substr_count($html, '<p>1 storefront</p>'));
+
+        $this->assertNull($free->fresh()->storefront_benefits['max_storefronts']);
+        $this->assertNull($pro->fresh()->storefront_benefits['max_storefronts']);
+        $this->assertSame(375, $free->fresh()->storefront_benefits['commission_bps']);
+        $this->assertSame(125, $pro->fresh()->storefront_benefits['commission_bps']);
+    }
+
+    public function testLegacyFreeCapMatchesSignedInUsageAndBothStoreCreationRoutes(): void
+    {
+        $creator = $this->creator();
+        $this->legacyFreePlan($creator);
+        $this->grantCreateWithoutLegacyQuota($creator);
+        $this->store($creator, $creator->workspaces()->first()->id);
+
+        $this->stateful()->actingAs($creator->fresh())->get('/api/v1/usage')
+            ->assertOk()
+            ->assertJsonPath('data.storefronts.total', 1)
+            ->assertJsonPath('data.storefronts.used', 1)
+            ->assertJsonPath('data.stores.create.allowed', false)
+            ->assertJsonPath('data.biolinks.create.allowed', false);
+
+        $this->assertBothCreationRoutesOverQuota($creator);
+    }
+
+    public function testCanonicalProStorefrontQuotaCountsAcrossOwnedWorkspaces(): void
+    {
+        $creator = $this->creator();
+        $pro = $this->legacyProPlan();
+        $this->subscribe($creator, $pro);
+        $this->grantCreateWithoutLegacyQuota($creator);
+        $creator->refresh();
+        $this->assertSame($pro->id, $creator->getSubscriptionProduct()->id);
+        $otherWorkspace = (new CreateWorkspace())->execute([
+            'owner_id' => $creator->id,
+            'name' => 'Second workspace',
+        ]);
+        $this->store($creator, $otherWorkspace->id);
+
+        $this->stateful()->actingAs($creator->fresh())->get('/api/v1/usage')
+            ->assertOk()
+            ->assertJsonPath('data.storefronts.total', 1)
+            ->assertJsonPath('data.storefronts.used', 1)
+            ->assertJsonPath('data.stores.create.allowed', false);
+
+        $this->assertBothCreationRoutesOverQuota($creator);
+    }
+
+    public function testDelegatedStorefrontCreationUsesOwnerQuotaAndPreservesActor(): void
+    {
+        [$owner, $editor, $workspace] = $this->delegatedWorkspace();
+        $this->stateful()->actingAs($editor->fresh())->postJson('/api/v1/stores', [
+            'name' => 'Delegated store',
+            'workspace_id' => $workspace->id,
+        ])->assertSuccessful();
+
+        $this->assertDatabaseHas((new Store())->getTable(), [
+            'name' => 'Delegated store',
+            'user_id' => $editor->id,
+            'workspace_id' => $workspace->id,
+        ]);
+
+        $this->stateful()->actingAs($editor->fresh())
+            ->get('/api/v1/usage?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.storefronts.used', 1)
+            ->assertJsonPath('data.storefronts.total', 1);
+        $this->stateful()->actingAs($owner->fresh())->get('/api/v1/usage')
+            ->assertOk()
+            ->assertJsonPath('data.storefronts.used', 1)
+            ->assertJsonPath('data.stores.used', 1);
+
+        $this->assertBothCreationRoutesOverQuota($editor, $workspace->id);
+    }
+
+    public function testInaccessibleWorkspaceRequestsCannotBypassPersonalQuota(): void
+    {
+        [$owner, $editor, $workspace, $membership] = $this->delegatedWorkspace();
+        $outsider = $this->creator();
+        $unrelatedWorkspace = $outsider->workspaces()->first();
+
+        // The existing ActiveWorkspace fallback is the actor's personal
+        // workspace, which already has one store and is at its own limit.
+        $this->assertBothCreationRoutesOverQuota($editor, $unrelatedWorkspace->id);
+        $membership->delete();
+        $this->assertBothCreationRoutesOverQuota($editor, $workspace->id);
+
+        $this->assertDatabaseMissing((new Store())->getTable(), [
+            'workspace_id' => $unrelatedWorkspace->id,
+            'user_id' => $editor->id,
+        ]);
+        $this->assertSame(0, Store::query()->where('workspace_id', $workspace->id)->count());
+    }
+
+    public function testLegacyOrphanAttributionDoesNotDoubleCountDelegatedStores(): void
+    {
+        [$owner, $editor, $workspace] = $this->delegatedWorkspace();
+        $this->store($editor, $workspace->id);
+        $this->store($owner, 0);
+
+        $benefits = app(StorefrontBenefits::class);
+        $this->assertSame(2, $benefits->storefrontCount($owner));
+        $this->assertSame(1, $benefits->storefrontCount($editor));
+    }
+
+    private function legacyFreePlan(User $creator): Product
+    {
+        $plan = $creator->getSubscriptionProduct();
+        $plan->update([
+            'hidden' => false,
+            'active' => true,
+            'storefront_benefits' => [
+                'max_products' => 5,
+                'max_storefronts' => null,
+                'max_stores' => null,
+                'commission_bps' => 375,
+            ],
+        ]);
+
+        return $plan;
+    }
+
+    private function legacyProPlan(): Product
+    {
+        $pro = Product::query()->where('system_key', 'pro')->first()
+            ?? Product::query()->create([
+                'name' => 'Pro',
+                'uuid' => Str::uuid(),
+                'free' => false,
+                'system_key' => 'pro',
+            ]);
+        $pro->update([
+            'hidden' => false,
+            'active' => true,
+            'storefront_benefits' => [
+                'max_products' => null,
+                'max_storefronts' => null,
+                'max_stores' => null,
+                'commission_bps' => 125,
+            ],
+        ]);
+
+        return $pro;
+    }
+
+    private function subscribe(User $creator, Product $plan): void
+    {
+        $price = Price::query()->create([
+            'product_id' => $plan->id,
+            'amount' => 299,
+            'currency' => 'ETB',
+            'interval' => 'month',
+            'interval_count' => 1,
+        ]);
+        Subscription::query()->create([
+            'user_id' => $creator->id,
+            'product_id' => $plan->id,
+            'price_id' => $price->id,
+            'gateway_name' => 'none',
+            'gateway_status' => 'active',
+            'renews_at' => now()->addDays(30),
+        ]);
+    }
+
+    private function delegatedWorkspace(): array
+    {
+        $owner = $this->creator();
+        $editor = $this->creator();
+        $workspace = $owner->workspaces()->first();
+        $role = Role::query()->create([
+            'name' => 'Storefront editor '.Str::random(5),
+            'type' => 'workspace',
+        ]);
+        foreach ($this->createPermissions() as $permission) {
+            $role->permissions()->attach($permission);
+        }
+        $this->grantCreateWithoutLegacyQuota($owner);
+        $this->grantCreateWithoutLegacyQuota($editor);
+
+        $membership = $workspace->members()->create([
+            'user_id' => $editor->id,
+            'role_id' => $role->id,
+            'is_owner' => false,
+        ]);
+        $this->store($editor, $editor->workspaces()->first()->id);
+
+        return [$owner, $editor, $workspace, $membership];
+    }
+
+    private function grantCreateWithoutLegacyQuota(User $user): void
+    {
+        foreach ($this->createPermissions() as $id) {
+            $user->permissions()->syncWithoutDetaching([
+                $id => [
+                    'restrictions' => json_encode([['name' => 'count', 'value' => 999999]]),
+                ],
+            ]);
+        }
+    }
+
+    private function createPermissions(): array
+    {
+        return array_map(
+            fn ($permission) => Permission::query()->firstOrCreate(['name' => $permission])->id,
+            ['stores.create', 'biolinks.create'],
+        );
+    }
+
+    private function assertBothCreationRoutesOverQuota(User $actor, ?int $workspaceId = null): void
+    {
+        foreach (['stores', 'biolinks'] as $route) {
+            $payload = ['name' => 'Second Storefront'];
+            if ($workspaceId !== null) {
+                $payload['workspace_id'] = $workspaceId;
+            }
+            $this->stateful()->actingAs($actor->fresh())
+                ->postJson('/api/v1/'.$route, $payload)
+                ->assertUnprocessable();
+        }
+    }
+
+    private function store(User $actor, int $workspaceId): Store
+    {
+        return Store::query()->create([
+            'back_half' => Str::random(8),
+            'name' => 'Existing store '.Str::random(4),
+            'user_id' => $actor->id,
+            'workspace_id' => $workspaceId,
+        ]);
+    }
+
+    private function creator(): User
+    {
+        $creator = User::query()->forceCreate([
+            'name' => 'Creator '.Str::random(6),
+            'username' => Str::lower(Str::random(10)),
+            'email' => Str::random(8).'@example.test',
+            'password' => bcrypt('password'),
+            'email_verified_at' => now(),
+        ]);
+        (new CreateWorkspace())->createPersonalWorkspace($creator);
+
+        return $creator;
+    }
+
+    private function stateful(): static
+    {
+        return $this->withSession(['_token' => 'storefront-quota-token'])
+            ->withHeader('Referer', config('app.url'))
+            ->withHeader('X-CSRF-TOKEN', 'storefront-quota-token');
+    }
+}
