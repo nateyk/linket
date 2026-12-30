@@ -12,10 +12,12 @@ use App\Storefront\ProductQuota;
 use App\Storefront\ProductReviewHistory;
 use App\Storefront\Resources\AdminDigitalProductResource;
 use Common\Files\FileEntry;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use League\Flysystem\FilesystemException;
 
 class AdminDigitalProductsController extends Controller
 {
@@ -23,6 +25,32 @@ class AdminDigitalProductsController extends Controller
     {
         Gate::authorize('admin.access');
 
+        $query = $this->reviewQueueQuery($request);
+        $products = $query->paginate((int) $request->input('perPage', 15));
+        $products->appends($request->only(['search', 'status', 'scope', 'perPage', 'sort']));
+
+        $paginated = $products->toArray();
+        $sanitizer = app(SanitizeProductDescription::class);
+        $paginated['data'] = array_map(
+            fn (array $row): array => $this->prepareIndexRow($row, $sanitizer),
+            $paginated['data'],
+        );
+        // Keep the legacy top-level paginator fields while supplying the
+        // shared admin table's filtered total and page metadata. Without
+        // meta.total, the client treated the current page length as all rows.
+        $paginated['meta'] = array_merge($paginated['meta'] ?? [], [
+            'total' => $products->total(),
+            'per_page' => $products->perPage(),
+            'current_page' => $products->currentPage(),
+            'last_page' => $products->lastPage(),
+            'counters' => $this->reviewQueueCounters(),
+        ]);
+
+        return response()->json($paginated);
+    }
+
+    private function reviewQueueQuery(Request $request): Builder
+    {
         $search = $request->string('search');
         $status = $request->string('status');
         $sort = $request->string('sort');
@@ -56,56 +84,61 @@ class AdminDigitalProductsController extends Controller
             ->where('status', 'approved')
             ->whereNotNull('review_requested_at'));
 
+        $this->sortReviewQueue($query, $sort->toString());
+
+        return $query;
+    }
+
+    private function sortReviewQueue(Builder $query, string $sort): void
+    {
         // Handle sorting: sort=id:desc or price_cents:asc, etc.
         $allowedSorts = ['id', 'title', 'price_cents', 'created_at', 'status'];
-        if ($sort->isNotEmpty()) {
-            [$field, $direction] = array_pad(explode(':', (string) $sort, 2), 2, 'desc');
+        if ($sort !== '') {
+            [$field, $direction] = array_pad(explode(':', $sort, 2), 2, 'desc');
             $field = in_array($field, $allowedSorts, true) ? $field : 'created_at';
             $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
             $query->orderBy($field, $direction);
         } else {
             $query->latest();
         }
+    }
 
-        $counters = [
+    private function reviewQueueCounters(): array
+    {
+        return [
             'total' => ['total' => DigitalProduct::count()],
             'pending_approval' => ['total' => DigitalProduct::where('status', 'pending_approval')->count()],
             'approved' => ['total' => DigitalProduct::where('status', 'approved')->count()],
             'published' => ['total' => DigitalProduct::where('status', 'approved')->whereNull('review_requested_at')->count()],
             'rejected' => ['total' => DigitalProduct::where('status', 'rejected')->count()],
             'draft' => ['total' => DigitalProduct::where('status', 'draft')->count()],
+            'archived' => ['total' => DigitalProduct::where('status', 'archived')->count()],
             'updated' => ['total' => DigitalProduct::where('status', 'approved')->whereNotNull('review_requested_at')->count()],
         ];
+    }
 
-        $products = $query->paginate((int) $request->input('perPage', 15));
-        $products->appends($request->only(['search', 'status', 'scope', 'perPage', 'sort']));
+    private function prepareIndexRow(array $row, SanitizeProductDescription $sanitizer): array
+    {
+        // Render-only sanitization for the HTML injected by the admin list.
+        if (array_key_exists('description', $row) && $row['description'] !== null) {
+            $row['description'] = $sanitizer->execute($row['description']);
+        }
+        // Same semantics as DigitalProduct::hasPendingUpdate(): the list
+        // badges and actions depend on this computed flag, and raw rows
+        // do not carry model accessors.
+        $row['has_pending_update'] = ($row['status'] ?? null) === 'approved'
+            && !empty($row['review_requested_at']);
+        $row['update_reverts_on_rejection'] = $row['has_pending_update']
+            && is_array($row['pending_review_snapshot'] ?? null);
+        if (isset($row['files']) && is_array($row['files'])) {
+            $row['files'] = array_map(static function (array $file): array {
+                unset($file['url'], $file['hash']);
 
-        $paginated = $products->toArray();
-        // Render-only sanitization: creator HTML is stored as authored, but the
-        // admin list dialog injects descriptions, so emit safe HTML here.
-        $sanitizer = app(SanitizeProductDescription::class);
-        $paginated['data'] = array_map(static function (array $row) use ($sanitizer): array {
-            if (array_key_exists('description', $row) && $row['description'] !== null) {
-                $row['description'] = $sanitizer->execute($row['description']);
-            }
-            // Same semantics as DigitalProduct::hasPendingUpdate(): the list
-            // badges and actions depend on this computed flag, and raw rows
-            // do not carry model accessors.
-            $row['has_pending_update'] = ($row['status'] ?? null) === 'approved'
-                && !empty($row['review_requested_at']);
-            if (isset($row['files']) && is_array($row['files'])) {
-                $row['files'] = array_map(static function (array $file): array {
-                    unset($file['url'], $file['hash']);
+                return $file;
+            }, $row['files']);
+        }
 
-                    return $file;
-                }, $row['files']);
-            }
-
-            return $row;
-        }, $paginated['data']);
-        $paginated['meta'] = array_merge($paginated['meta'] ?? [], ['counters' => $counters]);
-
-        return response()->json($paginated);
+        return $row;
     }
 
     public function show(DigitalProduct $digitalProduct)
@@ -135,14 +168,48 @@ class AdminDigitalProductsController extends Controller
         return new AdminDigitalProductResource($digitalProduct);
     }
 
-    public function downloadFile(DigitalProduct $digitalProduct, FileEntry $fileEntry)
+    public function downloadFile(Request $request, DigitalProduct $digitalProduct, FileEntry $fileEntry)
     {
         Gate::authorize('admin.access');
         $attached = $digitalProduct->files()->whereKey($fileEntry->id)->exists()
             || (int) $digitalProduct->cover_file_entry_id === (int) $fileEntry->id;
-        abort_unless($attached, 404);
+        abort_unless($attached, 404, __('This file is not attached to the item.'));
 
-        return app(\Common\Files\Response\FileResponseFactory::class)->create($fileEntry, 'attachment');
+        try {
+            $disk = $fileEntry->getDisk();
+            $path = $fileEntry->getStoragePath();
+            abort_unless($disk->exists($path), 404, __('The uploaded file is no longer available.'));
+            $stream = $disk->readStream($path);
+        } catch (FilesystemException $exception) {
+            report($exception);
+            abort(503, __('The file could not be opened. Please try again later.'));
+        }
+        abort_unless(is_resource($stream), 503, __('The file could not be opened. Please try again later.'));
+
+        // The API request checks access and opens the file before the browser
+        // starts a normal session-authenticated, streamed attachment request.
+        if ($request->boolean('prepare')) {
+            fclose($stream);
+
+            return response()->json([
+                'url' => route('admin.items.files.download', [$digitalProduct, $fileEntry], false),
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        $filename = str_replace(['%', '/', '\\', "\r", "\n"], '', $fileEntry->getNameWithExtension());
+        $filename = $filename !== '' ? $filename : 'download';
+
+        return response()->streamDownload(function () use ($stream) {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, $filename, [
+            'Content-Type' => 'application/octet-stream',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function approve(Request $request, DigitalProduct $digitalProduct)

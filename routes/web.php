@@ -12,6 +12,7 @@ use App\Links\Controllers\LinkImageController;
 use App\Payments\Controllers\ChapaBillingHistoryController;
 use App\QrCodes\Controllers\QrCodesController;
 use App\Registry\Controllers\RegistryController;
+use App\Storefront\Controllers\AdminDigitalProductsController;
 use App\Storefront\Controllers\CustomerOrderPortalController;
 use App\Storefront\Controllers\PublicDigitalProductPageController;
 use Common\Blog\Http\Controllers\BlogController;
@@ -101,6 +102,11 @@ Route::get('dashboard/messages/{conversationId?}', [HomeController::class, 'rend
 Route::get('dashboard/items/{productId}/course/preview', [HomeController::class, 'render'])
     ->whereNumber('productId')->middleware('auth');
 Route::get('dashboard/{any?}', [HomeController::class, 'render'])->where('any', '.*');
+// Browser attachment requests do not reliably have Sanctum's Origin/Referer.
+Route::get('admin/items/{digitalProduct}/files/{fileEntry}/download', [AdminDigitalProductsController::class, 'downloadFile'])
+    ->whereNumber(['digitalProduct', 'fileEntry'])
+    ->middleware(['auth', 'verified', 'throttle:30,1'])
+    ->name('admin.items.files.download');
 Route::get('admin/{any?}', [HomeController::class, 'render'])->where('any', '.*');
 
 Route::get('{linkHash}/img', [LinkImageController::class, 'show']);

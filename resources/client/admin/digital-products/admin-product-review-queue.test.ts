@@ -26,11 +26,9 @@ describe('admin product review queue', () => {
     expect(queries).toContain('scope: params.scope');
   });
 
-  test('renders an Updates pending metric from counters', () => {
-    expect(page).toContain('counters?.updated');
-    expect(page).toContain('counters?.published');
-    expect(page).toContain('Updates pending');
-    expect(page).toContain('Published');
+  test('renders one compact review queue from server counters', () => {
+    expect(page).toContain('<ItemReviewQueue counters={counters}');
+    expect(page).not.toContain('MetricCard');
     expect(page).toContain('parseAsString');
   });
 

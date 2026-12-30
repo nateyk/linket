@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import {expect, test, type BrowserContext, type Page} from '@playwright/test';
 import {openProductPreview} from './creator-steps-helper';
 
@@ -98,6 +99,22 @@ test('isolated real creator ↔ admin review, rejection, resubmission and approv
     );
     await admin.goto(`/admin/items/${id}`);
     await expect(admin.getByText(originalTitle).first()).toBeVisible();
+
+    // Real browser attachment through authenticated preparation; no blob
+    // buffering and no unauthenticated API tab.
+    const attachment = admin.getByRole('button', {name: 'Download', exact: true}).first();
+    await expect(attachment).toBeVisible();
+    const prepareResponse = admin.waitForResponse(response =>
+      new URL(response.url()).pathname.startsWith(`/api/v1/admin/items/${id}/files/`)
+      && new URL(response.url()).searchParams.get('prepare') === '1',
+    );
+    const downloadEvent = admin.waitForEvent('download');
+    await attachment.click();
+    expect((await prepareResponse).status()).toBe(200);
+    const download = await downloadEvent;
+    expect(download.suggestedFilename()).toBe('e2e-guide.pdf');
+    expect(fs.readFileSync((await download.path())!, 'utf8')).toBe('%PDF-1.4\nE2E buyer delivery\n');
+    await expect(admin).toHaveURL(new RegExp(`/admin/items/${id}$`));
 
     const rejected = await rejectInAdmin(admin, id, 'Explain the product content before approval.');
     expect(rejected.status).toBe('rejected');
@@ -371,3 +388,53 @@ for (const scenario of [
     }
   });
 }
+
+
+test('isolated admin review queue and item detail stay navigable at every dashboard width', async ({browser}) => {
+  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Disposable test database only');
+  test.setTimeout(120_000);
+  const {review_product_id: id} = fixture();
+  const password = process.env.LINKET_E2E_REVIEWER_PASSWORD;
+  expect(password).toBeTruthy();
+  const context = await browser.newContext({baseURL, viewport: {width: 1440, height: 900}});
+  try {
+    const admin = await context.newPage();
+    await signIn(admin, process.env.LINKET_E2E_REVIEWER_EMAIL ?? 'e2e-product-reviewer@example.test', password!);
+    await admin.goto('/admin/items');
+    await expect(admin.getByRole('heading', {name: 'Items', level: 1})).toBeVisible();
+    const views = admin.getByRole('group', {name: 'Item views'});
+    await expect(views.getByRole('button', {name: /^All items/})).toHaveAttribute('aria-pressed', 'true');
+    const updates = admin.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/v1/admin/items' && url.searchParams.get('scope') === 'updated';
+    });
+    await views.getByRole('button', {name: /^Updates pending/}).click();
+    expect((await updates).status()).toBe(200);
+    await expect(views.getByRole('button', {name: /^Updates pending/})).toHaveAttribute('aria-pressed', 'true');
+    await views.getByRole('button', {name: /^All items/}).click();
+    await expect(views.getByRole('button', {name: /^All items/})).toHaveAttribute('aria-pressed', 'true');
+    const actions = admin.getByRole('button', {name: /^Actions for/}).first();
+    await expect(actions).toBeVisible();
+
+    for (const width of [320, 768, 1024, 1440]) {
+      await admin.setViewportSize({width, height: 900});
+      await expect(views).toBeVisible();
+      await expect(actions).toBeVisible();
+      await expect.poll(async () => {
+        const bounds = await actions.boundingBox();
+        const overflow = await admin.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        return Boolean(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width && overflow <= 1);
+      }, {message: `Admin list action and document bounds at ${width}px`}).toBe(true);
+    }
+    await admin.goto(`/admin/items/${id}`);
+    await expect(admin.getByRole('button', {name: 'Download', exact: true}).first()).toBeVisible();
+    for (const width of [320, 768, 1024, 1440]) {
+      await admin.setViewportSize({width, height: 900});
+      await expect(admin.getByRole('heading', {level: 1})).toBeVisible();
+      await expect(admin.getByRole('tab', {name: 'History'})).toBeVisible();
+      await expect.poll(() => admin.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    await context.close();
+  }
+});

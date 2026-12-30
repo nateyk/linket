@@ -30,6 +30,7 @@ class AdminDigitalProductResource extends JsonResource
             'rejection_reason' => $this->rejection_reason,
             'review_requested_at' => $this->review_requested_at,
             'has_pending_update' => $this->hasPendingUpdate(),
+            'update_reverts_on_rejection' => $this->hasPendingUpdate() && is_array($this->pending_review_snapshot),
             'approved_at' => $this->approved_at,
             'price_cents' => $this->price_cents,
             'currency' => $this->currency,
@@ -86,7 +87,7 @@ class AdminDigitalProductResource extends JsonResource
     {
         $snapshot = $this->pending_review_snapshot;
 
-        if (!is_array($snapshot)) {
+        if (!$this->hasPendingUpdate() || !is_array($snapshot)) {
             return null;
         }
 
@@ -117,51 +118,55 @@ class AdminDigitalProductResource extends JsonResource
             ];
         }
 
-        $beforeOutcomes = count($snapshot['learning_outcomes'] ?? []);
-        $afterOutcomes = count($this->learning_outcomes ?? []);
-        if ($beforeOutcomes !== $afterOutcomes) {
-            $changes[] = [
-                'field' => 'learning_outcomes',
-                'label' => __('Learning outcomes'),
-                'before' => (string) $beforeOutcomes,
-                'after' => (string) $afterOutcomes,
-            ];
-        }
+        $beforeOutcomes = array_values($snapshot['learning_outcomes'] ?? []);
+        $afterOutcomes = array_values($this->learning_outcomes ?? []);
+        $this->addCollectionChange($changes, 'learning_outcomes', __('Learning outcomes'), $beforeOutcomes, $afterOutcomes, __('Updated'));
 
-        if (($snapshot['cover_file_entry_id'] ?? null) !== $this->cover_file_entry_id) {
+        $beforeCover = $snapshot['cover_file_entry_id'] ?? null;
+        $afterCover = $this->cover_file_entry_id;
+        if ($beforeCover !== $afterCover) {
             $changes[] = [
                 'field' => 'cover',
                 'label' => __('Cover image'),
-                'before' => __('Changed'),
-                'after' => __('Changed'),
+                'before' => $beforeCover === null ? __('None') : __('Attached'),
+                'after' => $afterCover === null ? __('Removed') : ($beforeCover === null ? __('Added') : __('Replaced')),
             ];
         }
 
-        $beforeFiles = count($snapshot['file_ids'] ?? []);
-        $afterFiles = $this->relationLoaded('files') ? $this->files->count() : $beforeFiles;
-        if ($beforeFiles !== $afterFiles) {
-            $changes[] = [
-                'field' => 'files',
-                'label' => __('Files'),
-                'before' => (string) $beforeFiles,
-                'after' => (string) $afterFiles,
-            ];
+        // Product files are captured as sorted IDs, not display order. Comparing
+        // the set detects replacements without reporting a false reordering.
+        if ($this->relationLoaded('files')) {
+            $beforeFiles = array_map('intval', $snapshot['file_ids'] ?? []);
+            sort($beforeFiles);
+            $afterFiles = $this->files->pluck('id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
+            $this->addCollectionChange($changes, 'files', __('Files'), $beforeFiles, $afterFiles, __('Replaced'));
         }
 
         if (array_key_exists('sample_file_ids', $snapshot)) {
             $beforeSamples = array_map('intval', $snapshot['sample_file_ids'] ?? []);
             $afterSamples = $this->resource->samples()->orderBy('position')->pluck('file_entry_id')->map(fn ($id): int => (int) $id)->all();
-            if ($beforeSamples !== $afterSamples) {
-                $changes[] = [
-                    'field' => 'samples',
-                    'label' => __('Previews'),
-                    'before' => (string) count($beforeSamples),
-                    'after' => (string) count($afterSamples),
-                ];
-            }
+            $this->addCollectionChange($changes, 'samples', __('Previews'), $beforeSamples, $afterSamples, __('Updated'));
         }
 
         return $changes === [] ? null : $changes;
+    }
+
+    private function addCollectionChange(array &$changes, string $field, string $label, array $before, array $after, string $sameCountLabel): void
+    {
+        if ($before === $after) {
+            return;
+        }
+
+        $beforeCount = count($before);
+        $afterCount = count($after);
+        $changes[] = [
+            'field' => $field,
+            'label' => $label,
+            'before' => (string) $beforeCount,
+            'after' => $beforeCount === $afterCount
+                ? __(':change (:count)', ['change' => $sameCountLabel, 'count' => $afterCount])
+                : (string) $afterCount,
+        ];
     }
 
     private function displayValue(mixed $value, string $field): string

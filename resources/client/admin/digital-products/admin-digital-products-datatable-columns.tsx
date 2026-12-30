@@ -28,6 +28,7 @@ import {Link} from 'react-router';
 import {
   looksLikeHtml,
   ProductStatusBadge,
+  ProductTypeLabel,
   type AdminDigitalProduct,
 } from './admin-digital-product-display';
 import {adminDigitalProductsBaseKey} from './admin-digital-products-queries';
@@ -64,45 +65,43 @@ export const adminDigitalProductColumns: ColumnDef<AdminDigitalProduct>[] = [
     id: 'title',
     accessorKey: 'title',
     enableSorting: true,
-    size: 260,
+    size: 220,
     header: ({column}) => (
       <SortableHeader column={column} className="p-0">
-        <Button
-          variant="ghost"
-          className="flex h-8 items-center gap-1 px-2 font-medium"
-        >
-          <Trans message="Product" />
-        </Button>
+        <Trans message="Product" />
       </SortableHeader>
     ),
     cell: ({row}) => {
       const product = row.original;
       return (
-        <div className="flex items-center gap-3 py-1">
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border bg-muted">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="hidden size-9 shrink-0 items-center sm:flex justify-center overflow-hidden rounded-card-sm border bg-muted sm:size-10">
             {product.cover?.url ? (
-              <img
-                src={product.cover.url}
-                alt=""
-                className="h-12 w-12 object-cover"
-              />
+              <img src={product.cover.url} alt="" className="size-full object-cover" />
             ) : (
-              <div className="flex h-12 w-12 items-center justify-center">
-                <FileIcon className="size-5 text-muted-foreground" aria-hidden="true" />
-              </div>
+              <FileIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             )}
           </div>
-          <div className="min-w-0 max-w-[180px] sm:max-w-[220px]">
+          <div className="min-w-0 flex-1">
             <Link
               to={`/admin/items/${product.id}`}
-              className="line-clamp-2 text-sm font-medium leading-tight break-words hover:underline hover:underline-offset-3"
+              className="line-clamp-2 text-sm font-medium leading-snug [overflow-wrap:anywhere] hover:underline hover:underline-offset-3"
               title={product.title}
             >
               {product.title}
             </Link>
-            <p className="mt-1 truncate text-xs text-muted-foreground">
-              SKU: {String(product.id).padStart(4, '0')} • {product.files?.length ?? 0} files
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              <ProductTypeLabel type={product.type} /> · #{product.id}
             </p>
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere] xl:hidden">
+              {product.creator?.name ?? '—'} · <Trans message=":count reviews" values={{count: product.reviews_count ?? 0}} />
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
+              <ProductStatusBadge status={product.status} hasPendingUpdate={product.has_pending_update} />
+              <span className="text-xs font-medium tabular-nums">
+                {product.price_cents === 0 ? <Trans message="Free" /> : formatMoney(product.price_cents, product.currency)}
+              </span>
+            </div>
           </div>
         </div>
       );
@@ -110,14 +109,14 @@ export const adminDigitalProductColumns: ColumnDef<AdminDigitalProduct>[] = [
   },
   {
     id: 'creator',
-    size: 160,
+    size: 145,
     header: () => <span className="text-sm font-medium"><Trans message="Creator" /></span>,
     cell: ({row}) => {
       const creator = row.original.creator;
       return (
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium leading-none">{creator?.name ?? '—'}</p>
-          <p className="mt-1 truncate text-xs text-muted-foreground" title={creator?.email}>
+        <div className="min-w-0 max-w-36">
+          <p className="truncate text-sm font-medium leading-snug" title={creator?.name}>{creator?.name ?? '—'}</p>
+          <p className="truncate text-xs text-muted-foreground" title={creator?.email}>
             {creator?.email ?? '—'}
           </p>
         </div>
@@ -128,12 +127,10 @@ export const adminDigitalProductColumns: ColumnDef<AdminDigitalProduct>[] = [
     id: 'price_cents',
     accessorKey: 'price_cents',
     enableSorting: true,
-    size: 110,
+    size: 90,
     header: ({column}) => (
       <SortableHeader column={column} className="justify-center p-0">
-        <Button variant="ghost" className="flex h-8 items-center gap-1 px-2 font-medium">
-          <Trans message="Price" />
-        </Button>
+        <Trans message="Price" />
       </SortableHeader>
     ),
     cell: ({row}) => (
@@ -152,13 +149,12 @@ export const adminDigitalProductColumns: ColumnDef<AdminDigitalProduct>[] = [
   },
   {
     id: 'status',
+    accessorKey: 'status',
     enableSorting: true,
-    size: 120,
+    size: 110,
     header: ({column}) => (
       <SortableHeader column={column} className="justify-center p-0">
-        <Button variant="ghost" className="flex h-8 items-center gap-1 px-2 font-medium">
-          <Trans message="Status" />
-        </Button>
+        <Trans message="Status" />
       </SortableHeader>
     ),
     cell: ({row}) => (
@@ -172,31 +168,19 @@ export const adminDigitalProductColumns: ColumnDef<AdminDigitalProduct>[] = [
   },
   {
     id: 'reviews',
-    size: 100,
-    header: ({column}) => (
-      <SortableHeader column={column} className="justify-center p-0">
-        <Button variant="ghost" className="flex h-8 items-center gap-1 px-2 font-medium">
-          <Trans message="Rating" />
-        </Button>
-      </SortableHeader>
-    ),
+    size: 75,
+    enableSorting: false,
+    header: () => <span className="block text-center font-medium"><Trans message="Reviews" /></span>,
     cell: ({row}) => {
-      const product = row.original;
-      const total = product.reviews_count ?? 0;
-      const hidden = product.hidden_reviews_count ?? 0;
+      const total = row.original.reviews_count ?? 0;
+      const hidden = row.original.hidden_reviews_count ?? 0;
       return (
-        <div className="flex flex-col items-center">
-          <span className="inline-flex items-center gap-1 text-sm">
-            <StarIcon className="size-4 fill-primary text-primary" aria-hidden="true" />
-            <span className="font-medium">{total === 0 ? '—' : total}</span>
-            {total > 0 && (
-              <span className="text-muted-foreground">({total})</span>
-            )}
-          </span>
+        <div className="text-center">
+          <span className="font-medium tabular-nums">{total}</span>
           {hidden > 0 && (
-            <span className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               <Trans message=":count hidden" values={{count: hidden}} />
-            </span>
+            </p>
           )}
         </div>
       );
@@ -206,33 +190,30 @@ export const adminDigitalProductColumns: ColumnDef<AdminDigitalProduct>[] = [
     id: 'created_at',
     accessorKey: 'created_at',
     enableSorting: true,
-    size: 130,
+    size: 115,
     header: ({column}) => (
       <SortableHeader column={column} className="justify-center p-0">
-        <Button variant="ghost" className="flex h-8 items-center gap-1 px-2 font-medium">
-          <Trans message="Submitted" />
-        </Button>
+        <Trans message="Created" />
       </SortableHeader>
     ),
     cell: ({row}) => {
-      const date = row.original.created_at;
-      if (!date) return <span className="text-center text-sm text-muted-foreground">—</span>;
+      const {created_at, review_requested_at} = row.original;
       return (
-        <div className="text-center">
-          <div className="text-sm font-medium">
-            <FormattedDate date={date} />
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {new Date(date).toLocaleDateString()}
-          </div>
+        <div className="text-center text-sm">
+          {created_at ? <FormattedDate date={created_at} /> : '—'}
+          {review_requested_at && (
+            <p className="text-xs text-muted-foreground">
+              <Trans message="Submitted" /> <FormattedDate date={review_requested_at} />
+            </p>
+          )}
         </div>
       );
     },
   },
   {
     id: 'actions',
-    size: 60,
-    header: () => <span className="sr-only"><Trans message="Actions" /></span>,
+    size: 80,
+    header: () => <span className="block text-end font-medium"><Trans message="Actions" /></span>,
     cell: ({row}) => <ProductActionsButton product={row.original} />,
   },
 ];
@@ -290,7 +271,16 @@ export function ProductActionsButton({
 
   return (
     <>
-      <div className="flex justify-center">
+      <div className="flex items-center justify-end gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="hidden sm:inline-flex"
+          nativeButton={false}
+          render={<Link to={`/admin/items/${product.id}`} aria-label={`Details for ${product.title}`} />}
+        >
+          <EyeIcon className="size-4" aria-hidden="true" />
+        </Button>
         <Dropdown.Root>
           <Dropdown.Trigger
             render={
@@ -347,7 +337,7 @@ export function ProductActionsButton({
                 {product.description &&
                 looksLikeHtml(product.description) ? (
                   <div
-                    className="prose prose-sm mt-2 max-h-64 max-w-none overflow-y-auto text-muted-foreground dark:prose-invert"
+                    className="prose prose-sm mt-2 max-h-64 max-w-none overflow-y-auto text-muted-foreground [overflow-wrap:anywhere] dark:prose-invert"
                     dangerouslySetInnerHTML={{__html: product.description}}
                   />
                 ) : (
@@ -382,8 +372,12 @@ export function ProductActionsButton({
                 </p>
               </div>
               {isUpdate && (
-                <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-                  <Trans message="This update is live on the storefront until it is reviewed." />
+                <p className="rounded-card-sm border bg-muted/50 p-3 text-sm [overflow-wrap:anywhere]">
+                  {product.update_reverts_on_rejection ? (
+                    <Trans message="Rejecting this update restores the previous approved version." />
+                  ) : (
+                    <Trans message="No previous approved snapshot is available. Rejecting this update removes the product from publication." />
+                  )}
                 </p>
               )}
               {product.status === 'rejected' && product.rejection_reason && (

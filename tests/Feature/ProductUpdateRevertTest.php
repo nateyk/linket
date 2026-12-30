@@ -216,6 +216,47 @@ class ProductUpdateRevertTest extends TestCase
         $this->assertNotNull($changes->firstWhere('field', 'price_cents'));
     }
 
+    public function testAdminDetailDetectsSameCountFileAndOutcomeReplacements(): void
+    {
+        $admin = $this->createAdmin();
+        [$creator, $workspace] = $this->creatorContext();
+        $oldFile = $this->createFile($creator, $workspace);
+        $newFile = $this->createFile($creator, $workspace);
+        $product = $this->product($workspace, $creator, [
+            'status' => 'approved',
+            'approved_at' => now(),
+            'learning_outcomes' => ['Learn basics', 'Practice'],
+            'cover_file_entry_id' => $oldFile->id,
+        ]);
+        $product->files()->attach($oldFile->id);
+        $snapshot = app(\App\Storefront\ApprovedContentSnapshot::class)->capture($product);
+        $product->update([
+            'pending_review_snapshot' => $snapshot,
+            'review_requested_at' => now(),
+            'learning_outcomes' => ['Learn advanced skills', 'Practice'],
+            'cover_file_entry_id' => $newFile->id,
+        ]);
+        $product->files()->sync([$newFile->id]);
+
+        $response = $this->stateful()->actingAs($admin)
+            ->getJson("/api/v1/admin/items/{$product->id}")->assertOk();
+        $changes = collect($response->json('data.pending_changes'))->keyBy('field');
+        $this->assertSame('1', $changes['files']['before']);
+        $this->assertSame('Replaced (1)', $changes['files']['after']);
+        $this->assertSame('2', $changes['learning_outcomes']['before']);
+        $this->assertSame('Updated (2)', $changes['learning_outcomes']['after']);
+        $this->assertSame('Attached', $changes['cover']['before']);
+        $this->assertSame('Replaced', $changes['cover']['after']);
+        $response->assertJsonMissingPath('data.files.0.url');
+        $this->assertEquals($snapshot, $product->fresh()->pending_review_snapshot);
+        $response->assertJsonPath('data.update_reverts_on_rejection', true);
+
+        $product->update(['status' => 'archived', 'review_requested_at' => null]);
+        $this->getJson("/api/v1/admin/items/{$product->id}")->assertOk()
+            ->assertJsonPath('data.pending_changes', null)
+            ->assertJsonPath('data.update_reverts_on_rejection', false);
+    }
+
     public function testUpdateRevertedNotificationCopy(): void
     {
         [$creator, $workspace] = $this->creatorContext();
