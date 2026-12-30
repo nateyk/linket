@@ -83,6 +83,8 @@ export interface ProductCreationActions {
   clear: () => void;
   setDirty: (dirty: boolean) => void;
   autoSave: () => void;
+  beginManualSave: () => boolean;
+  endManualSave: () => void;
   confirmPersisted: (
     snapshot: ProductFormState,
     approvedFingerprint?: string,
@@ -116,6 +118,7 @@ const ProductCreationContext = createContext<{
   state: ProductFormState;
   dirty: boolean;
   autoSaveState: AutoSaveState;
+  autoSavePending: boolean;
   aiCopyApproval: ApprovedAiCopy | null;
   aiCopySaveConflict: boolean;
   actions: ProductCreationActions;
@@ -136,6 +139,7 @@ export function ProductCreationProvider({
   );
   const [dirty, setDirty] = useState(false);
   const [autoSaveState, setAutoSaveState] = useState<AutoSaveState>('idle');
+  const [autoSavePending, setAutoSavePending] = useState(false);
   const [aiCopyApproval, setAiCopyApproval] = useState<ApprovedAiCopy | null>(
     null,
   );
@@ -262,6 +266,8 @@ export function ProductCreationProvider({
     aiCopySaveConflict,
   };
   const autoSaveInFlight = useRef(false);
+  const manualSaveInFlight = useRef(false);
+  const autoSaveDeferred = useRef(false);
   const mounted = useRef(true);
 
   const autoSaveRef = useRef(
@@ -275,8 +281,15 @@ export function ProductCreationProvider({
         aiCopySaveConflict
       )
         return;
+      if (manualSaveInFlight.current) {
+        autoSaveDeferred.current = true;
+        return;
+      }
       autoSaveInFlight.current = true;
-      if (mounted.current) setAutoSaveState('saving');
+      if (mounted.current) {
+        setAutoSaveState('saving');
+        setAutoSavePending(true);
+      }
       try {
         const {apiClient} = await import('@common/http/query-client');
         await apiClient.put(`/api/v1/items/${productId}/draft`, {
@@ -336,6 +349,7 @@ export function ProductCreationProvider({
         }
       } finally {
         autoSaveInFlight.current = false;
+        if (mounted.current) setAutoSavePending(false);
         if (
           mounted.current &&
           latest.current.dirty &&
@@ -360,6 +374,23 @@ export function ProductCreationProvider({
 
   const autoSave = useCallback(() => {
     autoSaveRef.current();
+  }, []);
+
+  // Both save entry points share a synchronous gate. Never abort a write:
+  // the server may already be committing it. A pending manual save cannot
+  // overtake an older autosave, and debounced writes wait behind manual Save.
+  const beginManualSave = useCallback(() => {
+    if (autoSaveInFlight.current || manualSaveInFlight.current) return false;
+    manualSaveInFlight.current = true;
+    return true;
+  }, []);
+
+  const endManualSave = useCallback(() => {
+    manualSaveInFlight.current = false;
+    if (autoSaveDeferred.current && mounted.current) {
+      autoSaveDeferred.current = false;
+      autoSaveRef.current();
+    }
   }, []);
 
   const markAiCopyConflict = useCallback(() => {
@@ -393,6 +424,7 @@ export function ProductCreationProvider({
       state,
       dirty,
       autoSaveState,
+      autoSavePending,
       aiCopyApproval,
       aiCopySaveConflict,
       actions: {
@@ -411,6 +443,8 @@ export function ProductCreationProvider({
         clear,
         setDirty,
         autoSave,
+        beginManualSave,
+        endManualSave,
         confirmPersisted,
       },
       billing: prefill?.billing ?? null,
@@ -419,6 +453,7 @@ export function ProductCreationProvider({
       state,
       dirty,
       autoSaveState,
+      autoSavePending,
       aiCopyApproval,
       aiCopySaveConflict,
       approveAiDescription,
@@ -436,6 +471,8 @@ export function ProductCreationProvider({
       clear,
       setDirty,
       autoSave,
+      beginManualSave,
+      endManualSave,
       confirmPersisted,
       prefill,
     ],

@@ -304,6 +304,42 @@ test('manual confirmation clears only the saved revision and cancels its queued 
   expect(h.put).toHaveBeenCalledTimes(1);
 });
 
+test('explicit Save and debounced autosave cannot write concurrently', async () => {
+  vi.useFakeTimers();
+  let completeAutosave!: (value: unknown) => void;
+  h.put.mockImplementationOnce(
+    () => new Promise(resolve => { completeAutosave = resolve; }),
+  );
+  mountProvider();
+  act(() => ctxActions!.hydrate({...DRAFT_FORM}));
+  act(() => ctxActions!.setTitle('Older draft'));
+  await advance(1600);
+  expect(h.put).toHaveBeenCalledTimes(1);
+  expect(ctxActions!.beginManualSave()).toBe(false);
+  act(() => ctxActions!.setTitle('New manual edit'));
+  await act(async () => completeAutosave({data: {data: {}}}));
+
+  let began = false;
+  act(() => { began = ctxActions!.beginManualSave(); });
+  expect(began).toBe(true);
+  const snapshot = latestFormState!;
+  await advance(1600);
+  expect(h.put).toHaveBeenCalledTimes(1);
+
+  act(() => ctxActions!.setTitle('Latest local edit'));
+  await advance(1600);
+  expect(h.put).toHaveBeenCalledTimes(1);
+  act(() => {
+    ctxActions!.confirmPersisted(snapshot);
+    ctxActions!.endManualSave();
+  });
+  await advance(1600);
+  expect(h.put).toHaveBeenCalledTimes(2);
+  expect(h.put).toHaveBeenLastCalledWith('/api/v1/items/1/draft',
+    expect.objectContaining({title: 'Latest local edit'}));
+  expect(latestDirty).toBe(false);
+});
+
 test('explicitly approved AI copy carries its source revision into draft autosave', async () => {
   vi.useFakeTimers();
   mountProvider();

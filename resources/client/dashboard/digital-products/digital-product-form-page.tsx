@@ -14,7 +14,7 @@ import {TiptapEditorContent} from '@common/text-editor/tiptap-editor-content';
 import {TipTapEditorProvider} from '@common/text-editor/tiptap-editor-provider';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {CroppedCover} from '@common/uploads/components/cropped-image-selector';
-import {FileUploadProvider} from '@common/uploads/uploader/file-upload-provider';
+import {FileUploadProvider, useFileUploadStore} from '@common/uploads/uploader/file-upload-provider';
 import {SharedFileUploader} from '@common/ui/file-uploader';
 import {Accordion} from '@shadcn/accordion/accordion';
 import {
@@ -218,7 +218,7 @@ function DigitalProductForm() {
   const user = getBootstrapData()?.user ?? null;
   const logout = useLogout();
   const activeWorkspace = useWorkspaceStore(s => s.activeWorkspace);
-  const {state, actions, dirty, autoSaveState, aiCopyApproval, aiCopySaveConflict, billing} = useProductCreation();
+  const {state, actions, dirty, autoSaveState, autoSavePending, aiCopyApproval, aiCopySaveConflict, billing} = useProductCreation();
   const title = state.title;
   const description = state.description;
   const price = state.price;
@@ -242,6 +242,7 @@ function DigitalProductForm() {
   // string. Kept separate from `error` so the two renders can't mix.
   const [productLoadForbidden, setProductLoadForbidden] = useState(false);
   const [saving, setSaving] = useState(false);
+  const hasPendingUploads = useFileUploadStore(state => state.activeUploadsCount > 0);
   const [submitting, setSubmitting] = useState(false);
   // A confirmed save followed by failed submission must not create again.
   const saveInFlight = useRef(false);
@@ -476,7 +477,7 @@ function DigitalProductForm() {
 
   const save = useCallback(
     async (submitAfterSave = false) => {
-      if (saveInFlight.current || mutationUncertain.current || creationUncertain || submissionRecovery === 'uncertain') return;
+      if (saveInFlight.current || mutationUncertain.current || creationUncertain || hasPendingUploads || submissionRecovery === 'uncertain') return;
       if (productId && (!product || String(product.id) !== productId)) return;
       if (aiCopySaveConflict) {
         setError('This product changed since the AI copy was approved. Your edits remain here. Copy them before refreshing and generate a new suggestion.');
@@ -564,6 +565,7 @@ function DigitalProductForm() {
         return;
       }
 
+      if (!actions.beginManualSave()) return;
       saveInFlight.current = true;
       setSaving(true);
       setError(undefined);
@@ -686,6 +688,7 @@ function DigitalProductForm() {
         }
       } finally {
         saveInFlight.current = false;
+        actions.endManualSave();
         setSaving(false);
         setSubmitting(false);
       }
@@ -694,6 +697,9 @@ function DigitalProductForm() {
       biolinkIds,
       state,
       actions.confirmPersisted,
+      actions.beginManualSave,
+      actions.endManualSave,
+      hasPendingUploads,
       actions.markAiCopyConflict,
       aiCopyApproval,
       aiCopySaveConflict,
@@ -751,7 +757,7 @@ function DigitalProductForm() {
   }, [save, sectionOrder]);
 
   const remove = async (): Promise<boolean> => {
-    if (!product) return false;
+    if (!product || hasPendingUploads || !actions.beginManualSave()) return false;
 
     setSaving(true);
     try {
@@ -762,6 +768,7 @@ function DigitalProductForm() {
       setError('Unable to delete product.');
       return false;
     } finally {
+      actions.endManualSave();
       setSaving(false);
     }
   };
@@ -998,13 +1005,15 @@ function DigitalProductForm() {
       >
         {saving ? (
           <Trans message="Saving changes..." />
+        ) : hasPendingUploads ? (
+          <Trans message="Uploading files. Wait before saving." />
         ) : creationUncertain ? (
           <Trans message="Creation outcome unconfirmed" />
         ) : !product ? (
           <Trans message="Not saved yet" />
         ) : product.status === 'draft' && aiCopySaveConflict ? (
           <Trans message="Product changed — AI copy was not saved." />
-        ) : product.status === 'draft' && autoSaveState === 'saving' ? (
+        ) : product.status === 'draft' && autoSavePending ? (
           <Trans message="Saving draft..." />
         ) : product.status === 'draft' && autoSaveState === 'failed' ? (
           <Trans message="Autosave failed. Changes are still on this page." />
@@ -1075,7 +1084,7 @@ function DigitalProductForm() {
                 variant="ghost"
                 size="sm"
                 className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                disabled={saving}
+                disabled={saving || hasPendingUploads || autoSavePending}
                 aria-label={trans({message: 'Delete'})}
                 onClick={() => setDeleteDialogOpen(true)}
               >
@@ -1114,7 +1123,7 @@ function DigitalProductForm() {
                 {product && (
                   <Dropdown.Item
                     variant="destructive"
-                    disabled={saving}
+                    disabled={saving || hasPendingUploads || autoSavePending}
                     onClick={() => setDeleteDialogOpen(true)}
                   >
                     <Trash2Icon aria-hidden="true" />
@@ -1128,7 +1137,7 @@ function DigitalProductForm() {
             variant="outline"
             size="sm"
             className="max-sm:size-11 max-sm:px-0"
-            disabled={saving || submitting || unavailable || creationUncertain || submissionRecovery === 'uncertain'}
+            disabled={saving || hasPendingUploads || autoSavePending || submitting || unavailable || creationUncertain || submissionRecovery === 'uncertain'}
             aria-label={
               saving
                 ? trans({message: 'Saving...'})
@@ -1152,7 +1161,7 @@ function DigitalProductForm() {
           <Button
             size="sm"
             className="max-sm:size-11 max-sm:px-0"
-            disabled={saving || submitting || unavailable || !canSubmit || creationUncertain || submissionRecovery === 'uncertain'}
+            disabled={saving || hasPendingUploads || autoSavePending || submitting || unavailable || !canSubmit || creationUncertain || submissionRecovery === 'uncertain'}
             aria-label={
               submitting
                 ? trans({message: 'Submitting...'})
@@ -1176,7 +1185,7 @@ function DigitalProductForm() {
         </div>
       </DashboardLayout.SectionHeader>
 
-      <DashboardLayout.SectionContent className="overflow-y-auto">
+      <DashboardLayout.SectionContent className="overflow-y-auto" inert={saving} aria-busy={saving}>
         <div className="mx-auto w-full max-w-6xl py-3 sm:py-4">
           <div className="mb-3 flex flex-col gap-2.5 empty:hidden">
           {!loading && !unavailable && product?.status === 'draft' && autoSaveState === 'failed' && dirty && (
@@ -1567,7 +1576,7 @@ function DigitalProductForm() {
                 <Trans message="Control how this product appears in search results and link previews." />
               </Dialog.Description>
             </Dialog.Header>
-            <Dialog.Body className="-mx-4 max-h-[70dvh] min-h-0 overflow-y-auto px-4 sm:-mx-5 sm:px-5">
+            <Dialog.Body inert={saving} className="-mx-4 max-h-[70dvh] min-h-0 overflow-y-auto px-4 sm:-mx-5 sm:px-5">
               {searchFields}
             </Dialog.Body>
             <Dialog.Footer className="-mx-4 -mb-4 px-4 pb-4 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
@@ -1606,7 +1615,7 @@ function DigitalProductForm() {
               </AlertDialog.Cancel>
               <AlertDialog.Action
                 color="danger"
-                disabled={saving}
+                disabled={saving || hasPendingUploads || autoSavePending}
                 onClick={async () => {
                   if (await remove()) {
                     setDeleteDialogOpen(false);

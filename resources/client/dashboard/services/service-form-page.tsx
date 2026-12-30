@@ -1,6 +1,6 @@
 import {apiClient} from '@common/http/query-client';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
-import {FileUploadProvider} from '@common/uploads/uploader/file-upload-provider';
+import {FileUploadProvider, useFileUploadStore} from '@common/uploads/uploader/file-upload-provider';
 import {Alert} from '@shadcn/alert/alert';
 import {AlertDialog} from '@shadcn/alert-dialog/alert-dialog';
 import {Breadcrumb} from '@shadcn/breadcrumb/breadcrumb';
@@ -28,7 +28,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {Link, useNavigate, useParams} from 'react-router';
+import {Link, useBlocker, useNavigate, useParams} from 'react-router';
 import {isUncertainMutationOutcome} from '@app/dashboard/digital-products/request-outcome';
 import {parseServiceErrors, serviceSaveErrorMessage} from './service-save-error';
 import {
@@ -101,9 +101,10 @@ function sectionForField(field: string): ServiceFormSectionId | null {
 }
 
 export function Component() {
+  const {serviceId} = useParams();
   return (
     <FileUploadProvider>
-      <ServiceFormPage />
+      <ServiceFormPage key={serviceId ?? 'new'} />
     </FileUploadProvider>
   );
 }
@@ -113,6 +114,7 @@ function ServiceFormPage() {
   const navigate = useNavigate();
   const {trans} = useTrans();
   const isEditing = !!serviceId;
+  const hasPendingUploads = useFileUploadStore(state => state.activeUploadsCount > 0);
 
   const [form, setForm] = useState<ServiceFormState>(() =>
     emptyServiceForm(),
@@ -120,6 +122,21 @@ function ServiceFormPage() {
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [categoryStatus, setCategoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [categoryRetry, setCategoryRetry] = useState(0);
+  const loadController = useRef<AbortController | null>(null);
+  const dirtyRef = useRef(false);
+  const blocker = useBlocker(() => dirtyRef.current);
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (dirtyRef.current) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -137,59 +154,76 @@ function ServiceFormPage() {
   const [announcement, setAnnouncement] = useState('');
 
   const load = useCallback(async () => {
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
+    const {signal} = controller;
     setLoading(true);
     setLoadFailed(false);
     setError(undefined);
 
     try {
-      const storesResponse =
-        await apiClient.get('/api/v1/stores?per_page=100');
-      const storeOptions =
-        (storesResponse.data as StoresResponse).data ?? [];
+      // Storefront and service requests are independent. The optional category
+      // list must never prevent opening an existing service or new editor.
+      const [storesResponse, serviceResponse] = await Promise.all([
+        apiClient.get('/api/v1/stores?per_page=100', {signal}),
+        serviceId
+          ? apiClient.get(`/api/v1/services/${serviceId}`, {signal})
+          : Promise.resolve(null),
+      ]);
+      if (signal.aborted) return;
+      const storeOptions = (storesResponse.data as StoresResponse)?.data;
+      if (!Array.isArray(storeOptions)) throw new Error(trans({message: 'Unable to load storefronts.'}));
       setStores(storeOptions);
-
-      const categoriesResponse = await apiClient.get(
-        '/api/v1/public/service-categories',
-      );
-      setCategories(
-        (categoriesResponse.data as CategoriesResponse).data ?? [],
-      );
-
       if (serviceId) {
-        const serviceResponse = await apiClient.get(
-          `/api/v1/services/${serviceId}`,
-        );
-        setForm(
-          fromServiceResource(
-            (serviceResponse.data as {data: CreatorServiceResource}).data,
-          ),
-        );
+        const service = (serviceResponse?.data as {data?: CreatorServiceResource})?.data;
+        if (!service || String(service.id) !== serviceId) {
+          throw new Error(trans({message: 'Unable to load this service.'}));
+        }
+        setForm(fromServiceResource(service));
       } else {
-        setForm(current => ({
-          ...current,
-          store_id: current.store_id || String(storeOptions[0]?.id ?? ''),
-        }));
+        setForm({...emptyServiceForm(), store_id: String(storeOptions[0]?.id ?? '')});
       }
+      dirtyRef.current = false;
     } catch (reason) {
+      if (signal.aborted) return;
       setLoadFailed(true);
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : trans({message: 'Unable to load this service.'}),
-      );
+      setError(reason instanceof Error ? reason.message : trans({message: 'Unable to load this service.'}));
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [serviceId, trans]);
 
   useEffect(() => {
     void load();
+    return () => loadController.current?.abort();
   }, [load]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const {signal} = controller;
+    setCategoryStatus('loading');
+    void apiClient.get('/api/v1/public/service-categories', {signal})
+      .then(response => {
+        if (signal.aborted) return;
+        const options = (response.data as CategoriesResponse)?.data;
+        if (!Array.isArray(options) || options.some(item => !Array.isArray(item.subcategories))) {
+          throw new Error('Invalid service categories response');
+        }
+        setCategories(options);
+        setCategoryStatus('ready');
+      })
+      .catch(() => {
+        if (!signal.aborted) setCategoryStatus('error');
+      });
+    return () => controller.abort();
+  }, [categoryRetry]);
 
   const update = <Key extends keyof ServiceFormState>(
     key: Key,
     value: ServiceFormState[Key],
   ) => {
+    dirtyRef.current = true;
     setForm(current => ({...current, [key]: value}));
     setFieldErrors(current => {
       const next = {...current};
@@ -271,7 +305,7 @@ function ServiceFormPage() {
     async (statusOverride?: 'draft' | 'published') => {
       // Keyboard shortcuts can fire while a save is in flight. Never create a
       // second service merely because the first response is still pending.
-      if (savingRef.current || mutationUncertain.current) return;
+      if (savingRef.current || mutationUncertain.current || hasPendingUploads) return;
       if (statusOverride === 'published' && !form.title.trim()) {
         const errors = {title: trans({message: 'A title is required.'})};
         setFieldErrors(errors);
@@ -301,11 +335,27 @@ function ServiceFormPage() {
             `/api/v1/services/${serviceId}`,
             payload,
           );
-          setForm(
-            fromServiceResource(
-              (response.data as {data: CreatorServiceResource}).data,
-            ),
-          );
+          const savedService = (response.data as {data?: CreatorServiceResource})?.data;
+          if (!savedService || String(savedService.id) !== serviceId) {
+            throw new Error('Service save response missing the requested record');
+          }
+          const persisted = fromServiceResource(savedService);
+          // Interactive controls are inert during Save, but asynchronous
+          // upload completions can still update media. Reconcile only fields
+          // unchanged since the request instead of discarding newer values.
+          setForm(current => {
+            if (current === form) {
+              dirtyRef.current = false;
+              return persisted;
+            }
+            const changes = Object.fromEntries(
+              (Object.keys(current) as (keyof ServiceFormState)[])
+                .filter(key => current[key] !== form[key])
+                .map(key => [key, current[key]]),
+            );
+            dirtyRef.current = Object.keys(changes).length > 0;
+            return {...persisted, ...changes};
+          });
         } else {
           const response = await apiClient.post('/api/v1/services', payload);
           const created = (response.data as {data?: CreatorServiceResource})?.data;
@@ -327,6 +377,7 @@ function ServiceFormPage() {
         );
 
         if (!isEditing) {
+          dirtyRef.current = false;
           navigate('/dashboard/services');
         }
       } catch (reason) {
@@ -350,7 +401,7 @@ function ServiceFormPage() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [form, isEditing, serviceId, trans],
+    [form, isEditing, serviceId, trans, hasPendingUploads],
   );
 
   // Cmd/Ctrl+S saves the draft from anywhere on the page, matching the
@@ -386,6 +437,7 @@ function ServiceFormPage() {
     try {
       await apiClient.delete(`/api/v1/services/${serviceId}`);
       toast.positive(message('Service deleted'));
+      dirtyRef.current = false;
       navigate('/dashboard/services');
     } catch (reason) {
       setError(serviceSaveErrorMessage(reason));
@@ -450,7 +502,7 @@ function ServiceFormPage() {
         variant="outline"
         size="sm"
         className="max-lg:size-11 max-lg:px-0"
-        disabled={saving || creationUncertain}
+        disabled={saving || creationUncertain || hasPendingUploads}
         aria-label={trans({message: 'Save draft'})}
         onClick={() => void save('draft')}
       >
@@ -462,7 +514,7 @@ function ServiceFormPage() {
       <Button
         size="sm"
         className="max-lg:size-11 max-lg:px-0"
-        disabled={saving || creationUncertain}
+        disabled={saving || creationUncertain || hasPendingUploads}
         aria-label={trans({message: form.status === 'published' ? 'Save changes' : 'Publish service'})}
         onClick={() => void save('published')}
       >
@@ -621,7 +673,7 @@ function ServiceFormPage() {
                 </Alert.Root>
               )}
 
-              <Tabs.Panel value="details" keepMounted className="min-w-0 p-0">
+              <Tabs.Panel value="details" keepMounted className="min-w-0 p-0" inert={saving || deleting} aria-busy={saving}>
                 <div className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-5">
                   <div className="flex min-w-0 flex-col gap-3.5">
                     <ServiceFormSection
@@ -734,13 +786,14 @@ function ServiceFormPage() {
                           <Select.Trigger
                             id="service_category_id"
                             className="w-full"
+                            disabled={categoryStatus !== 'ready'}
                           >
                             <Select.Value
                               placeholder={
                                 <Trans message="Select a category" />
                               }
                             >
-                              {selectedCategory?.name}
+                              {selectedCategory?.name ?? (form.category || undefined)}
                             </Select.Value>
                           </Select.Trigger>
                           <Select.Content>
@@ -777,7 +830,7 @@ function ServiceFormPage() {
                           <Select.Trigger
                             id="service_subcategory_id"
                             className="w-full"
-                            disabled={!selectedCategory}
+                            disabled={categoryStatus !== 'ready' || !selectedCategory}
                           >
                             <Select.Value
                               placeholder={
@@ -803,6 +856,18 @@ function ServiceFormPage() {
                       </ServiceFormField>
                     </div>
 
+                    {categoryStatus === 'error' && (
+                      <Alert.Root variant="warning" fillStyle="subtleFill">
+                        <CircleAlertIcon />
+                        <Alert.Description className="flex items-center justify-between gap-2">
+                          <Trans message="Categories could not load. Other fields are still available." />
+                          <Button type="button" variant="outline" size="sm" onClick={() => setCategoryRetry(current => current + 1)}>
+                            <Trans message="Retry categories" />
+                          </Button>
+                        </Alert.Description>
+                      </Alert.Root>
+                    )}
+
                     <ServiceFormField
                       name="skills"
                       label={trans({message: 'Skills'})}
@@ -826,12 +891,12 @@ function ServiceFormPage() {
                       label={trans({message: 'Description'})}
                       error={fieldErrors.description}
                     >
-                      <div id="description">
-                        <ServiceDescriptionEditor
-                          value={form.description}
-                          onChange={value => update('description', value)}
-                        />
-                      </div>
+                      <ServiceDescriptionEditor
+                        value={form.description}
+                        onChange={value => update('description', value)}
+                        label={trans({message: 'Description'})}
+                        invalid={!!fieldErrors.description}
+                      />
                     </ServiceFormField>
                   </div>
                 </ServiceFormSection>
@@ -902,7 +967,7 @@ function ServiceFormPage() {
                 </div>
               </Tabs.Panel>
 
-              <Tabs.Panel value="packages" keepMounted className="min-w-0 p-0">
+              <Tabs.Panel value="packages" keepMounted className="min-w-0 p-0" inert={saving || deleting} aria-busy={saving}>
                 <div className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-5">
                   <div className="flex min-w-0 flex-col gap-3.5">
                 <ServiceFormSection
@@ -995,8 +1060,35 @@ function ServiceFormPage() {
         </Tabs.Root>
       </DashboardLayout.SectionContent>
 
+      <AlertDialog.Root
+        open={blocker.state === 'blocked'}
+        onOpenChange={open => { if (!open && blocker.state === 'blocked') blocker.reset(); }}
+      >
+        <AlertDialog.Portal>
+          <AlertDialog.Backdrop />
+          <AlertDialog.Content size="sm">
+            <AlertDialog.Header>
+              <AlertDialog.Title><Trans message="You have unsaved changes" /></AlertDialog.Title>
+              <AlertDialog.Description>
+                <Trans message="Stay here to save your changes, or discard them and leave." />
+              </AlertDialog.Description>
+            </AlertDialog.Header>
+            <AlertDialog.Footer>
+              <AlertDialog.Cancel><Trans message="Stay here" /></AlertDialog.Cancel>
+              <AlertDialog.Action
+                color="danger"
+                onClick={() => {
+                  dirtyRef.current = false;
+                  blocker.proceed?.();
+                }}
+              ><Trans message="Discard changes" /></AlertDialog.Action>
+            </AlertDialog.Footer>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+
       <span className="sr-only" role="status">
-        {announcement}
+        {hasPendingUploads ? <Trans message="Uploading files. Wait before saving." /> : announcement}
       </span>
 
       <Dialog.Root open={previewOpen} onOpenChange={setPreviewOpen}>

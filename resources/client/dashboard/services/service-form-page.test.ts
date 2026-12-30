@@ -10,7 +10,8 @@ describe('service form submission', () => {
     );
 
     expect(source).toContain('const response = await apiClient.put(');
-    expect(source).toMatch(/setForm\(\s*fromServiceResource\(/);
+    expect(source).toContain('const persisted = fromServiceResource(');
+    expect(source).toContain('return {...persisted, ...changes}');
   });
 
   test('publishes from the header and keeps draft saving separate', () => {
