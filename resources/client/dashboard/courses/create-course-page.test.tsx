@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import {createMemoryRouter, RouterProvider} from 'react-router';
 import {beforeAll, beforeEach, describe, expect, test, vi} from 'vitest';
 import {Component} from './create-course-page';
+import {CourseSettingsCoverField} from './course-settings-fields';
 
 const source = fs.readFileSync(
   path.resolve('resources/client/dashboard/courses/create-course-page.tsx'),
@@ -79,7 +80,7 @@ describe('wizard handoff continuity', () => {
 
   test('desktop uses two always-open form columns without customer preview', () => {
     expect(source).toContain('max-w-6xl');
-    expect(source).toContain('lg:grid-cols-2');
+    expect(source).toContain('lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]');
     expect(source).not.toContain('ProductFormProgress');
     expect(source).not.toContain('Accordion.Root');
     expect(source).not.toContain('ProductFormSection');
@@ -94,7 +95,7 @@ describe('wizard handoff continuity', () => {
     expect(source).not.toContain('<aside className="min-w-0 lg:sticky lg:top-6">');
   });
 
-  test('panel headers are plain titles without generative icon chrome', () => {
+  test('panel headers share the product editor section primitive', () => {
     expect(source).toContain('title="About Course"');
     expect(source).toContain('title="Course details"');
     expect(source).not.toContain('BuilderSectionHeader');
@@ -182,14 +183,28 @@ vi.mock('@common/uploads/components/cropped-image-selector', () => ({
     value: string;
     onChange: (url: string, entry?: {id: number}) => void;
   }) => (
-    <button
-      type="button"
-      onClick={() => onChange('https://cdn.test/cover.png', {id: 456})}
-    >
-      Set cover
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => onChange('https://cdn.test/cover.png', {id: 456})}
+      >
+        Set cover
+      </button>
+      <button type="button" onClick={() => onChange('')}>
+        Clear cover
+      </button>
+    </>
   ),
 }));
+
+test.each([true, false])('course cover field forwards upload and removal (compact=%s)', async compact => {
+  const onChange = vi.fn();
+  render(<CourseSettingsCoverField value="" compact={compact} onChange={onChange} />);
+  await userEvent.click(screen.getByRole('button', {name: 'Set cover'}));
+  expect(onChange).toHaveBeenLastCalledWith('https://cdn.test/cover.png', 456);
+  await userEvent.click(screen.getByRole('button', {name: 'Clear cover'}));
+  expect(onChange).toHaveBeenLastCalledWith('', null);
+});
 
 function mount(url = '/dashboard/items/new/course?billing=free') {
   const router = createMemoryRouter(
@@ -529,8 +544,8 @@ describe('core UI consistency with product editors', () => {
     'utf8',
   );
 
-  test('uses rounded-card-sm section chrome and bordered description input without dark overrides', () => {
-    expect(source).toContain('rounded-card-sm border border-border bg-card p-4 sm:p-5');
+  test('uses shared product section chrome and bordered description input without dark overrides', () => {
+    expect(source).toContain('<ProductEditorSection');
     expect(source).not.toContain('border-b border-border pb-3');
     expect(courseFields).toContain('rounded-input border border-input bg-background');
     expect(courseFields).not.toContain('dark:prose-invert');

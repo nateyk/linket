@@ -17,9 +17,9 @@ describe('dedicated Audio editor', () => {
     expect(screen.getAllByRole('heading', {level: 2}).map(h => h.textContent)).toEqual([
       'Audio information',
       'Full audio files*',
-      'Preview clips (optional)',
+      'Preview clips',
       'Price',
-      'Storefront placement (optional)',
+      'Storefront placement',
     ]);
     expect(screen.queryByRole('tablist')).toBeNull();
   });
@@ -27,7 +27,7 @@ describe('dedicated Audio editor', () => {
   test('keeps private full audio separate from public clips without extra help controls', () => {
     render(<AudioEditor {...slots} />);
     const files = screen.getByRole('region', {name: 'Full audio files'});
-    const samples = screen.getByRole('region', {name: 'Preview clips (optional)'});
+    const samples = screen.getByRole('region', {name: 'Preview clips'});
     expect(within(files).getByRole('button', {name: 'Upload purchased audio'})).not.toBeNull();
     expect(within(files).queryByRole('button', {name: 'Manage public preview clips'})).toBeNull();
     expect(within(samples).getByRole('button', {name: 'Manage public preview clips'})).not.toBeNull();
@@ -37,7 +37,7 @@ describe('dedicated Audio editor', () => {
 
   test('keeps optional preview clearly labeled without promising full-track streaming', () => {
     const {container} = render(<AudioEditor {...slots} />);
-    expect(screen.getByRole('heading', {name: 'Preview clips (optional)'})).not.toBeNull();
+    expect(screen.getByRole('heading', {name: 'Preview clips'})).not.toBeNull();
     expect(container.textContent).not.toMatch(/stream full tracks/i);
   });
 });

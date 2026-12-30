@@ -9,15 +9,15 @@ import {Input} from '@shadcn/forms/input/input';
 import {Spinner} from '@shadcn/spinner/spinner';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
-import {cn} from '@ui/utils/cn';
 import {isAxiosError} from 'axios';
-import {EyeIcon, GraduationCapIcon, TriangleAlertIcon} from 'lucide-react';
+import {EyeIcon, FileTextIcon, GraduationCapIcon, TriangleAlertIcon} from 'lucide-react';
 import {FormEvent, type ReactNode, useRef, useState} from 'react';
 import {Link, useNavigate, useSearchParams} from 'react-router';
 import {parseEtbToCents, parseWizardPrefill, priceForBillingMode, type BillingMode} from '../digital-products/product-create-flow';
 import {BillingModePicker} from '../digital-products/billing-mode-picker';
 import {isUncertainMutationOutcome} from '../digital-products/request-outcome';
 import {ProductFormField} from '../digital-products/product-form-field';
+import {ProductEditorSection} from '../digital-products/product-editor-section';
 import {ProductFormCustomerPreview} from '../digital-products/product-preview';
 import {ProductPreviewDialog} from '../digital-products/product-preview-dialog';
 import {
@@ -182,7 +182,7 @@ export function Component() {
       </div>
     </DashboardLayout.SectionHeader>
     <DashboardLayout.SectionContent>
-      <form id="course-create-form" onSubmit={createCourse} className="mx-auto w-full min-w-0 max-w-6xl">
+      <form id="course-create-form" onSubmit={createCourse} className="mx-auto w-full min-w-0 max-w-6xl py-3 sm:py-4">
         {error && (
           <Alert.Root variant="destructive" fillStyle="subtleFill" className="mb-4">
             <TriangleAlertIcon aria-hidden="true" />
@@ -196,8 +196,10 @@ export function Component() {
             </Alert.Description>
           </Alert.Root>
         )}
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-5">
           <CreateCoursePanel
+            id="course-details"
+            icon={GraduationCapIcon}
             title="Course details"
             hasError={!!(errors.title || errors.price)}
           >
@@ -275,7 +277,7 @@ export function Component() {
               </ProductFormField>
             )}
           </CreateCoursePanel>
-          <CreateCoursePanel title="About Course" optional>
+          <CreateCoursePanel id="course-about" icon={FileTextIcon} title="About Course" optional>
             <CourseSettingsDescriptionField
               compact
               inputId="course-create"
@@ -314,32 +316,23 @@ export function Component() {
 }
 
 function CreateCoursePanel({
+  id,
   title,
+  icon,
   optional = false,
   hasError = false,
   children,
 }: {
+  id: string;
   title: string;
+  icon: typeof GraduationCapIcon;
   optional?: boolean;
   hasError?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section
-      className={cn(
-        'flex min-w-0 flex-col gap-4 rounded-card-sm border border-border bg-card p-4 sm:p-5',
-        hasError && 'border-destructive/40',
-      )}
-    >
-      <header className="flex flex-wrap items-baseline gap-x-2">
-        <h2 className="text-base font-semibold leading-6 text-foreground">
-          <Trans message={title} />
-        </h2>
-        {optional && (
-          <span className="text-xs text-muted-foreground"><Trans message="Optional" /></span>
-        )}
-      </header>
+    <ProductEditorSection id={id} icon={icon} title={<Trans message={title} />} optional={optional} hasError={hasError}>
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
-    </section>
+    </ProductEditorSection>
   );
 }

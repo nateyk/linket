@@ -19,9 +19,9 @@ describe('dedicated Digital Product editor', () => {
     expect(screen.getAllByRole('heading', {level: 2}).map(h => h.textContent)).toEqual([
       'Product details',
       'Files buyers receive*',
-      'Sample PDF (optional)',
+      'Sample PDF',
       'Price',
-      'Storefront placement (optional)',
+      'Storefront placement',
     ]);
     expect(screen.queryByText('What are you selling?')).toBeNull();
     expect(screen.queryByText('Step 1 of 2')).toBeNull();
@@ -30,7 +30,7 @@ describe('dedicated Digital Product editor', () => {
   test('keeps the paid download and public sample in different explicitly labeled sections', () => {
     render(<DigitalProductEditor {...contents} />);
     const privateSection = screen.getByRole('region', {name: 'Files buyers receive'});
-    const sampleSection = screen.getByRole('region', {name: 'Sample PDF (optional)'});
+    const sampleSection = screen.getByRole('region', {name: 'Sample PDF'});
     expect(within(privateSection).getByRole('button', {name: 'Upload private download'})).not.toBeNull();
     expect(within(sampleSection).getByRole('button', {name: 'Upload optional sample PDF'})).not.toBeNull();
     expect(within(privateSection).queryByRole('button', {name: 'Upload optional sample PDF'})).toBeNull();
@@ -47,7 +47,7 @@ describe('dedicated Digital Product editor', () => {
   test('section headings are accessible without duplicate help-icon chrome', () => {
     render(<DigitalProductEditor {...contents} />);
     const files = screen.getByRole('region', {name: 'Files buyers receive'});
-    const sample = screen.getByRole('region', {name: 'Sample PDF (optional)'});
+    const sample = screen.getByRole('region', {name: 'Sample PDF'});
     expect(within(files).getByRole('heading', {name: 'Files buyers receive'})).not.toBeNull();
     expect(within(sample).getByRole('button', {name: 'Upload optional sample PDF'})).not.toBeNull();
     expect(screen.queryByRole('button', {name: 'About this section'})).toBeNull();

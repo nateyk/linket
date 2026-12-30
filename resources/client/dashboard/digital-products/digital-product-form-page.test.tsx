@@ -365,10 +365,9 @@ describe('non-course editor visual consistency', () => {
     expect(source).not.toContain('className="rounded-card-sm border border-border bg-muted/40 px-4 py-3 sm:px-5"');
   });
 
-  test('caps only non-course cover dimensions while course cover stays unchanged', () => {
-    expect(source).toContain("hidePricing ? 'aspect-video h-auto w-full max-w-lg' : 'aspect-video h-auto w-full'");
+  test('uses the shared creation cover while preserving product-specific pricing', () => {
+    expect(source).toContain('<CreationCoverInput');
     expect(source).toContain('hidePricing={effectiveFileType !== \'course\'}');
-    expect(source).toContain('aspect={16 / 9}');
   });
 
   test('uses a non-course-specific loading skeleton without replacing course loading', () => {
@@ -450,12 +449,12 @@ describe('product cover and attached files', () => {
   test('cover preview keeps a true 16:9 ratio like the storefront card', () => {
     const source = fs.readFileSync(
       path.resolve(
-        'resources/client/dashboard/digital-products/digital-product-form-page.tsx',
+        'resources/client/dashboard/digital-products/creation-cover-input.tsx',
       ),
       'utf8',
     );
     expect(source).toContain('aspect={16 / 9}');
-    expect(source).toContain('aspect-video h-auto w-full');
+    expect(source).toContain('w-full max-w-lg [&:is(button)]:h-28');
   });
   test('attached files reuse the Attachment primitive with type icons', () => {
     const source = fs.readFileSync(
@@ -556,6 +555,6 @@ describe('type-specific details copy and layout consistency', () => {
     expect(source).toContain('flex min-w-0 flex-col gap-4');
     expect(source).toContain('grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-6');
     expect(source).toContain('rounded-input border-input bg-background');
-    expect(source).toContain('showHint={!hidePricing}');
+    expect(source).toContain('<CreationCoverInput');
   });
 });

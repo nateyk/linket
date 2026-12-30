@@ -1,5 +1,5 @@
 import type {FileEntry} from '@app/gen/schemas/file-entry';
-import {CroppedCover} from '@common/uploads/components/cropped-image-selector';
+import {CreationCoverInput} from '../../digital-products/creation-cover-input';
 import {SharedFileUploader} from '@common/ui/file-uploader';
 import {Button} from '@shadcn/button/button';
 import {XIcon} from 'lucide-react';
@@ -52,15 +52,10 @@ export function ServiceGalleryField({
         label={trans({message: 'Cover image'})}
         error={coverError}
       >
-        <CroppedCover
+        <CreationCoverInput
           value={coverUrl}
           onChange={(url, entry) => onCoverChange(url, entry?.id ?? null)}
-          uploadType="linkImages"
-          aspect={16 / 9}
           label={trans({message: 'Cover image'})}
-          placeholderVariant="text"
-          showHint={false}
-          className="aspect-video w-full max-w-sm"
         />
       </ServiceFormField>
 
@@ -69,7 +64,7 @@ export function ServiceGalleryField({
         label={trans({message: 'Gallery images'})}
         error={galleryError}
         trailing={
-          <span className="text-xs tabular-nums text-muted-foreground">
+          <span className="text-xs text-muted-foreground tabular-nums">
             <Trans
               message=":used of :max"
               values={{used: gallery.length, max: SERVICE_GALLERY_MAX}}
@@ -129,6 +124,7 @@ export function ServiceGalleryField({
               compact
               uploadType="linkImages"
               ariaLabel={trans({message: 'Add images'})}
+              className="[&_button]:rounded-card-sm [&_button]:shadow-none [&_button>span:first-of-type]:bg-muted [&_button>span:first-of-type]:text-muted-foreground"
               onUploaded={addImage}
               hint={trans({
                 message: 'PNG, JPG or WebP',

@@ -71,6 +71,20 @@ async function verifyProductStageVisibility(
   }
 }
 
+async function verifyCreationCover(page: Page) {
+  const cover = page.getByRole('button', {name: /^(Cover image|Book cover|Cover artwork)$/});
+  await expect(cover).toBeVisible();
+  await expect(cover).toHaveAccessibleDescription(/16:9.*after crop/i);
+  const dimensions = await cover.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return {height: rect.height, left: rect.left, right: rect.right, viewport: window.innerWidth};
+  });
+  expect(dimensions.height).toBeGreaterThanOrEqual(112);
+  expect(dimensions.height).toBeLessThanOrEqual(130);
+  expect(dimensions.left).toBeGreaterThanOrEqual(0);
+  expect(dimensions.right).toBeLessThanOrEqual(dimensions.viewport + 1);
+}
+
 async function verifyProductBreadcrumb(
   page: Page,
   heading: RegExp,
@@ -150,106 +164,113 @@ async function verifyNoProductOverflow(
   expect(overflow, `${type} must not overflow at ${width}px`).toBeLessThanOrEqual(1);
 }
 
+const productCreationViewports = [
+  {name: 'reflow-320', width: 320, height: 900},
+  {name: 'mobile-small', width: 360, height: 800},
+  {name: 'mobile', width: 375, height: 812},
+  // UX-34 / Notion QA matrix: cover larger phones as well as compact 360/375px screens.
+  {name: 'mobile-large', width: 430, height: 932},
+  {name: 'zoom-200pct-equivalent', width: 720, height: 900},
+  {name: 'tablet', width: 768, height: 1024},
+  {name: 'tablet-wide', width: 1024, height: 768},
+  {name: 'desktop', width: 1440, height: 900},
+] as const;
+
+const productCreationTypes = [
+  {
+    type: 'digital',
+    heading: /create digital product/i,
+    details: 'Product details',
+    section: 'Files buyers receive',
+  },
+  {
+    type: 'ebook',
+    heading: /create e-book/i,
+    details: 'Book information',
+    section: 'Book files',
+  },
+  {
+    type: 'audio',
+    heading: /create audio/i,
+    details: 'Audio information',
+    section: 'Full audio files',
+  },
+  {
+    type: 'course',
+    heading: /create course/i,
+    details: 'Course details',
+    section: 'About Course',
+  },
+] as const;
+
+async function verifyProductCreationAtViewport(
+  page: Page,
+  viewport: (typeof productCreationViewports)[number],
+  testInfo: TestInfo,
+) {
+  await page.setViewportSize({width: viewport.width, height: viewport.height});
+  await loginAsSeededCreator(page);
+
+  await page.goto('/dashboard/items/new');
+  await expect(page.getByRole('heading', {name: 'What are you selling?'})).toBeVisible();
+  await expect(page.getByRole('radio')).toHaveCount(4);
+  await expect(page.getByRole('button', {name: 'Continue'})).toBeDisabled();
+  const pickerCapture = testInfo.outputPath(`type-picker-${viewport.width}px.png`);
+  await page.screenshot({path: pickerCapture, fullPage: true});
+  await testInfo.attach(`type picker ${viewport.width}px`, {
+    path: pickerCapture,
+    contentType: 'image/png',
+  });
+
+  for (const item of productCreationTypes) {
+    await page.goto(`/dashboard/items/new/${item.type}`);
+    const heading = page.getByRole('heading', {name: item.heading, level: 1});
+    await expect(heading).toBeVisible();
+    await verifyProductStageVisibility(page, item.type, item.details, item.section);
+    await verifyCreationCover(page);
+
+    await verifyProductBreadcrumb(page, item.heading, item.type, viewport.width);
+    await verifyNoProductOverflow(page, item.type, viewport.width, testInfo);
+
+    if (item.type === 'course' && viewport.width <= 430) {
+      const bold = page.getByRole('button', {name: 'Bold', exact: true});
+      await expect(bold).toBeAttached();
+      const toolbar = bold.locator('..');
+      await expect(toolbar).toHaveCSS('flex-wrap', 'nowrap');
+      await expect(toolbar).toHaveCSS('overflow-x', 'auto');
+      const clear = page.getByRole('button', {name: 'Clear formatting', exact: true});
+      await clear.scrollIntoViewIfNeeded();
+      await expect(clear).toBeInViewport();
+    }
+
+    if (item.type !== 'course') {
+      const previewOpener = await openProductPreview(page);
+      await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeHidden();
+      await expect(previewOpener).toBeFocused();
+    }
+
+    const screenshotPath = testInfo.outputPath(
+      `${item.type}-${viewport.width}px.png`,
+    );
+    await page.screenshot({path: screenshotPath, fullPage: true});
+    await testInfo.attach(`${item.type} ${viewport.width}px`, {
+      path: screenshotPath,
+      contentType: 'image/png',
+    });
+  }
+}
+
 test.describe('product creation responsive evidence', () => {
   test.skip(
     process.env.LINKET_ISOLATED_E2E !== '1',
     'Requires explicitly configured isolated test server and database',
   );
 
-  const viewports = [
-    {name: 'reflow-320', width: 320, height: 900},
-    {name: 'mobile-small', width: 360, height: 800},
-    {name: 'mobile', width: 375, height: 812},
-    // UX-34 / Notion QA matrix: cover larger phones as well as compact 360/375px screens.
-    {name: 'mobile-large', width: 430, height: 932},
-    {name: 'zoom-200pct-equivalent', width: 720, height: 900},
-    {name: 'tablet', width: 768, height: 1024},
-    {name: 'tablet-wide', width: 1024, height: 768},
-    {name: 'desktop', width: 1440, height: 900},
-  ] as const;
-
-  const types = [
-    {
-      type: 'digital',
-      heading: /create digital product/i,
-      details: 'Product details',
-      section: 'Files buyers receive',
-    },
-    {
-      type: 'ebook',
-      heading: /create e-book/i,
-      details: 'Book information',
-      section: 'Book files',
-    },
-    {
-      type: 'audio',
-      heading: /create audio/i,
-      details: 'Audio information',
-      section: 'Full audio files',
-    },
-    {
-      type: 'course',
-      heading: /create course/i,
-      details: 'Course details',
-      section: 'About Course',
-    },
-  ] as const;
-
-  for (const viewport of viewports) {
-    test(`${viewport.name} — all four editors and supported Preview actions are reachable without page overflow`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize({width: viewport.width, height: viewport.height});
-      await loginAsSeededCreator(page);
-
-      await page.goto('/dashboard/items/new');
-      await expect(page.getByRole('heading', {name: 'What are you selling?'})).toBeVisible();
-      await expect(page.getByRole('radio')).toHaveCount(4);
-      await expect(page.getByRole('button', {name: 'Continue'})).toBeDisabled();
-      const pickerCapture = testInfo.outputPath(`type-picker-${viewport.width}px.png`);
-      await page.screenshot({path: pickerCapture, fullPage: true});
-      await testInfo.attach(`type picker ${viewport.width}px`, {
-        path: pickerCapture,
-        contentType: 'image/png',
-      });
-
-      for (const item of types) {
-        await page.goto(`/dashboard/items/new/${item.type}`);
-        const heading = page.getByRole('heading', {name: item.heading, level: 1});
-        await expect(heading).toBeVisible();
-        await verifyProductStageVisibility(page, item.type, item.details, item.section);
-
-        await verifyProductBreadcrumb(page, item.heading, item.type, viewport.width);
-        await verifyNoProductOverflow(page, item.type, viewport.width, testInfo);
-
-        if (item.type === 'course' && viewport.width <= 430) {
-          const bold = page.getByRole('button', {name: 'Bold', exact: true});
-          await expect(bold).toBeAttached();
-          const toolbar = bold.locator('..');
-          await expect(toolbar).toHaveCSS('flex-wrap', 'nowrap');
-          await expect(toolbar).toHaveCSS('overflow-x', 'auto');
-          const clear = page.getByRole('button', {name: 'Clear formatting', exact: true});
-          await clear.scrollIntoViewIfNeeded();
-          await expect(clear).toBeInViewport();
-        }
-
-        if (item.type !== 'course') {
-          const previewOpener = await openProductPreview(page);
-          await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeVisible();
-          await page.keyboard.press('Escape');
-          await expect(page.getByRole('dialog', {name: 'Customer preview'})).toBeHidden();
-          await expect(previewOpener).toBeFocused();
-        }
-
-        const screenshotPath = testInfo.outputPath(
-          `${item.type}-${viewport.width}px.png`,
-        );
-        await page.screenshot({path: screenshotPath, fullPage: true});
-        await testInfo.attach(`${item.type} ${viewport.width}px`, {
-          path: screenshotPath,
-          contentType: 'image/png',
-        });
-      }
+  for (const viewport of productCreationViewports) {
+    test(`${viewport.name} — all four editors and supported Preview actions are reachable without page overflow`, async ({page}, testInfo) => {
+      await verifyProductCreationAtViewport(page, viewport, testInfo);
     });
   }
 });
@@ -265,7 +286,7 @@ test('editor sections scroll within the dashboard content without shifting the p
   await page.goto('/dashboard/items/new/ebook');
   const editorContent = page.locator('[data-slot="section-content"]');
   const storefrontHeading = page.getByRole('heading', {
-    name: 'Storefront placement (optional)',
+    name: 'Storefront placement',
   });
   await expect(page.getByTestId('ebook-editor')).toBeVisible();
 
@@ -473,7 +494,9 @@ test('optional Storefront lookup failure can retry without creating or saving a 
 
   await page.goto('/dashboard/items/new/digital?billing=free');
   await selectCreatorStep(page, 'Storefront', 4);
-  const placement = page.getByRole('region', {name: 'Storefront placement (optional)'});
+  const placement = page.getByRole('region', {name: 'Storefront placement'});
+  await expect(placement.getByText('Optional', {exact: true})).toBeVisible();
+  await expect(placement).toHaveAccessibleDescription('Optional');
   await expect(placement.getByText('Unable to load Storefronts. Your product can still be saved or submitted. Retry to choose placement.')).toBeVisible();
   await expect(placement.getByText(/Create a Storefront later if you want to display it there/)).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Save draft'})).toBeEnabled();

@@ -53,7 +53,8 @@ export function EbookEditor({
           <ProductEditorSection
             id="ebook-public-sample"
             icon={EyeIcon}
-            title={<Trans message="Sample pages (optional)" />}
+            title={<Trans message="Sample pages" />}
+            optional
           >
             {sample}
           </ProductEditorSection>
@@ -72,7 +73,8 @@ export function EbookEditor({
           <ProductEditorSection
             id="ebook-storefront"
             icon={StoreIcon}
-            title={<Trans message="Storefront placement (optional)" />}
+            title={<Trans message="Storefront placement" />}
+            optional
           >
             {storefront}
           </ProductEditorSection>

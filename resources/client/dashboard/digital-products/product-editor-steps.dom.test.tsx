@@ -14,17 +14,18 @@ const fields = {
 };
 
 test.each([
-  ['digital', DigitalProductEditor, 'Product details', 'Files buyers receive', 'Sample PDF (optional)'],
-  ['ebook', EbookEditor, 'Book information', 'Book files', 'Sample pages (optional)'],
-  ['audio', AudioEditor, 'Audio information', 'Full audio files', 'Preview clips (optional)'],
+  ['digital', DigitalProductEditor, 'Product details', 'Files buyers receive', 'Sample PDF'],
+  ['ebook', EbookEditor, 'Book information', 'Book files', 'Sample pages'],
+  ['audio', AudioEditor, 'Audio information', 'Full audio files', 'Preview clips'],
 ] as const)('%s renders all sections in a two-column layout', (_type, Editor, details, files, sample) => {
   const view = render(<Editor {...fields} />);
 
   expect(screen.getByRole('region', {name: details})).toBeTruthy();
   expect(screen.getByRole('region', {name: files})).toBeTruthy();
-  expect(screen.getByRole('region', {name: sample})).toBeTruthy();
+  expect(screen.getByRole('region', {name: sample}).getAttribute('aria-describedby')).toBeTruthy();
+  expect(screen.getAllByText('Optional')).toHaveLength(2);
   expect(screen.getByRole('region', {name: 'Price'})).toBeTruthy();
-  expect(screen.getByRole('region', {name: 'Storefront placement (optional)'})).toBeTruthy();
+  expect(screen.getByRole('region', {name: 'Storefront placement'})).toBeTruthy();
   expect(screen.getByRole('textbox', {name: 'Product name'})).toBeTruthy();
   expect(screen.getByRole('textbox', {name: 'Product price'})).toBeTruthy();
   expect(view.container.querySelectorAll('[data-slot="product-editor-section"]')).toHaveLength(5);

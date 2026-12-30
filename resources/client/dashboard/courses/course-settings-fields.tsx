@@ -8,6 +8,7 @@ import {ListButtons} from '@common/text-editor/menubar/list-buttons';
 import {TiptapEditorContent} from '@common/text-editor/tiptap-editor-content';
 import {TipTapEditorProvider} from '@common/text-editor/tiptap-editor-provider';
 import {CroppedCover} from '@common/uploads/components/cropped-image-selector';
+import {CreationCoverInput} from '../digital-products/creation-cover-input';
 import {Button} from '@shadcn/button/button';
 import {Field} from '@shadcn/forms/field';
 import {Input} from '@shadcn/forms/input/input';
@@ -289,17 +290,21 @@ export function CourseSettingsCoverField({
       <Field.Label className="text-sm font-medium leading-5">
         <Trans message="Cover image" />
       </Field.Label>
-      <CroppedCover
-        value={value}
-        onChange={(url, entry) => {
-          onChange(url, entry?.id ?? null);
-        }}
-        uploadType="linkImages"
-        aspect={16 / 9}
-        className={compact ? 'max-sm:[&:is(button)]:h-24' : undefined}
-        placeholderVariant={compact ? 'text' : 'dropzone'}
-        label={trans(message('Cover image'))}
-      />
+      {compact ? (
+        <CreationCoverInput
+          value={value}
+          onChange={(url, entry) => onChange(url, entry?.id ?? null)}
+          label={trans(message('Cover image'))}
+        />
+      ) : (
+        <CroppedCover
+          value={value}
+          onChange={(url, entry) => onChange(url, entry?.id ?? null)}
+          uploadType="linkImages"
+          aspect={16 / 9}
+          label={trans(message('Cover image'))}
+        />
+      )}
       {!compact && (
         <Field.Description>
           <Trans message="Shown on your course listing and Storefronts (16:9 recommended)." />

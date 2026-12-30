@@ -8,8 +8,13 @@ import {
 } from '@shadcn/collapsible/collapsible';
 import {Popover} from '@shadcn/popover/popover';
 import {useTrans} from '@ui/i18n/use-trans';
+import {ProductEditorSection} from '../../digital-products/product-editor-section';
 import {cn} from '@ui/utils/cn';
-import {ChevronDownIcon, CircleQuestionMarkIcon, type LucideIcon} from 'lucide-react';
+import {
+  ChevronDownIcon,
+  CircleQuestionMarkIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import {useEffect, useState, type ReactNode} from 'react';
 
 export type ServiceFormSectionId =
@@ -50,6 +55,7 @@ export function ServiceFormSection({
 }: ServiceFormSectionProps) {
   const {trans} = useTrans();
   const [expanded, setExpanded] = useState(Boolean(count) || hasError);
+  const showOptional = optional && !count;
 
   useEffect(() => {
     if (hasError) setExpanded(true);
@@ -66,15 +72,21 @@ export function ServiceFormSection({
           <Card.Root
             size="sm"
             className={cn(
-              'gap-0 py-0',
+              'data-[size=sm]:gap-0 data-[size=sm]:py-0',
               hasError && 'ring-destructive/60',
             )}
           >
             <CollapsibleTrigger
-              className="flex min-h-11 w-full min-w-0 items-center gap-2.5 px-3.5 py-2.5 text-start hover:bg-muted/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="flex min-h-11 w-full min-w-0 items-center gap-2 px-4 py-2.5 text-start hover:bg-muted/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               aria-label={title}
+              aria-describedby={
+                showOptional ? `service-step-${id}-optional` : undefined
+              }
             >
-              <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <Icon
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
               <span
                 id={`service-step-${id}-heading`}
                 role="heading"
@@ -84,8 +96,18 @@ export function ServiceFormSection({
               >
                 {title}
               </span>
+              {showOptional && (
+                <span
+                  id={`service-step-${id}-optional`}
+                  className="shrink-0 text-xs text-muted-foreground"
+                >
+                  {trans({message: 'Optional'})}
+                </span>
+              )}
               {count !== undefined && count > 0 && (
-                <Badge variant="secondary" className="min-w-5 px-1.5">{count}</Badge>
+                <Badge variant="secondary" className="min-w-5 px-1.5">
+                  {count}
+                </Badge>
               )}
               <ChevronDownIcon
                 aria-hidden="true"
@@ -96,9 +118,7 @@ export function ServiceFormSection({
               />
             </CollapsibleTrigger>
             <CollapsibleContent>
-              <Card.Content className="min-w-0 border-t border-border/60 px-3.5 py-3">
-                {children}
-              </Card.Content>
+              <Card.Content className="min-w-0 pb-4">{children}</Card.Content>
             </CollapsibleContent>
           </Card.Root>
         </section>
@@ -107,33 +127,17 @@ export function ServiceFormSection({
   }
 
   return (
-    <section
-      id={`service-step-${id}`}
-      aria-labelledby={`service-step-${id}-heading`}
-      className="min-w-0"
-    >
-      <Card.Root
-        size="sm"
-        className={cn(hasError && 'ring-destructive/60')}
-      >
-        <Card.Header className="flex flex-row items-center gap-2 border-b border-border/60 [.border-b]:pb-3">
-          <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          <Card.Title className="min-w-0 flex-1">
-            <h2
-              id={`service-step-${id}-heading`}
-              tabIndex={-1}
-              className="min-w-0 truncate text-sm leading-5 font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {title}
-            </h2>
-          </Card.Title>
-          {optional && (
-            <Badge variant="ghost" className="shrink-0">
-              {trans({message: 'Optional'})}
-            </Badge>
-          )}
+    <ProductEditorSection
+      id={`service-step-${id}-heading`}
+      sectionId={`service-step-${id}`}
+      title={title}
+      icon={Icon}
+      optional={optional}
+      hasError={hasError}
+      headerAction={
+        <>
           {count !== undefined && count > 0 && (
-            <Badge variant="secondary" className="min-w-5 shrink-0 px-1.5">
+            <Badge variant="secondary" className="min-w-5 px-1.5">
               {count}
             </Badge>
           )}
@@ -147,20 +151,27 @@ export function ServiceFormSection({
                   className="size-8 shrink-0 text-muted-foreground"
                 />
               }
-              aria-label={trans({message: 'About :section', values: {section: title}})}
+              aria-label={trans({
+                message: 'About :section',
+                values: {section: title},
+              })}
             >
               <CircleQuestionMarkIcon className="size-4" aria-hidden="true" />
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content align="end" className="w-72 max-w-[calc(100vw-2rem)]">
+              <Popover.Content
+                align="end"
+                className="w-72 max-w-[calc(100vw-2rem)]"
+              >
                 <Popover.Title className="text-sm">{title}</Popover.Title>
                 <Popover.Description>{description}</Popover.Description>
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
-        </Card.Header>
-        <Card.Content className="min-w-0">{children}</Card.Content>
-      </Card.Root>
-    </section>
+        </>
+      }
+    >
+      {children}
+    </ProductEditorSection>
   );
 }
