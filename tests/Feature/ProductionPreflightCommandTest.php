@@ -25,6 +25,8 @@ it('reports pass fail checks without leaking secrets', function () {
         ->and(collect($payload['checks'])->pluck('check'))->toContain('redis_connect')
         ->and(collect($payload['checks'])->pluck('check'))->toContain('scheduler_marketplace_reconcile_registered')
         ->and(collect($payload['checks'])->pluck('check'))->toContain('notification_outbox_backlog', 'telegram_delivery_backlog')
+        ->and(collect($payload['checks'])->pluck('check'))->toContain('sentry_laravel_dsn', 'sentry_react_dsn', 'sentry_distinct_projects', 'sentry_backend_tracing', 'sentry_release_matches_artifact', 'sentry_environment_explicit')
+        ->and(collect($payload['checks'])->filter(fn ($check) => str_starts_with($check['check'], 'sentry_') && $check['required'])->isEmpty())->toBeTrue()
         ->and(collect($payload['checks'])->pluck('check'))->not->toContain('verify_et_webhook_signing_configured');
 
     foreach (collect($payload['checks'])->pluck('status') as $status) {

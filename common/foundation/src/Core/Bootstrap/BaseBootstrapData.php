@@ -83,6 +83,7 @@ class BaseBootstrapData implements BootstrapData
         )->htmlBaseUri;
         $this->data['settings']['version'] = config('app.version');
         $this->data['sentry_release'] = config('sentry.release');
+        $this->data['sentry_environment'] = config('sentry.environment') ?: app()->environment();
         $this->data['default_meta_tags'] = $this->getDefaultMetaTags();
         $this->data['user'] = $this->getCurrentUser();
         $this->data['auth_redirect_uri'] = $this->getAuthRedirectUri();
