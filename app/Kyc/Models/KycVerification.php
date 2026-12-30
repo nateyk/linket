@@ -5,6 +5,7 @@ namespace App\Kyc\Models;
 use App\Models\User;
 use Common\Core\BaseModel;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class KycVerification extends BaseModel
 {
@@ -89,9 +90,7 @@ class KycVerification extends BaseModel
     protected static function booted(): void
     {
         static::deleted(function (KycVerification $kycVerification): void {
-            app(\App\Kyc\KycVerificationService::class)->deleteDocumentFiles(
-                $kycVerification,
-            );
+            DB::afterCommit(fn () => app(\App\Kyc\KycVerificationService::class)->deleteDocumentFiles($kycVerification));
         });
     }
 }

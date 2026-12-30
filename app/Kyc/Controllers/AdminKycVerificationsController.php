@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminKycVerificationsController extends Controller
@@ -17,7 +18,21 @@ class AdminKycVerificationsController extends Controller
     {
         Gate::authorize('admin.access');
 
-        $filters = $request->validate(['verification' => ['sometimes', 'integer', 'min:1']]);
+        $filters = $request->validate([
+            'verification' => ['sometimes', 'integer', 'min:1'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'status' => ['sometimes', 'nullable', Rule::in([
+                KycVerification::STATUS_PENDING,
+                KycVerification::STATUS_APPROVED,
+                KycVerification::STATUS_REJECTED,
+            ])],
+            'document_type' => ['sometimes', 'nullable', Rule::in([
+                KycVerification::DOCUMENT_TYPE_NATIONAL_ID,
+                KycVerification::DOCUMENT_TYPE_PASSPORT,
+            ])],
+            'perPage' => ['sometimes', 'integer', 'between:1,100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
         $search = $request->string('search');
         $status = $request->string('status');
         $documentType = $request->string('document_type');
@@ -53,7 +68,7 @@ class AdminKycVerificationsController extends Controller
             ],
         ];
 
-        $verifications = $query->latest()->paginate((int) $request->input('perPage', 15));
+        $verifications = $query->latest('id')->paginate($filters['perPage'] ?? 15);
         $verifications->appends($request->only(['verification', 'search', 'status', 'document_type', 'perPage']));
 
         return (KycVerificationResource::collection($verifications))
@@ -111,7 +126,7 @@ class AdminKycVerificationsController extends Controller
     public function destroy(KycVerification $kycVerification): \Illuminate\Http\JsonResponse
     {
         Gate::authorize('admin.access');
-        $kycVerification->delete();
+        app(KycVerificationService::class)->delete($kycVerification);
 
         return response()->json(['message' => __('Deleted Successfully')]);
     }
