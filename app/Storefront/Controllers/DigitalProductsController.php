@@ -345,9 +345,11 @@ class DigitalProductsController extends Controller
             'sample_durations' => 'sometimes|array',
             'sample_durations.*' => 'nullable|integer|min:0|max:86400000',
         ]);
-        // Drop nulls so partial saves keep existing column values; KEEP 0 and [] (meaningful).
+        // Omitted keys are already absent from validated data. Preserve explicit
+        // nulls for nullable content that the creator can clear; keep the
+        // non-null title/price/type and existing optional relation semantics.
         return array_filter($data, static fn ($v) => $v !== null)
-            + \Illuminate\Support\Arr::only($data, ['seo_title', 'seo_description']);
+            + \Illuminate\Support\Arr::only($data, ['description', 'cover_file_entry_id', 'seo_title', 'seo_description']);
     }
 
     private function assertOwner(DigitalProduct $product, Request $request): void

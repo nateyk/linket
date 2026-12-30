@@ -322,3 +322,43 @@ test.describe('Service Creation — authenticated browser acceptance', () => {
     await expect(page).toHaveURL(/\/dashboard\/services(?:\?.*)?$/);
   });
 });
+
+test('category outage is nonblocking and unsaved navigation retains entered content', async ({page}) => {
+  test.skip(!isIsolated, 'Requires disposable belink_test and loopback server');
+  test.setTimeout(90_000);
+  await page.setViewportSize({width: 1280, height: 900});
+  await signIn(page);
+  let outage = true;
+  await page.route(
+    url => url.pathname === '/api/v1/public/service-categories',
+    async route => {
+      if (outage) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({message: 'Isolated category outage'}),
+        });
+      } else {
+        await route.continue();
+      }
+    },
+  );
+  await page.goto('/dashboard/services/new');
+  const title = page.getByRole('textbox', {name: 'Title', exact: true});
+  const editor = page.getByRole('textbox', {name: 'Description', exact: true});
+  await expect(title).toBeVisible();
+  await expect(editor).toHaveAttribute('contenteditable', 'true');
+  await title.fill('Unsaved isolated service');
+  await expect(page.getByText('Categories could not load. Other fields are still available.')).toBeVisible();
+  outage = false;
+  await page.getByRole('button', {name: 'Retry categories'}).click();
+  await expect(page.getByText('Categories could not load. Other fields are still available.')).toHaveCount(0);
+  await expect(title).toHaveValue('Unsaved isolated service');
+  await page.locator('[data-slot="breadcrumb"]').getByRole('link', {name: 'My Services'}).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.getByRole('button', {name: 'Stay here'}).click();
+  await expect(title).toHaveValue('Unsaved isolated service');
+  await page.locator('[data-slot="breadcrumb"]').getByRole('link', {name: 'My Services'}).click();
+  await page.getByRole('button', {name: 'Discard changes'}).click();
+  await expect(page).toHaveURL(/\/dashboard\/services$/);
+});

@@ -66,7 +66,7 @@ export function ServiceFormField({
           )}
         </Field.Description>
       )}
-      {error && <Field.Error className="text-sm">{error}</Field.Error>}
+      {error && <Field.Error id={`${name}-error`} className="text-sm">{error}</Field.Error>}
     </Field.Root>
   );
 }

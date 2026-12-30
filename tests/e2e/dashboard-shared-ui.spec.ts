@@ -262,3 +262,144 @@ test('stores renders its shell during a stalled API call and recovers in-place f
     releaseFirstRequest();
   }
 });
+
+const isolatedDashboardQA =
+  process.env.LINKET_ISOLATED_E2E === '1' &&
+  process.env.APP_ENV === 'testing' &&
+  process.env.DB_DATABASE === 'belink_test' &&
+  process.env.E2E_BASE_URL === 'http://127.0.0.1:8081';
+
+type RouteAcceptance = {
+  path: string;
+  title: string;
+  reads: string[];
+  ready: (page: Page) => Locator;
+};
+
+// These markers are data-dependent, not simply the page shell. The fixture
+// creates a verified synthetic creator, storefront, products and empty inbox.
+const acceptanceRoutes: RouteAcceptance[] = [
+  {
+    path: '/dashboard', title: 'Overview',
+    reads: ['/api/v1/storefront/direct-orders'],
+    ready: page => page.getByRole('region', {name: 'Sales summary'}),
+  },
+  {
+    path: '/dashboard/stores', title: 'My Store',
+    reads: ['/api/v1/stores'],
+    ready: page => page.getByText('E2E Buyer Store', {exact: true}),
+  },
+  {
+    path: '/dashboard/items', title: 'My Items',
+    reads: ['/api/v1/items'],
+    ready: page => page.getByText('E2E Buyer Digital Guide', {exact: true}),
+  },
+  {
+    path: '/dashboard/services', title: 'My Services',
+    reads: ['/api/v1/services', '/api/v1/stores'],
+    ready: page => page.getByText('Create your first service', {exact: true}),
+  },
+  {
+    path: '/dashboard/orders', title: 'Orders & Sales',
+    reads: ['/api/v1/storefront/direct-orders'],
+    ready: page => page.getByText('No orders found', {exact: true}),
+  },
+  {
+    path: '/dashboard/withdrawals', title: 'Withdrawals',
+    reads: ['/api/v1/items/sales', '/api/v1/items/payout-requests', '/api/v1/items/payout-methods'],
+    ready: page => page.getByText('No withdrawals yet', {exact: true}),
+  },
+  {
+    path: '/dashboard/insights', title: 'Insights',
+    reads: ['/api/v1/tracked-events/report'],
+    ready: page => page.getByText('Engagements over time', {exact: true}),
+  },
+  {
+    path: '/dashboard/pixels', title: 'Tracking pixels',
+    reads: ['/api/v1/tp'],
+    ready: page => page.getByText('No tracking pixels yet', {exact: true}),
+  },
+  {
+    path: '/dashboard/messages', title: 'Messages',
+    reads: ['/api/v1/messaging/conversations'],
+    ready: page => page.getByText('No conversations yet', {exact: true}),
+  },
+  {
+    path: '/account/purchases', title: 'Purchases',
+    reads: ['/api/v1/account/purchases/library'],
+    ready: page => page.getByText('Recover purchases made with another email', {exact: true}),
+  },
+  {
+    path: '/account-settings/general', title: 'General',
+    reads: ['/api/v1/account-settings'],
+    ready: page => page.getByRole('button', {name: 'Profile image', exact: true}),
+  },
+];
+
+async function verifyAuthenticatedRoute(page: Page, route: RouteAcceptance) {
+  await test.step(route.path, async () => {
+    // A cold document navigation exercises the actual API rather than
+    // mistaking cached UI or an empty state on a failed request for readiness.
+    const statuses = new Map<string, number>();
+    const recordResponse = (response: import('@playwright/test').Response) => {
+      const path = new URL(response.url()).pathname;
+      if (response.request().method() === 'GET' && route.reads.includes(path)) {
+        statuses.set(path, response.status());
+      }
+    };
+    page.on('response', recordResponse);
+    try {
+      await page.goto(route.path);
+      await expect(page).toHaveURL(url => url.pathname === route.path);
+      await expect(page.locator('[data-slot="section-title"]:visible').first())
+        .toContainText(route.title, {timeout: 25_000});
+      const marker = route.ready(page).first();
+      await expect(marker).toBeVisible({timeout: 25_000});
+      // Reports lazy-load when their cards intersect; scroll the first card into view.
+      await marker.scrollIntoViewIfNeeded();
+      await expect.poll(
+        () => route.reads.every(path => {
+          const status = statuses.get(path);
+          return status !== undefined && status >= 200 && status < 300;
+        }),
+        {timeout: 25_000, message: 'Required API reads must succeed for ' + route.path},
+      ).toBe(true);
+      await waitForVisibleContent(page);
+      await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+      await expect(page.getByText('Unable to load analytics')).toHaveCount(0);
+      await expect(page.getByRole('button', {name: 'Retry', exact: true}).filter({visible: true})).toHaveCount(0);
+      await noDocumentOverflow(page);
+    } finally {
+      page.off('response', recordResponse);
+    }
+  });
+}
+
+for (const width of [1440, 390]) {
+  test('authenticated route readiness matrix at ' + width + 'px', async ({page}) => {
+    test.skip(!isolatedDashboardQA, 'Requires disposable belink_test and loopback server');
+    test.setTimeout(180_000);
+    await page.setViewportSize({width, height: 900});
+    await signIn(page);
+    for (const route of acceptanceRoutes) await verifyAuthenticatedRoute(page, route);
+  });
+}
+
+test('messages distinguishes failed inbox fetch from an empty inbox and retries without reload', async ({page}) => {
+  test.skip(!isolatedDashboardQA, 'Requires disposable belink_test and loopback server');
+  await signIn(page);
+  let outage = true;
+  await page.route('**/api/v1/messaging/conversations?*', route => outage
+    ? route.fulfill({status: 503, contentType: 'application/json', body: '{"message":"Synthetic outage"}'})
+    : route.continue(),
+  );
+  await page.goto('/dashboard/messages');
+  await expect(page.getByText('Unable to load conversations')).toBeVisible({timeout: 20_000});
+  await expect(page.getByText('No conversations yet')).toHaveCount(0);
+  await page.evaluate(() => { document.body.dataset.inboxRetry = 'same-document'; });
+  outage = false;
+  await page.getByRole('button', {name: 'Retry', exact: true}).click();
+  await expect(page.getByText('No conversations yet')).toBeVisible();
+  await expect(page.getByText('Unable to load conversations')).toHaveCount(0);
+  expect(await page.locator('body').getAttribute('data-inbox-retry')).toBe('same-document');
+});

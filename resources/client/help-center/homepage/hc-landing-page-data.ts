@@ -3,6 +3,7 @@ import {BackendResponse} from '@common/http/backend-response/backend-response';
 type Article = {
   id: number;
   title: string;
+  slug?: string;
   description?: string;
 };
 

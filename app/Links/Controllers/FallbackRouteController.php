@@ -4,6 +4,7 @@ namespace App\Links\Controllers;
 
 use App\Core\Seo\HelpCenterMetadata;
 use App\Core\Seo\HelpCenterDiscovery;
+use App\HelpCenter\Actions\HcLandingPageLoader;
 use App\Http\Controllers\LandingPageController;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
@@ -100,12 +101,7 @@ class FallbackRouteController extends Controller
 
         $metadata = app(HelpCenterMetadata::class);
         if (count($parts) === 1) {
-            $seoTags = $metadata->landing();
-            $discovery = $seoTags === null ? null : view('seo.help-discovery', [
-                'categories' => app(HelpCenterDiscovery::class)->categories(),
-            ])->render();
-
-            return $this->helpCenterShell($seoTags, $discovery);
+            return $this->helpCenterLandingResponse($metadata);
         }
 
         $type = $parts[1] ?? null;
@@ -130,6 +126,34 @@ class FallbackRouteController extends Controller
         return $this->helpCenterShell($type === 'articles'
             ? $metadata->article((int) $id)
             : $metadata->category((int) $id));
+    }
+
+    private function helpCenterLandingResponse(HelpCenterMetadata $metadata): \Illuminate\Http\Response
+    {
+        $seoTags = $metadata->landing();
+        if ($seoTags === null) {
+            return $this->helpCenterShell(null);
+        }
+
+        $categories = app(HelpCenterDiscovery::class)->categories();
+        $discovery = view('seo.help-discovery', ['categories' => $categories])->render();
+
+        // Only seed the guest directory for guests: signed-in readers can
+        // have a different role and must load their own authorized data.
+        if (auth()->check()) {
+            return $this->helpCenterShell($seoTags, $discovery);
+        }
+
+        $data = app(HcLandingPageLoader::class)->loadData(
+            HcLandingPageLoader::landingOptions(),
+            forGuest: true,
+            categories: $categories,
+        );
+
+        return $this->clientSideResponse([
+            'loader' => 'hcLandingPage',
+            'data' => $data + ['seoTags' => $seoTags, 'publicHelpDiscovery' => $discovery],
+        ]);
     }
 
     private function helpCenterShell(?string $seoTags, ?string $discovery = null): \Illuminate\Http\Response

@@ -29,6 +29,20 @@ class AppBootstrapDataTest extends TestCase
         }
     }
 
+    public function testBrowserTelemetryUsesTheConfiguredSentryEnvironmentAndRelease(): void
+    {
+        $release = str_repeat('b', 40);
+        config(['sentry.environment' => 'qa', 'sentry.release' => $release]);
+
+        $data = app(AppBootstrapData::class)->init();
+        $this->assertSame('qa', $data->get('sentry_environment'));
+        $this->assertSame($release, $data->get('sentry_release'));
+
+        config(['sentry.environment' => null]);
+        $data = app(AppBootstrapData::class)->init();
+        $this->assertSame(app()->environment(), $data->get('sentry_environment'));
+    }
+
     public function testAuthenticatedUsersEnterThroughTheDashboardIndex(): void
     {
         $bootstrapData = new class extends AppBootstrapData

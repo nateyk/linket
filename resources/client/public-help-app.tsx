@@ -10,6 +10,6 @@ export const PublicHelpApp = createPublicMarketingApp([{
   children: [{
     index: true,
     Component: HelpLanding,
-    loader: () => { void queryClient.prefetchQuery(helpCenterQueries.categories.landingPageData()); return null; },
+    loader: () => queryClient.ensureQueryData(helpCenterQueries.categories.landingPageData()),
   }],
 }]);
