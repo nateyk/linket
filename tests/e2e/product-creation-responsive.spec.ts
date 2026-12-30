@@ -489,6 +489,8 @@ test('optional Storefront lookup failure can retry without creating or saving a 
   await page.goto('/dashboard/items/new/digital?billing=free');
   await selectCreatorStep(page, 'Storefront', 4);
   const placement = page.getByRole('region', {name: 'Storefront placement'});
+  await expect(placement.getByText('Optional', {exact: true})).toBeVisible();
+  await expect(placement).toHaveAccessibleDescription('Optional');
   await expect(placement.getByText('Unable to load Storefronts. Your product can still be saved or submitted. Retry to choose placement.')).toBeVisible();
   await expect(placement.getByText(/Create a Storefront later if you want to display it there/)).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Save draft'})).toBeEnabled();

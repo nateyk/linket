@@ -28,7 +28,7 @@ export async function selectCreatorStep(
     Details: /^(Product details|Book information|Audio information|Course settings)$/,
     'Files & sample': /^(Files buyers receive|Book files|Full audio files|Product files)$/,
     Price: /^Price$/,
-    Storefront: /^Storefront placement \(optional\)$/,
+    Storefront: /^Storefront placement$/,
   }[label];
 
   if (!sectionName) {
