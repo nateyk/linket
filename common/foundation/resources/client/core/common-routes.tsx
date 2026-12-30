@@ -1,3 +1,4 @@
+import {ContactPageHydrationFallback} from '@common/contact/contact-page-hydration-fallback';
 import {NotFoundPage} from '@common/ui/not-found-page/not-found-page';
 import {redirect, RouteObject} from 'react-router';
 import {blogArticleOptions, blogCategoryOptions, blogIndexOptions} from '@common/blog/blog-queries';
@@ -7,6 +8,7 @@ import {searchParamsFromUrl} from '@ui/utils/urls/search-params-from-url';
 export const commonRoutes: RouteObject[] = [
   {
     path: 'contact',
+    hydrateFallbackElement: <ContactPageHydrationFallback />,
     lazy: () => import('@common/contact/contact-us-page'),
   },
   // Legacy help/articles|categories/:slug are handled by Laravel

@@ -60,6 +60,11 @@ class CreatorGuideTest extends TestCase
             $this->assertArrayHasKey(1, $bootstrapDataMatch);
             $bootstrapData = json_decode($bootstrapDataMatch[1], true, 512, JSON_THROW_ON_ERROR);
             $this->assertSame('am', $bootstrapData['i18n']['active']);
+            $lines = collect($bootstrapData['i18n']['locales'])->firstWhere('language', 'am')['lines'];
+            $this->assertNotSame('Features', $lines['Features']);
+            $this->assertNotSame('Start free', $lines['Start free']);
+            $response->assertSee('register?lang=am', false);
+
         }
 
         $this->get($urls->platform('am/features/creator-payments'))->assertNotFound();

@@ -29,6 +29,36 @@ test('the landing page preserves configured sections', function () {
         ->assertJsonPath('sections.0.title', 'Custom heading');
 });
 
+test('customized hero screenshots do not inherit inaccurate stock alt text', function () {
+    $stockAlt = 'Mela Studio storefront with its profile and three design products';
+    $hero = [
+        'name' => 'hero-split-with-screenshot',
+        'title' => 'Custom headline',
+        'showcaseImage' => ['src' => '/storage/uploads/custom-storefront.png'],
+        'imageAlt' => $stockAlt,
+    ];
+    settings()->save(['landingPage' => ['sections' => [$hero]]]);
+    $this->withHeader('Referer', 'http://localhost')
+        ->getJson('/api/v1/landing-page-data')
+        ->assertOk()
+        ->assertJsonPath('sections.0.imageAlt', 'Linket storefront preview with a creator profile and product listings');
+
+    $hero['imageAlt'] = 'Customized alt text';
+    settings()->save(['landingPage' => ['sections' => [$hero]]]);
+    $this->withHeader('Referer', 'http://localhost')
+        ->getJson('/api/v1/landing-page-data')
+        ->assertOk()
+        ->assertJsonPath('sections.0.imageAlt', 'Customized alt text');
+
+    $hero['showcaseImage']['src'] = '/linket-mela-storefront.png';
+    $hero['imageAlt'] = $stockAlt;
+    settings()->save(['landingPage' => ['sections' => [$hero]]]);
+    $this->withHeader('Referer', 'http://localhost')
+        ->getJson('/api/v1/landing-page-data')
+        ->assertOk()
+        ->assertJsonPath('sections.0.imageAlt', $stockAlt);
+});
+
 test('a new creator can register, customize their storefront and open it as a guest', function () {
     $this->seed(RolesTableSeeder::class);
     settings()->save(['registration.disable' => false, 'require_email_confirmation' => false]);

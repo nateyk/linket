@@ -65,6 +65,10 @@ export function Header() {
   const {branding, registration} = useSettings();
   const {trans} = useTrans();
   const location = useLocation();
+  const localizedGuide = location.pathname.startsWith('/am/features/');
+  const signInPath = localizedGuide ? '/login?lang=am' : '/login';
+  const registrationPath = localizedGuide ? '/register?lang=am' : '/register';
+
 
   useEffect(() => {
     if (!isOpen) {
@@ -284,12 +288,12 @@ export function Header() {
             </>
           ) : (
             <>
-              <LinkButton variant="ghost" to="/login">
+              <LinkButton variant="ghost" to={signInPath}>
                 <Trans message="Sign in" />
               </LinkButton>
               {!registrationDisabled && (
-                <LinkButton variant="default" color="primary" to="/register">
-                  <Trans message="Get started" />
+                <LinkButton variant="default" color="primary" to={registrationPath}>
+                  <Trans message="Start free" />
                 </LinkButton>
               )}
             </>
@@ -540,7 +544,7 @@ export function Header() {
                     <LinkButton
                       variant="outline"
                       size="lg"
-                      to="/login"
+                      to={signInPath}
                       onClick={closeMobileMenu}
                     >
                       <Trans message="Sign in" />
@@ -548,10 +552,10 @@ export function Header() {
                     {!registrationDisabled && (
                       <LinkButton
                         size="lg"
-                        to="/register"
+                        to={registrationPath}
                         onClick={closeMobileMenu}
                       >
-                        <Trans message="Get started" />
+                        <Trans message="Start free" />
                       </LinkButton>
                     )}
                   </div>

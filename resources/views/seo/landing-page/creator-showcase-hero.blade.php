@@ -89,7 +89,7 @@
   <section class="creator-showcase-statement">
     <div>
       <p class="creator-showcase-eyebrow">{{ __('Linket for creators') }}</p>
-      <h2>{{ __('Give your products, courses, and services a home you can share.') }}</h2>
+      <h2>{{ __('One home for everything you sell.') }}</h2>
     </div>
     <div class="creator-showcase-actions">
       <a class="inline-flex items-center justify-center bg-primary text-primary-foreground" href="{{ $hero['buttons'][0]['action'] }}">{{ __($hero['buttons'][0]['label']) }}</a>

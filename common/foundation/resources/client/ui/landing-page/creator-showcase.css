@@ -12,11 +12,6 @@
   background: var(--be-background);
 }
 
-[data-landing-design='creator-showcase'] [data-slot='public-header'] > div {
-  max-width: 1120px;
-  height: 64px;
-}
-
 .creator-showcase-hero {
   overflow: hidden;
   padding: clamp(28px, 3vw, 44px) 20px clamp(40px, 4vw, 64px);
@@ -69,10 +64,14 @@
 }
 
 .creator-showcase-actions > a {
-  min-height: 36px;
-  border-radius: 6px;
+  min-height: 40px;
+  border-radius: var(--be-radius-button, 6px);
   padding-inline: 15px;
   font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .creator-showcase-actions > a { min-height: 44px; }
 }
 
 .creator-showcase-caption {
