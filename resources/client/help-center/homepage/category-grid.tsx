@@ -29,7 +29,7 @@ export function CategoryGrid() {
               <Trans message="Categories" />
             </h2>
           )}
-          <CategoriesGrid categories={category.sections} />
+          <CategoriesGrid categories={category.articles_count ? [category, ...category.sections] : category.sections} />
         </div>
       ))}
       <PopularArticles />

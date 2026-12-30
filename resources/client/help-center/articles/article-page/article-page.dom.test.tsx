@@ -104,7 +104,7 @@ describe('Help Center article reading experience', () => {
     expect(within(disclosure as HTMLElement).getByText('On this page')).toBeTruthy();
     expect(within(disclosure as HTMLElement).getByRole('link', {name: 'Shipping'}).getAttribute('href')).toMatch(/#shipping$/);
     const content = container.querySelector('.max-w-3xl');
-    expect(content?.className).toContain('sm:px-24');
+    expect(content?.className).toContain('sm:px-6');
     expect(container.querySelector('h1')?.className).toContain('break-words');
   });
 
