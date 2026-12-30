@@ -4,6 +4,7 @@ namespace App\Links\Controllers;
 
 use App\Core\Seo\HelpCenterMetadata;
 use App\Core\Seo\HelpCenterDiscovery;
+use App\HelpCenter\Actions\HcLandingPageLoader;
 use App\Http\Controllers\LandingPageController;
 use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
@@ -101,9 +102,27 @@ class FallbackRouteController extends Controller
         $metadata = app(HelpCenterMetadata::class);
         if (count($parts) === 1) {
             $seoTags = $metadata->landing();
-            $discovery = $seoTags === null ? null : view('seo.help-discovery', [
-                'categories' => app(HelpCenterDiscovery::class)->categories(),
-            ])->render();
+            if ($seoTags === null) {
+                return $this->helpCenterShell(null);
+            }
+
+            $categories = app(HelpCenterDiscovery::class)->categories();
+            $discovery = view('seo.help-discovery', ['categories' => $categories])->render();
+
+            // Reuse the guest-visible directory at first client render. Do not
+            // seed a guest query for authenticated users with a different role.
+            if (auth()->guest()) {
+                $data = app(HcLandingPageLoader::class)->loadData(
+                    HcLandingPageLoader::landingOptions(),
+                    forGuest: true,
+                    categories: $categories,
+                );
+
+                return $this->clientSideResponse([
+                    'loader' => 'hcLandingPage',
+                    'data' => $data + ['seoTags' => $seoTags, 'publicHelpDiscovery' => $discovery],
+                ]);
+            }
 
             return $this->helpCenterShell($seoTags, $discovery);
         }

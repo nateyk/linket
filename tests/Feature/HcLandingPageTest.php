@@ -67,3 +67,80 @@ test('public help center landing api returns categories with section articles', 
         ->assertJsonPath('loader', 'hcLandingPage')
         ->assertJsonFragment(['title' => 'How to use this documentation?']);
 });
+
+test('guest discovery and API list every visible root including root-only articles', function () {
+    $privateRole = Role::query()->create([
+        'name' => 'Private HC '.Str::random(6),
+        'type' => 'users',
+        'default' => false,
+        'internal' => false,
+        'guests' => false,
+    ]);
+
+    $publicRoots = collect(range(1, 4))->map(fn ($index) => HcCategory::query()->create([
+        'name' => "QA Public root {$index}",
+        'position' => -1000 + $index,
+    ]));
+    $privateRoot = HcCategory::query()->create([
+        'name' => 'QA Forbidden root',
+        'position' => -2000,
+        'visible_to_role' => $privateRole->id,
+    ]);
+
+    foreach ($publicRoots as $index => $root) {
+        $section = HcCategory::query()->create([
+            'name' => "QA Section {$index}",
+            'parent_id' => $root->id,
+        ]);
+        $article = HcArticle::query()->create([
+            'title' => "QA Published article {$index}",
+            'body' => '<p>Steps</p>',
+            'slug' => 'qa-published-'.Str::random(10),
+            'draft' => false,
+        ]);
+        $article->categories()->attach([$root->id, $section->id]);
+    }
+
+    $rootOnly = HcArticle::query()->create([
+        'title' => 'QA Root-only guide',
+        'body' => '<p>Direct category guide</p>',
+        'slug' => 'qa-root-only-'.Str::random(10),
+        'draft' => false,
+    ]);
+    $rootOnly->categories()->attach($publicRoots->last()->id);
+
+    foreach ([
+        ['title' => 'QA Forbidden placement', 'draft' => false, 'root' => $privateRoot],
+        ['title' => 'QA Draft root guide', 'draft' => true, 'root' => $publicRoots->last()],
+    ] as $data) {
+        $article = HcArticle::query()->create([
+            'title' => $data['title'],
+            'slug' => Str::slug($data['title']).'-'.Str::random(6),
+            'body' => '<p>Not for public discovery</p>',
+            'draft' => $data['draft'],
+        ]);
+        $article->categories()->attach($data['root']->id);
+    }
+
+    $this->withoutVite();
+    $html = $this->get('/hc')->assertOk();
+    $api = statefulHcLanding()->getJson('/api/v1/hc')->assertOk();
+    $categories = collect($api->json('categories'));
+
+    foreach ($publicRoots as $index => $root) {
+        $html->assertSeeText($root->name)->assertSeeText("QA Published article {$index}");
+        $api->assertJsonFragment(['name' => $root->name])
+            ->assertJsonFragment(['title' => "QA Published article {$index}"]);
+        expect($categories->firstWhere('id', $root->id)['articles'])->toHaveCount($index === 3 ? 1 : 0);
+    }
+
+    $html->assertSeeText($rootOnly->title);
+    $api->assertJsonFragment(['title' => $rootOnly->title]);
+    foreach (['QA Forbidden root', 'QA Forbidden placement', 'QA Draft root guide'] as $hidden) {
+        $html->assertDontSeeText($hidden);
+        $api->assertDontSee($hidden);
+    }
+
+    statefulHcLanding()->getJson('/api/v1/hc/categories/'.$publicRoots->last()->id)
+        ->assertOk()->assertJsonFragment(['title' => $rootOnly->title]);
+});
