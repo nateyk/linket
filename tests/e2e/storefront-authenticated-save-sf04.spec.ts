@@ -172,7 +172,22 @@ test('mobile preview drawer fits the entire device and restores focus', async ({
   await page.getByRole('textbox', {name: 'Password'}).fill('E2eBuyerCreator!23');
   await page.getByRole('button', {name: 'Login', exact: true}).click();
   await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
+  const previewRequests: string[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (
+      request.resourceType() === 'document' &&
+      url.pathname === `/${data.slug}` &&
+      url.searchParams.get('preview') === '1'
+    ) {
+      previewRequests.push(request.url());
+    }
+  });
   await page.goto(`/dashboard/stores/${data.store_id}/appearance`);
+  const previewFrame = page.locator('iframe[title="Live preview of the store page on an iPhone 14 Pro"]');
+  await expect(page.getByText('Finish, corners, and shadow.')).toBeVisible();
+  await expect(previewFrame).toHaveCount(0);
+  expect(previewRequests).toHaveLength(0);
   const header = page.locator('[data-slot="section-header"]');
   const opener = header.getByRole('button', {name: 'Preview', exact: true});
   const withdrawals = page.getByRole('navigation', {name: 'Mobile navigation'})
@@ -185,6 +200,8 @@ test('mobile preview drawer fits the entire device and restores focus', async ({
     await opener.click();
     const dialog = page.getByRole('dialog', {name: 'Live preview'});
     await expect(dialog).toBeVisible();
+    await expect(previewFrame).toHaveCount(1);
+    await expect.poll(() => previewRequests.length).toBe(1);
     const controls = dialog.locator('[data-phone-preview-controls]');
     await expect(controls).toBeAttached();
     const frame = controls.locator('..');
@@ -210,6 +227,13 @@ test('mobile preview drawer fits the entire device and restores focus', async ({
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
   }
+  expect(previewRequests).toHaveLength(1);
+  // Above lg, the retained mobile drawer is removed and the now-visible
+  // desktop preview is the sole iframe.
+  await page.setViewportSize({width: 1440, height: 900});
+  await expect(previewFrame).toHaveCount(1);
+  await expect(previewFrame).toBeVisible();
+  await expect.poll(() => previewRequests.length).toBe(2);
 });
 
 /** The visible camera badge stays on the avatar edge; the touch target stays 44px. */
