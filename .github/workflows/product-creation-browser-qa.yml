@@ -10,6 +10,7 @@ on:
       - 'common/foundation/resources/client/auth/ui/account-settings/**'
       - 'common/foundation/resources/client/auth/ui/auth-layout/**'
       - 'tests/e2e/auth-presentation.spec.ts'
+      - 'tests/e2e/auth-artwork-performance.spec.ts'
       - 'resources/client/main.tsx'
       - 'resources/client/public-buyer-*.ts*'
       - 'resources/client/short-links/public-storefront-entry-page.tsx'
@@ -208,7 +209,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$APP_ENV" == "testing" && "$DB_DATABASE" == "belink_test" ]]
-          npx playwright test tests/e2e/auth-presentation.spec.ts \
+          npx playwright test tests/e2e/auth-presentation.spec.ts tests/e2e/auth-artwork-performance.spec.ts \
             --project=chromium --workers=1 --retries=0 \
             --output=test-results/auth-presentation --trace=retain-on-failure
 
