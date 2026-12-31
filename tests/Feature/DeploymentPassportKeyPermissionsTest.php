@@ -20,7 +20,7 @@ test('deploy refuses missing intl before any migrations or activation', function
 
     expect($result->isSuccessful())->toBeFalse()
         ->and($result->getErrorOutput())->toContain('PHP extension missing: intl')
-        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous')
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
         ->and(file_exists($fixture->root.'/commands.jsonl'))->toBeFalse();
 });
 
@@ -74,7 +74,7 @@ test('unsafe private key permissions stop deployment before migration or activat
     $result = $fixture->deploy();
 
     expect($result->isSuccessful())->toBeFalse()
-        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous')
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
         ->and(file_exists($fixture->root.'/commands.jsonl'))->toBeFalse()
         ->and($fixture->mode('shared/storage/oauth-private.key'))->toBe($mode)
         ->and($result->getOutput().$result->getErrorOutput())->not->toContain($fixture->privateKey);
@@ -85,7 +85,7 @@ test('failed deployment and automatic rollback never loosen keys or private prod
     $result = $fixture->deploy(environment: [$failure => '1']);
 
     expect($result->isSuccessful())->toBeFalse()
-        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous')
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
         ->and($fixture->mode('shared/storage/oauth-private.key'))->toBe(0600)
         ->and($fixture->mode('shared/storage/app/digital-products'))->toBe(0700)
         ->and($fixture->mode('shared/storage/app/digital-products/paid.pdf'))->toBe(0600)
@@ -93,7 +93,7 @@ test('failed deployment and automatic rollback never loosen keys or private prod
         ->and(array_unique(array_column($fixture->commands(), 'private_mode')))->toBe([0600]);
     if ($failure === 'FAIL_POST') {
         expect($result->getOutput())->toContain('Rollback complete')
-            ->and($fixture->mode('releases/previous/bootstrap/cache/config.php'))->toBe(0600);
+            ->and($fixture->mode(DeploymentFixture::PREVIOUS_PATH.'/bootstrap/cache/config.php'))->toBe(0600);
     }
 })->with(['FAIL_MIGRATE', 'FAIL_POST']);
 
@@ -114,7 +114,7 @@ test('symlink keys and writable directory links are rejected without touching th
     $result = $fixture->deploy();
 
     expect($result->isSuccessful())->toBeFalse()
-        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous')
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
         ->and($fixture->mode('outside'))->toBe(0700)
         ->and($fixture->mode('outside/sentinel'))->toBe(0600)
         ->and(scandir($fixture->root.'/outside'))->toBe(['.', '..', 'sentinel']);
@@ -144,7 +144,7 @@ test('OAuth disabled deployments do not need keys but enabled deployments fail c
 
     expect($result->isSuccessful())->toBe(! $enabled);
     if ($enabled) {
-        expect(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous');
+        expect(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH);
     }
 })->with([false, true]);
 
@@ -183,7 +183,7 @@ test('environment file references only accept private nonpublic trusted paths', 
         ->and($fixture->mode($directory.'/private.pem'))->toBe(0600)
         ->and($fixture->mode($directory.'/public.pem'))->toBe($location === 'trusted' ? 0600 : 0644);
     if ($location !== 'trusted') {
-        expect(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous');
+        expect(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH);
     }
 })->with(['trusted', 'public', 'outside']);
 
@@ -191,13 +191,13 @@ test('rollback targets cannot substitute unvalidated storage or environment syml
     $fixture = $this->deployment;
     mkdir($fixture->root.'/outside', 0700);
     $fixture->write('outside/.env', 'synthetic outside environment', 0600);
-    unlink($fixture->root.'/releases/previous/'.$path);
-    symlink($fixture->root.'/outside'.($path === '.env' ? '/.env' : ''), $fixture->root.'/releases/previous/'.$path);
+    unlink($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH.'/'.$path);
+    symlink($fixture->root.'/outside'.($path === '.env' ? '/.env' : ''), $fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH.'/'.$path);
 
     $result = $fixture->deploy();
 
     expect($result->isSuccessful())->toBeFalse()
-        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous')
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
         ->and(file_exists($fixture->root.'/commands.jsonl'))->toBeFalse()
         ->and($fixture->mode('outside/.env'))->toBe(0600);
 })->with(['storage', '.env']);
@@ -206,7 +206,7 @@ test('cache symlinks cannot modify files outside the release', function () {
     $fixture = $this->deployment;
     mkdir($fixture->root.'/outside', 0700);
     $fixture->write('outside/config.php', '<?php return [];', 0644);
-    symlink($fixture->root.'/outside/config.php', $fixture->root.'/releases/previous/bootstrap/cache/config.php');
+    symlink($fixture->root.'/outside/config.php', $fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH.'/bootstrap/cache/config.php');
 
     $result = $fixture->deploy();
 
@@ -220,7 +220,7 @@ test('late key permission changes block activation after caches are built', func
     $result = $fixture->deploy(environment: ['UNSAFE_KEY' => '1']);
 
     expect($result->isSuccessful())->toBeFalse()
-        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous')
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
         ->and($result->getErrorOutput())->toContain('DEPLOY SECURITY:')
         ->and(array_column($fixture->commands(), 'command'))->toContain('optimize');
 });
@@ -229,7 +229,7 @@ test('cached rollback configuration cannot reference an unsafe private key', fun
     $fixture = $this->deployment;
     mkdir($fixture->root.'/shared/keys', 0700);
     $fixture->write('shared/keys/old-private.pem', $fixture->privateKey, 0644);
-    $fixture->write('releases/previous/bootstrap/cache/config.php', '<?php return '.var_export([
+    $fixture->write(DeploymentFixture::PREVIOUS_PATH.'/bootstrap/cache/config.php', '<?php return '.var_export([
         'passport' => ['private_key' => $fixture->root.'/shared/keys/old-private.pem'],
     ], true).';');
 

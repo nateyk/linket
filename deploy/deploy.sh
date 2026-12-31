@@ -275,6 +275,14 @@ if [[ ! -d "$RELEASE_DIR/vendor" ]]; then
   [[ -d "$RELEASE_DIR/vendor" ]] || fail "composer install fallback failed to create vendor/"
 fi
 
+# ---------- immutable Vite asset continuity (before migration or activation) ----------
+# The web server's DocumentRoot follows current/public. A previously loaded
+# browser may request an older lazy chunk after the symlink swap. Keep a
+# bounded union of native manifests on both candidate and rollback target.
+VITE_RETENTION="$DEPLOY_PATH/deploy/retain-vite-assets.php"
+[[ -f "$VITE_RETENTION" && ! -L "$VITE_RETENTION" ]] || fail "Missing Vite retention helper"
+"$PHP_BIN" "$VITE_RETENTION" "$RELEASES" "$RELEASE_DIR" "$PREV_TARGET" "$KEEP_RELEASES" candidate-only || fail "Vite asset continuity checks failed before migrations"
+
 # ---------- pre-migration backup (mandatory; abort if unavailable) ----------
 BACKUP_FILE=""
 command -v mysqldump >/dev/null 2>&1 || fail "mysqldump is required before production migration"
@@ -406,6 +414,9 @@ secure_release "$RELEASE_DIR"
 if [[ -n "$PREV_TARGET" ]]; then
   secure_release "$PREV_TARGET"
 fi
+# Only now add the candidate assets to the rollback target. A failed preflight,
+# migration or optimized cache build must not modify the live build directory.
+"$PHP_BIN" "$VITE_RETENTION" "$RELEASES" "$RELEASE_DIR" "$PREV_TARGET" "$KEEP_RELEASES" both || fail "Vite rollback asset preparation failed before activation"
 log "Activating release atomically: $RELEASE_DIR -> $CURRENT (via temp symlink + mv -Tf)"
 # atomic_swap creates a temp symlink on the same filesystem and renames it over the live symlink
 # mv -Tf is atomic on POSIX when source and target are on same mount
