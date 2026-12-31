@@ -1,3 +1,4 @@
+import {dashboardSalesOptions, defaultDashboardDateRange} from '@app/dashboard/dashboard-sales-queries';
 import {
   dashboardStoresListOptions,
   retrieveBiolinkOptions,
@@ -405,7 +406,17 @@ export const dashboardRoutes: RouteObject[] = [
           };
           const destination = homepage ? homepageRoutes[homepage] : undefined;
 
-          return destination ? redirect(destination) : null;
+          if (destination) return redirect(destination);
+
+          // Workspace middleware runs before loaders. Warm the same query
+          // the Overview widgets observe; never delay the shell on API data.
+          const workspaceId = useWorkspaceStore.getState().activeWorkspace?.id;
+          if (auth.isLoggedIn && workspaceId != null) {
+            void queryClient.prefetchQuery(
+              dashboardSalesOptions(workspaceId, defaultDashboardDateRange()),
+            );
+          }
+          return null;
         },
         lazy: () => import('@app/dashboard/dashboard-home-page'),
       },
