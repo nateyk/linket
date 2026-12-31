@@ -38,7 +38,7 @@ export function createApplicationRouteDiscovery(initialRoutes: RouteObject[]): D
     // The creator-to-admin switch does not need the public, checkout, help
     // center or account-settings route graph. Preserve the canonical admin
     // loader and lazy children, including their permission checks.
-    if (bootstrap.user && !insidePreview && /^\/admin(?:\/|$)/.test(path)) {
+    if (bootstrap.user && !insidePreview && bootstrap.settings.html_base_uri === '/' && /^\/admin(?:\/|$)/.test(path)) {
       const {adminRoutes} = await import('@app/admin/admin-routes');
       if (signal.aborted || fullTreePatched) return;
       if (matchRoutes(adminRoutes, path)) {
