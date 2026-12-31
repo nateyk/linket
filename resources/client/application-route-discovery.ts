@@ -17,13 +17,13 @@ export function createApplicationRouteDiscovery(initialRoutes: RouteObject[]): D
     if (fullTreePatched) return;
 
     if (isCreatorDashboardEntry(path, getBootstrapData(), getSettingsPreviewMode().isInsideSettingsPreview)) {
-      const {dashboardRoutes} = await import('@app/dashboard/dashboard-routes');
+      const {creatorDashboardEntryRoutes} = await import('@app/dashboard/creator-dashboard-entry-routes');
       if (signal.aborted || fullTreePatched) return;
 
       // React Router also requests discovery for dynamic segments in known
       // routes. A matching canonical dashboard route needs no admin graph.
-      if (matchRoutes(dashboardRoutes, path)) {
-        const missing = dashboardRoutes.filter(route => !knownPaths.has(route.path));
+      if (matchRoutes(creatorDashboardEntryRoutes, path)) {
+        const missing = creatorDashboardEntryRoutes.filter(route => !knownPaths.has(route.path));
         if (missing.length) {
           patch('root', missing);
           missing.forEach(route => knownPaths.add(route.path));

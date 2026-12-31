@@ -523,14 +523,14 @@ test('creator cold entry has a smaller built JS graph on common routes', async (
 
 const coldCreatorCases = [
   {path: '/dashboard', ready: (page: Page) => page.getByRole('region', {name: 'Sales summary'}), editor: false},
-  {path: '/dashboard/items/new/digital', ready: (page: Page) => page.locator('#product-title'), editor: true},
+  {path: '/dashboard/items/new/digital?price_cents=12000&billing=paid', ready: (page: Page) => page.locator('#product-title'), editor: true},
   {path: '/dashboard/items/new/course', ready: (page: Page) => page.locator('#course-title'), editor: true},
   {path: '/dashboard/services/new', ready: (page: Page) => page.locator('#title'), editor: true},
 ];
 
 async function benchmarkColdCreator(page: Page, target: (typeof coldCreatorCases)[number], width: number) {
   await page.goto(target.path, {waitUntil: 'commit'});
-  await expect(page).toHaveURL(url => url.pathname === target.path);
+  await expect(page).toHaveURL(url => url.pathname + url.search === target.path);
   const ready = target.ready(page);
   await expect(ready).toBeVisible({timeout: 30000});
   if (target.editor) {
@@ -579,9 +579,65 @@ for (const width of [390, 1440]) {
         await benchmarkColdCreator(page, target, width);
         expect(attempted, target.path).toEqual([]);
       }
+      if (width === 390) {
+        await verifyColdCreatorAliasesAndPreview(page);
+        expect(attempted, 'legacy aliases and private preview').toEqual([]);
+      }
     } finally {
       await page.unroute(fullGraph, abort);
       await cdp.detach();
     }
   });
 }
+
+
+async function verifyColdCreatorAliasesAndPreview(page: Page) {
+  await page.goto('/dashboard/biolinks', {waitUntil: 'commit'});
+  await expect(page).toHaveURL(/\/dashboard\/stores$/);
+  await expect(page.getByRole('heading', {name: 'My Store'})).toBeVisible({timeout: 30000});
+
+  await page.goto('/dashboard/items/new/unknown?price_cents=100', {waitUntil: 'commit'});
+  await expect(page).toHaveURL(/\/dashboard\/items\/new$/);
+  await expect(page.getByRole('heading', {name: 'What are you selling?'})).toBeVisible({timeout: 30000});
+
+  const productId = process.env.LINKET_E2E_COURSE_ID;
+  if (!productId || !/^\d+$/.test(productId)) throw new Error('Missing isolated course fixture');
+  await page.goto(`/dashboard/items/${productId}/course/preview`, {waitUntil: 'commit'});
+  await expect(page.getByRole('heading', {level: 1})).toBeVisible({timeout: 30000});
+  await expect(page.locator('[data-slot="section-header"]')).toHaveCount(0);
+  await expect(page.getByRole('link', {name: 'Back to builder'})).toBeVisible();
+  await expect(page.getByRole('button', {name: /Buy now|Get for free/})).toBeDisabled();
+}
+
+test('direct creator entry preserves same-document account navigation, history and logout', async ({page}) => {
+  test.skip(!isolatedDashboardQA, 'Requires disposable belink_test and loopback server');
+  test.setTimeout(90000);
+  await page.setViewportSize({width: 390, height: 844});
+  await signIn(page);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('region', {name: 'Sales summary'})).toBeVisible();
+  const locale = await page.locator('html').getAttribute('lang');
+  expect(locale).toBeTruthy();
+  await page.evaluate(() => { document.documentElement.dataset.creatorEntry = 'same-document'; });
+
+  await page.getByRole('button', {name: 'Account', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Purchases', exact: true}).click();
+  await expect(page).toHaveURL(/\/account\/purchases(?:\?|$)/);
+  await expect(page.getByText('Recover purchases made with another email', {exact: true})).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-creator-entry', 'same-document');
+  await expect(page.locator('html')).toHaveAttribute('lang', locale!);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('region', {name: 'Sales summary'})).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-creator-entry', 'same-document');
+
+  await page.getByRole('button', {name: 'Account', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Log out', exact: true}).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', {name: 'Login to your account'})).toBeVisible();
+
+  await page.goto('/dashboard/items/new/digital', {waitUntil: 'commit'});
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('#product-title')).toHaveCount(0);
+});

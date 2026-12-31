@@ -16,8 +16,8 @@ vi.mock('@ui/bootstrap-data/bootstrap-data-store', () => ({
     settings: {html_base_uri: '/'},
   }),
 }));
-vi.mock('@app/dashboard/dashboard-routes', () => ({
-  dashboardRoutes: [
+vi.mock('@app/dashboard/creator-dashboard-entry-routes', () => ({
+  creatorDashboardEntryRoutes: [
     {
       path: 'dashboard',
       middleware: [state.dashboardMiddleware],
@@ -27,10 +27,10 @@ vi.mock('@app/dashboard/dashboard-routes', () => ({
 }));
 vi.mock('@app/app-router', async () => {
   state.canonicalLoads();
-  const {dashboardRoutes} = await import('@app/dashboard/dashboard-routes');
+  const {creatorDashboardEntryRoutes} = await import('@app/dashboard/creator-dashboard-entry-routes');
   return {
     appRoutes: [
-      {id: 'root', children: [{path: 'login'}, ...dashboardRoutes, {path: 'account/purchases'}, {path: '*'}]},
+      {id: 'root', children: [{path: 'login'}, ...creatorDashboardEntryRoutes, {path: 'account/purchases'}, {path: '*'}]},
     ],
   };
 });
@@ -38,7 +38,7 @@ vi.mock('@app/app-router', async () => {
 type Discovery = ReturnType<typeof createApplicationRouteDiscovery>;
 
 function invoke(discover: Discovery, path: string, patch: ReturnType<typeof vi.fn>, signal = new AbortController().signal) {
-  return discover({path, patch, signal, matches: []} as Parameters<Discovery>[0]);
+  return discover({path, patch, signal, matches: []} as unknown as Parameters<Discovery>[0]);
 }
 
 describe('application route discovery', () => {
@@ -62,6 +62,13 @@ describe('application route discovery', () => {
     expect((patch.mock.calls[1]![1] as RouteObject[]).map(route => route.path)).toEqual(['account/purchases', '*']);
     await invoke(discover, '/admin', patch);
     expect(patch).toHaveBeenCalledTimes(2);
+  });
+
+  test('unknown authenticated dashboard path discovers the canonical catch-all', async () => {
+    const discover = createApplicationRouteDiscovery([{path: 'login'}]);
+    const patch = vi.fn();
+    await invoke(discover, '/dashboard/unknown/path', patch);
+    expect((patch.mock.calls[0]![1] as RouteObject[]).map(route => route.path)).toEqual(['dashboard', 'account/purchases', '*']);
   });
 
   test('does not patch dashboard-specific entry on guest navigation', async () => {

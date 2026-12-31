@@ -7,6 +7,7 @@ import {
 import {adminRoutes} from '@app/admin/admin-routes';
 import {agentRoutes} from '@app/dashboard/agent-routes';
 import {dashboardRoutes} from '@app/dashboard/dashboard-routes';
+import {creatorDashboardAliases} from '@app/dashboard/creator-dashboard-aliases';
 import {helpCenterRoutes} from '@app/help-center/help-center-routes';
 import {
   customerNewTicketLoader,
@@ -46,15 +47,7 @@ import {Fragment} from 'react/jsx-runtime';
 // Root-level fallbacks below ensure hard-refresh to legacy URL still 308s before
 // dashboard layout loader runs.
 const legacyDashboardRedirects = [
-  {
-    path: 'dashboard/biolinks',
-    loader: () => redirect('/dashboard/stores', 308),
-  },
-  {
-    path: 'dashboard/biolinks/:biolinkId',
-    loader: ({params}: {params: Record<string, string>}) =>
-      redirect(`/dashboard/stores/${params.biolinkId}`, 308),
-  },
+  ...creatorDashboardAliases,
   {
     path: 'admin/biolinks',
     loader: () => redirect('/admin/stores', 308),
