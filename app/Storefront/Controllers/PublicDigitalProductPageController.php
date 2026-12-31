@@ -7,6 +7,7 @@ use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\ProductMetadata;
 use App\Core\Seo\ProductSearchOverrides;
 use App\Links\Actions\StorefrontPasswordAccess;
+use App\Links\Exceptions\LinkRedirectFailed;
 use App\Payments\ChapaPaymentFulfillment;
 use App\Storefront\Actions\RecordProductView;
 use App\Storefront\Models\DigitalProduct;
@@ -99,8 +100,14 @@ class PublicDigitalProductPageController extends Controller
         abort_unless($expectedReference && hash_equals((string) $expectedReference, (string) $paymentReference), 403);
 
         $public = app(PublicDigitalProducts::class);
-        $biolink = $public->findReceiptBiolink($storeSlug, (int) $storefrontOrder->biolink_id);
-        $product = $public->productForOrder($biolink, $digitalProduct);
+        try {
+            $biolink = $public->findReceiptBiolink($storeSlug, (int) $storefrontOrder->biolink_id);
+            $product = $public->productForOrder($biolink, $digitalProduct);
+        } catch (LinkRedirectFailed) {
+            // Private receipt tokens must never follow an expiration or
+            // click-limit retargeting URL from the public storefront policy.
+            abort(404);
+        }
         $storefrontOrder->load(['product', 'entitlements.file']);
 
         app(ChapaPaymentFulfillment::class)->syncPendingStorefrontOrder($storefrontOrder);

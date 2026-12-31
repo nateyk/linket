@@ -72,6 +72,19 @@ class StorefrontAliasReceiptTest extends TestCase
         }
         $this->get("/{$otherStore->back_half}{$suffix}?tx_ref={$reference}")->assertNotFound();
 
+        // A public expiration-click rule is allowed to retarget the ordinary
+        // storefront, but never a private receipt that contains a payment token.
+        $rule = $store->rules()->create([
+            'type' => 'exp_clicks', 'key' => '0', 'value' => 'https://example.test/expired',
+        ]);
+        foreach ([$oldUrl, $newUrl] as $url) {
+            $this->getJson($url.'?tx_ref='.$reference)
+                ->assertNotFound()
+                ->assertHeaderMissing('Location')
+                ->assertDontSee($reference);
+        }
+        $rule->delete();
+
         $this->travel(29)->days();
         $this->get($oldUrl.'?tx_ref='.$reference)->assertOk()->assertHeaderMissing('Location');
         $this->travel(1)->days();
