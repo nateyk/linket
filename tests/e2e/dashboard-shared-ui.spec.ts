@@ -507,6 +507,7 @@ test('creator cold entry has a smaller built JS graph on common routes', async (
       chunks: files.size,
       gzipBytes: sizes.reduce((sum, asset) => sum + asset.gzipBytes, 0),
       largest: sizes.sort((a, b) => b.gzipBytes - a.gzipBytes).slice(0, 8),
+      richTextEntryInInitialGraph: [...files].some(file => /^assets\/creation-rich-text-editor-[\w-]+\.js$/.test(file)),
     };
   }
 
@@ -521,6 +522,7 @@ test('creator cold entry has a smaller built JS graph on common routes', async (
     const creator = measure([...shared, 'creator-dashboard-app.tsx'].map(path => prefix + path));
     console.log('CREATOR_ENTRY_BUILD', JSON.stringify({route, full, creator}));
     expect(creator.gzipBytes, route + ' initial compressed JS').toBeLessThan(full.gzipBytes);
+    expect(creator.richTextEntryInInitialGraph, route + ' lazy editor entry').toBe(false);
   }
 });
 
@@ -771,5 +773,87 @@ test('creation cover crop loads on demand and local failure preserves form edits
   } finally {
     finish!();
     await page.unroute(cropUrl, blockCrop);
+  }
+});
+
+test('creation forms remain usable while the rich description engine loads', async ({page}) => {
+  test.skip(!isolatedDashboardQA, 'Requires isolated production Vite build');
+  test.setTimeout(120000);
+  const {readFileSync} = await import('node:fs');
+  const manifest: Record<string, {file: string}> =
+    JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
+  const engineFiles = [...new Set(Object.values(manifest).map(asset => asset.file))]
+    .filter(file => /^assets\/creation-rich-text-editor-[\w-]+\.js$/.test(file));
+  expect(engineFiles, 'one emitted lazy rich text entry').toHaveLength(1);
+  const engineUrl = '**/build/' + engineFiles[0];
+  await signIn(page);
+
+  const cases = [
+    {path: '/dashboard/items/new/digital', title: '#product-title', focusEditor: false},
+    {path: '/dashboard/items/new/course', title: '#course-title', focusEditor: false},
+    {path: '/dashboard/services/new', title: '#title', focusEditor: true},
+  ];
+  for (const target of cases) {
+    const editorPage = await page.context().newPage();
+    await editorPage.setViewportSize({width: 390, height: 900});
+    let attempted = 0;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {release = resolve;});
+    const hold = async (route: import('@playwright/test').Route) => {
+      attempted++;
+      await gate;
+      await route.continue();
+    };
+    await editorPage.route(engineUrl, hold);
+    try {
+      await editorPage.goto(target.path, {waitUntil: 'commit'});
+      const title = editorPage.locator(target.title);
+      await expect(title).toBeEditable({timeout: 30000});
+      await title.fill('Keep unsaved title');
+      await expect(editorPage.getByText('Loading description editor…')).toBeVisible();
+      await expect.poll(() => attempted).toBeGreaterThan(0);
+      await expect(editorPage.locator('.ProseMirror')).toHaveCount(0);
+      if (target.focusEditor) {
+        const fallback = editorPage.locator('#description');
+        await fallback.focus();
+        await expect(fallback).toBeFocused();
+      }
+      release();
+      const editor = editorPage.locator('.ProseMirror').first();
+      await expect(editor).toBeEditable({timeout: 30000});
+      if (target.focusEditor) await expect(editor).toBeFocused();
+      else await expect(title).toBeFocused();
+      await editor.click();
+      await editor.pressSequentially('A real description');
+      await expect(editor).toContainText('A real description');
+      await expect(title).toHaveValue('Keep unsaved title');
+      await expect(editorPage.getByText('There was an issue loading this page')).toHaveCount(0);
+      console.log('CREATION_RICH_TEXT_ISOLATION', JSON.stringify({route: target.path, titlePreserved: true, descriptionEditable: true, focusPreserved: true}));
+    } finally {
+      release();
+      await editorPage.unroute(engineUrl, hold);
+      await editorPage.close();
+    }
+  }
+
+  const failurePage = await page.context().newPage();
+  await failurePage.setViewportSize({width: 390, height: 900});
+  const fail = async (route: import('@playwright/test').Route) => route.abort();
+  await failurePage.route(engineUrl, fail);
+  try {
+    await failurePage.goto('/dashboard/items/new/digital', {waitUntil: 'commit'});
+    const title = failurePage.locator('#product-title');
+    await expect(title).toBeEditable({timeout: 30000});
+    await title.fill('Keep title after editor failure');
+    await expect(failurePage.getByRole('alert').filter({hasText: 'Could not load the description editor'})).toBeVisible();
+    await expect(failurePage.getByRole('button', {name: 'Retry description editor'})).toBeVisible();
+    await expect(title).toHaveValue('Keep title after editor failure');
+    await expect(failurePage.getByText('There was an issue loading this page')).toHaveCount(0);
+    await title.fill('Still editable after editor failure');
+    await expect(title).toHaveValue('Still editable after editor failure');
+    console.log('CREATION_RICH_TEXT_FAILURE', JSON.stringify({titlePreserved: true, localFailure: true, formEditable: true}));
+  } finally {
+    await failurePage.unroute(engineUrl, fail);
+    await failurePage.close();
   }
 });

@@ -379,7 +379,7 @@ describe('the service form shell', () => {
 
     expect(screen.getByRole('tab', {name: 'Details & media'}).getAttribute('aria-selected')).toBe('true');
     await user.type(titleInput(), 'Custom brand consulting');
-    const descriptionEditor = document.getElementById('description');
+    const descriptionEditor = await screen.findByRole('textbox', {name: 'Description'});
     expect(descriptionEditor).not.toBeNull();
     expect(screen.getByRole('heading', {name: 'Media and links'})).toBeTruthy();
 
@@ -611,7 +611,7 @@ describe('isolated service editor resilience', () => {
     const user = userEvent.setup();
     mountPage('/dashboard/services/3/edit');
     await waitForForm();
-    const editor = screen.getByRole('textbox', {name: 'Description'});
+    const editor = await screen.findByRole('textbox', {name: 'Description'});
     expect(editor.getAttribute('contenteditable')).toBe('true');
     await user.click(screen.getByRole('tab', {name: 'Packages & settings'}));
     api.put.mockRejectedValueOnce(new AxiosError(

@@ -1,17 +1,9 @@
+import {DeferredCreationRichTextEditor} from '../shared/deferred-creation-rich-text-editor';
 import type {CopyDraftIdentity} from './product-ai-copy-review-state';
-import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
 import {useLogout} from '@common/auth/requests/use-logout';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {apiClient} from '@common/http/query-client';
 import {productSaveErrorMessage} from './product-save-error';
-import {ClearFormatButton} from '@common/text-editor/menubar/clear-format-button';
-import {Divider} from '@common/text-editor/menubar/divider';
-import {FontStyleButtons} from '@common/text-editor/menubar/font-style-buttons';
-import {FormatDropdown} from '@common/text-editor/menubar/format-dropdown';
-import {LinkButton} from '@common/text-editor/menubar/link-button';
-import {ListButtons} from '@common/text-editor/menubar/list-buttons';
-import {TiptapEditorContent} from '@common/text-editor/tiptap-editor-content';
-import {TipTapEditorProvider} from '@common/text-editor/tiptap-editor-provider';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {CreationCoverInput} from './creation-cover-input';
 import {FileUploadProvider, useFileUploadStore} from '@common/uploads/uploader/file-upload-provider';
@@ -1924,44 +1916,24 @@ function DescriptionEditor({
   onChange: (value: string) => void;
 }) {
   return (
-    <TipTapEditorProvider
-      extensions={articleEditorTipTapExtensions}
-      autoFocus={false}
-      initialContent={value}
-      onChange={onChange}
+    <div
+      id="product-description"
+      aria-invalid={invalid || undefined}
+      aria-errormessage={invalid ? 'product-description-error' : undefined}
+      className={
+        invalid
+          ? 'overflow-hidden rounded-input border border-destructive transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-destructive'
+          : 'overflow-hidden rounded-input border border-input transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring'
+      }
     >
-      {/* P2 (crit3-B nested-cards): this box is the Description FIELD's
-          control — same role as the title/price inputs beside it — so it
-          wears the field tokens (`rounded-input` 12px + `border-input`),
-          not the card tokens (`rounded-card-sm` 16px + `border-border`)
-          that made it read as a third card nested in the section card.
-          The boundary stays because an editable surface with a toolbar
-          needs one (DESIGN.md field spec), it just stops being card
-          chrome. */}
-      <div
-        id="product-description"
-        aria-invalid={invalid || undefined}
-        aria-errormessage={invalid ? 'product-description-error' : undefined}
-        className={
-          invalid
-            ? 'overflow-hidden rounded-input border border-destructive transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-destructive'
-            : 'overflow-hidden rounded-input border border-input transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring'
-        }
-      >
-        <div className="no-scrollbar flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border/60 bg-muted/25 px-1.5 py-1 text-muted-foreground">
-          <FormatDropdown />
-          <Divider />
-          <FontStyleButtons />
-          <Divider />
-          <ListButtons />
-          <Divider />
-          <LinkButton />
-          <Divider />
-          <ClearFormatButton />
-        </div>
-        <TiptapEditorContent className="prose prose-sm min-h-44 max-w-none px-3 py-2.5 dark:prose-invert" />
-      </div>
-    </TipTapEditorProvider>
+      <DeferredCreationRichTextEditor
+        value={value}
+        onChange={onChange}
+        autoFocus={false}
+        toolbarClassName="no-scrollbar flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border/60 bg-muted/25 px-1.5 py-1 text-muted-foreground"
+        contentClassName="prose prose-sm min-h-44 max-w-none px-3 py-2.5 dark:prose-invert"
+      />
+    </div>
   );
 }
 
