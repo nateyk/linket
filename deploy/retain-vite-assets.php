@@ -2,262 +2,491 @@
 
 declare(strict_types=1);
 
-// Run under deploy.sh's lock: validate both paths before migrations, then
-// prepare the rollback path only immediately before activation. Assets
-// are immutable Vite outputs; a hardlink is a regular static file to Apache.
+// Run under deploy.sh's lock: validate both paths before migrations, and
+// prepare the rollback target only immediately before activation.
 const MAX_RELEASES = 5;
 const MAX_ASSETS = 10000;
 const MAX_BYTES = 256 * 1024 * 1024;
-const LEDGER = '.retained-vite-assets';
 
-function retainedAssetName(mixed $name): string
+/** Canonical on-disk path; never follow an unexpected symlink. */
+final class ViteLocalPath
 {
-    // Flat Vite-generated, content-hashed public files only. No maps, PHP,
-    // arbitrary public paths, nested directories, query strings or traversal.
-    if (! is_string($name) || ! preg_match('~\Aassets/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(?:js|mjs|css|svg|png|jpe?g|webp|gif|avif|ico|woff2?|ttf|otf|wasm|mp4|webm)\z~D', $name)) {
-        throw new RuntimeException('Unexpected Vite asset path; refusing to retain it.');
+    public function __construct(public readonly string $value) {}
+
+    public function child(string $component): self
+    {
+        return new self($this->value.'/'.$component);
     }
 
-    return $name;
-}
+    public function exists(): bool
+    {
+        clearstatcache(true, $this->value);
 
-function releaseDirectory(string $root, string $path): string
-{
-    if (dirname($path) !== $root || ! preg_match('/\A\d{8}-\d{6}-[a-f0-9]{7,40}\z/D', basename($path))
-        || is_link($path) || realpath($path) !== $path || ! is_dir($path)) {
-        throw new RuntimeException('Release is not a canonical child of the release directory.');
+        return is_link($this->value) || file_exists($this->value);
     }
 
-    return $path;
-}
-
-function assertRegular(string $path): void
-{
-    clearstatcache(true, $path);
-    if (is_link($path) || ! is_file($path) || ! is_readable($path) || (fileperms($path) & 0022) !== 0) {
-        throw new RuntimeException('Vite asset or metadata is not a safe regular file.');
+    public function isRegularFile(): bool
+    {
+        return ! is_link($this->value) && is_file($this->value);
     }
-}
 
-function pathPresent(string $path): bool
-{
-    clearstatcache(true, $path);
+    public function isDirectory(): bool
+    {
+        return ! is_link($this->value) && is_dir($this->value);
+    }
 
-    return is_link($path) || file_exists($path);
-}
+    public function assertDirectory(): void
+    {
+        if (! $this->isDirectory() || realpath($this->value) !== $this->value) {
+            throw new RuntimeException('Vite directory is missing, noncanonical or unsafe.');
+        }
+        $this->assertSafeMode();
+    }
 
-/** @return array<string,string> native manifest name => source path */
-function nativeAssets(string $release): array
-{
-    $build = $release.'/public/build';
-    foreach ([$release.'/public', $build, $build.'/assets'] as $directory) {
-        if (is_link($directory) || ! is_dir($directory) || realpath($directory) !== $directory
-            || (fileperms($directory) & 0022) !== 0) {
-            throw new RuntimeException('Vite asset directory is missing or unsafe.');
+    public function assertRegular(): void
+    {
+        clearstatcache(true, $this->value);
+        if (! $this->isRegularFile() || ! is_readable($this->value)) {
+            throw new RuntimeException('Vite asset or metadata must be a readable regular file.');
+        }
+        $this->assertSafeMode();
+    }
+
+    private function assertSafeMode(): void
+    {
+        if ((fileperms($this->value) & 0022) !== 0) {
+            throw new RuntimeException('Vite asset or metadata must prohibit group and other writes.');
         }
     }
-    assertRegular($build.'/manifest.json');
-    $manifest = json_decode(file_get_contents($build.'/manifest.json'), true, 512, JSON_THROW_ON_ERROR);
-    if (! is_array($manifest) || $manifest === []) {
-        throw new RuntimeException('Vite manifest is empty or invalid.');
+
+    public function size(): int
+    {
+        return filesize($this->value);
     }
-    $assets = [];
-    foreach ($manifest as $entry) {
-        if (! is_array($entry) || ! isset($entry['file'])
-            || ! is_array($entry['css'] ?? []) || ! is_array($entry['assets'] ?? [])) {
-            throw new RuntimeException('Vite manifest entry is incomplete.');
+
+    private function digest(): string
+    {
+        $hash = hash_file('sha256', $this->value);
+        if ($hash === false) {
+            throw new RuntimeException('Unable to digest Vite asset.');
         }
-        foreach ([$entry['file'], ...($entry['css'] ?? []), ...($entry['assets'] ?? [])] as $file) {
-            $name = retainedAssetName($file);
-            if (! isset($assets[$name])) {
-                assertRegular($build.'/'.$name);
-                $assets[$name] = $build.'/'.$name;
+
+        return $hash;
+    }
+
+    private function identity(): array
+    {
+        $stat = stat($this->value);
+        if ($stat === false) {
+            throw new RuntimeException('Unable to inspect Vite asset.');
+        }
+
+        return [$stat['dev'], $stat['ino']];
+    }
+
+    public function matches(self $other): bool
+    {
+        if ($this->identity() === $other->identity()) {
+            return true;
+        }
+
+        return $this->size() === $other->size() && $this->digest() === $other->digest();
+    }
+}
+
+/** Flat, content-hashed Vite output only; excludes source maps and PHP. */
+final class ViteAssetName
+{
+    public function __construct(public readonly string $value)
+    {
+        if (! preg_match('~\Aassets/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(?:js|mjs|css|svg|png|jpe?g|webp|gif|avif|ico|woff2?|ttf|otf|wasm|mp4|webm)\z~D', $value)) {
+            throw new RuntimeException('Unexpected Vite asset path; refusing to retain it.');
+        }
+    }
+}
+
+final class ViteRelease
+{
+    private ?ViteAssetSet $native = null;
+
+    public function __construct(public readonly ViteLocalPath $path, ViteLocalPath $root)
+    {
+        if (dirname($path->value) !== $root->value || ! self::validName(basename($path->value))) {
+            throw new RuntimeException('Release must be a direct, named child of the release root.');
+        }
+        $path->assertDirectory();
+    }
+
+    public static function validName(string $name): bool
+    {
+        return (bool) preg_match('/\A\d{8}-\d{6}-[a-f0-9]{7,40}\z/D', $name);
+    }
+
+    public function publicBuild(): ViteLocalPath
+    {
+        $public = $this->path->child('public');
+        $build = $public->child('build');
+        foreach ([$public, $build, $build->child('assets')] as $directory) {
+            $directory->assertDirectory();
+        }
+
+        return $build;
+    }
+
+    public function native(): ViteAssetSet
+    {
+        return $this->native ??= (new ViteManifest($this->publicBuild()))->assets();
+    }
+
+    public function asset(ViteAssetName $name): ViteLocalPath
+    {
+        return $this->path->child('public/build')->child($name->value);
+    }
+}
+
+final class ViteAsset
+{
+    public function __construct(public readonly ViteAssetName $name, public readonly ViteLocalPath $file)
+    {
+        $file->assertRegular();
+    }
+
+    public function assertMatches(ViteLocalPath $other): void
+    {
+        $other->assertRegular();
+        if (! $this->file->matches($other)) {
+            throw new RuntimeException('Content-hashed Vite paths have conflicting bytes.');
+        }
+    }
+}
+
+/** Native asset paths and aggregate size; union is strictly bounded. */
+final class ViteAssetSet
+{
+    public array $entries = [];
+
+    public int $bytes = 0;
+
+    public function add(ViteAsset $asset): void
+    {
+        $key = $asset->name->value;
+        if (isset($this->entries[$key])) {
+            $this->entries[$key]->assertMatches($asset->file);
+
+            return;
+        }
+        $this->entries[$key] = $asset;
+        $this->bytes += $asset->file->size();
+        $this->assertBudget();
+    }
+
+    private function assertBudget(): void
+    {
+        if (count($this->entries) > MAX_ASSETS || $this->bytes > MAX_BYTES) {
+            throw new RuntimeException('Combined Vite assets exceed the retention disk/file budget.');
+        }
+    }
+
+    public function merge(self $incoming): void
+    {
+        foreach ($incoming->entries as $asset) {
+            $this->add($asset);
+        }
+    }
+
+    public function contains(ViteAssetName $name): bool
+    {
+        return isset($this->entries[$name->value]);
+    }
+}
+
+final class ViteManifest
+{
+    public function __construct(private readonly ViteLocalPath $build) {}
+
+    private function read(): array
+    {
+        $path = $this->build->child('manifest.json');
+        $path->assertRegular();
+        $manifest = json_decode(file_get_contents($path->value), true, 512, JSON_THROW_ON_ERROR);
+        if (! is_array($manifest) || $manifest === []) {
+            throw new RuntimeException('Vite manifest is empty or invalid.');
+        }
+
+        return $manifest;
+    }
+
+    private function assetNames(mixed $entry): array
+    {
+        if (! is_array($entry) || ! isset($entry['file'])) {
+            throw new RuntimeException('Vite manifest entry must include a file.');
+        }
+        $css = $entry['css'] ?? [];
+        $media = $entry['assets'] ?? [];
+        if (! is_array($css) || ! is_array($media)) {
+            throw new RuntimeException('Vite manifest asset lists must be arrays.');
+        }
+
+        return [$entry['file'], ...$css, ...$media];
+    }
+
+    private function collect(ViteAssetSet $set, ViteAssetName $name): void
+    {
+        if (! $set->contains($name)) {
+            $set->add(new ViteAsset($name, $this->build->child($name->value)));
+        }
+    }
+
+    public function assets(): ViteAssetSet
+    {
+        $set = new ViteAssetSet;
+        foreach ($this->read() as $entry) {
+            foreach ($this->assetNames($entry) as $file) {
+                $this->collect($set, new ViteAssetName($file));
+            }
+        }
+
+        return $set;
+    }
+}
+
+final class ViteReleaseSet
+{
+    private array $releases = [];
+
+    public function add(ViteRelease $release): void
+    {
+        $this->releases[$release->path->value] = $release;
+    }
+
+    public function contains(ViteLocalPath $path): bool
+    {
+        return isset($this->releases[$path->value]);
+    }
+
+    public function count(): int
+    {
+        return count($this->releases);
+    }
+
+    public function assets(): ViteAssetSet
+    {
+        $union = new ViteAssetSet;
+        foreach ($this->releases as $release) {
+            $union->merge($release->native());
+        }
+
+        return $union;
+    }
+}
+
+final class ViteReleaseHistory
+{
+    public function __construct(private readonly ViteLocalPath $root) {}
+
+    private function eligible(ViteLocalPath $path, ViteReleaseSet $selected): bool
+    {
+        if ($selected->contains($path) || ! $path->isDirectory()) {
+            return false;
+        }
+        if (! ViteRelease::validName(basename($path->value))) {
+            return false;
+        }
+
+        // Failed or incomplete extractions have no DEPLOY_META.
+        return $path->child('DEPLOY_META')->isRegularFile();
+    }
+
+    private function historical(ViteReleaseSet $selected): Generator
+    {
+        // IDs, not directory mtime (links/ledgers may change it).
+        foreach (scandir($this->root->value, SCANDIR_SORT_DESCENDING) as $name) {
+            $path = $this->root->child($name);
+            if ($this->eligible($path, $selected)) {
+                yield new ViteRelease($path, $this->root);
             }
         }
     }
-    if (count($assets) > MAX_ASSETS) {
-        throw new RuntimeException('Native Vite output exceeds the retention file limit.');
-    }
 
-    return $assets;
-}
-
-function sameBytes(string $left, string $right): bool
-{
-    $a = stat($left);
-    $b = stat($right);
-
-    if ($a === false || $b === false) {
-        throw new RuntimeException('Unable to inspect Vite asset identity.');
-    }
-    if ($a['dev'] === $b['dev'] && $a['ino'] === $b['ino']) {
-        return true;
-    }
-    if ($a['size'] !== $b['size']) {
-        return false;
-    }
-    $leftHash = hash_file('sha256', $left);
-    $rightHash = hash_file('sha256', $right);
-
-    return $leftHash !== false && $rightHash !== false && $leftHash === $rightHash;
-}
-
-/** @return list<string> */
-function selectReleases(string $root, string $target, string $previous, int $keep): array
-{
-    $selected = [$target];
-    if ($previous !== '') {
-        $selected[] = releaseDirectory($root, $previous);
-    }
-    // Successful deployments only: a failed or incomplete extracted artifact
-    // has no DEPLOY_META. Use IDs, not directory mtime (links/ledgers change it).
-    $entries = scandir($root, SCANDIR_SORT_DESCENDING);
-    foreach ($entries as $name) {
-        if (count($selected) >= $keep) {
-            break;
+    public function select(ViteRelease $target, ?ViteRelease $other, int $limit): ViteReleaseSet
+    {
+        $selected = new ViteReleaseSet;
+        $selected->add($target);
+        if ($other !== null) {
+            $selected->add($other);
         }
-        if (! preg_match('/\A\d{8}-\d{6}-[a-f0-9]{7,40}\z/D', $name)) {
-            continue;
-        }
-        $path = $root.'/'.$name;
-        if (in_array($path, $selected, true) || is_link($path) || ! is_dir($path)
-            || is_link($path.'/DEPLOY_META') || ! is_file($path.'/DEPLOY_META')) {
-            continue;
-        }
-        $selected[] = releaseDirectory($root, $path);
-    }
-
-    return $selected;
-}
-
-/** @param array<string,array<string,string>> $native */
-function wantedAssets(array $native): array
-{
-    $wanted = [];
-    $bytes = 0;
-    foreach ($native as $assets) {
-        foreach ($assets as $name => $source) {
-            if (isset($wanted[$name])) {
-                if (! sameBytes($source, $wanted[$name])) {
-                    throw new RuntimeException('Content-hashed Vite paths have conflicting bytes.');
-                }
-                continue;
-            }
-            $wanted[$name] = $source;
-            $bytes += filesize($source);
-            if (count($wanted) > MAX_ASSETS || $bytes > MAX_BYTES) {
-                throw new RuntimeException('Combined Vite assets exceed the retention disk/file budget.');
+        foreach ($this->historical($selected) as $release) {
+            $selected->add($release);
+            if ($selected->count() >= $limit) {
+                break;
             }
         }
-    }
 
-    return $wanted;
+        return $selected;
+    }
 }
 
-function readLedger(string $release): array
+/** The private ledger records only managed imported files, not native assets. */
+final class ViteAssetLedger
 {
-    $path = $release.'/'.LEDGER;
-    if (! pathPresent($path)) {
-        return [];
-    }
-    assertRegular($path);
-    $names = [];
-    if (filesize($path) > 4 * 1024 * 1024) {
-        throw new RuntimeException('Vite asset ledger exceeds its size bound.');
-    }
-    foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $file) {
-        $names[retainedAssetName($file)] = true;
+    public function __construct(private readonly ViteRelease $release) {}
+
+    private function path(): ViteLocalPath
+    {
+        return $this->release->path->child('.retained-vite-assets');
     }
 
-    if (count($names) > MAX_ASSETS) {
-        throw new RuntimeException('Vite asset ledger exceeds its file count bound.');
+    public function read(): array
+    {
+        $path = $this->path();
+        if (! $path->exists()) {
+            return [];
+        }
+        $path->assertRegular();
+        if ($path->size() > 4 * 1024 * 1024) {
+            throw new RuntimeException('Vite asset ledger exceeds its size bound.');
+        }
+        $names = [];
+        foreach (file($path->value, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $file) {
+            $names[$file] = new ViteAssetName($file);
+        }
+        if (count($names) > MAX_ASSETS) {
+            throw new RuntimeException('Vite asset ledger exceeds its file count bound.');
+        }
+
+        return $names;
     }
 
-    return $names;
-}
+    private function temporaryPath(): ViteLocalPath
+    {
+        $path = tempnam($this->release->path->value, '.vite-ledger-');
+        if ($path === false) {
+            throw new RuntimeException('Unable to create the Vite asset ledger.');
+        }
+        if (dirname($path) !== $this->release->path->value) {
+            unlink($path);
+            throw new RuntimeException('Vite asset ledger temp file is outside its release.');
+        }
 
-/** @return array{add: array<string,string>, keep:array<string,bool>, prune:array<string,bool>} */
-function planRetention(string $release, array $native, array $wanted): array
-{
-    $old = readLedger($release);
-    $keep = array_fill_keys(array_keys(array_diff_key($wanted, $native)), true);
-    $add = [];
-    $prune = array_diff_key($old, $keep, $native);
-    foreach ($keep as $name => $_) {
-        $destination = $release.'/public/build/'.$name;
-        if (pathPresent($destination)) {
-            assertRegular($destination);
-            if (! sameBytes($wanted[$name], $destination)) {
-                throw new RuntimeException('Existing destination Vite asset has conflicting bytes.');
-            }
-            if (! isset($old[$name])) {
-                // An existing untracked asset might be a native output not
-                // enumerated by the manifest. Never adopt it for deletion.
-                unset($keep[$name]);
-            }
-        } else {
-            $add[$name] = $wanted[$name];
+        return new ViteLocalPath($path);
+    }
+
+    private function replace(ViteLocalPath $temporary, string $content): void
+    {
+        if (file_put_contents($temporary->value, $content) !== strlen($content)) {
+            throw new RuntimeException('Unable to write Vite asset ledger.');
+        }
+        if (! chmod($temporary->value, 0600)) {
+            throw new RuntimeException('Unable to secure Vite asset ledger.');
+        }
+        if (! rename($temporary->value, $this->path()->value)) {
+            throw new RuntimeException('Unable to replace Vite asset ledger.');
         }
     }
-    foreach ($prune as $name => $_) {
-        $destination = $release.'/public/build/'.$name;
-        if (pathPresent($destination)) {
-            assertRegular($destination);
-        }
-    }
 
-    return ['add' => $add, 'keep' => $keep, 'prune' => $prune];
-}
-
-function writeLedger(string $release, array $names): void
-{
-    // Record intents first. A crash after a link but before final reconciliation
-    // must not leave untracked copies accumulating in a rollback release.
-    $temp = tempnam($release, '.vite-ledger-');
-    if ($temp === false) {
-        throw new RuntimeException('Unable to create the Vite asset ledger.');
-    }
-    try {
-        if (dirname($temp) !== $release) {
-            throw new RuntimeException('Vite asset ledger temp file was not created in its release.');
-        }
+    public function write(array $names): void
+    {
+        $temporary = $this->temporaryPath();
         $content = $names === [] ? '' : implode("\n", array_keys($names))."\n";
-        if (file_put_contents($temp, $content) !== strlen($content) || ! chmod($temp, 0600)) {
-            throw new RuntimeException('Unable to safely write the Vite asset ledger.');
-        }
-        if (! rename($temp, $release.'/'.LEDGER)) {
-            throw new RuntimeException('Unable to replace the Vite asset ledger.');
-        }
-    } finally {
-        if (is_file($temp)) {
-            unlink($temp);
+        try {
+            $this->replace($temporary, $content);
+        } finally {
+            if ($temporary->exists()) {
+                unlink($temporary->value);
+            }
         }
     }
 }
 
-function applyRetention(string $release, array $plan): void
+final class ViteRetentionPlan
 {
-    // Prune only tracked, expired aliases before adding new ones. If a
-    // previous failed attempt was interrupted, the old ledger still records
-    // its files. Retrying cannot grow a rollback release beyond the budget.
-    foreach ($plan['prune'] as $name => $_) {
-        $destination = $release.'/public/build/'.$name;
-        if (pathPresent($destination)) {
-            assertRegular($destination);
-            if (! unlink($destination)) {
-                throw new RuntimeException('Unable to prune an expired retained asset.');
-            }
+    private ViteAssetLedger $ledger;
+
+    private array $old;
+
+    private array $keep = [];
+
+    private array $add = [];
+
+    private array $prune;
+
+    public function __construct(private readonly ViteRelease $release, ViteAssetSet $wanted)
+    {
+        $this->ledger = new ViteAssetLedger($release);
+        $this->old = $this->ledger->read();
+        foreach ($wanted->entries as $asset) {
+            $this->consider($asset);
+        }
+        $this->prune = array_diff_key($this->old, $this->keep, $release->native()->entries);
+        foreach ($this->prune as $name) {
+            $this->validateExpired($name);
         }
     }
-    writeLedger($release, $plan['keep']);
-    foreach ($plan['add'] as $name => $source) {
-        // link() fails rather than replacing an existing file; no chmod,
-        // copying untrusted paths, or symlinking to other release directories.
-        if (! link($source, $release.'/public/build/'.$name)) {
-            throw new RuntimeException('Unable to retain an immutable asset on the deployment filesystem.');
+
+    private function consider(ViteAsset $asset): void
+    {
+        if ($this->release->native()->contains($asset->name)) {
+            return;
+        }
+        $key = $asset->name->value;
+        $destination = $this->release->asset($asset->name);
+        if (! $destination->exists()) {
+            $this->add[$key] = $asset;
+            $this->keep[$key] = $asset->name;
+
+            return;
+        }
+        $asset->assertMatches($destination);
+        // Existing untracked native output is never adopted for deletion.
+        if (isset($this->old[$key])) {
+            $this->keep[$key] = $asset->name;
         }
     }
-    printf("Vite asset retention %s: linked %d, pruned %d\n", basename($release), count($plan['add']), count($plan['prune']));
+
+    private function validateExpired(ViteAssetName $name): void
+    {
+        $file = $this->release->asset($name);
+        if ($file->exists()) {
+            $file->assertRegular();
+        }
+    }
+
+    private function pruneExpired(ViteAssetName $name): void
+    {
+        $file = $this->release->asset($name);
+        if (! $file->exists()) {
+            return;
+        }
+        $file->assertRegular();
+        if (! unlink($file->value)) {
+            throw new RuntimeException('Unable to prune an expired retained asset.');
+        }
+    }
+
+    private function linkAsset(ViteAsset $asset): void
+    {
+        $target = $this->release->asset($asset->name);
+        // Regular hardlinks preserve permissions and never overwrite. The
+        // content remains accessible even after the source release is removed.
+        if (! link($asset->file->value, $target->value)) {
+            throw new RuntimeException('Unable to retain immutable Vite asset on the deployment filesystem.');
+        }
+    }
+
+    public function apply(): void
+    {
+        // Prune tracked expired aliases first; a crash leaves the old ledger
+        // intact. Record new intents before creating links to bound retries.
+        foreach ($this->prune as $name) {
+            $this->pruneExpired($name);
+        }
+        $this->ledger->write($this->keep);
+        foreach ($this->add as $asset) {
+            $this->linkAsset($asset);
+        }
+        printf("Vite asset retention %s: linked %d, pruned %d\n",
+            basename($this->release->path->value), count($this->add), count($this->prune));
+    }
 }
 
 try {
@@ -265,40 +494,30 @@ try {
         throw new RuntimeException('Usage: retain-vite-assets.php <releases> <candidate> <previous-or-empty> <keep-releases> [candidate-only|both]');
     }
     umask(0077);
-    [, $root, $candidate, $previous, $keep] = $argv;
-    if (is_link($root) || realpath($root) !== $root || ! is_dir($root)
-        || (fileperms($root) & 0022) !== 0) {
-        throw new RuntimeException('Release root is not canonical or is unsafe.');
-    }
-    $candidate = releaseDirectory($root, $candidate);
-    if ($previous === $candidate) {
+    $root = new ViteLocalPath($argv[1]);
+    $root->assertDirectory();
+    $candidate = new ViteRelease(new ViteLocalPath($argv[2]), $root);
+    $previous = $argv[3] === '' ? null : new ViteRelease(new ViteLocalPath($argv[3]), $root);
+    if ($previous?->path->value === $candidate->path->value) {
         throw new RuntimeException('Candidate and previous releases must be distinct.');
     }
+    $limit = min(MAX_RELEASES, max(3, (int) $argv[4]));
+    $history = new ViteReleaseHistory($root);
+    $activeSet = $history->select($candidate, $previous, $limit);
+    $wanted = $activeSet->assets();
+    $candidatePlan = new ViteRetentionPlan($candidate, $wanted);
 
-    $limit = min(MAX_RELEASES, max(3, (int) $keep));
-    $selected = selectReleases($root, $candidate, $previous, $limit);
-    // An immediate rollback must retain the previous successful window even
-    // when the new deployment fails health. Allow one extra candidate set on
-    // the rollback target, never a recursively accumulated set of imports.
-    $rollback = $previous === '' ? [] : selectReleases($root, $previous, $candidate, $limit + 1);
-    $native = [];
-    foreach (array_unique([...$selected, ...$rollback]) as $release) {
-        $native[$release] = nativeAssets($release);
-    }
-    $wanted = wantedAssets(array_intersect_key($native, array_fill_keys($selected, true)));
-    // Validate every source and destination before changing either release.
-    $plans = [$candidate => planRetention($candidate, $native[$candidate], $wanted)];
-    if ($previous !== '') {
-        $rollbackWanted = wantedAssets(array_intersect_key($native, array_fill_keys($rollback, true)));
-        $plans[$previous] = planRetention($previous, $native[$previous], $rollbackWanted);
-    }
-    foreach ($plans as $target => $plan) {
-        if (($argv[5] ?? 'both') === 'both' || $target === $candidate) {
-            applyRetention($target, $plan);
-        }
+    // Retain the previous successful window plus the incoming candidate on
+    // the rollback target. The same disk/path bounds apply, with no recursive
+    // imports and no previous-active mutation until the final activation gate.
+    $rollbackPlan = $previous === null ? null
+        : new ViteRetentionPlan($previous, $history->select($previous, $candidate, $limit + 1)->assets());
+    $candidatePlan->apply();
+    if (($argv[5] ?? 'both') === 'both') {
+        $rollbackPlan?->apply();
     }
     printf("Vite retention ready for %d release(s), %d immutable paths, %d bytes.\n",
-        count($selected), count($wanted), array_sum(array_map('filesize', $wanted)));
+        $activeSet->count(), count($wanted->entries), $wanted->bytes);
 } catch (Throwable $error) {
     fwrite(STDERR, 'VITE RETENTION: '.$error->getMessage()."\n");
     exit(1);
