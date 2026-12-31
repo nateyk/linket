@@ -641,3 +641,67 @@ test('direct creator entry preserves same-document account navigation, history a
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator('#product-title')).toHaveCount(0);
 });
+
+
+test('overview summary remains usable while trend module is delayed or fails', async ({page}) => {
+  test.skip(!isolatedDashboardQA, 'Requires disposable belink_test and loopback server');
+  test.setTimeout(120_000);
+  const {readFileSync} = await import('node:fs');
+  const manifest: Record<string, {file: string}> =
+    JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
+  const chartFile = manifest['resources/client/dashboard/dashboard-trend-charts.tsx']?.file;
+  expect(chartFile, 'Deferred chart must have its own emitted module').toBeTruthy();
+  await page.setViewportSize({width: 390, height: 844});
+  await signIn(page);
+
+  // Ensure the report is populated even if the fixture has no sales during
+  // the selected week. The authenticated server response is otherwise intact.
+  await page.route('**/api/v1/storefront/direct-orders?*', async route => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    const from = new URL(route.request().url()).searchParams.get('from');
+    expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await route.fulfill({response, json: {
+      ...body, sales_trend: [{date: from, amount_cents: 4200}],
+    }});
+  });
+
+  let releaseChart!: () => void;
+  const gate = new Promise<void>(resolve => {releaseChart = resolve;});
+  let chartAttempts = 0;
+  await page.route(url => url.pathname === '/build/' + chartFile, async route => {
+    chartAttempts += 1;
+    if (chartAttempts === 1) {
+      await gate;
+      return route.abort();
+    }
+    return route.continue();
+  });
+
+  try {
+    const start = Date.now();
+    await page.goto('/dashboard', {waitUntil: 'commit'});
+    const summary = page.getByRole('region', {name: 'Sales summary'});
+    await expect(summary).toBeVisible({timeout: 30_000});
+    await expect(summary.locator('[data-slot="skeleton"]')).toHaveCount(0);
+    await expect(page.getByText('Sales trend', {exact: true})).toBeVisible();
+    await expect.poll(() => chartAttempts).toBe(1);
+    console.log('DASHBOARD_CHART_ISOLATION', JSON.stringify({summaryReadyMs: Date.now() - start, chartStillBlocked: true, width: 390}));
+    await page.evaluate(() => {document.documentElement.dataset.chartFailure = 'same-document';});
+    releaseChart();
+    const chartError = page.getByRole('alert').filter({hasText: 'Unable to load chart'}).first();
+    await expect(chartError).toBeVisible({timeout: 30_000});
+    await expect(summary).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-chart-failure', 'same-document');
+    await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+    await chartError.getByRole('button', {name: 'Reload page'}).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-chart-failure', 'same-document');
+    await expect(page.locator('#fillSalesTrend')).toBeAttached({timeout: 30_000});
+    expect(chartAttempts).toBeGreaterThanOrEqual(2);
+    await expect(page.getByText('Unable to load chart')).toHaveCount(0);
+    await noDocumentOverflow(page);
+  } finally {
+    releaseChart();
+  }
+});
