@@ -37,6 +37,12 @@ describe('route module recovery', () => {
     expect(shouldAutomaticallyReloadRoute('/notifications', '/admin/items/8')).toBe(true);
     expect(shouldAutomaticallyReloadRoute('/admin/users', '/admin/users/16/details')).toBe(true);
     expect(shouldAutomaticallyReloadRoute('/login', '/dashboard')).toBe(true);
+    expect(shouldAutomaticallyReloadRoute('/dashboard', '/admin/insights')).toBe(true);
+    expect(shouldAutomaticallyReloadRoute('/admin/insights', '/admin/insights/visitors')).toBe(true);
+    expect(shouldAutomaticallyReloadRoute('/admin/insights/events', '/admin/insights')).toBe(true);
+    expect(shouldAutomaticallyReloadRoute('/dashboard/items/8/edit', '/admin/insights')).toBe(false);
+    expect(shouldAutomaticallyReloadRoute('/admin/settings/general', '/admin/insights')).toBe(false);
+    expect(shouldAutomaticallyReloadRoute('/login', '/admin/insights')).toBe(false);
     expect(shouldAutomaticallyReloadRoute('/login', '/register')).toBe(false);
     expect(shouldAutomaticallyReloadRoute('/dashboard/items/8/edit', '/admin/items/8')).toBe(false);
     expect(shouldAutomaticallyReloadRoute('/admin/users/16/details', '/admin/users/16/details')).toBe(false);

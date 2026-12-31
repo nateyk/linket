@@ -10,12 +10,9 @@ import {Avatar} from '@shadcn/avatar/avatar';
 import {Badge} from '@shadcn/badge/badge';
 import {Button, LinkButton} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
-import {Chart} from '@shadcn/chart/chart';
-import {formatMoney, getSiteCurrency} from '@ui/i18n/format-money';
-import {
-  generateTimeChartLabel,
-  generateTimeChartTooltip,
-} from '@shadcn/chart/chart-utils';
+import {getSiteCurrency} from '@ui/i18n/format-money';
+import {reloadCurrentRouteDocument} from '@common/http/errors/route-module-recovery';
+import {Spinner} from '@shadcn/spinner/spinner';
 import {Empty} from '@shadcn/empty/empty';
 import {Progress} from '@shadcn/progress/progress';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
@@ -25,7 +22,6 @@ import {DateRangeValue} from '@ui/forms/input-field/date/date-range-picker/date-
 import {FormattedCurrency} from '@ui/i18n/formatted-currency';
 import {FormattedNumber} from '@ui/i18n/formatted-number';
 import {FormattedRelativeTime} from '@ui/i18n/formatted-relative-time';
-import {useSelectedLocale} from '@ui/i18n/selected-locale';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {
@@ -40,9 +36,48 @@ import {
   ReceiptTextIcon,
   type LucideIcon,
 } from 'lucide-react';
-import {ReactNode, useCallback, useRef, useState} from 'react';
-import {Area, AreaChart, CartesianGrid, XAxis, YAxis} from 'recharts';
+import {Component as ReactComponent, lazy, Suspense, type ReactNode, useCallback, useRef, useState} from 'react';
 import {Link} from 'react-router';
+
+// Neither an empty chart nor a slow script should block the overview shell,
+// sales summary, recent orders or date controls.
+const SalesTrendChart = lazy(() => import('./dashboard-trend-charts').then(module => ({default: module.SalesTrendChart})));
+const EngagementTrendChart = lazy(() => import('./dashboard-trend-charts').then(module => ({default: module.EngagementTrendChart})));
+
+function ChartLoadingState() {
+  return (
+    <div role="status" className="absolute inset-0 flex items-center justify-center text-sm">
+      <div className="flex flex-col items-center gap-2.5">
+        <Spinner />
+        <Trans message="Loading data..." />
+      </div>
+    </div>
+  );
+}
+
+// A rejected dynamic module stays rejected in the document's module map.
+// Keep the failure inside its own chart; only an explicit reload makes a new attempt.
+class TrendChartBoundary extends ReactComponent<{children: ReactNode}, {failed: boolean}> {
+  state = {failed: false};
+
+  static getDerivedStateFromError() {
+    return {failed: true};
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 text-center">
+          <Trans message="Unable to load chart" />
+          <Button variant="outline" size="sm" onClick={reloadCurrentRouteDocument}>
+            <Trans message="Reload page" />
+          </Button>
+        </div>
+      );
+    }
+    return <Suspense fallback={<ChartLoadingState />}>{this.props.children}</Suspense>;
+  }
+}
 
 export function Component() {
   const [dateRange, setDateRange] = useState<DateRangeValue>(defaultDashboardDateRange);
@@ -79,24 +114,6 @@ export function Component() {
       </DashboardLayout.MainSection>
     </>
   );
-}
-
-function formatSalesTrendDate(
-  locale: string,
-  value: string,
-  withYear = false,
-): string {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    ...(withYear ? {year: 'numeric'} : {}),
-    timeZone: 'UTC',
-  }).format(parsed);
 }
 
 function buildSalesTrendSeries(
@@ -139,7 +156,6 @@ function SalesTrend({
   dateRange: DateRangeValue;
   onDateRangeChange: (dateRange: DateRangeValue) => void;
 }) {
-  const {localeCode} = useSelectedLocale();
   const {data, isLoading, isError, refetch, isFetching} = useDashboardSales(dateRange);
   const currency = data?.summary?.currency ?? getSiteCurrency() ?? 'ETB';
   const trendData = buildSalesTrendSeries(data?.sales_trend ?? [], dateRange);
@@ -173,47 +189,9 @@ function SalesTrend({
             description={<Trans message="Completed sales will appear here." />}
           />
         ) : (
-          <Chart.Container className="h-64 w-full">
-            <AreaChart data={trendData} margin={{left: 0, right: 8, top: 8}}>
-              <defs>
-                <linearGradient id="fillSalesTrend" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="date"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={10}
-                minTickGap={32}
-                interval="preserveStartEnd"
-                tickFormatter={value => formatSalesTrendDate(localeCode, String(value))}
-              />
-              <YAxis dataKey="amount_cents" domain={[0, 'dataMax']} hide />
-              <Chart.Tooltip
-                content={
-                  <Chart.TooltipContent
-                    itemName={<Trans message="Gross revenue" />}
-                    labelFormatter={value =>
-                      formatSalesTrendDate(localeCode, String(value ?? ''), true)
-                    }
-                    valueFormatter={value => formatMoney(Number(value ?? 0), currency)}
-                  />
-                }
-              />
-              <Area
-                type="monotone"
-                dataKey="amount_cents"
-                fill="url(#fillSalesTrend)"
-                stroke="var(--chart-1)"
-                strokeWidth={2}
-                dot={false}
-                activeDot={{r: 4}}
-              />
-            </AreaChart>
-          </Chart.Container>
+          <TrendChartBoundary>
+            <SalesTrendChart trendData={trendData} currency={currency} />
+          </TrendChartBoundary>
         )}
       </Card.Content>
     </Card>
@@ -334,7 +312,6 @@ function EngagementTrend({
   dateRange: DateRangeValue;
   onDateRangeChange: (dateRange: DateRangeValue) => void;
 }) {
-  const {localeCode} = useSelectedLocale();
   const {report, contentRef, isLoading, isError, refetch, isFetching} = useAsyncChart({
     dateRange,
     metric: 'events',
@@ -364,75 +341,11 @@ function EngagementTrend({
       </Card.Header>
       <Card.Content ref={contentRef} className="relative h-72 min-w-0 flex-1">
         {!isLoading && !isError && !isEmpty && (
-          <Chart.Container className="size-full">
-            <AreaChart data={report?.data} margin={{left: 0, right: 8}}>
-              <defs>
-                <linearGradient
-                  id="fillEngagements"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop
-                    offset="5%"
-                    stopColor="var(--chart-1)"
-                    stopOpacity={0.3}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor="var(--chart-1)"
-                    stopOpacity={0.02}
-                  />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="date"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={10}
-                minTickGap={32}
-                interval="preserveStartEnd"
-                tickFormatter={(value, index) => {
-                  const dataItem = report?.data[index];
-                  if (!dataItem) return value;
-
-                  return generateTimeChartLabel({
-                    locale: localeCode,
-                    granularity: report.granularity,
-                    dataItem,
-                  });
-                }}
-              />
-              <YAxis dataKey="value" domain={[0, 'dataMax']} hide />
-              <Chart.Tooltip
-                content={
-                  <Chart.TooltipContent
-                    itemName={<Trans message="Engagements" />}
-                    labelFormatter={(_, payload) =>
-                      generateTimeChartTooltip({
-                        locale: localeCode,
-                        granularity: report?.granularity,
-                        dataItem: payload?.[0]?.payload,
-                      })
-                    }
-                  />
-                }
-              />
-              <Area
-                type="monotone"
-                dataKey="value"
-                fill="url(#fillEngagements)"
-                stroke="var(--chart-1)"
-                strokeWidth={2}
-                dot={false}
-                activeDot={{r: 4}}
-              />
-            </AreaChart>
-          </Chart.Container>
+          <TrendChartBoundary>
+            {report && <EngagementTrendChart report={report} />}
+          </TrendChartBoundary>
         )}
-        {isLoading && <Chart.LoadingIndicator />}
+        {isLoading && <ChartLoadingState />}
         {isError && <AnalyticsErrorState onRetry={refetch} isRetrying={isFetching} />}
         {isEmpty && (
           <OverviewEmptyState
