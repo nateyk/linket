@@ -544,11 +544,17 @@ Reuses `docs/production-operations.md:65-76` — extended here with operational 
 ### 13.1 Application rollback (fast, safe)
 
 ```bash
-# list releases
-ls -lt ~/linket/releases
-# previous good release is second newest (most recent before failed one)
-PREV="$(ls -1t ~/linket/releases | sed -n '2p')"
-ln -s ~/linket/releases/$PREV ~/linket/current.next && mv -Tf ~/linket/current.next ~/linket/current
+# Identify the exact previous healthy release from the deployment log.
+ls -ld ~/linket/releases/*/
+PREV="$HOME/linket/releases/<verified-previous-release-id>"
+# Refresh the same bounded static-asset union before a manual rollback.
+# The deployment helper already does this for automatic post-health rollback.
+(
+  flock -n 9 || exit 1
+  CURRENT="$(readlink -f "$HOME/linket/current")"
+  "$PHP_BINARY" "$HOME/linket/deploy/retain-vite-assets.php" "$HOME/linket/releases" "$PREV" "$CURRENT" 5 &&
+  ln -s "$PREV" "$HOME/linket/current.next" && mv -Tf "$HOME/linket/current.next" "$HOME/linket/current"
+) 9>"$HOME/linket/.deploy.lock" || exit 1
 cd ~/linket/current && $PHP_BINARY artisan optimize
 $PHP_BINARY artisan horizon:terminate   # or queue:restart
 curl -fsS https://$APP_URL/up
@@ -565,6 +571,8 @@ $PHP_BINARY artisan deploy:health --post
 ### 13.3 Retention
 
 Keep `keep_releases=5` (configurable). Cleanup script refuses to delete `current` or `PREV` (second newest) — the rollback target — even if older than 5.
+
+**Browser asset continuity:** before migrations or activation, `deploy.sh` hardlinks only flat, hashed files explicitly listed by native Vite manifests into the new release and its immediate rollback target. The union is bounded to at most five release versions (candidate, previously active, and recent successful releases), 10,000 unique paths and 256 MiB of native asset bytes. Failed/incomplete extractions are excluded unless explicitly nominated for the cutover; copied paths are never inherited as native assets. Existing assets are never overwritten and colliding filenames with different bytes fail the pre-migration gate. Source maps, mutable manifests and non-build files are never carried forward. The private per-release ledger tracks only managed imports so pruning never removes native or untracked files. Expired paths return HTTP 404; users with much older tabs may still need a reload. Retention uses the same filesystem and requires hardlink support; a failed validation leaves the live symlink unchanged.
 
 ### 13.4 Release metadata (traceability)
 

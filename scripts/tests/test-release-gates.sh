@@ -50,4 +50,13 @@ grep -Fq 'bash deploy/verify-release-artifact.sh "${ARTIFACT_NAME}.tar.gz" "$SHA
 grep -Fq '${{ env.ARTIFACT_NAME }}.tar.gz' "$ci"
 ! grep -Fq '            linket-*.tar.gz' "$ci"
 ! grep -Fq 'continue-on-error: true' "$ci"
+grep -Eq '^ +scp .*deploy/retain-vite-assets.php ' "$d"
+grep -Fq 'retain-vite-assets.php' "$f"
+grep -Fq 'Vite asset continuity checks failed before migrations' "$f"
+# The gate must run before migrations and the live symlink update.
+retention_line="$(grep -nF 'Vite asset continuity checks failed before migrations' "$f" | cut -d: -f1)"
+migration_line="$(grep -nF '# ---------- migrate (BEFORE symlink switch)' "$f" | cut -d: -f1)"
+test "$retention_line" -lt "$migration_line"
+grep -Fq 'RewriteRule ^build/assets(?:/|$) - [R=404,L]' public/.htaccess
+bash scripts/tests/test-vite-retention.sh
 echo "PASS: fail-closed release controls static contract"

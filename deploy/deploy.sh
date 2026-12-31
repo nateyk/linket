@@ -275,6 +275,14 @@ if [[ ! -d "$RELEASE_DIR/vendor" ]]; then
   [[ -d "$RELEASE_DIR/vendor" ]] || fail "composer install fallback failed to create vendor/"
 fi
 
+# ---------- immutable Vite asset continuity (before migration or activation) ----------
+# The web server's DocumentRoot follows current/public. A previously loaded
+# browser may request an older lazy chunk after the symlink swap. Keep a
+# bounded union of native manifests on both candidate and rollback target.
+VITE_RETENTION="$DEPLOY_PATH/deploy/retain-vite-assets.php"
+[[ -f "$VITE_RETENTION" && ! -L "$VITE_RETENTION" ]] || fail "Missing Vite retention helper"
+"$PHP_BIN" "$VITE_RETENTION" "$RELEASES" "$RELEASE_DIR" "$PREV_TARGET" "$KEEP_RELEASES" || fail "Vite asset continuity checks failed before migrations"
+
 # ---------- pre-migration backup (mandatory; abort if unavailable) ----------
 BACKUP_FILE=""
 command -v mysqldump >/dev/null 2>&1 || fail "mysqldump is required before production migration"
