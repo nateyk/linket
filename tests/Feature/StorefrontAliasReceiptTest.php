@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Stores\Models\Store;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Tests\Support\InteractsWithStorefrontAliases;
@@ -72,18 +73,7 @@ class StorefrontAliasReceiptTest extends TestCase
         }
         $this->get("/{$otherStore->back_half}{$suffix}?tx_ref={$reference}")->assertNotFound();
 
-        // A public expiration-click rule is allowed to retarget the ordinary
-        // storefront, but never a private receipt that contains a payment token.
-        $rule = $store->rules()->create([
-            'type' => 'exp_clicks', 'key' => '0', 'value' => 'https://example.test/expired',
-        ]);
-        foreach ([$oldUrl, $newUrl] as $url) {
-            $this->getJson($url.'?tx_ref='.$reference)
-                ->assertNotFound()
-                ->assertHeaderMissing('Location')
-                ->assertDontSee($reference);
-        }
-        $rule->delete();
+        $this->assertRetargetingCannotRedirectReceipt($store, [$oldUrl, $newUrl], $reference);
 
         $this->travel(29)->days();
         $this->get($oldUrl.'?tx_ref='.$reference)->assertOk()->assertHeaderMissing('Location');
@@ -96,4 +86,22 @@ class StorefrontAliasReceiptTest extends TestCase
         $this->travelBack();
     }
 
+    private function assertRetargetingCannotRedirectReceipt(Store $store, array $urls, string $reference): void
+    {
+        // A public expiration-click rule can retarget an ordinary storefront,
+        // but never a private receipt containing the purchaser's payment token.
+        $rule = $store->rules()->create([
+            'type' => 'exp_clicks', 'key' => '0', 'value' => 'https://example.test/expired',
+        ]);
+        try {
+            foreach ($urls as $url) {
+                $this->getJson($url.'?tx_ref='.$reference)
+                    ->assertNotFound()
+                    ->assertHeaderMissing('Location')
+                    ->assertDontSee($reference);
+            }
+        } finally {
+            $rule->delete();
+        }
+    }
 }
