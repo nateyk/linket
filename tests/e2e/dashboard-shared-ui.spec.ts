@@ -499,11 +499,14 @@ test('creator cold entry has a smaller built JS graph on common routes', async (
       for (const imported of asset.imports ?? []) visit(imported);
     }
     entries.forEach(visit);
+    const sizes = [...files].map(file => ({
+      file,
+      gzipBytes: gzipSync(readFileSync('public/build/' + file)).length,
+    }));
     return {
       chunks: files.size,
-      gzipBytes: [...files].reduce(
-        (sum, file) => sum + gzipSync(readFileSync('public/build/' + file)).length, 0,
-      ),
+      gzipBytes: sizes.reduce((sum, asset) => sum + asset.gzipBytes, 0),
+      largest: sizes.sort((a, b) => b.gzipBytes - a.gzipBytes).slice(0, 8),
     };
   }
 
