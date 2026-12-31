@@ -86,7 +86,7 @@ test('login artwork stays dormant on mobile, then settles and respects reduced m
   await expect(page.getByLabel('Password', {exact: true})).toBeVisible();
 });
 
-test('mobile guest auth paints with the full application blocked and discovers it only after login', async ({page}) => {
+test('mobile guest auth paints and authenticates while the full application is blocked', async ({page}) => {
   test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires isolated synthetic creator');
   test.setTimeout(90000);
   await page.setViewportSize({width: 390, height: 844});
@@ -99,6 +99,12 @@ test('mobile guest auth paints with the full application blocked and discovers i
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   const deferredRequests: string[] = [];
+  const deferredInitiators: {asset: string; type: string}[] = [];
+  cdp.on('Network.requestWillBeSent', event => {
+    if (/\/build\/assets\/(?:full-application|app-router)-[^/]+\.js/.test(event.request.url)) {
+      deferredInitiators.push({asset: new URL(event.request.url).pathname, type: event.initiator.type});
+    }
+  });
   await page.route(/\/build\/assets\/(?:full-application|app-router)-[^/]+\.js(?:\?.*)?$/, async route => {
     deferredRequests.push(route.request().url());
     await gate;
@@ -109,7 +115,9 @@ test('mobile guest auth paints with the full application blocked and discovers i
     await page.goto('/login', {waitUntil: 'commit'});
     await expect(page.getByRole('heading', {name: 'Login to your account'})).toBeVisible({timeout: 15000});
     await expect(page.getByRole('button', {name: 'Login', exact: true})).toBeEnabled();
-    expect(deferredRequests).toEqual([]);
+    // The app must not preload even a speculative request for the full graph.
+    // Otherwise it competes for constrained mobile bandwidth.
+    expect(deferredRequests, JSON.stringify(deferredInitiators)).toEqual([]);
 
     await page.getByRole('link', {name: 'Forgot password?'}).click();
     await expect(page.getByRole('button', {name: 'Continue', exact: true})).toBeVisible({timeout: 15000});
@@ -119,7 +127,7 @@ test('mobile guest auth paints with the full application blocked and discovers i
     await expect(page.getByRole('heading', {name: 'Create a new account'})).toBeVisible({timeout: 15000});
     await page.goBack({waitUntil: 'commit'});
     await expect(page.getByRole('heading', {name: 'Login to your account'})).toBeVisible();
-    expect(deferredRequests).toEqual([]);
+    expect(deferredRequests, JSON.stringify(deferredInitiators)).toEqual([]);
 
     await cdp.send('Network.emulateNetworkConditions', {
       offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
@@ -127,8 +135,15 @@ test('mobile guest auth paints with the full application blocked and discovers i
     await page.evaluate(() => { document.documentElement.dataset.authEntryTest = 'same-document'; });
     await page.getByLabel('Email Address').fill(process.env.LINKET_E2E_CREATOR_EMAIL!);
     await page.getByLabel('Password', {exact: true}).fill(process.env.LINKET_E2E_CREATOR_PASSWORD!);
-    release();
+    const loginResponse = page.waitForResponse(response =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname.endsWith('/auth/login'),
+    );
     await page.getByRole('button', {name: 'Login', exact: true}).click();
+    expect((await loginResponse).ok()).toBe(true);
+    // Even authentication itself must complete without the full route tree.
+    // Release the graph only for the post-auth destination.
+    release();
     await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 30000});
     await expect(page.getByRole('link', {name: 'Overview', exact: true}).first()).toBeAttached({timeout: 30000});
     expect(deferredRequests.some(url => url.includes('app-router-'))).toBe(true);

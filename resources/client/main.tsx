@@ -177,21 +177,34 @@ const data = getBootstrapData();
 (data as unknown as {biolinks?: Store[]}).biolinks = (
   data as unknown as {stores: Store[]}
 ).stores;
-async function mountApplication() {
+// Keep each dynamic import in its own await branch. The production bundler
+// can otherwise combine a conditional import into one preload helper whose
+// dependency list is the union of every branch, defeating route isolation.
+async function selectApplication() {
   const path = window.location.pathname;
   const insidePreview = getSettingsPreviewMode().isInsideSettingsPreview;
-  const guestAuthEntry = !data.user && !insidePreview && isGuestAuthEntryPath(path);
+  if (!data.user && !insidePreview && isGuestAuthEntryPath(path)) {
+    const {GuestAuthApp} = await import('@app/guest-auth-app');
+    return GuestAuthApp;
+  }
   const publicLanding = !data.user && (
     (path === '/' && !!data.loaders?.landingPage && data.settings.homepage?.type !== 'loginPage') ||
     ['/hc', '/help'].includes(path)
   ) && !insidePreview;
-  const application = guestAuthEntry
-    ? import('@app/guest-auth-app').then(module => module.GuestAuthApp)
-    : publicLanding
-      ? path === '/'
-        ? import('@app/public-home-app').then(module => module.PublicHomeApp)
-        : import('@app/public-help-app').then(module => module.PublicHelpApp)
-      : import('@app/full-application').then(module => module.FullApplication);
+  if (publicLanding && path === '/') {
+    const {PublicHomeApp} = await import('@app/public-home-app');
+    return PublicHomeApp;
+  }
+  if (publicLanding) {
+    const {PublicHelpApp} = await import('@app/public-help-app');
+    return PublicHelpApp;
+  }
+  const {FullApplication} = await import('@app/full-application');
+  return FullApplication;
+}
+
+async function mountApplication() {
+  const application = selectApplication();
 
   // Monitoring is optional. A slow or failed telemetry chunk must never
   // prevent the main application or the server-rendered homepage from loading.
