@@ -167,7 +167,7 @@ function ServiceFormPage() {
       // Storefront and service requests are independent. The optional category
       // list must never prevent opening an existing service or new editor.
       const [storesResponse, serviceResponse] = await Promise.all([
-        apiClient.get('/api/v1/stores?per_page=100', {signal}),
+        apiClient.get('/api/v1/stores?per_page=100&fields_preset=editor-picker', {signal}),
         serviceId
           ? apiClient.get(`/api/v1/services/${serviceId}`, {signal})
           : Promise.resolve(null),
@@ -182,10 +182,17 @@ function ServiceFormPage() {
           throw new Error(trans({message: 'Unable to load this service.'}));
         }
         setForm(fromServiceResource(service));
+        dirtyRef.current = false;
       } else {
-        setForm({...emptyServiceForm(), store_id: String(storeOptions[0]?.id ?? '')});
+        // The new form is usable before this optional-to-typing request settles.
+        // Choose a real storefront without reinitializing any typed/upload-free draft.
+        setForm(current => ({
+          ...current,
+          store_id: storeOptions.some(store => String(store.id) === current.store_id)
+            ? current.store_id
+            : String(storeOptions[0]?.id ?? ''),
+        }));
       }
-      dirtyRef.current = false;
     } catch (reason) {
       if (signal.aborted) return;
       setLoadFailed(true);
@@ -302,11 +309,13 @@ function ServiceFormPage() {
     setActiveTab(targetTab);
   };
 
+  const storefrontsReady = !loading && !loadFailed && stores.length > 0;
+
   const save = useCallback(
     async (statusOverride?: 'draft' | 'published') => {
       // Keyboard shortcuts can fire while a save is in flight. Never create a
       // second service merely because the first response is still pending.
-      if (savingRef.current || mutationUncertain.current || hasPendingUploads) return;
+      if (!storefrontsReady || savingRef.current || mutationUncertain.current || hasPendingUploads) return;
       if (statusOverride === 'published' && !form.title.trim()) {
         const errors = {title: trans({message: 'A title is required.'})};
         setFieldErrors(errors);
@@ -402,7 +411,7 @@ function ServiceFormPage() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [form, isEditing, serviceId, trans, hasPendingUploads],
+    [form, isEditing, serviceId, trans, hasPendingUploads, storefrontsReady],
   );
 
   // Cmd/Ctrl+S saves the draft from anywhere on the page, matching the
@@ -478,6 +487,7 @@ function ServiceFormPage() {
         className="max-lg:size-11 max-lg:px-0"
         aria-label={trans({message: 'Preview'})}
         title={trans({message: 'Preview'})}
+        disabled={!storefrontsReady}
         onClick={() => setPreviewOpen(true)}
       >
         <EyeIcon className="size-4" />
@@ -504,7 +514,7 @@ function ServiceFormPage() {
         variant="outline"
         size="sm"
         className="max-lg:size-11 max-lg:px-0"
-        disabled={saving || creationUncertain || hasPendingUploads}
+        disabled={!storefrontsReady || saving || creationUncertain || hasPendingUploads}
         aria-label={trans({message: 'Save draft'})}
         title={trans({message: 'Save draft'})}
         onClick={() => void save('draft')}
@@ -517,7 +527,7 @@ function ServiceFormPage() {
       <Button
         size="sm"
         className="max-lg:size-11 max-lg:px-0"
-        disabled={saving || creationUncertain || hasPendingUploads}
+        disabled={!storefrontsReady || saving || creationUncertain || hasPendingUploads}
         aria-label={trans({message: form.status === 'published' ? 'Save changes' : 'Publish service'})}
         title={trans({message: form.status === 'published' ? 'Save changes' : 'Publish service'})}
         onClick={() => void save('published')}
@@ -538,7 +548,7 @@ function ServiceFormPage() {
     </div>
   );
 
-  if (loading) {
+  if (isEditing && loading) {
     return (
       <DashboardLayout.MainSection>
         {renderHeader(null)}
@@ -575,54 +585,50 @@ function ServiceFormPage() {
     );
   }
 
-  if (loadFailed) {
-    return (
-      <DashboardLayout.MainSection>
-        {renderHeader(null)}
-        <DashboardLayout.SectionContent className="overflow-y-auto">
-          <div className="w-full max-w-3xl py-8">
-            <Alert.Root variant="destructive" fillStyle="subtleFill" role="alert">
-              <CircleAlertIcon />
-              <Alert.Title>
-                <Trans message="Unable to load service" />
-              </Alert.Title>
-              <Alert.Description>{error}</Alert.Description>
-              <Alert.Action>
-                <Button size="sm" onClick={() => void load()}>
-                  <Trans message="Try again" />
-                </Button>
-              </Alert.Action>
-            </Alert.Root>
-          </div>
-        </DashboardLayout.SectionContent>
-      </DashboardLayout.MainSection>
-    );
-  }
+  const storefrontAlert = loadFailed ? (
+    <Alert.Root variant="destructive" fillStyle="subtleFill" role="alert">
+      <CircleAlertIcon />
+      <Alert.Title>
+        <Trans message="Unable to load service" />
+      </Alert.Title>
+      <Alert.Description>{error}</Alert.Description>
+      <Alert.Action>
+        <Button size="sm" onClick={() => void load()}>
+          <Trans message="Try again" />
+        </Button>
+      </Alert.Action>
+    </Alert.Root>
+  ) : !loading && !stores.length ? (
+    <Alert.Root>
+      <CircleAlertIcon />
+      <Alert.Title>
+        <Trans message="Create a storefront first" />
+      </Alert.Title>
+      <Alert.Description>
+        <Trans message="Services are published on a storefront. Create one before adding your first service." />
+      </Alert.Description>
+      <Alert.Action>
+        <Button
+          size="sm"
+          nativeButton={false}
+          render={<Link to="/dashboard/stores" />}
+        >
+          <Trans message="Go to My Store" />
+        </Button>
+      </Alert.Action>
+    </Alert.Root>
+  ) : null;
 
-  if (!stores.length) {
+  // Existing records must still hydrate before edits are allowed. A new
+  // draft can be typed while the store list loads or recovers; upload and
+  // save actions stay gated until an authorized storefront is available.
+  if (isEditing && storefrontAlert) {
     return (
       <DashboardLayout.MainSection>
         {renderHeader(null)}
         <DashboardLayout.SectionContent className="overflow-y-auto">
           <div className="w-full max-w-3xl py-8">
-            <Alert.Root>
-              <CircleAlertIcon />
-              <Alert.Title>
-                <Trans message="Create a storefront first" />
-              </Alert.Title>
-              <Alert.Description>
-                <Trans message="Services are published on a storefront. Create one before adding your first service." />
-              </Alert.Description>
-              <Alert.Action>
-                <Button
-                  size="sm"
-                  nativeButton={false}
-                  render={<Link to="/dashboard/stores" />}
-                >
-                  <Trans message="Go to My Store" />
-                </Button>
-              </Alert.Action>
-            </Alert.Root>
+            {storefrontAlert}
           </div>
         </DashboardLayout.SectionContent>
       </DashboardLayout.MainSection>
@@ -654,6 +660,7 @@ function ServiceFormPage() {
             className="min-h-0 flex-1 overflow-y-auto px-(--section-spacing) [overflow-anchor:none]"
           >
             <div className="mx-auto w-full max-w-6xl py-3 sm:py-4">
+              {!isEditing && storefrontAlert && <div className="mb-4">{storefrontAlert}</div>}
               {creationUncertain && (
                 <Alert.Root role="alert" variant="warning" fillStyle="subtleFill" className="mb-4">
                   <CircleAlertIcon />
@@ -670,7 +677,7 @@ function ServiceFormPage() {
                   </Alert.Description>
                 </Alert.Root>
               )}
-              {error && (
+              {error && !loadFailed && (
                 <Alert.Root variant="destructive" fillStyle="subtleFill" className="mb-4">
                   <CircleAlertIcon />
                   <Alert.Description>{error}</Alert.Description>
@@ -702,7 +709,7 @@ function ServiceFormPage() {
                           update('store_id', String(value))
                         }
                       >
-                        <Select.Trigger id="store_id" className="w-full">
+                        <Select.Trigger id="store_id" className="w-full" disabled={!storefrontsReady}>
                           <Select.Value>
                             {stores.find(
                               store => String(store.id) === form.store_id,
@@ -721,6 +728,7 @@ function ServiceFormPage() {
                         </Select.Content>
                       </Select.Root>
                     </ServiceFormField>
+                    {loading && <p role="status" className="text-sm text-muted-foreground"><Trans message="Loading storefronts..." /></p>}
 
                     <ServiceFormField
                       name="title"
@@ -917,7 +925,7 @@ function ServiceFormPage() {
                   optional
                   hasError={sectionError('media')}
                 >
-                  <div className="flex flex-col gap-5">
+                  <div className="flex flex-col gap-5" inert={!storefrontsReady}>
                     <ServiceGalleryField
                       coverUrl={form.cover_url}
                       gallery={form.gallery}

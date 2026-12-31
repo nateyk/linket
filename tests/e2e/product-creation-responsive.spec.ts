@@ -484,7 +484,7 @@ test('optional Storefront lookup failure can retry without creating or saving a 
       unexpectedCreates++;
     }
   });
-  await page.route('**/api/v1/biolinks?fields_preset=minimal', async route => {
+  await page.route('**/api/v1/biolinks?fields_preset=editor-picker', async route => {
     attempts++;
     if (attempts === 1) {
       await route.fulfill({
