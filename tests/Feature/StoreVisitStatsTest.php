@@ -7,6 +7,7 @@ use App\Stores\Models\Store;
 use Common\Workspaces\ActiveWorkspace;
 use Common\Workspaces\Actions\CreateWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 
 uses(DatabaseTransactions::class);
 
@@ -81,6 +82,64 @@ it('shows lifetime profile clicks and distinct non-crawler visitor IPs in list a
     $legacyRow = collect($legacy->json('data'))->firstWhere('id', $store->id);
     expect($legacyRow['clicks_count'])->toBe(5)
         ->and($legacyRow['unique_visitors_count'])->toBe(2);
+});
+
+it('keeps the editor store picker scoped while avoiding historical visitor IP scans', function () {
+    $user = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->createPersonalWorkspace($user);
+    $store = Store::factory()->create([
+        'user_id' => $user->id,
+        'workspace_id' => $workspace->id,
+        'name' => 'Creator selection',
+    ]);
+    $foreign = User::factory()->create();
+    $foreignWorkspace = app(CreateWorkspace::class)->createPersonalWorkspace($foreign);
+    $foreignStore = Store::factory()->create([
+        'user_id' => $foreign->id,
+        'workspace_id' => $foreignWorkspace->id,
+    ]);
+    TrackedEvent::query()->create([
+        'linkeable_id' => $store->id,
+        'linkeable_type' => Store::MODEL_TYPE,
+        'workspace_id' => $workspace->id,
+        'user_id' => $user->id,
+        'ip' => '198.51.100.10',
+        'crawler' => false,
+        'event_type' => 'click',
+        'created_at' => now(),
+    ]);
+
+    ActiveWorkspace::clearCache();
+    $this->withSession(['_token' => 'test-token'])
+        ->withHeader('Referer', config('app.url'))
+        ->withHeader('X-CSRF-TOKEN', 'test-token')
+        ->actingAs($user);
+    DB::enableQueryLog();
+    try {
+        foreach (['stores', 'biolinks'] as $endpoint) {
+            DB::flushQueryLog();
+            $default = $this->getJson("/api/v1/{$endpoint}?per_page=100")->assertOk();
+            $defaultRow = collect($default->json('data'))->firstWhere('id', $store->id);
+            expect($defaultRow['unique_visitors_count'])->toBe(1);
+            $hasVisitAggregate = fn () => collect(DB::getQueryLog())->contains(
+                fn ($entry) => str_contains(strtolower($entry['query']), 'count(distinct ip)')
+            );
+            expect($hasVisitAggregate())->toBeTrue();
+
+            DB::flushQueryLog();
+            $picker = $this->getJson("/api/v1/{$endpoint}?per_page=100&fields_preset=editor-picker")->assertOk();
+            $rows = collect($picker->json('data'));
+            $pickerRow = $rows->firstWhere('id', $store->id);
+            expect($hasVisitAggregate())->toBeFalse()
+                ->and($pickerRow['name'])->toBe($defaultRow['name'])
+                ->and($pickerRow['short_url'])->toBe($defaultRow['short_url'])
+                ->and(array_key_exists('unique_visitors_count', $pickerRow))->toBeFalse()
+                ->and($rows->firstWhere('id', $foreignStore->id))->toBeNull();
+        }
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
 });
 
 it('includes both canonical and legacy storefront visit events in the insights filter', function () {
