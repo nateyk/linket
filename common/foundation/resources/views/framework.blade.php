@@ -154,6 +154,10 @@
 </head>
 
 <body>
+    @hasSection('home-preview')
+        @yield('home-preview')
+        <div id="root"></div>
+    @else
     <div id="root">
         @hasSection('initial-content')
             @yield('initial-content')
@@ -203,8 +207,9 @@
         </div>
         @endif
     </div>
+    @endif
 
-    @unless (View::hasSection('initial-content'))
+    @unless (View::hasSection('initial-content') || View::hasSection('home-preview'))
     <noscript>
         You need to have javascript enabled in order to use
         <strong>{{

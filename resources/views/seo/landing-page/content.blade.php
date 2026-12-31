@@ -42,6 +42,9 @@
       }
     @endphp
   @endforeach
+  @if ($previewBelowHero)
+    @include('seo.landing-page.preview-sections')
+  @else
   @unless ($previewBelowHero)
   <nav aria-label="Main">
     @foreach (config('feature-page-links') as $group)
@@ -170,3 +173,4 @@
       </div>
     @endif
   @endforeach
+  @endif

@@ -15,6 +15,12 @@ on:
       - 'resources/client/help-center/**'
       - 'tests/e2e/help-center-*.spec.ts'
       - 'tests/e2e/public-header-parity.spec.ts'
+      - 'tests/e2e/home-first-paint.spec.ts'
+      - 'resources/client/landing/home-preview-handoff.ts'
+      - 'resources/client/public-home-app.tsx'
+      - 'resources/views/app.blade.php'
+      - 'resources/views/seo/landing-page/**'
+      - 'common/foundation/resources/views/framework.blade.php'
       - 'resources/views/seo/public-guide-layout.blade.php'
       - 'resources/views/seo/creator-feature.blade.php'
       - 'resources/client/public-header.tsx'
@@ -167,6 +173,15 @@ jobs:
           path: test-results/**/purchases-*.png
           if-no-files-found: error
           retention-days: 5
+
+      - name: Verify complete homepage first paint and native navigation during delayed boot
+        env:
+          APP_ENV: testing
+          LINKET_ISOLATED_E2E: '1'
+          E2E_NO_SERVER: '1'
+          E2E_BASE_URL: http://127.0.0.1:8000
+          CI: 'true'
+        run: npx playwright test tests/e2e/home-first-paint.spec.ts --project=chromium --workers=1 --retries=0 --reporter=line
 
       - name: Check shared public header visual parity across page shells
         env:
