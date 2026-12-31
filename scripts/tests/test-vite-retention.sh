@@ -172,6 +172,10 @@ printf '{"entry":{"file":"assets/../../private.js"}}' > "$bad/public/build/manif
 expect_reject "$bad" "$g"
 printf '{"entry":{"file":"assets/missing-XXXXXXXX.js"}}' > "$bad/public/build/manifest.json"
 expect_reject "$bad" "$g"
+printf 'unsafe intermediate handler' > "$bad/public/build/assets/script.php.chunk-FFFF0010.js"
+printf '{"entry":{"file":"assets/script.php.chunk-FFFF0010.js"}}' > "$bad/public/build/manifest.json"
+expect_reject "$bad" "$g"
+test ! -e "$g/public/build/assets/script.php.chunk-FFFF0010.js"
 rm -rf "$bad"
 build_release "$(basename "$bad")" lazy-FFFF0010.js oversized
 truncate -s 268435457 "$bad/public/build/assets/lazy-FFFF0010.js"

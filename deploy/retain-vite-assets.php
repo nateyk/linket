@@ -99,8 +99,13 @@ final class ViteAssetName
 {
     public function __construct(public readonly string $value)
     {
-        if (! preg_match('~\Aassets/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(?:js|mjs|css|svg|png|jpe?g|webp|gif|avif|ico|woff2?|ttf|otf|wasm|mp4|webm)\z~D', $value)) {
+        if (! preg_match('~\Aassets/[A-Za-z0-9_-][A-Za-z0-9_.-]*-[A-Za-z0-9_-]{8,}\.(?:js|mjs|css|svg|png|jpe?g|webp|gif|avif|ico|woff2?|ttf|otf|wasm|mp4|webm)\z~D', $value)) {
             throw new RuntimeException('Unexpected Vite asset path; refusing to retain it.');
+        }
+        // Apache mod_mime can match an intermediate extension, not just the
+        // final .js/.css suffix. Never carry a handler-shaped filename.
+        if (preg_match('~\.(?:php[0-9]?|phtml|phar|cgi|fcgi|pl|py|sh|shtml)(?:\.|$)~i', $value)) {
+            throw new RuntimeException('Executable extension is not a static Vite asset.');
         }
     }
 }
