@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import {cleanup, render, screen} from '@testing-library/react';
+import {cleanup, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {AuthLayoutV2} from './auth-layout-v2';
 import {STARFIELD_SCENE} from './auth-starfield';
@@ -20,7 +20,14 @@ vi.mock('@common/locale-switcher/locale-switcher', () => ({
   LocaleSwitcher: () => <button type="button">Choose language</button>,
 }));
 
+let desktop = true;
 beforeEach(() => {
+  desktop = true;
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+    matches: query.includes('min-width') && desktop,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     () => ({
       x: 0,
@@ -41,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function renderAuth(
@@ -78,8 +86,11 @@ test('auth keeps its form and locale without duplicate logos', () => {
   expect(copy.querySelector('p')?.className).toContain('leading-relaxed');
 });
 
-test('hero uses real WebGL starfield canvas with a nonblocking fallback, not SVG dots', () => {
+test('hero uses real WebGL starfield canvas with a nonblocking fallback, not SVG dots', async () => {
   const {container} = renderAuth();
+  await waitFor(() => {
+    expect(container.querySelector('[data-slot="starfield"]')?.getAttribute('data-state')).toBe('unsupported');
+  });
   const root = container.querySelector(
     '[data-slot="starfield"]',
   ) as HTMLElement;
@@ -101,7 +112,7 @@ test('hero uses real WebGL starfield canvas with a nonblocking fallback, not SVG
   expect(STARFIELD_SCENE).toContain('elastic');
 });
 
-test('portal uses buyer-specific messaging with the same shader', () => {
+test('portal uses buyer-specific messaging with the same shader', async () => {
   const {container} = renderAuth('portal');
   expect(
     screen.getByRole('heading', {name: 'Your purchases, all in one place.'}),
@@ -112,9 +123,9 @@ test('portal uses buyer-specific messaging with the same shader', () => {
   expect(
     screen.queryByText('A simpler way to sell what you create.'),
   ).toBeNull();
-  expect(
+  await waitFor(() => expect(
     container.querySelector('[data-slot="starfield"] canvas'),
-  ).toBeTruthy();
+  ).toBeTruthy());
 });
 
 test('optional action is accessible and never inserts duplicate branding', () => {
@@ -124,7 +135,8 @@ test('optional action is accessible and never inserts duplicate branding', () =>
   expect(container.querySelector('img')).toBeNull();
 });
 
-test('hidden mobile artwork never initializes a GPU context', () => {
+test('hidden mobile artwork never mounts a renderer or initializes a GPU context', () => {
+  desktop = false;
   vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockReturnValue({
     x: 0,
     y: 0,
@@ -142,6 +154,7 @@ test('hidden mobile artwork never initializes a GPU context', () => {
       .querySelector('[data-slot="starfield"]')
       ?.getAttribute('data-state'),
   ).toBe('dormant');
+  expect(container.querySelector('[data-slot="starfield"] canvas')).toBeNull();
   expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalled();
   expect(screen.getByRole('form', {name: 'Auth form'})).toBeTruthy();
 });

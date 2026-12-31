@@ -2,7 +2,7 @@ import {LocaleSwitcher} from '@common/locale-switcher/locale-switcher';
 import {Trans} from '@ui/i18n/trans';
 import {useSettings} from '@ui/settings/use-settings';
 import {type ReactNode} from 'react';
-import {Starfield} from './auth-starfield';
+import {AuthArtwork} from './auth-artwork';
 
 interface AuthLayoutV2Props {
   children: ReactNode;
@@ -52,20 +52,7 @@ export function AuthLayoutV2({
           aria-label={isPortal ? 'Purchase access' : 'About Linket'}
           className="sticky top-0 hidden h-svh min-w-0 self-start overflow-hidden border-l border-border bg-muted/35 text-foreground lg:flex"
         >
-          <Starfield
-            className="pointer-events-none absolute inset-0"
-            density={1.03}
-            depth={0.7}
-            glow={0.47}
-            haze={0.43}
-            intensity={1.04}
-            size={1.1}
-            twinkle={0.18}
-            warmth={0.45}
-            warp={0.08}
-            quality={0.7}
-            interactive
-          />
+          <AuthArtwork />
           <div className="relative z-10 mx-auto flex w-full max-w-xl flex-col px-10 py-10 xl:px-14 xl:py-14">
             <div className="flex flex-1 items-center">
               <div className="max-w-lg" data-slot="auth-panel-copy">
