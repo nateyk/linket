@@ -101,7 +101,7 @@ function Content({onClose}: {onClose: () => void}) {
           </Field.Group>
           <LinkFormActionButtons form={form} className="mt-4 min-w-0 flex-wrap overflow-visible" />
         </Dialog.Body>
-        <Dialog.Footer>
+        <Dialog.Footer className="py-4">
           <Button
             size="sm"
             variant="default"
