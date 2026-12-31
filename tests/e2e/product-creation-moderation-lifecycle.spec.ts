@@ -438,3 +438,65 @@ test('isolated admin review queue and item detail stay navigable at every dashbo
     await context.close();
   }
 });
+
+test('isolated admin detail route recovers a failed JS module with one bounded reload and working Retry', async ({browser}) => {
+  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Disposable test database only');
+  test.setTimeout(90_000);
+  const password = process.env.LINKET_E2E_REVIEWER_PASSWORD;
+  expect(password).toBeTruthy();
+  const context = await browser.newContext({baseURL, viewport: {width: 1280, height: 900}});
+  const admin = await context.newPage();
+
+  try {
+    await signIn(admin, process.env.LINKET_E2E_REVIEWER_EMAIL ?? 'e2e-product-reviewer@example.test', password!);
+    await admin.goto('/admin/items');
+    await expect(admin.getByRole('heading', {name: 'Items', level: 1})).toBeVisible();
+
+    // Real React Router Link navigation from the synthetic moderation list,
+    // not a page.goto() that would already reset the browser's module map.
+    const details = admin.getByRole('link', {name: /^Details for /}).first();
+    await expect(details).toBeVisible();
+    const target = await details.getAttribute('href');
+    expect(target).toMatch(/^\/admin\/items\/\d+$/);
+    let inaccessible = true;
+    let failedRequests = 0;
+    let documentLoads = 0;
+    let moderationWrites = 0;
+    admin.on('request', request => {
+      const url = new URL(request.url());
+      if (request.isNavigationRequest() && request.frame() === admin.mainFrame() && url.pathname === target) {
+        documentLoads++;
+      }
+      if (request.method() !== 'GET' && url.pathname.startsWith('/api/v1/admin/items/')) {
+        moderationWrites++;
+      }
+    });
+    await admin.route(/\/build\/assets\/admin-digital-product-detail-page-[^/]+\.js$/, async route => {
+      if (inaccessible) {
+        failedRequests++;
+        await route.abort('failed');
+      } else {
+        await route.continue();
+      }
+    });
+
+    await details.click();
+    await expect(admin).toHaveURL(new RegExp(target! + '$'));
+    await expect.poll(() => documentLoads).toBe(1);
+    // The same module is still blocked after the one automatic fresh-document
+    // attempt. A persistent outage must not reload again.
+    await expect(admin.getByText('There was an issue loading this page')).toBeVisible();
+    await expect.poll(() => failedRequests).toBeGreaterThanOrEqual(2);
+    expect(documentLoads).toBe(1);
+    expect(await admin.getByRole('button', {name: 'Reload page'}).count()).toBe(0);
+
+    // Restore the network, then use the visible Retry (not a test-side reload).
+    inaccessible = false;
+    await admin.getByRole('button', {name: 'Retry', exact: true}).click();
+    await expect(admin.getByRole('tab', {name: 'History'})).toBeVisible();
+    expect(documentLoads).toBe(2);
+    expect(moderationWrites).toBe(0);
+  } finally {
+    await context.close();
+  }
+});
