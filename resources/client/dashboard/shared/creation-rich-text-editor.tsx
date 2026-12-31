@@ -20,12 +20,12 @@ export interface CreationRichTextEditorProps {
 // Kept out of the form entry graph: nothing about the basic fields,
 // uploads or save actions depends on the editor engine being available.
 export function CreationRichTextEditor({
-  value, onChange, toolbarClassName, contentClassName, contentAttributes, autoFocus,
+  value, onChange, toolbarClassName, contentClassName, contentAttributes,
 }: CreationRichTextEditorProps) {
   return (
     <TipTapEditorProvider
       extensions={articleEditorTipTapExtensions}
-      autoFocus={autoFocus}
+      autoFocus={false}
       initialContent={value}
       onChange={onChange}
       contentAttributes={contentAttributes}
