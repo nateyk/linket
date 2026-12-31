@@ -67,7 +67,8 @@ function setFixture(data: Record<string, unknown>) {
 // The import itself is hoisted to top-level await so its (large) module-graph
 // cost doesn't eat into the per-test timeout.
 setFixture({settings: {html_base_uri: ''}});
-const {appRouter} = await import('@app/app-router');
+const {createAppRouter} = await import('@app/app-router');
+const appRouter = createAppRouter();
 
 function homeRouteLoader() {
   const rootRoute = appRouter.routes.find(r => r.id === 'root') as any;

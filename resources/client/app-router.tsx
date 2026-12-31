@@ -19,12 +19,11 @@ import {getSettingsPreviewMode} from '@common/admin/settings/preview/use-setting
 import {listProductsOptions} from '@common/admin/subscriptions/products-queries';
 import {authRoutes} from '@common/auth/auth-routes';
 import {getAccountSettingsOptions} from '@common/auth/ui/account-settings/account-settings-queries';
-import {auth, useAuth} from '@common/auth/use-auth';
+import {auth} from '@common/auth/use-auth';
 import {billingPageChildRoutes} from '@common/billing/billing-page/billing-page-routes';
 import {checkoutRoutes} from '@common/billing/checkout/checkout-routes';
 import {
   RootErrorElement,
-  RootRoute,
   rootRouteMiddleware,
 } from '@common/core/common-provider';
 import {commonRoutes} from '@common/core/common-routes';
@@ -37,8 +36,9 @@ import {
 } from '@common/workspace/workspace-queries';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {StorefrontHydrationFallback} from '@app/short-links/renderers/biolink-renderer/storefront-loading';
-import {useEffect} from 'react';
-import {createBrowserRouter, redirect, useLocation, type LoaderFunctionArgs} from 'react-router';
+import {createBrowserRouter, redirect, type LoaderFunctionArgs, type RouteObject} from 'react-router';
+import {CreatorConversionRoot} from '@app/application-root';
+import {appAuthPageOverrides} from '@app/auth/app-auth-entry-routes';
 import {Fragment} from 'react/jsx-runtime';
 
 // Legacy dashboard aliases — canonical is `/dashboard/stores`, legacy `/dashboard/biolinks` 308.
@@ -100,22 +100,7 @@ function accountPurchaseLoader({request}: LoaderFunctionArgs) {
   return null;
 }
 
-function CreatorConversionRoot() {
-  const {pathname} = useLocation();
-  const {isLoggedIn} = useAuth();
-  useEffect(() => {
-    const config = document.getElementById('creator-analytics-config');
-    if (config) config.dataset.authenticated = String(isLoggedIn);
-  }, [isLoggedIn]);
-  useEffect(() => {
-    if (!/^\/dashboard\/items\/[^/]+\/course\/preview\/?$/.test(pathname)) {
-      window.linketCreatorAnalytics?.pageView(pathname);
-    }
-  }, [pathname]);
-  return <RootRoute />;
-}
-
-export const appRouter = createBrowserRouter(
+export const appRoutes: RouteObject[] =
   [
     {
       id: 'root',
@@ -178,12 +163,7 @@ export const appRouter = createBrowserRouter(
           },
         },
         ...authRoutes({
-          loginRoute: {
-            lazy: () => import('@app/auth/app-login-page'),
-          },
-          registerRoute: {
-            lazy: () => import('@app/auth/app-register-page'),
-          },
+          ...appAuthPageOverrides,
           accountSettingsRoute: {
             lazy: () =>
               import('@app/account-settings/app-account-settings-page'),
@@ -498,8 +478,10 @@ export const appRouter = createBrowserRouter(
         },
       ],
     },
-  ],
-  {
+  ];
+
+export function createAppRouter() {
+  return createBrowserRouter(appRoutes, {
     basename: getBootstrapData().settings.html_base_uri,
-  },
-);
+  });
+}
