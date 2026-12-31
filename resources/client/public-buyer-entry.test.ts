@@ -1,0 +1,34 @@
+import {describe, expect, test} from 'vitest';
+import type {BootstrapData} from '@ui/bootstrap-data/bootstrap-data';
+import {isPublicBuyerEntry} from './public-buyer-entry';
+
+function boot(loaders: unknown, user: unknown = null, base = '/') {
+  return {loaders, user, settings: {html_base_uri: base}} as Pick<BootstrapData, 'user' | 'loaders' | 'settings'>;
+}
+const store = {linkeablePage: {data: {model_type: 'biolink'}}};
+const product = {digitalProductPage: {data: {}}};
+const service = {servicePage: {data: {}}};
+
+describe('public buyer entry routing boundary', () => {
+  test('only selects server-resolved literal public paths', () => {
+    expect(isPublicBuyerEntry('/MyStore', '?section=services', boot(store), false)).toBe(true);
+    expect(isPublicBuyerEntry('/MyStore/products/7', '', boot(product), false)).toBe(true);
+    expect(isPublicBuyerEntry('/MyStore/services/logo-design', '', boot(service), false)).toBe(true);
+    expect(isPublicBuyerEntry('/MyStore/products/7/', '', boot(product), false)).toBe(true);
+    for (const path of ['/', '/dashboard/stores', '/a/:b', '/a%2Fb', '/a/*', '/a/products/7-name', '/a/products/7/orders/abc/success']) {
+      expect(isPublicBuyerEntry(path, '', boot(store), false), path).toBe(false);
+    }
+    expect(isPublicBuyerEntry('/MyStore/products/7', '', boot(store), false)).toBe(false);
+    expect(isPublicBuyerEntry('/MyStore', '', boot(undefined), false)).toBe(false);
+  });
+  test('keeps protected, preview, signed-in, non-root and payment return routes unchanged', () => {
+    expect(isPublicBuyerEntry('/MyStore', '?preview=1', boot(store), false)).toBe(false);
+    expect(isPublicBuyerEntry('/MyStore', '', boot(store), true)).toBe(false);
+    expect(isPublicBuyerEntry('/MyStore', '', boot(store, {id: 1}), false)).toBe(false);
+    expect(isPublicBuyerEntry('/MyStore', '', boot(store, null, '/app/'), false)).toBe(false);
+    expect(isPublicBuyerEntry('/MyStore', '', boot({linkeablePage: {...store.linkeablePage, lockedDetail: true}}), false)).toBe(false);
+    expect(isPublicBuyerEntry('/MyStore', '', boot({linkeablePage: {data: {model_type: 'biolink', password: 'protected'}}}), false)).toBe(false);
+    expect(isPublicBuyerEntry('/MyStore/products/7/orders/UUID/success', '?tx_ref=test', boot({digitalProductOrderSuccessPage: {data: {}}}), false)).toBe(false);
+    expect(isPublicBuyerEntry('/MyStore', '', boot({linkeablePage: {data: {model_type: 'link'}}}), false)).toBe(false);
+  });
+});

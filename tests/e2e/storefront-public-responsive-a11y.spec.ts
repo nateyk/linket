@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {expect, test, type Page, type TestInfo} from '@playwright/test';
+import {observeColdPublicBuyer} from './fixtures/cold-public-buyer';
 
 /**
  * SF-12 read-only public storefront acceptance on a disposable test instance.
@@ -267,6 +268,31 @@ test.describe('SF-12 optional public service page evidence', () => {
     const serviceScreenshot = info.outputPath('sf12-amharic-published-service.png');
     await page.screenshot({path: serviceScreenshot, fullPage: true});
     await info.attach('amharic-published-service', {path: serviceScreenshot, contentType: 'image/png'});
+  });
+
+  test('cold mobile storefront and published service render without unrelated route chunks', async ({page}) => {
+    const fixture = loadFixture();
+    await page.setViewportSize({width: 390, height: 844});
+    const storeLoad = await observeColdPublicBuyer(page, /\/build\/assets\/(?:full-application|app-router|linkeable-renderer|public-product-entry-page|public-service-entry-page)-[^/]+\.js$/);
+    try {
+      await page.goto(`/${fixture.store_slug}`, {waitUntil: 'commit'});
+      await expect(page.getByRole('heading', {name: fixture.product_title}).filter({visible: true}).first()).toBeVisible({timeout: 15000});
+      storeLoad.assertNoUnrelatedRequests();
+    } finally {
+      await storeLoad.dispose();
+    }
+    const serviceRoute = new URL(serviceUrl!, baseUrl);
+    expect(serviceRoute.origin).toBe(new URL(baseUrl).origin);
+    expect(serviceRoute.pathname).toContain('/services/');
+    const serviceLoad = await observeColdPublicBuyer(page, /\/build\/assets\/(?:full-application|app-router|linkeable-renderer|public-storefront-entry-page|public-product-entry-page)-[^/]+\.js$/);
+    try {
+      await page.goto(serviceRoute.href, {waitUntil: 'commit'});
+      await expect(page.getByRole('heading', {name: /Brand Identity Service/, level: 1})).toBeVisible({timeout: 15000});
+      await expect(page.getByRole('button', {name: /Request a quote|Request this package/i}).filter({visible: true}).first()).toBeVisible();
+      serviceLoad.assertNoUnrelatedRequests();
+    } finally {
+      await serviceLoad.dispose();
+    }
   });
 
   for (const size of widths) {
