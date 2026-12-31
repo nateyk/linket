@@ -18,7 +18,7 @@ test('a failed upload-backend seeder stops deployment before creator seed, cache
 
     expect($result->isSuccessful())->toBeFalse()
         ->and($result->getOutput())->toContain('MIGRATE FAILED')
-        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous')
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
         ->and($commands)->toContain('migrate')
         ->and($commands)->toContain('db:seed')
         ->and($commands)->not->toContain('creator-ai:seed-test-pro')
@@ -55,6 +55,27 @@ test('a failed route-list smoke check prevents release activation', function () 
 
     expect($result->isSuccessful())->toBeFalse()
         ->and($result->getErrorOutput())->toContain('Route listing smoke check failed before activation')
-        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/releases/previous')
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
         ->and(array_column($fixture->commands(), 'command'))->toContain('route:list');
 });
+
+test('atomic deployment serves previous hashed assets without replacing the candidate manifest', function () {
+    $fixture = $this->deployment;
+    $result = $fixture->deploy();
+    $this->assertSame(0, $result->getExitCode(), $result->getOutput().$result->getErrorOutput());
+
+    expect(file_get_contents($fixture->root.'/current/public/build/assets/previous-BBBB0002.js'))->toBe('synthetic previous-BBBB0002.js')
+        ->and(file_get_contents($fixture->root.'/current/public/build/assets/candidate-AAAA0001.js'))->toBe('synthetic candidate-AAAA0001.js')
+        ->and(file_get_contents($fixture->root.'/current/public/build/manifest.json'))->toBe(file_get_contents($fixture->root.'/source/public/build/manifest.json'));
+});
+
+test('migration failure leaves the active build untouched, health rollback retains incoming assets', function (string $failure) {
+    $fixture = $this->deployment;
+    $manifest = file_get_contents($fixture->root.'/current/public/build/manifest.json');
+    $result = $fixture->deploy(environment: [$failure => '1']);
+
+    expect($result->isSuccessful())->toBeFalse()
+        ->and(readlink($fixture->root.'/current'))->toBe($fixture->root.'/'.DeploymentFixture::PREVIOUS_PATH)
+        ->and(file_get_contents($fixture->root.'/current/public/build/manifest.json'))->toBe($manifest)
+        ->and(file_exists($fixture->root.'/current/public/build/assets/candidate-AAAA0001.js'))->toBe($failure === 'FAIL_POST');
+})->with(['FAIL_MIGRATE', 'FAIL_POST']);

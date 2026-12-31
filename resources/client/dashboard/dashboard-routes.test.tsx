@@ -6,7 +6,8 @@ import {
 import {getBootstrapData, mergeBootstrapData, setBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import fs from 'node:fs';
 import {afterEach, describe, test, expect, vi} from 'vitest';
-import {createMemoryRouter} from 'react-router';
+import {createMemoryRouter, matchRoutes} from 'react-router';
+import {creatorDashboardEntryRoutes} from './creator-dashboard-entry-routes';
 import {apiClient, queryClient} from '@common/http/query-client';
 import {dashboardSalesOptions, defaultDashboardDateRange} from '@app/dashboard/dashboard-sales-queries';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
@@ -374,5 +375,21 @@ describe('standalone private course preview authorization and workspace context'
       useWorkspaceStore.setState({workspaces: originalWorkspaces});
       setBootstrapData(originalBootstrap);
     }
+  });
+});
+
+
+describe('lightweight creator entry matches the canonical dashboard routes', () => {
+  test.each([
+    ['/dashboard/items/6/course/preview', 'dashboard/items/:productId/course/preview'],
+    ['/dashboard/items/new/digital?price_cents=100', 'items/new/:creationType'],
+    ['/dashboard/biolinks', 'dashboard/biolinks'],
+    ['/dashboard/biolinks/9', 'dashboard/biolinks/:biolinkId'],
+  ])('preserves %s', (path, expected) => {
+    expect(matchRoutes(creatorDashboardEntryRoutes, path)?.at(-1)?.route.path).toBe(expected);
+  });
+
+  test('unknown creator path remains eligible for full-tree fallback', () => {
+    expect(matchRoutes(creatorDashboardEntryRoutes, '/dashboard/unknown/route')).toBeNull();
   });
 });

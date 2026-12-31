@@ -1,4 +1,5 @@
 import {CreatorConversionRoot} from '@app/application-root';
+import {createApplicationRouteDiscovery} from '@app/application-route-discovery';
 import {guestAuthEntryRoutes} from '@app/auth/app-auth-entry-routes';
 import {
   CommonProvider,
@@ -9,16 +10,11 @@ import {FullPageLoader} from '@ui/progress/full-page-loader';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {createBrowserRouter} from 'react-router';
 
-/**
- * A cold guest auth visit only needs auth routes. Discover the canonical route
- * tree on the first non-auth navigation instead of gating login on unrelated
- * dashboard, admin, billing and storefront imports. Keep the same router,
- * providers and middleware so login success, intended destinations and
- * ongoing purchase/follow intents never need to hand off to a fresh document.
- */
+/** Cold auth needs only auth routes. Discover canonical creator routes after
+ * login, then the full graph on other destinations. Keep one router and its
+ * providers for purchase/follow intents, workspace state and navigation. */
 export function createGuestAuthRouter() {
   const entryRoutes = guestAuthEntryRoutes();
-  let fullTreePatched = false;
   return createBrowserRouter(
     [{
       id: 'root',
@@ -30,19 +26,8 @@ export function createGuestAuthRouter() {
     }],
     {
       basename: getBootstrapData().settings.html_base_uri,
-      async patchRoutesOnNavigation({patch, signal}) {
-        if (fullTreePatched) return;
-        const {appRoutes} = await import('@app/app-router');
-        if (signal.aborted || fullTreePatched) return;
-        const root = appRoutes.find(route => route.id === 'root');
-        if (!root?.children) throw new Error('Application route tree is unavailable');
-        const remainingRoutes = root.children.filter(
-          route => !entryRoutes.some(entry => entry.path === route.path),
-      );
-      patch('root', remainingRoutes);
-      fullTreePatched = true;
+      patchRoutesOnNavigation: createApplicationRouteDiscovery(entryRoutes),
     },
-  },
   );
 }
 

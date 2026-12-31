@@ -182,8 +182,32 @@ jobs:
           set -euo pipefail
           ssh cpanel 'mkdir -p ~/linket/releases ~/linket/deploy'
           scp "$ARTIFACT_FILE" "${ARTIFACT_FILE}.sha256" 'cpanel:~/linket/releases/'
-          scp deploy/deploy.sh deploy/verify-release-artifact.sh deploy/release-artifact-secrets.php deploy/secure-storage.php 'cpanel:~/linket/deploy/'
+          scp deploy/deploy.sh deploy/verify-release-artifact.sh deploy/release-artifact-secrets.php deploy/retain-vite-assets.php deploy/secure-storage.php 'cpanel:~/linket/deploy/'
           ssh cpanel 'chmod +x ~/linket/deploy/deploy.sh ~/linket/deploy/verify-release-artifact.sh'
+      - name: Capture currently served QA Vite asset
+        if: inputs.target == 'qa'
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          set -euo pipefail
+          umask 0077
+          probe="$RUNNER_TEMP/linket-qa-vite-probe"
+          mkdir -m 700 "$probe"
+          # The existing pinned QA SSH connection resolves only the active
+          # release and reads its public manifest. Exit 42 means no current
+          # and no successful history; any other failure is a hard blocker.
+          prior_status=0
+          ssh cpanel 'bash -s -- "$HOME/linket"' < scripts/release/read-qa-current-vite-manifest.sh > "$probe/previous.json" || prior_status=$?
+          tar -xOzf "$ARTIFACT_FILE" -- ./public/build/manifest.json > "$probe/candidate.json"
+          case "$prior_status" in
+            0)
+              bash scripts/release/check-vite-asset-continuity.sh before "$APP_URL" "$probe/previous.json" "$probe/candidate.json" "$probe/state" ;;
+            42)
+              bash scripts/release/check-vite-asset-continuity.sh first "$APP_URL" "$probe/candidate.json" "$probe/state" ;;
+            *)
+              echo "::error::Cannot validate the previous QA public build."
+              exit "$prior_status" ;;
+          esac
       - name: Deploy exact approved release
         env:
           SHA: ${{ needs.resolve.outputs.sha }}
@@ -204,6 +228,13 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/release/check-public-health.sh "${APP_URL%/}/up"
+      - name: Verify retained JS through QA public HTTPS
+        if: inputs.target == 'qa'
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          set -euo pipefail
+          bash scripts/release/check-vite-asset-continuity.sh after "$APP_URL" "$RUNNER_TEMP/linket-qa-vite-probe/state"
       - name: Record successful QA deployment
         if: inputs.target == 'qa'
         env:
