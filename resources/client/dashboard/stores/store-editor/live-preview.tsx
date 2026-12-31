@@ -15,6 +15,7 @@ import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Trans} from '@ui/i18n/trans';
 import {useTrans} from '@ui/i18n/use-trans';
 import {cn} from '@ui/utils/cn';
+import {useMediaQuery} from '@ui/utils/hooks/use-media-query';
 import {SmartphoneIcon, XIcon} from 'lucide-react';
 import {
   Activity,
@@ -210,8 +211,27 @@ function PreviewDevice() {
   );
 }
 
+// Match Tailwind's lg breakpoint. CSS display:none does not stop an eager
+// iframe from downloading the public storefront on a mobile editor.
+const DESKTOP_PREVIEW_QUERY = '(min-width: 1024px)';
+
 export function LivePreview() {
+  const isDesktop = useMediaQuery(DESKTOP_PREVIEW_QUERY);
+  return isDesktop ? <DesktopLivePreview /> : null;
+}
+
+function DesktopLivePreview() {
   const {pathname} = useLocation();
+  const hidden = isNonPreviewPath(pathname);
+  const [visited, setVisited] = useState(!hidden);
+
+  useEffect(() => {
+    if (!hidden) setVisited(true);
+  }, [hidden]);
+
+  // Direct Insights/SEO visits don't need the storefront document. Keep an
+  // already visible desktop preview across tab switches to retain scroll.
+  if (hidden && !visited) return null;
 
   return (
     <Activity>
@@ -219,7 +239,7 @@ export function LivePreview() {
         className={cn(
           'flex h-full w-full min-w-0 shrink-0 flex-col overflow-hidden border-t bg-muted/35 px-2 py-3 lg:h-full lg:w-[min(36vw,28rem)] lg:min-w-88 lg:border-t-0 lg:border-l lg:border-border/60 lg:px-3 lg:py-4',
           'max-lg:hidden',
-          isNonPreviewPath(pathname) && 'hidden',
+          hidden && 'hidden',
         )}
       >
         <h2 className="sr-only">
@@ -237,7 +257,8 @@ function isNonPreviewPath(pathname: string) {
 
 export function MobileLivePreview() {
   const {pathname} = useLocation();
-  return isNonPreviewPath(pathname) ? null : <MobilePreviewDrawer />;
+  const isDesktop = useMediaQuery(DESKTOP_PREVIEW_QUERY);
+  return isDesktop || isNonPreviewPath(pathname) ? null : <MobilePreviewDrawer />;
 }
 
 function MobilePreviewDrawer() {
