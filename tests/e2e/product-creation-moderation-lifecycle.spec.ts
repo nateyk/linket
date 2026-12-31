@@ -505,3 +505,52 @@ test('isolated admin detail route recovers a failed JS module with one bounded r
     await context.close();
   }
 });
+
+
+test('isolated mobile dashboard to admin Insights does not need the full application graph', async ({browser}) => {
+  test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires disposable belink_test reviewer and loopback server');
+  fixture();
+  expect(new URL(baseURL).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
+  const password = process.env.LINKET_E2E_REVIEWER_PASSWORD;
+  expect(password, 'Temporary reviewer credential required').toBeTruthy();
+  test.setTimeout(120_000);
+  const context = await browser.newContext({baseURL, viewport: {width: 390, height: 844}});
+  const page = await context.newPage();
+  try {
+    await signIn(page, process.env.LINKET_E2E_REVIEWER_EMAIL ?? 'e2e-product-reviewer@example.test', password!);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('region', {name: 'Sales summary'})).toBeVisible({timeout: 30_000});
+    await page.evaluate(() => {document.documentElement.dataset.adminEntry = 'same-document';});
+
+    const fullGraph = /\/build\/assets\/(?:full-application|app-router)-[^/]+\.js(?:\?.*)?$/;
+    const attempted: string[] = [];
+    await page.route(fullGraph, route => {
+      attempted.push(route.request().url());
+      return route.abort();
+    });
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false, latency: 120, downloadThroughput: 240 * 1024,
+      uploadThroughput: 90 * 1024,
+    });
+
+    const commerce = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/v1/admin/analytics/commerce');
+    await page.getByRole('button', {name: 'Account', exact: true}).click();
+    const started = Date.now();
+    await page.getByRole('menuitem', {name: 'Admin area', exact: true}).click();
+    await expect(page).toHaveURL(/\/admin\/insights$/, {timeout: 30_000});
+    expect((await commerce).status()).toBe(200);
+    await expect(page.getByRole('heading', {name: 'Business overview'})).toBeVisible({timeout: 30_000});
+    console.log('ADMIN_INSIGHTS_ENTRY_BROWSER', JSON.stringify({width: 390, latencyMs: 120, downloadKiBps: 240, readyMs: Date.now() - started}));
+    expect(attempted, 'The unrelated canonical full graph must not be requested').toEqual([]);
+    await expect(page.locator('html')).toHaveAttribute('data-admin-entry', 'same-document');
+    await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await cdp.detach();
+  } finally {
+    await context.close();
+  }
+});
