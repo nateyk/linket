@@ -16,8 +16,9 @@ type Props = {
   className?: string;
   label?: ReactNode;
   disabled?: boolean;
+  canonicalDefault?: boolean;
 };
-export function LinkDomainSelect({name, className, label, disabled}: Props) {
+export function LinkDomainSelect({name, className, label, disabled, canonicalDefault}: Props) {
   const {routeType} = useDatatableRouteType();
   const {data} = useQuery(listDomainsOptions(routeType));
   const defaultHost = useDefaultCustomDomainHost();
@@ -26,7 +27,7 @@ export function LinkDomainSelect({name, className, label, disabled}: Props) {
 
   const selectItems = useMemo(() => {
     const items = [];
-    if (custom_domains?.allow_all_option) {
+    if (custom_domains?.allow_all_option && !canonicalDefault) {
       items.push({
         value: null,
         host: null,
@@ -47,7 +48,7 @@ export function LinkDomainSelect({name, className, label, disabled}: Props) {
       });
     });
     return items;
-  }, [custom_domains, defaultHost, data?.data]);
+  }, [custom_domains, defaultHost, data?.data, canonicalDefault]);
 
   return (
     <HookForm.Field name={name} className={className}>

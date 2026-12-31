@@ -53,6 +53,7 @@ class Store extends Linkeable
     protected $casts = [
         'id' => 'integer',
         'domain_id' => 'integer',
+        'back_half_changed_at' => 'datetime',
         'user_id' => 'integer',
         'profile_config' => 'array',
         'expires_at' => 'datetime',

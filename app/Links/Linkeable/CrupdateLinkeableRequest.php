@@ -129,7 +129,7 @@ abstract class CrupdateLinkeableRequest extends FormRequest
             ),
             $this->getBackHalfUniqueRule(
                 isCreating: $isCreating,
-                table: 'biolinks',
+                table: (new \App\Stores\Models\Store())->getTable(),
                 ignoreId: $ignoreBiolinkId,
                 domainId: $domainId,
             ),

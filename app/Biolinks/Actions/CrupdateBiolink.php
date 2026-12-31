@@ -7,6 +7,10 @@ use App\Biolinks\Resources\BiolinkResource;
 use App\Webhooks\Jobs\DispatchWebhooksForEvent;
 use App\Links\Linkeable\CrupdateLinkeable;
 use App\Models\User;
+use App\Stores\Models\Store;
+use App\Stores\Actions\StoreSlugPolicy;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use App\Webhooks\Models\Webhook;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
@@ -17,12 +21,27 @@ class CrupdateBiolink extends CrupdateLinkeable
 {
     public function execute(
         array $specifiedData,
-        Biolink|null $biolink = null,
-    ): Biolink {
+        Store|null $biolink = null,
+    ): Store {
+        if (!$biolink) {
+            return $this->persist($specifiedData, null);
+        }
+
+        // Serialize updates to the same storefront, including the legacy API.
+        return DB::transaction(function () use ($specifiedData, $biolink): Store {
+            $locked = $biolink->newQuery()->whereKey($biolink->id)->lockForUpdate()->firstOrFail();
+            Gate::authorize('update', $locked);
+            return $this->persist($specifiedData, $locked);
+        });
+    }
+
+    private function persist(array $specifiedData, ?Store $biolink): Store {
         $isCreating = is_null($biolink);
 
+        $slugPolicy = app(StoreSlugPolicy::class);
         $specifiedData = $this->filterOutDataBasedOnUserPermissions(
             $specifiedData,
+            allowStoreSlugEdit: $biolink && $slugPolicy->isFreeStore($biolink),
         );
 
         $inlineData = [
@@ -75,6 +94,10 @@ class CrupdateBiolink extends CrupdateLinkeable
                 ],
             ]);
         } else {
+            if (array_key_exists('back_half', $inlineData) && $inlineData['back_half'] !== $biolink->back_half) {
+                $slugPolicy->validateChange($biolink, $inlineData['back_half']);
+                $inlineData['back_half_changed_at'] = now();
+            }
             $biolink->fill($inlineData)->save();
         }
 

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import {cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
-import {ShortUrlField} from '@app/dashboard/links/forms/short-url-field';
+import {ShortUrlField, type StoreSlugEditPolicy} from '@app/dashboard/links/forms/short-url-field';
 import {HookForm} from '@shadcn/forms/form/hook-form';
 import type {ReactNode} from 'react';
 import {useForm} from 'react-hook-form';
@@ -82,11 +82,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function UrlForm({storefront, disabled}: {storefront?: boolean; disabled?: boolean}) {
+function UrlForm({storefront, disabled, slugPolicy}: {storefront?: boolean; disabled?: boolean; slugPolicy?: StoreSlugEditPolicy}) {
   const form = useForm({defaultValues: {back_half: 'sample', domain_id: 0}});
   return (
     <HookForm.Root form={form} onSubmit={() => undefined}>
-      <ShortUrlField domainName="domain_id" backHalfName="back_half" storefront={storefront} disabled={disabled} />
+      <ShortUrlField domainName="domain_id" backHalfName="back_half" storefront={storefront} disabled={disabled} storeSettings={!!slugPolicy} slugPolicy={slugPolicy} />
     </HookForm.Root>
   );
 }
@@ -215,6 +215,26 @@ describe('storefront URL field', () => {
     expect(screen.getByText('/').getAttribute('aria-hidden')).toBe('true');
     fireEvent.change(slug, {target: {value: 'my-store'}});
     expect(slug.value).toBe('my-store');
+  });
+
+  it('unlocks Free storefront edits without unlocking the domain selector', () => {
+    mocks.locked = true;
+    render(<UrlForm storefront slugPolicy={{allowed: true, free: true, min_length: 5, next_change_at: null}} />);
+    const slug = screen.getByPlaceholderText('Storefront URL slug') as HTMLInputElement;
+    expect(slug.disabled).toBe(false);
+    expect(slug.minLength).toBe(5);
+    expect(slug.required).toBe(true);
+    expect(screen.queryByRole('button', {name: 'Upgrade'})).toBeNull();
+    expect(screen.getByText('Free plans can change their URL once every 30 days.')).toBeTruthy();
+    expect((screen.getByRole('button', {name: 'Default domain'}) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows the server cooldown instead of an upgrade gate', () => {
+    mocks.locked = true;
+    render(<UrlForm storefront slugPolicy={{allowed: false, free: true, min_length: 5, next_change_at: '2027-01-30T12:00:00Z'}} />);
+    expect((screen.getByPlaceholderText('Storefront URL slug') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('You can change your URL again on :date.')).toBeTruthy();
+    expect(screen.queryByRole('button', {name: 'Upgrade'})).toBeNull();
   });
 
   it('keeps the legacy link label and respects explicit disabling', () => {

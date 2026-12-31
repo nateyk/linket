@@ -49,15 +49,22 @@ function Content({onClose}: {onClose: () => void}) {
   const biolink = useBiolinkEditorStore(s => s.biolink);
 
   const form = useForm<CrupdateBiolinkBody>({
-    defaultValues: useLinkeableDefaultFormValues(biolink as any),
+    defaultValues: {
+      ...useLinkeableDefaultFormValues(biolink as any),
+      domain_id: biolink.domain_id ?? 0,
+    },
   });
 
   const updateBiolink = useMutation(updateStoreOptions(String(biolink.id)));
 
   const handleSubmit = (values: CrupdateBiolinkBody) => {
-    updateBiolink.mutate(values, {
+    const payload = {...values};
+    // Do not send unchanged slug or normalize stored null domains to 0.
+    if (!values.back_half || values.back_half === biolink.back_half) delete payload.back_half;
+    if ((values.domain_id ?? 0) === (biolink.domain_id ?? 0)) delete payload.domain_id;
+    updateBiolink.mutate(payload, {
       onSuccess: () => {
-        toast.success(<Trans message="Link in bio updated" />);
+        toast.success(<Trans message="Store settings updated" />);
         onClose();
       },
       onError: err => onFormQueryError(err, form),
@@ -66,14 +73,14 @@ function Content({onClose}: {onClose: () => void}) {
 
   return (
     <HookForm.Root form={form} onSubmit={handleSubmit}>
-      <Dialog.Content className="sm:max-w-3xl">
+      <Dialog.Content className="min-w-0 sm:max-w-xl">
         <Dialog.Header>
           <Dialog.Title>
             <SettingsIcon />
-            <Trans message="Link in bio settings" />
+            <Trans message="Store settings" />
           </Dialog.Title>
         </Dialog.Header>
-        <Dialog.Body>
+        <Dialog.Body className="min-w-0">
           <Field.Group>
             <HookForm.Field name="name">
               <Field.Label>
@@ -87,11 +94,14 @@ function Content({onClose}: {onClose: () => void}) {
               domainLabel={<Trans message="Domain" />}
               domainName="domain_id"
               backHalfName="back_half"
+              storefront
+              storeSettings
+              slugPolicy={biolink.slug_edit_policy}
             />
           </Field.Group>
+          <LinkFormActionButtons form={form} className="mt-4 min-w-0 flex-wrap overflow-visible" />
         </Dialog.Body>
-        <Dialog.Footer className="py-4 sm:justify-between">
-          <LinkFormActionButtons form={form} />
+        <Dialog.Footer>
           <Button
             size="sm"
             variant="default"
