@@ -5,7 +5,8 @@ import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {Component} from './dashboard-home-page';
 
-const fixture = vi.hoisted(() => ({sales: {} as any, report: {} as any, fail: false, loading: false, reportParams: [] as any[], workspaceId: 1}));
+const fixture = vi.hoisted(() => ({sales: {} as any, report: {} as any, fail: false, loading: false, reportParams: [] as any[], workspaceId: 1, failChart: false, reloadDocument: vi.fn()}));
+vi.mock('@common/http/errors/route-module-recovery', () => ({reloadCurrentRouteDocument: fixture.reloadDocument}));
 vi.mock('@common/http/query-client', () => ({apiClient: {get: async () => {
   if (fixture.loading) return new Promise(() => {});
   if (fixture.fail) throw new Error('network error');
@@ -25,8 +26,8 @@ vi.mock('@ui/i18n/formatted-relative-time', () => ({FormattedRelativeTime: ({dat
 vi.mock('@ui/i18n/format-money', () => ({getSiteCurrency: () => 'ETB', formatMoney: (value: number) => String(value)}));
 vi.mock('@ui/i18n/selected-locale', () => ({useSelectedLocale: () => ({localeCode: 'en'})}));
 vi.mock('@ui/forms/input-field/date/date-range-picker/dialog/date-range-presets', () => ({DateRangePresets: [null, null, {getRangeValue: () => ({start: {toString: () => '2026-10-01', toAbsoluteString: () => '2026-10-01T00:00:00Z', timeZone: 'UTC'}, end: {toString: () => '2026-10-31', toAbsoluteString: () => '2026-10-31T23:59:59Z'}})}]}));
-vi.mock('@shadcn/chart/chart', () => ({Chart: {Container: ({children, ...props}: any) => <div data-slot="chart" {...props}>{children}</div>, LoadingIndicator: () => <span>Loading chart</span>, Tooltip: ({content}: any) => content ? <div data-slot="chart-tooltip">{content}</div> : null, TooltipContent: ({itemName, labelFormatter, valueFormatter}: any) => <div data-slot="chart-tooltip-content">{itemName}{labelFormatter ? labelFormatter('2026-10-10', []) : null}{valueFormatter ? valueFormatter(4200) : null}</div>}}));
-vi.mock('recharts', () => ({Area: () => null, AreaChart: ({children}: any) => <div>{children}</div>, CartesianGrid: () => null, XAxis: () => null, YAxis: () => null}));
+vi.mock('@shadcn/chart/chart', () => ({Chart: {Container: ({children, ...props}: any) => <div data-slot="chart" {...props}>{children}</div>, LoadingIndicator: () => <span>Loading chart</span>, Tooltip: ({content}: any) => content ? <div data-slot="chart-tooltip">{content}</div> : null, TooltipContent: ({itemName, labelFormatter, valueFormatter}: any) => <div data-slot="chart-tooltip-content">{itemName}{labelFormatter ? labelFormatter('2026-10-10', [{payload: {date: '2026-10-10T12:00:00Z', value: 7}}]) : null}{valueFormatter ? valueFormatter(4200) : null}</div>}}));
+vi.mock('recharts', () => ({Area: () => null, AreaChart: ({children}: any) => { if (fixture.failChart) throw new Error('Chart rendering failed'); return <div>{children}</div>; }, CartesianGrid: () => null, XAxis: ({tickFormatter}: any) => <div data-slot="chart-axis">{tickFormatter('2026-10-10', 0)}<span>{tickFormatter('unavailable', -1)}</span></div>, YAxis: () => null}));
 
 beforeEach(() => {
   // Base UI scroll-area menus inspect Web Animations after closing; jsdom has no implementation.
@@ -35,6 +36,8 @@ beforeEach(() => {
   fixture.loading = false;
   fixture.reportParams = [];
   fixture.workspaceId = 1;
+  fixture.failChart = false;
+  fixture.reloadDocument.mockClear();
   fixture.sales = {summary: {verified_sales_count: 0, verified_revenue_cents: 0, net_sales_cents: 0, paid_orders_count: 0, items_sold_count: 0, average_order_cents: 0, pending_count: 0, manual_review_count: 0, currency: 'ETB'}, data: {data: []}, sales_trend: [], verification_allowance: {consumed: 0, remaining: 10, reserved: 0, limit: 10, is_pro: false}};
   fixture.report = {data: {events: {total: 0, data: []}, countries: {data: []}, referrers: {data: []}}};
   globalThis.IntersectionObserver = class {
@@ -221,4 +224,46 @@ it('recovers failed sales data from the card retry without a page reload', async
   fireEvent.click(within(widget as HTMLElement).getByRole('button', {name: 'Retry'}));
   expect(await screen.findByText('12345 ETB cents')).toBeTruthy();
   expect(screen.queryByText('Unable to load orders')).toBeNull();
+});
+
+
+it('renders a nonempty deferred engagement chart with date labels and original count', async () => {
+  fixture.report.data.events = {
+    granularity: 'day', total: 7,
+    data: [{date: '2026-10-10T12:00:00Z', value: 7}],
+  };
+  showDashboard();
+  const tooltip = await screen.findByText((_, node) =>
+    node?.getAttribute('data-slot') === 'chart-tooltip-content' &&
+    !!node.textContent?.includes('Engagements'),
+  );
+  const date = new Date('2026-10-10T12:00:00Z');
+  expect(tooltip.textContent).toContain(date.toLocaleDateString('en', {
+    day: '2-digit', weekday: 'short', month: 'short',
+  }));
+  expect(document.querySelector('[data-slot="chart-axis"]')?.textContent)
+    .toContain(date.toLocaleDateString('en', {day: '2-digit', weekday: 'short'}));
+  expect(document.querySelector('[data-slot="chart-axis"]')?.textContent)
+    .toContain('unavailable');
+  expect(document.getElementById('fillEngagements')).toBeTruthy();
+  expect(screen.queryByText('No engagement activity yet')).toBeNull();
+  expect(screen.getByRole('region', {name: 'Sales summary'})).toBeTruthy();
+});
+
+it('isolates a chart rendering failure and reloads only after explicit action', async () => {
+  fixture.sales.sales_trend = [{date: '2026-10-10', amount_cents: 4200}];
+  fixture.failChart = true;
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    showDashboard();
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Unable to load chart');
+    expect(screen.getByRole('region', {name: 'Sales summary'})).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'View all'})).toBeTruthy();
+    expect(fixture.reloadDocument).not.toHaveBeenCalled();
+    fireEvent.click(within(alert).getByRole('button', {name: 'Reload page'}));
+    expect(fixture.reloadDocument).toHaveBeenCalledTimes(1);
+  } finally {
+    consoleError.mockRestore();
+  }
 });
