@@ -156,6 +156,51 @@ class StorefrontEntitlementParityTest extends TestCase
         $this->assertNull($store->fresh()->back_half_changed_at);
     }
 
+    public function testFreeSlugEditDoesNotGrantUnrelatedCustomDomainAccess(): void
+    {
+        $creator = $this->creator();
+        $other = $this->creator();
+        $this->legacyFreePlan($creator);
+        $store = $this->store($creator, $creator->workspaces()->first()->id);
+        $foreignDomain = \Common\Domains\CustomDomain::query()->create([
+            'host' => 'https://other-store.example.test',
+            'user_id' => $other->id,
+            'workspace_id' => $other->workspaces()->first()->id,
+            'global' => false,
+        ]);
+        $this->asCreator($creator)->putJson("/api/v1/stores/{$store->id}", [
+            'back_half' => Str::lower(Str::random(8)),
+            'domain_id' => $foreignDomain->id,
+        ])->assertUnprocessable();
+        $this->assertNull($store->fresh()->back_half_changed_at);
+
+        // Even a Free owner with the pre-existing domain selection permission
+        // cannot use the new URL edit path to claim another tenant's domain.
+        settings()->save(['custom_domains.allow_select' => true]);
+        $permission = Permission::query()->firstOrCreate(['name' => 'links.create']);
+        $creator->permissions()->syncWithoutDetaching([
+            $permission->id => ['restrictions' => json_encode([['name' => 'back_half', 'value' => true]])],
+        ]);
+        $this->asCreator($creator)->putJson("/api/v1/stores/{$store->id}", [
+            'back_half' => Str::lower(Str::random(8)),
+            'domain_id' => $foreignDomain->id,
+        ])->assertUnprocessable();
+        $this->assertNull($store->fresh()->back_half_changed_at);
+
+        $ownDomain = \Common\Domains\CustomDomain::query()->create([
+            'host' => 'https://own-store.example.test',
+            'user_id' => $creator->id,
+            'workspace_id' => $store->workspace_id,
+            'global' => false,
+        ]);
+        // A legacy existing custom domain survives a Free suffix-only change.
+        $store->update(['domain_id' => $ownDomain->id]);
+        $this->asCreator($creator)->putJson("/api/v1/biolinks/{$store->id}", [
+            'back_half' => Str::lower(Str::random(8)),
+        ])->assertOk();
+        $this->assertSame($ownDomain->id, $store->fresh()->domain_id);
+    }
+
     public function testLegacyNullCapsHaveTheSamePublicApiAndSsrPricingLabel(): void
     {
         $free = $this->legacyFreePlan($this->creator());

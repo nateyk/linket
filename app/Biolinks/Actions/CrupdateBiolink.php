@@ -39,9 +39,10 @@ class CrupdateBiolink extends CrupdateLinkeable
         $isCreating = is_null($biolink);
 
         $slugPolicy = app(StoreSlugPolicy::class);
+        $freeStore = $biolink && $slugPolicy->isFreeStore($biolink);
         $specifiedData = $this->filterOutDataBasedOnUserPermissions(
             $specifiedData,
-            allowStoreSlugEdit: $biolink && $slugPolicy->isFreeStore($biolink),
+            allowStoreSlugEdit: $freeStore,
         );
 
         $inlineData = [
@@ -94,7 +95,11 @@ class CrupdateBiolink extends CrupdateLinkeable
                 ],
             ]);
         } else {
-            if (array_key_exists('back_half', $inlineData) && $inlineData['back_half'] !== $biolink->back_half) {
+            $slugChanged = array_key_exists('back_half', $inlineData) && $inlineData['back_half'] !== $biolink->back_half;
+            if ($freeStore && !Auth::user()?->hasPermission('admin')) {
+                $slugPolicy->validateFreeDomain($biolink, $inlineData, $slugChanged);
+            }
+            if ($slugChanged) {
                 $slugPolicy->validateChange($biolink, $inlineData['back_half']);
                 $inlineData['back_half_changed_at'] = now();
             }
