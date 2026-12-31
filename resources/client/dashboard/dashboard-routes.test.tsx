@@ -6,7 +6,9 @@ import {
 import {getBootstrapData, mergeBootstrapData, setBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import fs from 'node:fs';
 import {afterEach, describe, test, expect, vi} from 'vitest';
-import {queryClient} from '@common/http/query-client';
+import {createMemoryRouter} from 'react-router';
+import {apiClient, queryClient} from '@common/http/query-client';
+import {dashboardSalesOptions, defaultDashboardDateRange} from '@app/dashboard/dashboard-sales-queries';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {dashboardStoresListOptions} from '@app/dashboard/stores/stores-queries';
 
@@ -238,6 +240,85 @@ describe('dashboard homepage setting', () => {
     expect(normalizeHomepageValue('sales-payouts')).toBe('orders');
     expect(normalizeHomepageValue('orders')).toBe('orders');
     expect(normalizeHomepageValue(undefined)).toBe('');
+  });
+
+  test('overview starts the exact shared sales query without waiting for the API', async () => {
+    const originalBootstrap = getBootstrapData();
+    const originalWorkspace = useWorkspaceStore.getState().activeWorkspace;
+    const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockReturnValue(new Promise(() => {}));
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({data: {}});
+    try {
+      mergeBootstrapData({user: {id: 99}, settings: {dashboard: {homepage: undefined}}} as any);
+      useWorkspaceStore.setState({activeWorkspace: {id: 7} as any});
+      expect(indexRoute().loader()).toBeNull();
+      expect(prefetch).toHaveBeenCalledTimes(1);
+      const options = dashboardSalesOptions(7, defaultDashboardDateRange());
+      expect(prefetch.mock.calls[0]![0].queryKey).toEqual(options.queryKey);
+
+      // A later retry must remain attached to the original query's workspace.
+      useWorkspaceStore.setState({activeWorkspace: {id: 8} as any});
+      expect(dashboardSalesOptions(8, defaultDashboardDateRange()).queryKey).not.toEqual(options.queryKey);
+      const signal = new AbortController().signal;
+      await (options.queryFn as (context: {signal: AbortSignal}) => Promise<unknown>)({signal});
+      expect(get).toHaveBeenCalledWith('/api/v1/storefront/direct-orders', expect.objectContaining({
+        params: expect.objectContaining({workspace_id: 7, gateway: 'chapa', per_page: 5}),
+        signal,
+      }));
+
+      mergeBootstrapData({settings: {dashboard: {homepage: 'items'}}} as any);
+      expect(indexRoute().loader().headers.get('Location')).toBe('/dashboard/items');
+      expect(prefetch).toHaveBeenCalledTimes(1);
+
+      mergeBootstrapData({user: null, settings: {dashboard: {homepage: undefined}}} as any);
+      expect(indexRoute().loader()).toBeNull();
+      expect(prefetch).toHaveBeenCalledTimes(1);
+    } finally {
+      prefetch.mockRestore();
+      get.mockRestore();
+      useWorkspaceStore.setState({activeWorkspace: originalWorkspace});
+      setBootstrapData(originalBootstrap);
+    }
+  });
+
+  test('react router runs the Overview prefetch before its lazy module resolves', async () => {
+    const originalBootstrap = getBootstrapData();
+    const originalWorkspaces = useWorkspaceStore.getState();
+    const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockReturnValue(new Promise(() => {}));
+    let release: () => void = () => {};
+    const loadingPage = new Promise<void>(resolve => {release = resolve;});
+    const lazy = vi.fn(async () => {
+      await loadingPage;
+      return {Component: () => null};
+    });
+    const workspace = {id: 7} as any;
+    mergeBootstrapData({user: {id: 99}, settings: {dashboard: {homepage: undefined}}} as any);
+    useWorkspaceStore.setState({workspaces: [workspace], activeWorkspace: workspace});
+    // Real React Router + production middleware and loader. Only the lazy
+    // page factory is controlled so we can prove the waterfall is gone.
+    const router = createMemoryRouter([{
+      path: '/dashboard',
+      middleware: dashboardRoutes[0].middleware,
+      children: [{index: true, loader: indexRoute().loader, lazy}],
+    }], {initialEntries: ['/dashboard']});
+    try {
+      await vi.waitFor(() => {
+        expect(lazy).toHaveBeenCalledTimes(1);
+        expect(prefetch).toHaveBeenCalledTimes(1);
+      });
+      expect(router.state.initialized).toBe(false);
+      release();
+      await vi.waitFor(() => expect(router.state.initialized).toBe(true));
+      expect(router.state.errors).toBeNull();
+    } finally {
+      release();
+      router.dispose();
+      prefetch.mockRestore();
+      useWorkspaceStore.setState({
+        workspaces: originalWorkspaces.workspaces,
+        activeWorkspace: originalWorkspaces.activeWorkspace,
+      });
+      setBootstrapData(originalBootstrap);
+    }
   });
 
   test('index loader redirects the old sales homepage to orders', async () => {

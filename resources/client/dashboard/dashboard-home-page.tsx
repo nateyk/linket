@@ -1,9 +1,8 @@
-import {dashboardReadQueryOptions} from '@app/dashboard/shared/dashboard-read-query-options';
+import {dashboardSalesOptions, defaultDashboardDateRange} from '@app/dashboard/dashboard-sales-queries';
 import {trackedEventsReportOptions} from '@app/dashboard/reports/tracked-events-queries';
 import {CreatorSetupChecklist} from './creator-setup-checklist';
 import type {GenerateTrackedEventsReport200Data} from '@app/gen/schemas/generate-tracked-events-report200-data';
 import {ReportDateSelector} from '@common/admin/analytics/report-date-selector';
-import {apiClient} from '@common/http/query-client';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {StaticPageTitle} from '@common/seo/static-page-title';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
@@ -23,7 +22,6 @@ import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Table} from '@shadcn/table/table';
 import {useQuery} from '@tanstack/react-query';
 import {DateRangeValue} from '@ui/forms/input-field/date/date-range-picker/date-range-value';
-import {DateRangePresets} from '@ui/forms/input-field/date/date-range-picker/dialog/date-range-presets';
 import {FormattedCurrency} from '@ui/i18n/formatted-currency';
 import {FormattedNumber} from '@ui/i18n/formatted-number';
 import {FormattedRelativeTime} from '@ui/i18n/formatted-relative-time';
@@ -46,36 +44,8 @@ import {ReactNode, useCallback, useRef, useState} from 'react';
 import {Area, AreaChart, CartesianGrid, XAxis, YAxis} from 'recharts';
 import {Link} from 'react-router';
 
-type SalesSummary = {
-  net_sales_cents: number;
-  paid_orders_count: number;
-  items_sold_count: number;
-  average_order_cents: number;
-  currency: string;
-};
-
-type SalesResponse = {
-  summary: SalesSummary;
-  data: {data: DashboardOrder[]};
-  sales_trend: {date: string; amount_cents: number}[];
-};
-
-type DashboardOrder = {
-  uuid: string;
-  status: string;
-  gross_amount_cents: number;
-  currency: string;
-  buyer_name?: string | null;
-  buyer_email?: string | null;
-  created_at?: string;
-  paid_at?: string;
-  product?: {title: string; cover_url?: string | null} | null;
-};
-
 export function Component() {
-  const [dateRange, setDateRange] = useState<DateRangeValue>(() =>
-    DateRangePresets[2]!.getRangeValue(),
-  );
+  const [dateRange, setDateRange] = useState<DateRangeValue>(defaultDashboardDateRange);
 
   const title = <Trans message="Overview" />;
 
@@ -927,18 +897,7 @@ function WidgetErrorState({title, onRetry, isRetrying}: WidgetRetryProps & {titl
 
 function useDashboardSales(dateRange?: DateRangeValue) {
   const workspaceId = useWorkspaceStore(s => s.activeWorkspace?.id);
-  const from = dateRange?.start.toString().slice(0, 10);
-  const to = dateRange?.end.toString().slice(0, 10);
-  return useQuery({
-    ...dashboardReadQueryOptions,
-    queryKey: ['dashboard-sales-summary', workspaceId, from, to],
-    queryFn: async ({signal}) => {
-      const response = await apiClient.get<SalesResponse>(
-        '/api/v1/storefront/direct-orders', {params: {gateway: 'chapa', from, to, per_page: 5}, signal, timeout: 15000},
-      );
-      return response.data;
-    },
-  });
+  return useQuery(dashboardSalesOptions(workspaceId, dateRange));
 }
 
 type ReportMetric = keyof GenerateTrackedEventsReport200Data;
