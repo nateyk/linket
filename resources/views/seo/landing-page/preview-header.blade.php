@@ -10,7 +10,7 @@
       'Resources' => $resources,
   ];
   $navClass = 'inline-flex h-9 items-center justify-center gap-1 rounded-button px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground';
-  $buttonClass = 'inline-flex h-9 shrink-0 items-center justify-center rounded-button border border-transparent px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-foreground';
+  $buttonClass = 'inline-flex h-9 shrink-0 items-center justify-center rounded-button border px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-foreground';
   $themeClass = 'inline-flex size-9 shrink-0 items-center justify-center rounded-button text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-foreground';
 @endphp
 <header data-slot="public-header" class="sticky top-0 z-50 w-full border-b border-border bg-background text-foreground">
@@ -62,7 +62,7 @@
         @include('seo.landing-page.preview-theme-toggle')
       @endif
       @guest
-        <a href="/login" class="{{ $buttonClass }} text-foreground hover:bg-accent">{{ __('Sign in') }}</a>
+        <a href="/login" class="{{ $buttonClass }} border-transparent text-foreground hover:bg-accent">{{ __('Sign in') }}</a>
         @unless (settings('registration.disable'))
           <a href="/register" class="{{ $buttonClass }} border-primary bg-primary text-primary-foreground">{{ __('Start free') }}</a>
         @endunless
@@ -78,7 +78,7 @@
         <summary aria-label="{{ __('Open navigation menu') }}" class="inline-flex size-11 cursor-pointer items-center justify-center rounded-button hover:bg-accent focus-visible:outline-2 focus-visible:outline-foreground">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </summary>
-        <div class="fixed inset-x-0 top-16 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-border bg-background p-4 shadow-lg">
+        <div class="fixed top-16 right-0 bottom-0 z-50 w-4/5 max-w-xs overflow-y-auto border-l border-border bg-background p-4 shadow-lg sm:max-w-sm">
           <nav aria-label="{{ __('Mobile navigation') }}" class="grid gap-2">
             @foreach ($groups as $label => $links)
               <details data-home-menu>

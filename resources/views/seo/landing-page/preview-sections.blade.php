@@ -1,9 +1,14 @@
 {{-- The actual first-paint sections are generated from the same resolved
      loader list as React. The crawler/noscript SEO markup remains separate. --}}
 @foreach ($sections ?? [] as $index => $section)
-  @continue($section['name'] === 'footer' || str_starts_with($section['name'], 'hero-'))
+  @continue($section['name'] === 'footer')
   <div @if ($anchors[$index] !== '') id="{{ $anchors[$index] }}" @endif @if ($showcase) data-showcase-section="{{ $section['name'] }}" @endif>
     @switch($section['name'])
+      @case('hero-split-with-screenshot')
+      @case('hero-simple-centered')
+      @case('hero-with-background-image')
+        @include('seo.landing-page.preview-hero', ['hero' => $section])
+        @break
       @case('features-grid')
         @if ($showcase && ($section['presentation'] ?? '') === 'journey')
           @include('seo.landing-page.preview-journey')

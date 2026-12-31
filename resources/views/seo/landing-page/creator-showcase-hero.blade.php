@@ -26,7 +26,7 @@
           alt="{{ trim($hero['imageAlt'] ?? '') ?: __('Linket storefront preview') }}"
           @if (!empty($hero['showcaseImage']['width'])) width="{{ $hero['showcaseImage']['width'] }}" @endif
           @if (!empty($hero['showcaseImage']['height'])) height="{{ $hero['showcaseImage']['height'] }}" @endif
-          fetchpriority="high" decoding="async" class="block h-auto w-full"
+          fetchpriority="{{ ($index ?? 0) === 0 ? 'high' : 'auto' }}" decoding="async" class="block h-auto w-full"
         >
       </figure>
     @else

@@ -16,7 +16,8 @@
     preview.addEventListener('pointerdown', () => {
       preview.dataset.homePointer = 'active';
       clearTimeout(pointerTimeout);
-      pointerTimeout = setTimeout(clearPointer, 5000);
+      notify();
+      // Keep the pressed target connected until pointerup/cancel or blur.
     }, capture);
     document.addEventListener('pointerup', () => {
       if (preview.dataset.homePointer) {
@@ -40,7 +41,10 @@
       menus().forEach(menu => { if (!menu.contains(target)) menu.open = false; });
     }
     document.addEventListener('pointerdown', event => closeMenusExcept(event.target), capture);
-    preview.addEventListener('toggle', notify, true);
+    window.addEventListener('resize', () => {
+      menus().forEach(menu => { if (!menu.getClientRects().length) menu.open = false; });
+    }, {signal: listeners.signal});
+    preview.addEventListener('toggle', notify, capture);
     preview.addEventListener('focusout', () => setTimeout(notify, 0));
     preview.addEventListener('click', event => {
       const link = event.target.closest('[data-home-menu] a');

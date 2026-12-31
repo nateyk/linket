@@ -27,7 +27,11 @@
   }
   $features = ($plan['pricing_features'] ?? []) ?: ($plan['feature_list'] ?? []);
 @endphp
-<article @if ($visualPreview) class="home-preview-plan" data-landing-tier="{{ !empty($plan['free']) ? 'free' : (($plan['system_key'] ?? null) === 'pro' || !empty($plan['recommended']) ? 'pro' : 'other') }}" @endif>
+@if ($visualPreview)
+  <article class="home-preview-plan" data-landing-tier="{{ !empty($plan['free']) ? 'free' : (($plan['system_key'] ?? null) === 'pro' || !empty($plan['recommended']) ? 'pro' : 'other') }}">
+@else
+  <article>
+@endif
   <h3>{{ $plan['name'] }}</h3>
   @if (!empty($plan['description']))
     <p>{{ $plan['description'] }}</p>
@@ -48,7 +52,11 @@
               ->formatCurrency($amount, $currency) ?: "$number $currency";
       }
     @endphp
-    <p @if ($visualPreview) class="home-preview-plan-price" @endif>{{ $formatted }} / {{ $price['interval'] ?? 'month' }}</p>
+    @if ($visualPreview)
+      <p class="home-preview-plan-price">{{ $formatted }} / {{ $price['interval'] ?? 'month' }}</p>
+    @else
+      <p>{{ $formatted }} / {{ $price['interval'] ?? 'month' }}</p>
+    @endif
     @if (!$visualPreview && $annual && ($plan['system_key'] ?? null) === 'pro')
       <p>{{ number_format($annual['amount'], 2) }} {{ $annual['currency'] }} / year</p>
     @elseif (!$visualPreview && $annual)

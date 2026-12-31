@@ -17,6 +17,8 @@
         <div class="light">@include('seo.landing-page.preview-storefront-demo', ['previewVariant' => 'grid'])</div>
       @elseif ($showcase && $stockCheckout)
         @include('seo.landing-page.preview-checkout-demo')
+      @elseif ($showcase)
+        @include('seo.landing-page.preview-feature-artwork')
       @else
         @include('seo.landing-page.preview-image', ['media' => $section['image'], 'mediaAlt' => $section['imageAlt'] ?? '', 'mediaClasses' => 'home-preview-feature-image'])
       @endif
