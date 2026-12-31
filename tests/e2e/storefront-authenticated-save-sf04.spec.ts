@@ -287,6 +287,9 @@ test('store settings fits mobile screens and displays the actual default domain'
     const input = dialog.locator('input[placeholder="Storefront URL slug"]');
     await expect(input).toBeVisible();
     await expect(input).toHaveValue(data.slug);
+    if (await input.isEnabled()) {
+      await expect(dialog.getByText('Your old public URL redirects for 30 days, then becomes available to another creator.')).toBeVisible();
+    }
     for (const name of ['Tracking', 'Retargeting', 'Password', 'Schedule', 'Update']) {
       const control = dialog.getByRole('button', {name, exact: true});
       await expect(control).toBeVisible();

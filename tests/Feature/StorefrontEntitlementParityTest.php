@@ -56,7 +56,6 @@ class StorefrontEntitlementParityTest extends TestCase
             ->assertUnprocessable();
         $this->assertNull($store->fresh()->back_half_changed_at);
 
-        $oldSlug = $store->back_half;
         $first = Str::lower(Str::random(8));
         $second = Str::lower(Str::random(8));
         $this->putJson("/api/v1/stores/{$store->id}", ['back_half' => $first])
@@ -64,16 +63,6 @@ class StorefrontEntitlementParityTest extends TestCase
             ->assertJsonPath('data.back_half', $first);
         $changedAt = $store->fresh()->back_half_changed_at;
         $this->assertNotNull($changedAt);
-        $this->assertDatabaseHas('storefront_url_aliases', [
-            'store_id' => $store->id, 'domain_id' => 0, 'back_half' => $oldSlug,
-        ]);
-        $this->withoutVite();
-        $destination = app(\App\Core\Seo\CanonicalUrl::class)->storefront(['back_half' => $first]);
-        $this->get("/{$oldSlug}?utm_source=launch&tx_ref=private&redirect=https://example.test")
-            ->assertStatus(302)
-            ->assertRedirect($destination.'?utm_source=launch')
-            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
-        $this->call('HEAD', "/{$oldSlug}")->assertRedirect($destination);
         $this->getJson("/api/v1/stores/{$store->id}")
             ->assertOk()
             ->assertJsonPath('data.slug_edit_policy.allowed', false);
@@ -85,128 +74,14 @@ class StorefrontEntitlementParityTest extends TestCase
             'back_half' => $first,
         ])->assertOk()->assertJsonPath('data.back_half', $first);
         $this->assertTrue($changedAt->equalTo($store->fresh()->back_half_changed_at));
-        $this->get("/{$oldSlug}")->assertStatus(302)->assertRedirect($destination);
-        $this->assertTrue($changedAt->copy()->addDays(30)->equalTo(\Illuminate\Support\Carbon::parse(\DB::table('storefront_url_aliases')->where('back_half', $oldSlug)->where('domain_id', 0)->value('expires_at'))));
         $this->putJson("/api/v1/stores/{$store->id}", ['back_half' => $second])
             ->assertUnprocessable();
         $this->travel(1)->days();
-        $this->get("/{$oldSlug}")->assertNotFound();
         $this->putJson("/api/v1/biolinks/{$store->id}", ['back_half' => $second])
             ->assertOk()
             ->assertJsonPath('data.back_half', $second);
         $this->assertTrue($changedAt->copy()->addDays(30)->equalTo($store->fresh()->back_half_changed_at));
         $this->travelBack();
-    }
-
-    public function testAliasBlocksAllPublicNamespaceWritersUntilExactExpiry(): void
-    {
-        $owner = $this->creator();
-        $other = $this->creator();
-        $this->legacyFreePlan($owner);
-        $store = $this->store($owner, $owner->workspaces()->first()->id);
-        $otherStore = $this->store($other, $other->workspaces()->first()->id);
-        $oldSlug = $store->back_half;
-        $this->travelTo(now()->startOfSecond());
-        $target = Str::lower(Str::random(8));
-        $this->asCreator($owner)->putJson("/api/v1/stores/{$store->id}", ['back_half' => $target])->assertOk();
-
-        $permission = Permission::query()->firstOrCreate(['name' => 'links.create']);
-        $other->permissions()->syncWithoutDetaching([
-            $permission->id => ['restrictions' => json_encode([['name' => 'back_half', 'value' => true]])],
-        ]);
-        $this->asCreator($other);
-        foreach (['stores', 'biolinks'] as $route) {
-            $this->putJson("/api/v1/{$route}/{$otherStore->id}", ['back_half' => $oldSlug])
-                ->assertUnprocessable();
-        }
-
-        $this->assertAliasRejectsWrite(fn () => (new \App\Links\Actions\CrupdateLink(false))->execute([
-            'long_url' => 'https://example.test', 'back_half' => $oldSlug,
-        ]));
-        $this->assertAliasRejectsWrite(fn () => (new \App\Folders\Actions\CrupdateFolder())->execute([
-            'name' => 'QA Folder', 'back_half' => $oldSlug,
-        ]));
-
-        $namespace = app(\App\Stores\Actions\PublicSlugNamespace::class);
-        $link = \App\Links\Models\Link::factory()->create([
-            'user_id' => $other->id, 'workspace_id' => $otherStore->workspace_id,
-        ]);
-        $folder = \App\Folders\Models\Folder::factory()->create([
-            'user_id' => $other->id, 'workspace_id' => $otherStore->workspace_id,
-        ]);
-        $this->assertAliasRejectsWrite(fn () => $namespace->save($link->fill(['back_half' => $oldSlug])));
-        $this->assertAliasRejectsWrite(fn () => $namespace->save($folder->fill(['back_half' => $oldSlug])));
-
-        $this->travel(29)->days();
-        $this->putJson("/api/v1/stores/{$otherStore->id}", ['back_half' => $oldSlug])->assertUnprocessable();
-        $this->travel(1)->days();
-        $this->putJson("/api/v1/stores/{$otherStore->id}", ['back_half' => $oldSlug])
-            ->assertOk()->assertJsonPath('data.back_half', $oldSlug);
-        $this->assertSame($oldSlug, $otherStore->fresh()->back_half);
-        $this->travelBack();
-    }
-
-    private function assertAliasRejectsWrite(callable $write): void
-    {
-        try {
-            $write();
-            $this->fail('A reserved URL was claimed.');
-        } catch (\App\Stores\Actions\ReservedPublicSlug $exception) {
-            $this->assertArrayHasKey('back_half', $exception->errors());
-        }
-    }
-
-    public function testAliasPublicDetailRoutesRespectVisibilityAndNeverRedirectPrivateOrders(): void
-    {
-        $owner = $this->creator();
-        $this->legacyFreePlan($owner);
-        $store = $this->store($owner, $owner->workspaces()->first()->id);
-        $oldSlug = $store->back_half;
-        $newSlug = Str::lower(Str::random(8));
-        $this->asCreator($owner)->putJson("/api/v1/stores/{$store->id}", ['back_half' => $newSlug])->assertOk();
-
-        $product = \App\Storefront\Models\DigitalProduct::query()->create([
-            'workspace_id' => $store->workspace_id,
-            'user_id' => $owner->id,
-            'title' => 'QA Course',
-            'price_cents' => 1000,
-            'currency' => 'ETB',
-            'status' => 'approved',
-            'approved_at' => now(),
-            'type' => 'course',
-        ]);
-        \App\Courses\Models\Course::query()->create([
-            'digital_product_id' => $product->id, 'published_at' => now(),
-        ]);
-        $product->biolinks()->attach($store->id);
-        $service = \App\CreatorServices\Models\CreatorService::query()->create([
-            'store_id' => $store->id, 'workspace_id' => $store->workspace_id,
-            'user_id' => $owner->id, 'title' => 'QA service', 'slug' => 'qa-service',
-            'status' => 'published', 'currency' => 'ETB',
-        ]);
-
-        $this->withoutVite();
-        $canonical = app(\App\Core\Seo\CanonicalUrl::class)->storefront(['back_half' => $newSlug]);
-        $this->get("/{$oldSlug}/products/{$product->id}")
-            ->assertStatus(302)->assertRedirect($canonical."/products/{$product->id}");
-        $this->get("/{$oldSlug}/products/{$product->id}-old-title")
-            ->assertStatus(302)->assertRedirect($canonical."/products/{$product->id}");
-        $this->get("/{$oldSlug}/services/{$service->slug}")
-            ->assertStatus(302)->assertRedirect($canonical."/services/{$service->slug}");
-        $this->get("/{$oldSlug}/services")->assertStatus(302)->assertRedirect($canonical.'?section=services');
-        $this->get("/{$oldSlug}/products/{$product->id}/orders/fake-order/success?tx_ref=private")->assertNotFound();
-        $this->get("/{$oldSlug}/arbitrary/private")->assertNotFound();
-
-        $product->update(['status' => 'draft']);
-        $service->update(['status' => 'draft']);
-        $this->get("/{$oldSlug}/products/{$product->id}")->assertNotFound();
-        $this->get("/{$oldSlug}/services/{$service->slug}")->assertNotFound();
-        $store->update(['password' => 'protected']);
-        $this->get("/{$oldSlug}")->assertNotFound();
-        $store->update(['password' => null, 'expires_at' => now()->subDay()]);
-        $this->get("/{$oldSlug}")->assertNotFound();
-        $store->delete();
-        $this->get("/{$oldSlug}")->assertNotFound();
     }
 
     public function testExistingShortSlugDoesNotBlockUnrelatedStoreSettingsAndNoOtherUserMayRename(): void

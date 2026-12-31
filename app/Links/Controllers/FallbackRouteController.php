@@ -10,6 +10,7 @@ use App\HelpCenter\Models\HcArticle;
 use App\HelpCenter\Models\HcCategory;
 use App\QrCodes\Controllers\QrCodesController;
 use App\Stores\Actions\StoreAliasRedirect;
+use App\Stores\Actions\StoreAliasLocation;
 use App\Links\Actions\LinkeablePublicPolicy;
 use App\Analytics\Actions\LogTrackedEvent;
 use App\Entitlements\Entitlements;
@@ -199,7 +200,7 @@ class FallbackRouteController extends Controller
         $linkeable = $this->findLinkeable($parts['backHalf']);
         // Exact single-segment paths only; never QR, dashboard, arbitrary suffixes or subdomain shorthand.
         if ($parts['route'] === null && trim($path, '/') === $parts['backHalf']) {
-            $redirect = app(StoreAliasRedirect::class)->storefront($parts['backHalf'], $linkeable);
+            $redirect = app(StoreAliasRedirect::class)->storefront(StoreAliasLocation::forRequest($parts['backHalf']), $linkeable);
             if ($redirect) {
                 return $redirect;
             }

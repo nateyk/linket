@@ -9,6 +9,7 @@ use App\Links\Linkeable\CrupdateLinkeable;
 use App\Models\User;
 use App\Stores\Models\Store;
 use App\Stores\Actions\StoreSlugPolicy;
+use App\Stores\Actions\StoreDomainAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use App\Webhooks\Models\Webhook;
@@ -140,7 +141,7 @@ class CrupdateBiolink extends CrupdateLinkeable
     ): Store {
         $slugChanged = array_key_exists('back_half', $inlineData) && $inlineData['back_half'] !== $biolink->back_half;
         if ($freeStore && !Auth::user()?->hasPermission('admin')) {
-            $slugPolicy->validateFreeDomain($biolink, $inlineData, $slugChanged);
+            app(StoreDomainAccess::class)->validate($biolink, $inlineData, $slugChanged);
         }
         if ($slugChanged) {
             $slugPolicy->validateChange($biolink, $inlineData['back_half']);
