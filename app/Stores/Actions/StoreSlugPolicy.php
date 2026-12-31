@@ -16,7 +16,7 @@ final class StoreSlugPolicy
     public function isFreeStore(Store $store): bool
     {
         // Use the workspace owner's tier, not the delegated actor's tier.
-        $ownerId = Workspace::query()->whereKey($store->workspace_id)->value('owner_id') ?? $store->user_id;
+        $ownerId = $this->ownerId($store);
         $owner = User::query()->find($ownerId);
         $plan = $owner ? app(Entitlements::class)->planFor($owner) : null;
 
@@ -53,22 +53,53 @@ final class StoreSlugPolicy
             return;
         }
 
-        if ($domainChanged && (!settings('custom_domains.allow_select')
-            || !Auth::user()?->getRestrictionValue('links.create', 'back_half'))) {
-            throw ValidationException::withMessages(['domain_id' => __('You cannot change the storefront domain.')]);
+        $this->validateDomainChangePermission($domainChanged);
+
+        if ($domainId === 0) {
+            return;
         }
 
-        if ($domainId !== 0) {
-            $domain = CustomDomain::query()->find($domainId);
-            $ownerId = Workspace::query()->whereKey($store->workspace_id)->value('owner_id') ?? $store->user_id;
-            $sameWorkspace = $domain?->workspace_id && $store->workspace_id
-                && (int) $domain->workspace_id === (int) $store->workspace_id;
-            $legacyOwner = $domain && !$domain->workspace_id && $ownerId
-                && (int) $domain->user_id === (int) $ownerId;
-            if (!$domain || (!$domain->global && !$sameWorkspace && !$legacyOwner)) {
-                throw ValidationException::withMessages(['domain_id' => __('Select a domain available to this storefront.')]);
-            }
+        if (!$this->domainIsAvailable($store, $domainId)) {
+            throw ValidationException::withMessages(['domain_id' => __('Select a domain available to this storefront.')]);
         }
+    }
+
+    private function validateDomainChangePermission(bool $domainChanged): void
+    {
+        if (!$domainChanged || $this->canSelectDomain()) {
+            return;
+        }
+
+        throw ValidationException::withMessages(['domain_id' => __('You cannot change the storefront domain.')]);
+    }
+
+    private function canSelectDomain(): bool
+    {
+        return (bool) settings('custom_domains.allow_select')
+            && (bool) Auth::user()?->getRestrictionValue('links.create', 'back_half');
+    }
+
+    private function domainIsAvailable(Store $store, int $domainId): bool
+    {
+        $domain = CustomDomain::query()->find($domainId);
+        if (!$domain) {
+            return false;
+        }
+        if ($domain->global) {
+            return true;
+        }
+        if ($domain->workspace_id) {
+            return (int) $domain->workspace_id === (int) $store->workspace_id;
+        }
+
+        $ownerId = $this->ownerId($store);
+        return $ownerId && (int) $domain->user_id === (int) $ownerId;
+    }
+
+    private function ownerId(Store $store): ?int
+    {
+        $id = Workspace::query()->whereKey($store->workspace_id)->value('owner_id') ?? $store->user_id;
+        return $id === null ? null : (int) $id;
     }
 
     public function validateChange(Store $store, ?string $slug): void

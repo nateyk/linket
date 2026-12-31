@@ -57,54 +57,9 @@ class CrupdateBiolink extends CrupdateLinkeable
             ]),
         ];
 
-        if ($isCreating) {
-            $creator = isset($inlineData['user_id'])
-                ? User::query()->find($inlineData['user_id'])
-                : Auth::user();
-            $accountSlug = $creator?->username
-                ?: $creator?->name
-                ?: Str::before((string) $creator?->email, '@');
-            $defaultSlug = Str::slug($accountSlug) ?: Str::random(5);
-            if (
-                ! isset($inlineData['back_half'])
-                && Biolink::query()
-                    ->where('user_id', $creator?->id ?? Auth::id())
-                    ->exists()
-            ) {
-                $defaultSlug = Str::random(5);
-            }
-
-            $biolink = Biolink::query()->create([
-                ...$inlineData,
-                'user_id' => $inlineData['user_id'] ?? Auth::id(),
-                'back_half' => $inlineData['back_half'] ?? $defaultSlug,
-                'builder_mode' => Biolink::BUILDER_MODE_CREATOR_PROFILE,
-                'profile_config' => [
-                    'display_name' => $creator?->name ?: $creator?->username ?: $inlineData['name'],
-                    'profile_title' => '',
-                    'bio' => 'Welcome to my storefront — explore my work and find ways to connect.',
-                    'about_html' => '<p>Welcome to my storefront. I share my work, current projects, and ways to get in touch.</p>',
-                    'avatar_url' => $creator?->image ?: asset('images/linket-default-avatar-v1.svg'),
-                    'cover_url' => asset('images/linket-default-cover-v1.svg'),
-                    'available_for_work' => false,
-                    'allow_customer_messages' => true,
-                    'skills' => [],
-                    'follow_url' => null,
-                    'contact_url' => null,
-                    'social_links' => [],
-                ],
-            ]);
-        } else {
-            $slugChanged = array_key_exists('back_half', $inlineData) && $inlineData['back_half'] !== $biolink->back_half;
-            if ($freeStore && !Auth::user()?->hasPermission('admin')) {
-                $slugPolicy->validateFreeDomain($biolink, $inlineData, $slugChanged);
-            }
-            if ($slugChanged) {
-                $slugPolicy->validateChange($biolink, $inlineData['back_half']);
-                $inlineData['back_half_changed_at'] = now();
-            }
-            $biolink->fill($inlineData)->save();
-        }
+        $biolink = $isCreating
+            ? $this->createStore($inlineData)
+            : $this->updateStore($biolink, $inlineData, $freeStore, $slugPolicy);
 
         $this->saveLinkeableRules($biolink, $specifiedData);
         $this->saveLinkeableTags($biolink, $specifiedData);
@@ -127,6 +82,70 @@ class CrupdateBiolink extends CrupdateLinkeable
             'user_id' => $biolink->user_id,
         ]);
 
+        return $biolink;
+    }
+
+    private function createStore(array $inlineData): Store
+    {
+        $creator = isset($inlineData['user_id'])
+            ? User::query()->find($inlineData['user_id'])
+            : Auth::user();
+
+        return Biolink::query()->create([
+            ...$inlineData,
+            'user_id' => $inlineData['user_id'] ?? Auth::id(),
+            'back_half' => $inlineData['back_half'] ?? $this->initialStoreSlug($creator),
+            'builder_mode' => Biolink::BUILDER_MODE_CREATOR_PROFILE,
+            'profile_config' => $this->initialProfileConfig($creator, $inlineData),
+        ]);
+    }
+
+    private function initialStoreSlug(?User $creator): string
+    {
+        if (Biolink::query()->where('user_id', $creator?->id ?? Auth::id())->exists()) {
+            return Str::random(5);
+        }
+
+        $accountSlug = $creator?->username
+            ?: $creator?->name
+            ?: Str::before((string) $creator?->email, '@');
+
+        return Str::slug($accountSlug) ?: Str::random(5);
+    }
+
+    private function initialProfileConfig(?User $creator, array $inlineData): array
+    {
+        return [
+            'display_name' => $creator?->name ?: $creator?->username ?: $inlineData['name'],
+            'profile_title' => '',
+            'bio' => 'Welcome to my storefront — explore my work and find ways to connect.',
+            'about_html' => '<p>Welcome to my storefront. I share my work, current projects, and ways to get in touch.</p>',
+            'avatar_url' => $creator?->image ?: asset('images/linket-default-avatar-v1.svg'),
+            'cover_url' => asset('images/linket-default-cover-v1.svg'),
+            'available_for_work' => false,
+            'allow_customer_messages' => true,
+            'skills' => [],
+            'follow_url' => null,
+            'contact_url' => null,
+            'social_links' => [],
+        ];
+    }
+
+    private function updateStore(
+        Store $biolink,
+        array $inlineData,
+        bool $freeStore,
+        StoreSlugPolicy $slugPolicy,
+    ): Store {
+        $slugChanged = array_key_exists('back_half', $inlineData) && $inlineData['back_half'] !== $biolink->back_half;
+        if ($freeStore && !Auth::user()?->hasPermission('admin')) {
+            $slugPolicy->validateFreeDomain($biolink, $inlineData, $slugChanged);
+        }
+        if ($slugChanged) {
+            $slugPolicy->validateChange($biolink, $inlineData['back_half']);
+            $inlineData['back_half_changed_at'] = now();
+        }
+        $biolink->fill($inlineData)->save();
         return $biolink;
     }
 }
