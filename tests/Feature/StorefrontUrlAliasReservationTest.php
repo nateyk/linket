@@ -63,7 +63,43 @@ class StorefrontUrlAliasReservationTest extends TestCase
         $this->putJson("/api/v1/stores/{$otherStore->id}", ['back_half' => $oldSlug])
             ->assertOk()->assertJsonPath('data.back_half', $oldSlug);
         $this->assertSame($oldSlug, $otherStore->fresh()->back_half);
+        // Direct action-level second claim cannot race past form validation.
+        $this->assertAliasRejectsWrite(fn () => $namespace->save($link->fresh()->fill(['back_half' => $oldSlug])));
         $this->travelBack();
+    }
+
+    public function testCustomDomainAliasReservesOnlyItsActualNamespace(): void
+    {
+        $owner = $this->creator();
+        $other = $this->creator();
+        $store = $this->store($owner, $owner->workspaces()->first()->id);
+        $domain = \Common\Domains\CustomDomain::query()->create([
+            'host' => 'https://alias-domain.example.test', 'user_id' => $owner->id,
+            'workspace_id' => $store->workspace_id, 'global' => false,
+        ]);
+        $store->update(['domain_id' => $domain->id]);
+        $oldSlug = $store->back_half;
+        $namespace = app(\App\Stores\Actions\PublicSlugNamespace::class);
+        $namespace->save($store->fill(['back_half' => Str::lower(Str::random(8))]));
+
+        $this->assertDatabaseHas('storefront_url_aliases', [
+            'store_id' => $store->id, 'domain_id' => $domain->id, 'back_half' => $oldSlug,
+        ]);
+        $this->assertDatabaseMissing('storefront_url_aliases', [
+            'store_id' => $store->id, 'domain_id' => 0, 'back_half' => $oldSlug,
+        ]);
+        $folder = $namespace->save(new \App\Folders\Models\Folder([
+            'name' => 'Independent default domain', 'user_id' => $other->id,
+            'workspace_id' => $other->workspaces()->first()->id,
+            'domain_id' => 0, 'back_half' => $oldSlug, 'clicks_count' => 0,
+        ]));
+        $this->assertSame($oldSlug, $folder->back_half);
+
+        $this->assertAliasRejectsWrite(fn () => $namespace->save(new \App\Links\Models\Link([
+            'long_url' => 'https://example.test', 'type' => 'direct', 'user_id' => $other->id,
+            'workspace_id' => $other->workspaces()->first()->id,
+            'domain_id' => $domain->id, 'back_half' => $oldSlug,
+        ])));
     }
 
     private function assertAliasRejectsWrite(callable $write): void

@@ -53,6 +53,7 @@ final class PublicSlugNamespace
         $newSlug = (string) $model->back_half;
         $this->lockSlugs($oldSlug, $newSlug);
         $this->checkReservation($model);
+        $this->assertLiveNamespaceAvailable($model);
 
         $changed = $model instanceof Store && $model->exists && $oldSlug !== $newSlug;
         if ($changed) {
@@ -106,6 +107,38 @@ final class PublicSlugNamespace
             ->all();
 
         return [0, ...$connected];
+    }
+
+    /**
+     * Form-request uniqueness runs before the write lock. Repeat the same
+     * namespace check while holding the slug lock so an expired name cannot
+     * be claimed by two concurrent writers.
+     */
+    private function assertLiveNamespaceAvailable(Linkeable $model): void
+    {
+        foreach (['links', 'folders', (new Store())->getTable()] as $table) {
+            if ($this->hasLiveClaim($model, $table)) {
+                throw ReservedPublicSlug::withMessages(['back_half' => __('This URL is already in use.')]);
+            }
+        }
+    }
+
+    private function hasLiveClaim(Linkeable $model, string $table): bool
+    {
+        $query = DB::table($table)->where('back_half', $model->back_half);
+        if ($model->exists && $model->getTable() === $table) {
+            $query->where('id', '!=', $model->id);
+        }
+
+        if ($model->domain_id) {
+            $query->where('domain_id', $model->domain_id);
+        } else {
+            $query->where(fn ($builder) => $builder->whereNull('domain_id')->orWhere('domain_id', 0));
+        }
+
+        // A locking read sees a claim committed before this lock was obtained,
+        // even when the caller is within an older repeatable-read transaction.
+        return (bool) $query->lockForUpdate()->first(['id']);
     }
 
     private function checkReservation(Linkeable $model): void
