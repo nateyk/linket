@@ -60,5 +60,18 @@ migration_line="$(grep -nF '# ---------- migrate (BEFORE symlink switch)' "$f" |
 test "$retention_line" -lt "$migration_line"
 grep -Fq 'RewriteRule ^build/assets(?:/|$) - [R=404,L]' public/.htaccess
 grep -Fq 'bash scripts/tests/test-vite-retention-build.sh' "$ci"
+grep -A1 -F 'name: Capture currently served QA Vite asset' "$d" | grep -Fq "if: inputs.target == 'qa'"
+grep -A1 -F 'name: Verify retained JS through QA public HTTPS' "$d" | grep -Fq "if: inputs.target == 'qa'"
+snapshot_line="$(grep -nF 'name: Capture currently served QA Vite asset' "$d" | cut -d: -f1)"
+deploy_line="$(grep -nF 'name: Deploy exact approved release' "$d" | cut -d: -f1)"
+test "$snapshot_line" -lt "$deploy_line"
+probe_line="$(grep -nF 'name: Verify retained JS through QA public HTTPS' "$d" | cut -d: -f1)"
+record_line="$(grep -nF 'name: Record successful QA deployment' "$d" | cut -d: -f1)"
+test "$probe_line" -lt "$record_line"
+grep -Fq 'read-qa-current-vite-manifest.sh' "$d"
+grep -Fq 'check-vite-asset-continuity.sh before' "$d"
+grep -Fq 'check-vite-asset-continuity.sh first' "$d"
+grep -Fq 'check-vite-asset-continuity.sh after' "$d"
 bash scripts/tests/test-vite-retention.sh
+bash scripts/tests/test-vite-qa-probe.sh
 echo "PASS: fail-closed release controls static contract"
