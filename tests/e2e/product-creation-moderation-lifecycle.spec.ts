@@ -452,12 +452,17 @@ test('isolated admin detail route recovers a failed JS module with one bounded r
     await admin.goto('/admin/items');
     await expect(admin.getByRole('heading', {name: 'Items', level: 1})).toBeVisible();
 
-    // Real React Router Link navigation from the synthetic moderation list,
-    // not a page.goto() that would already reset the browser's module map.
-    const details = admin.getByRole('link', {name: /^Details for /}).first();
-    await expect(details).toBeVisible();
-    const target = await details.getAttribute('href');
-    expect(target).toMatch(/^\/admin\/items\/\d+$/);
+    // Search for the specific disposable moderation fixture; existing tests
+    // create many items, so it may not appear on the first unfiltered page.
+    // The product title is a real, accessible React Router Link on every
+    // viewport (unlike the responsive icon-only action).
+    const {review_product_id: id} = fixture();
+    const title = 'E2E Moderation Lifecycle Guide';
+    await admin.getByRole('textbox', {name: 'Search items'}).fill(title);
+    const details = admin.getByRole('link', {name: title, exact: true});
+    await expect(details).toBeVisible({timeout: 15000});
+    const target = `/admin/items/${id}`;
+    await expect(details).toHaveAttribute('href', target);
     let inaccessible = true;
     let failedRequests = 0;
     let documentLoads = 0;
@@ -481,7 +486,7 @@ test('isolated admin detail route recovers a failed JS module with one bounded r
     });
 
     await details.click();
-    await expect(admin).toHaveURL(new RegExp(target! + '$'));
+    await expect(admin).toHaveURL(new RegExp(target + '$'));
     await expect.poll(() => documentLoads).toBe(1);
     // The same module is still blocked after the one automatic fresh-document
     // attempt. A persistent outage must not reload again.

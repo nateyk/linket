@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {expect, test} from '@playwright/test';
+import {observeColdPublicBuyer} from './fixtures/cold-public-buyer';
 
 type BuyerFixture = {
   database: string;
@@ -52,6 +53,23 @@ test.describe('isolated buyer journey', () => {
       expect(returnUrl.pathname).toBe('/storefront/chapa/return/' + reference);
       await route.fulfill({status: 302, headers: {location: returnUrl.href}});
     });
+  });
+
+  test('cold mobile product checkout paints without the full app or unrelated detail routes', async ({page}) => {
+    test.setTimeout(90_000);
+    const fixture = loadFixture();
+    await page.setViewportSize({width: 390, height: 844});
+    const productLoad = await observeColdPublicBuyer(page, /\/build\/assets\/(?:full-application|app-router|linkeable-renderer|public-storefront-entry-page|public-service-entry-page)-[^/]+\.js$/);
+    try {
+      await page.goto(fixture.product_url, {waitUntil: 'commit'});
+      await expect(page.getByRole('heading', {name: fixture.product_title, level: 1})).toBeVisible({timeout: 15000});
+      await page.getByRole('button', {name: /Buy now/i}).first().click();
+      await expect(page.getByLabel(/^Name$/i)).toBeVisible();
+      await expect(page.getByLabel(/^Email$/i)).toBeVisible();
+      productLoad.assertNoUnrelatedRequests();
+    } finally {
+      await productLoad.dispose();
+    }
   });
 
   test('mobile 390px checkout states and unpaid/rejected stay locked', async ({page}) => {
