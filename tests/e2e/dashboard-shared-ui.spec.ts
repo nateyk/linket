@@ -715,9 +715,10 @@ test('creation cover crop loads on demand and local failure preserves form edits
   const {readFileSync} = await import('node:fs');
   const manifest: Record<string, {file: string}> =
     JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
-  const crop = Object.entries(manifest).find(([key]) => key.endsWith('/image-crop/image-crop.tsx'));
-  expect(crop, 'actual deferred crop entry').toBeDefined();
-  const cropUrl = '**/build/' + crop![1].file;
+  const cropFiles = [...new Set(Object.values(manifest).map(asset => asset.file))]
+    .filter(file => /^assets\/image-crop-[\w-]+\.js$/.test(file));
+  expect(cropFiles, 'one emitted crop engine JS chunk').toHaveLength(1);
+  const cropUrl = '**/build/' + cropFiles[0];
   await page.setViewportSize({width: 390, height: 900});
   await signIn(page);
   let attempted = 0;
