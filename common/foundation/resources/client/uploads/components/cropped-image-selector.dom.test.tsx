@@ -3,9 +3,21 @@
  */
 import {FileUploadProvider} from '@common/uploads/uploader/file-upload-provider';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import {fireEvent, render, screen, within} from '@testing-library/react';
-import {expect, test, vi} from 'vitest';
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
+import {beforeEach, expect, test, vi} from 'vitest';
 import {CroppedAvatar, CroppedImageSelector} from './cropped-image-selector';
+import {loadCropEditor, type CropEditorModule} from './crop-editor-loader';
+import type {ReactNode} from 'react';
+
+vi.mock('./crop-editor-loader', () => ({loadCropEditor: vi.fn()}));
+const loadEditor = vi.mocked(loadCropEditor);
+const cropModule = {
+  ImageCrop: ({children}: {children: ReactNode}) => <>{children}</>,
+  ImageCropContent: () => <div>Crop controls ready</div>,
+  ImageCropReset: ({children}: {children: ReactNode}) => <>{children}</>,
+  ImageCropApply: ({children}: {children: ReactNode}) => <>{children}</>,
+} as unknown as CropEditorModule;
+beforeEach(() => { loadEditor.mockReset(); });
 
 // Base UI's menu scroll area uses this browser API, absent in jsdom.
 if (typeof Element.prototype.getAnimations !== 'function') {
@@ -97,4 +109,52 @@ test('non-avatar image keeps the existing overflow menu', () => {
   expect(trigger.closest('.absolute')?.classList.contains('top-2')).toBe(true);
   expect(trigger.querySelector('.lucide-more-vertical, .lucide-ellipsis-vertical')).not.toBeNull();
   expect(trigger.querySelector('.lucide-camera')).toBeNull();
+});
+
+function selectImage(container: HTMLElement) {
+  fireEvent.change(container.querySelector('input[type="file"]')!, {
+    target: {files: [new File(['image'], 'cover.png', {type: 'image/png'})]},
+  });
+}
+
+test('does not request the crop engine until a file is selected', async () => {
+  let resolve!: (editor: CropEditorModule) => void;
+  loadEditor.mockReturnValue(new Promise(done => { resolve = done; }));
+  const {container} = renderSelector(null);
+  expect(loadEditor).not.toHaveBeenCalled();
+  selectImage(container);
+  const dialog = await screen.findByRole('dialog', {name: 'Cover image'});
+  expect(within(dialog).getByRole('status').textContent).toContain('Loading image editor');
+  expect(loadEditor).toHaveBeenCalledTimes(1);
+  await act(async () => { resolve(cropModule); });
+  expect(await within(dialog).findByText('Crop controls ready')).toBeTruthy();
+  expect(within(dialog).getByRole('button', {name: 'Apply crop'})).toBeTruthy();
+});
+
+test('a failed optional editor is cancellable and choosing again can recover', async () => {
+  loadEditor.mockRejectedValueOnce(new Error('module unavailable')).mockResolvedValueOnce(cropModule);
+  const {container} = renderSelector(null);
+  selectImage(container);
+  const dialog = await screen.findByRole('dialog', {name: 'Cover image'});
+  expect((await within(dialog).findByRole('alert')).textContent).toContain('Could not load the image editor');
+  fireEvent.click(within(dialog).getByRole('button', {name: 'Cancel'}));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  selectImage(container);
+  expect(await screen.findByText('Crop controls ready')).toBeTruthy();
+  expect(loadEditor).toHaveBeenCalledTimes(2);
+});
+
+test('closing a still-loading crop ignores its late response', async () => {
+  let resolve!: (editor: CropEditorModule) => void;
+  loadEditor.mockReturnValueOnce(new Promise(done => { resolve = done; })).mockResolvedValueOnce(cropModule);
+  const {container} = renderSelector(null);
+  selectImage(container);
+  const dialog = await screen.findByRole('dialog', {name: 'Cover image'});
+  fireEvent.click(within(dialog).getByRole('button', {name: 'Cancel'}));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await act(async () => { resolve(cropModule); });
+  expect(screen.queryByText('Crop controls ready')).toBeNull();
+  selectImage(container);
+  expect(await screen.findByText('Crop controls ready')).toBeTruthy();
+  expect(loadEditor).toHaveBeenCalledTimes(2);
 });

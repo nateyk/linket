@@ -16,6 +16,11 @@ const cropCss = fs.readFileSync(
   'utf8',
 );
 
+const cropWidthSource = fs.readFileSync(
+  path.resolve('common/foundation/resources/client/shadcn/image-crop/crop-dialog-width.ts'),
+  'utf8',
+);
+
 const cropSource = fs.readFileSync(
   path.resolve(
     'common/foundation/resources/client/shadcn/image-crop/image-crop.tsx',
@@ -104,9 +109,9 @@ describe('cropped image selector', () => {
   test('crop dialog width follows crop aspect (square tight, cover wide)', () => {
     expect(selectorSource).toContain('cropDialogWidthClass(aspect)');
     expect(selectorSource).toContain('p-3.5 sm:p-4');
-    expect(cropSource).toContain('sm:max-w-md');
-    expect(cropSource).toContain('sm:max-w-2xl');
-    expect(cropSource).toContain('sm:max-w-xl');
+    expect(cropWidthSource).toContain('sm:max-w-md');
+    expect(cropWidthSource).toContain('sm:max-w-2xl');
+    expect(cropWidthSource).toContain('sm:max-w-xl');
   });
 });
 
