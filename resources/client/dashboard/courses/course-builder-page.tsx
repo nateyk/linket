@@ -332,7 +332,7 @@ function CourseBuilder() {
     if (!showSettings) return;
     let ignore = false;
     void apiClient
-      .get('/api/v1/biolinks?fields_preset=minimal')
+      .get('/api/v1/biolinks?fields_preset=editor-picker')
       .then(response => {
         if (!ignore) setBiolinks(response.data.data ?? []);
       })

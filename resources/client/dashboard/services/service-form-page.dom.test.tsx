@@ -158,9 +158,10 @@ function mountPage(path: '/dashboard/services/new' | '/dashboard/services/3/edit
   return router;
 }
 
-/** The loading skeleton is replaced once the stores + service GETs settle. */
+/** Wait for the authorized store selection, not merely a visible editor. */
 async function waitForForm() {
   await screen.findByRole('tab', {name: 'Details & media'});
+  await waitFor(() => expect(screen.getByRole('button', {name: 'Preview'}).hasAttribute('disabled')).toBe(false));
   return screen.findByRole('tab', {name: 'Packages & settings'});
 }
 
@@ -231,7 +232,7 @@ describe('the service form shell', () => {
 
   test('loading uses an accessible editor-shaped skeleton instead of giant blocks', () => {
     api.get.mockImplementation(() => new Promise(() => {}));
-    mountPage('/dashboard/services/new');
+    mountPage('/dashboard/services/3/edit');
     const loading = screen.getByText('Loading service editor').closest('[role="status"]');
     expect(loading?.getAttribute('aria-busy')).toBe('true');
     expect(loading?.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(6);
@@ -411,7 +412,7 @@ describe('the service form shell', () => {
     await waitForForm();
 
     expect(api.get).toHaveBeenCalledWith('/api/v1/services/3', expect.objectContaining({signal: expect.any(AbortSignal)}));
-    expect(api.get).toHaveBeenCalledWith('/api/v1/stores?per_page=100', expect.objectContaining({signal: expect.any(AbortSignal)}));
+    expect(api.get).toHaveBeenCalledWith('/api/v1/stores?per_page=100&fields_preset=editor-picker', expect.objectContaining({signal: expect.any(AbortSignal)}));
     expect(
       screen.getByRole('heading', {level: 1, name: /Edit service/}),
     ).toBeTruthy();
@@ -498,7 +499,7 @@ describe('load failure recovery', () => {
     expect(screen.getByText('Unable to load service')).toBeTruthy();
     expect(screen.getByText('Network unavailable')).toBeTruthy();
     expect(screen.queryByText('Create a storefront first')).toBeNull();
-    expect(screen.queryByRole('button', {name: 'Publish service'})).toBeNull();
+    expect(screen.getByRole('button', {name: 'Publish service'}).hasAttribute('disabled')).toBe(true);
 
     await user.click(screen.getByRole('button', {name: 'Try again'}));
     await waitForForm();
@@ -507,6 +508,59 @@ describe('load failure recovery', () => {
 });
 
 describe('isolated service editor resilience', () => {
+  test('new draft accepts typing before the store request settles without permitting writes', async () => {
+    const user = userEvent.setup();
+    let rejectFirst!: (reason: unknown) => void;
+    let resolveRetry!: (value: unknown) => void;
+    let storeCalls = 0;
+    api.get.mockImplementation((url: string) => {
+      if (url.includes('service-categories')) return Promise.resolve({data: {data: []}});
+      return ++storeCalls === 1
+        ? new Promise((_, reject) => { rejectFirst = reject; })
+        : new Promise(resolve => { resolveRetry = resolve; });
+    });
+    mountPage('/dashboard/services/new');
+    await user.type(titleInput(), 'Preserve fast typing');
+    const draft = screen.getByRole('button', {name: 'Save draft'});
+    const publish = screen.getByRole('button', {name: 'Publish service'});
+    expect(draft.hasAttribute('disabled')).toBe(true);
+    expect(publish.hasAttribute('disabled')).toBe(true);
+    expect(document.getElementById('store_id')?.hasAttribute('disabled')).toBe(true);
+    expect(document.querySelector('#service-step-media [inert]')).not.toBeNull();
+    await pressSaveShortcut();
+    expect(api.post).not.toHaveBeenCalled();
+
+    await act(async () => rejectFirst(new Error('Synthetic store outage')));
+    expect(await screen.findByText('Unable to load service')).toBeTruthy();
+    expect(titleInput().value).toBe('Preserve fast typing');
+    expect(publish.hasAttribute('disabled')).toBe(true);
+    await user.click(screen.getByRole('button', {name: 'Try again'}));
+    await act(async () => resolveRetry({data: {data: stores}}));
+    await waitForForm();
+    expect(storeCalls).toBe(2);
+    expect(titleInput().value).toBe('Preserve fast typing');
+    expect(publish.hasAttribute('disabled')).toBe(false);
+    expect(document.getElementById('store_id')?.textContent).toContain('My Store');
+    expect(document.querySelector('#service-step-media [inert]')).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  test('confirmed empty account disables writes without erasing the draft entered during startup', async () => {
+    const user = userEvent.setup();
+    let resolveStore!: (value: unknown) => void;
+    api.get.mockImplementation((url: string) => url.includes('service-categories')
+      ? Promise.resolve({data: {data: []}})
+      : new Promise(resolve => { resolveStore = resolve; }));
+    mountPage('/dashboard/services/new');
+    await user.type(titleInput(), 'Keep on empty');
+    await act(async () => resolveStore({data: {data: []}}));
+    expect(await screen.findByText('Create a storefront first')).toBeTruthy();
+    expect(titleInput().value).toBe('Keep on empty');
+    expect(screen.getByRole('button', {name: 'Publish service'}).hasAttribute('disabled')).toBe(true);
+    await pressSaveShortcut();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
   test('pending categories do not block service hydration and Retry keeps edits', async () => {
     const user = userEvent.setup();
     let rejectCategories!: (reason: unknown) => void;

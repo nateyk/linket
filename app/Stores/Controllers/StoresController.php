@@ -46,9 +46,9 @@ class StoresController extends Controller
         $pagination = (new BiolinksQueryBuilder($data))->paginate();
 
         // The dashboard list shows the stored lifetime click counter, not
-        // distinct visitor IPs. Avoid the expensive historical aggregation
-        // for this explicit preset; the default/detail API stays unchanged.
-        if (($data['fields_preset'] ?? null) !== 'dashboard-list') {
+        // distinct visitor IPs, and creation editors only need store selection.
+        // Neither should scan historical click IPs; default/detail APIs stay unchanged.
+        if (!in_array($data['fields_preset'] ?? null, ['dashboard-list', 'editor-picker'], true)) {
             app(LoadStoreVisitStats::class)->forPage($pagination);
         }
 
