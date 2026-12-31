@@ -705,3 +705,67 @@ test('overview summary remains usable while trend module is delayed or fails', a
     releaseChart();
   }
 });
+
+// The emitted crop engine is optional until a creator selects a cover. Hold its
+// actual built URL: the editor form must stay usable and a failed import must
+// not replace/reload the whole page or discard an unsaved title.
+test('creation cover crop loads on demand and local failure preserves form edits', async ({page}) => {
+  test.skip(!isolatedDashboardQA, 'Requires isolated production Vite build');
+  test.setTimeout(90000);
+  const {readFileSync} = await import('node:fs');
+  const manifest: Record<string, {file: string}> =
+    JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
+  const crop = Object.entries(manifest).find(([key]) => key.endsWith('/image-crop/image-crop.tsx'));
+  expect(crop, 'actual deferred crop entry').toBeDefined();
+  const cropUrl = '**/build/' + crop![1].file;
+  await page.setViewportSize({width: 390, height: 900});
+  await signIn(page);
+  let attempted = 0;
+  let finish: (() => void) | undefined;
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  const blockCrop = async (route: import('@playwright/test').Route) => {
+    attempted++;
+    await gate;
+    await route.abort();
+  };
+  await page.route(cropUrl, blockCrop);
+  try {
+    await page.goto('/dashboard/items/new/digital');
+    const title = page.locator('#product-title');
+    await expect(title).toBeEditable({timeout: 30000});
+    await title.fill('Unsaved cover isolation title');
+    expect(attempted).toBe(0);
+    const png = Buffer.from(await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640; canvas.height = 360;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#235ddc'; ctx.fillRect(0, 0, 640, 360);
+      return canvas.toDataURL('image/png').split(',')[1];
+    }), 'base64');
+    const file = {name: 'isolated-cover.png', mimeType: 'image/png', buffer: png};
+    await page.locator('input[type="file"][aria-label="Cover image"]').setInputFiles(file);
+    const dialog = page.getByRole('dialog', {name: 'Cover image'});
+    await expect(dialog.getByRole('status')).toContainText('Loading image editor');
+    await expect.poll(() => attempted).toBeGreaterThan(0);
+    finish!();
+    await expect(dialog.getByRole('alert')).toContainText('Could not load the image editor');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(title).toHaveValue('Unsaved cover isolation title');
+    await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+    await page.unroute(cropUrl, blockCrop);
+    // A fresh document recovers even if the browser cached a failed import.
+    await page.reload();
+    await expect(title).toBeEditable({timeout: 30000});
+    await page.locator('input[type="file"][aria-label="Cover image"]').setInputFiles(file);
+    await expect(dialog.getByRole('button', {name: 'Apply crop'})).toBeVisible();
+    await expect(dialog.getByRole('slider', {name: 'Zoom'})).toBeVisible();
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(title).toBeEditable();
+    console.log('CREATION_CROP_ISOLATION', JSON.stringify({width: 390, attempted, titlePreserved: true, retryRecovered: true}));
+  } finally {
+    finish!();
+    await page.unroute(cropUrl, blockCrop);
+  }
+});

@@ -106,7 +106,7 @@ describe('reusable image crop composer', () => {
     expect(cropSource).not.toContain('h-[min(36dvh,360px)]');
     expect(cropSource).not.toContain('sm:h-[min(44dvh,440px)]');
     expect(cropSource).toContain('cropDialogWidthClass');
-    expect(cropSource).toContain('sm:max-w-2xl');
+    expect(fs.readFileSync(path.resolve('common/foundation/resources/client/shadcn/image-crop/crop-dialog-width.ts'), 'utf8')).toContain('sm:max-w-2xl');
     expect(selectorSource).toContain('cropDialogWidthClass');
     expect(cropSource).not.toContain('sm:h-[460px]');
     expect(cropSource).not.toContain('min-h-[320px]');

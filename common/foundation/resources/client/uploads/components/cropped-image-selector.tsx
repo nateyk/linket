@@ -11,13 +11,8 @@ import {
 import {Button} from '@shadcn/button/button';
 import {Dialog} from '@shadcn/dialog/dialog';
 import {Dropdown} from '@shadcn/dropdown/dropdown';
-import {
-  ImageCrop,
-  ImageCropApply,
-  ImageCropContent,
-  ImageCropReset,
-  cropDialogWidthClass,
-} from '@shadcn/image-crop/image-crop';
+import {cropDialogWidthClass} from '@shadcn/image-crop/crop-dialog-width';
+import {loadCropEditor, type CropEditorModule} from './crop-editor-loader';
 import {Trans} from '@ui/i18n/trans';
 import {toast} from '@ui/toast/toast';
 import {cn} from '@ui/utils/cn';
@@ -124,6 +119,20 @@ export function CroppedImageSelector({
 }: CroppedImageSelectorProps) {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
+  const [cropEditor, setCropEditor] = useState<CropEditorModule | null>(null);
+  const [cropLoadFailed, setCropLoadFailed] = useState(false);
+
+  // The crop engine is not needed until a file is selected. Keep the dialog
+  // and the unsaved parent form usable even if its optional module fails.
+  useEffect(() => {
+    if (!pendingFile || cropEditor) return;
+    let active = true;
+    loadCropEditor().then(
+      editor => { if (active) setCropEditor(editor); },
+      () => { if (active) setCropLoadFailed(true); },
+    );
+    return () => { active = false; };
+  }, [pendingFile, cropEditor]);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // Optimistic local preview: the cropped blob URL, shown the moment
@@ -167,6 +176,7 @@ export function CroppedImageSelector({
   }, [value, optimisticPreview, clearOptimisticPreview]);
 
   const handleFileSelect = useCallback((file: File) => {
+    setCropLoadFailed(false);
     setPendingFile(file);
     setCropOpen(true);
   }, []);
@@ -424,28 +434,28 @@ export function CroppedImageSelector({
               cropDialogWidthClass(aspect),
             )}
           >
-            {pendingFile ? (
-              <ImageCrop
+            <Dialog.Header className="min-h-7 justify-center gap-0.5 pr-9">
+              <Dialog.Title>
+                {label ? label : <Trans message="Crop image" />}
+              </Dialog.Title>
+              <Dialog.Description className="text-sm leading-5 text-muted-foreground">
+                <Trans message="Drag to reposition the image. Adjust Zoom, then apply the crop." />
+              </Dialog.Description>
+            </Dialog.Header>
+            {pendingFile && cropEditor ? (
+              <cropEditor.ImageCrop
                 aspect={aspect}
                 file={pendingFile}
                 onCrop={handleCrop}
                 radius={effectiveCropRadius}
               >
-                <Dialog.Header className="min-h-7 justify-center gap-0.5 pr-9">
-                  <Dialog.Title>
-                    {label ? label : <Trans message="Crop image" />}
-                  </Dialog.Title>
-                  <Dialog.Description className="text-sm leading-5 text-muted-foreground">
-                    <Trans message="Drag to reposition the image. Adjust Zoom, then apply the crop." />
-                  </Dialog.Description>
-                </Dialog.Header>
                 {/* flex-none: Dialog.Body defaults to flex-1 and leaves a tall
                     empty band between Zoom and the footer. */}
                 <Dialog.Body className="-mx-3.5 flex-none grow-0 px-3.5 py-0 sm:-mx-4 sm:px-4">
-                  <ImageCropContent />
+                  <cropEditor.ImageCropContent />
                 </Dialog.Body>
                 <Dialog.Footer className="-mx-3.5 -mb-3.5 flex-row flex-wrap items-center justify-end gap-1.5 border-t border-border/60 px-3.5 pt-2.5 pb-3.5 sm:-mx-4 sm:-mb-4 sm:px-4 sm:pt-2.5 sm:pb-4">
-                  <ImageCropReset asChild>
+                  <cropEditor.ImageCropReset asChild>
                     <Button
                       type="button"
                       variant="ghost"
@@ -455,17 +465,36 @@ export function CroppedImageSelector({
                       <RotateCcwIcon data-icon="inline-start" />
                       <Trans message="Reset" />
                     </Button>
-                  </ImageCropReset>
+                  </cropEditor.ImageCropReset>
                   <Dialog.CloseButton variant="outline" size="sm">
                     <Trans message="Cancel" />
                   </Dialog.CloseButton>
-                  <ImageCropApply asChild>
+                  <cropEditor.ImageCropApply asChild>
                     <Button type="button" size="sm">
                       <Trans message="Apply crop" />
                     </Button>
-                  </ImageCropApply>
+                  </cropEditor.ImageCropApply>
                 </Dialog.Footer>
-              </ImageCrop>
+              </cropEditor.ImageCrop>
+            ) : pendingFile ? (
+              <>
+                <Dialog.Body className="space-y-2">
+                  {cropLoadFailed ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      <Trans message="Could not load the image editor. Close this dialog and choose the image again." />
+                    </p>
+                  ) : (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      <Trans message="Loading image editor…" />
+                    </p>
+                  )}
+                </Dialog.Body>
+                <Dialog.Footer className="flex-row justify-end">
+                  <Dialog.CloseButton variant="outline" size="sm">
+                    <Trans message="Cancel" />
+                  </Dialog.CloseButton>
+                </Dialog.Footer>
+              </>
             ) : (
               <p className="text-sm text-muted-foreground">
                 <Trans message="No image selected." />
