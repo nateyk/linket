@@ -18,6 +18,7 @@ import type {PublicServicePageData} from '@app/services/public/service-types';
 import {BaseBackendBootstrapData} from '@common/core/base-backend-bootstrap-data';
 import {isGuestAuthEntryPath} from '@app/auth/auth-entry-paths';
 import {isCreatorDashboardEntry} from '@app/dashboard/dashboard-entry-paths';
+import {isAdminEntry} from '@app/admin/admin-entry-paths';
 import {isPublicBuyerEntry} from '@app/public-buyer-entry';
 import {getSettingsPreviewMode} from '@common/admin/settings/preview/use-settings-preview-mode';
 import {BaseBackendSettings} from '@common/core/settings/base-backend-settings';
@@ -188,6 +189,10 @@ async function selectApplication() {
   if (!data.user && !insidePreview && isGuestAuthEntryPath(path)) {
     const {GuestAuthApp} = await import('@app/guest-auth-app');
     return GuestAuthApp;
+  }
+  if (isAdminEntry(path, data, insidePreview)) {
+    const {AdminApp} = await import('@app/admin-app');
+    return AdminApp;
   }
   if (isCreatorDashboardEntry(path, data, insidePreview)) {
     const {CreatorDashboardApp} = await import('@app/creator-dashboard-app');
