@@ -33,11 +33,26 @@ export function PublicMarketingRoot() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     // Let the public page paint before loading dialogs, notifications and notices.
+    let first = 0;
     let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setReady(true));
-    });
-    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+    const afterMount = () => {
+      first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => setReady(true));
+      });
+    };
+    // A guest homepage can commit off-document while its native first paint
+    // owns an active pointer/menu. Don't mount body portals or scroll
+    // restoration until the actual application is connected.
+    if (document.querySelector('[data-home-preview]') && !document.getElementById('root')) {
+      document.addEventListener('home-preview-mounted', afterMount, {once: true});
+    } else {
+      afterMount();
+    }
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+      document.removeEventListener('home-preview-mounted', afterMount);
+    };
   }, []);
   return <><Outlet />{ready && (
     <ErrorBoundary fallback={null}>

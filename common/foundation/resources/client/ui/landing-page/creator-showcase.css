@@ -560,20 +560,41 @@
   }
 }
 
-/* Server-rendered content remains readable when a client chunk cannot load. */
-.creator-home-fallback {
+/* First paint uses the real section styles and stays in document flow until the
+   interactive homepage has committed. No preloader or second visible root. */
+[data-home-preview] details > summary { list-style: none; }
+[data-home-preview] details > summary::-webkit-details-marker { display: none; }
+html.light [data-home-preview] [data-home-logo='dark'],
+html.dark [data-home-preview] [data-home-logo='light'] { display: none; }
+[data-home-preview] [data-home-logo] { line-height: 1; }
+[data-home-preview] .creator-home-fallback > [id] { scroll-margin-top: 80px; }
+[data-home-preview] .home-preview-generic {
   max-width: 1120px;
   margin-inline: auto;
-  padding: 24px 20px 64px;
+  padding: clamp(40px, 4vw, 64px) 20px;
 }
-.creator-home-fallback > div { padding-block: 32px; border-bottom: 1px solid var(--be-border); scroll-margin-top: 80px; }
-.creator-home-fallback h2 { font-size: clamp(24px, 3vw, 36px); font-weight: 700; line-height: 1.2; margin-block: 8px 12px; }
-.creator-home-fallback h3 { font-size: 18px; font-weight: 650; margin-block: 12px 4px; }
-.creator-home-fallback p { max-width: 70ch; margin-block: 6px 12px; color: var(--be-muted-foreground); }
-.creator-home-fallback ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 20px; margin-block: 16px; }
-.creator-home-fallback a { color: var(--be-primary); text-decoration: underline; text-underline-offset: 3px; }
-.creator-home-fallback nav { display: flex; flex-wrap: wrap; gap: 12px 20px; }
-.creator-home-fallback img { max-width: 100%; height: auto; }
+[data-home-preview] .home-preview-generic h3 { font-size: 18px; font-weight: 650; }
+[data-home-preview] .home-preview-generic p { color: var(--be-muted-foreground); }
+[data-home-preview] .home-preview-generic ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 20px; margin-block: 16px; }
+[data-home-preview] .home-preview-generic a { color: var(--be-primary); text-decoration: underline; text-underline-offset: 3px; }
+[data-home-preview] .home-preview-generic nav { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+[data-home-preview] .home-preview-generic img { max-width: 100%; height: auto; }
+[data-home-preview] .home-preview-faq details { border-bottom: 1px solid var(--be-border); }
+[data-home-preview] .home-preview-faq summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding-block: 21px; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.45;
+  font-weight: 600; cursor: pointer;
+}
+[data-home-preview] .home-preview-faq details > p { padding-bottom: 20px; }
+[data-home-preview] .home-preview-faq summary::after { content: '+'; color: var(--be-muted-foreground); }
+[data-home-preview] .home-preview-faq details[open] summary::after { content: '−'; }
+[data-home-preview] .home-preview-feature-image {
+  display: block; width: auto; max-width: 100%; height: auto;
+  margin-inline: auto; object-fit: contain;
+}
+@media (min-width: 900px) {
+  [data-home-preview] .home-preview-feature-image { max-height: clamp(300px, 55svh, 440px); }
+}
 
 .creator-showcase-feature-list h3 { font-size: 18px; line-height: 1.35; }
 .creator-dashboard-preview {
@@ -660,3 +681,18 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+[data-home-preview] .home-preview-plan {
+  display: flex; flex-direction: column; min-width: 0;
+  padding: clamp(20px, 3vw, 28px); border: 1px solid var(--be-border);
+  border-radius: var(--be-radius-card); background: var(--be-card);
+}
+[data-home-preview] .home-preview-plan[data-landing-tier='pro'] { border-color: var(--be-primary); }
+[data-home-preview] .home-preview-plan h3 { font-weight: 600; font-size: 22px; }
+[data-home-preview] .home-preview-plan p { margin-top: 8px; color: var(--be-muted-foreground); font-size: 14px; line-height: 1.4; }
+[data-home-preview] .home-preview-plan p.home-preview-plan-price { margin-top: 20px; color: var(--be-foreground); font-size: clamp(24px, 3.5vw, 36px); font-weight: 600; }
+[data-home-preview] .home-preview-plan a {
+  display: flex; min-height: 44px; align-items: center; justify-content: center;
+  margin-block: 20px; border: 1px solid var(--be-border); border-radius: var(--be-radius-button); font-weight: 600;
+}
+[data-home-preview] .home-preview-plan a:is(:hover,:focus-visible) { background: var(--be-accent); }

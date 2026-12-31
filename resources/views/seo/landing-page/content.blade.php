@@ -1,6 +1,6 @@
   @php
     $seen = $anchors = $links = [];
-    $previewBelowHero = $previewBelowHero ?? false;
+    $visualHomePreview = $visualHomePreview ?? false;
   @endphp
   @foreach ($sections ?? [] as $index => $section)
     @php
@@ -42,7 +42,9 @@
       }
     @endphp
   @endforeach
-  @unless ($previewBelowHero)
+  @if ($visualHomePreview)
+    @include('seo.landing-page.preview-sections')
+  @else
   <nav aria-label="Main">
     @foreach (config('feature-page-links') as $group)
       @foreach ($group as $feature)
@@ -58,9 +60,8 @@
     <a href="/contact">Contact</a>
   </nav>
   <main>
-  @endunless
   @foreach ($sections ?? [] as $index => $section)
-    @continue($section['name'] === 'footer' || ($previewBelowHero && str_starts_with($section['name'], 'hero-')))
+    @continue($section['name'] === 'footer')
     @php
       $anchor = $anchors[$index];
     @endphp
@@ -97,11 +98,6 @@
                   <li>
                     <h3>{{ $feature['title'] }}</h3>
                     <p>{{ $feature['description'] }}</p>
-                    @if ($previewBelowHero && !empty($feature['image']['src']))
-                      <img src="{{ $imageUrl($feature['image']['src']) }}" alt="" loading="lazy" decoding="async"
-                        @if (!empty($feature['image']['width'])) width="{{ $feature['image']['width'] }}" @endif
-                        @if (!empty($feature['image']['height'])) height="{{ $feature['image']['height'] }}" @endif>
-                    @endif
                   </li>
                 @endforeach
               </ul>
@@ -160,9 +156,7 @@
     </div>
   @endforeach
     @include('seo.landing-page.creator-discovery')
-  @unless ($previewBelowHero)
   </main>
-  @endunless
   @foreach ($sections ?? [] as $index => $section)
     @if ($section['name'] === 'footer')
       <div @if ($anchors[$index] !== '') id="{{ $anchors[$index] }}" @endif>
@@ -170,3 +164,4 @@
       </div>
     @endif
   @endforeach
+  @endif

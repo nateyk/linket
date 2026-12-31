@@ -288,11 +288,11 @@ export function Header() {
             </>
           ) : (
             <>
-              <LinkButton variant="ghost" to={signInPath}>
+              <LinkButton variant="ghost" to={signInPath} reloadDocument>
                 <Trans message="Sign in" />
               </LinkButton>
               {!registrationDisabled && (
-                <LinkButton variant="default" color="primary" to={registrationPath}>
+                <LinkButton variant="default" color="primary" to={registrationPath} reloadDocument>
                   <Trans message="Start free" />
                 </LinkButton>
               )}
@@ -545,6 +545,7 @@ export function Header() {
                       variant="outline"
                       size="lg"
                       to={signInPath}
+                      reloadDocument
                       onClick={closeMobileMenu}
                     >
                       <Trans message="Sign in" />
@@ -553,6 +554,7 @@ export function Header() {
                       <LinkButton
                         size="lg"
                         to={registrationPath}
+                        reloadDocument
                         onClick={closeMobileMenu}
                       >
                         <Trans message="Start free" />
