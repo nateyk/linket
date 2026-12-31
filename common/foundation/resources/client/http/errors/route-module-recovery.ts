@@ -15,6 +15,8 @@ const readOnlyEntryPaths = new Set([
   '/dashboard',
   '/notifications',
   '/admin/insights',
+  '/admin/insights/events',
+  '/admin/insights/visitors',
   '/admin/items',
   '/admin/users',
 ]);
@@ -27,6 +29,9 @@ export function shouldAutomaticallyReloadRoute(
   if (from === '/login') return to === '/dashboard';
   return (
     to === '/dashboard' ||
+    to === '/admin/insights' ||
+    to === '/admin/insights/events' ||
+    to === '/admin/insights/visitors' ||
     to === '/admin/items' ||
     /^\/admin\/items\/\d+$/.test(to) ||
     /^\/admin\/users\/\d+\/details$/.test(to)
