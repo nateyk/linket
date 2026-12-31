@@ -1,12 +1,13 @@
 /** @vitest-environment jsdom */
 import {beforeEach, expect, test, vi} from 'vitest';
-import {waitFor} from '@testing-library/react';
+import {render, waitFor} from '@testing-library/react';
 import {setBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
-import {createAdminRouter} from './admin-app';
+import {AdminApp, createAdminRouter} from './admin-app';
 
 const state = vi.hoisted(() => ({
   discovery: vi.fn(),
   authorization: vi.fn(() => null),
+  provider: vi.fn((_: {router: ReturnType<typeof createAdminRouter>}) => null),
 }));
 vi.mock('@app/admin/admin-routes', () => ({
   adminRoutes: [{
@@ -26,7 +27,7 @@ vi.mock('@app/app-router', async () => {
 });
 vi.mock('@app/application-root', () => ({CreatorConversionRoot: () => null}));
 vi.mock('@common/core/common-provider', () => ({
-  CommonProvider: () => null,
+  CommonProvider: state.provider,
   RootErrorElement: () => null,
   rootRouteMiddleware: [],
 }));
@@ -57,6 +58,23 @@ test('cold admin router retains the canonical permission loader and discovers ot
     expect(state.discovery).toHaveBeenCalledTimes(1);
     expect(router.routes[0].children!.filter(route => route.path === 'admin')).toHaveLength(1);
   } finally {
+    router.dispose();
+  }
+});
+
+
+test('AdminApp reuses the initialized router across renders', async () => {
+  state.provider.mockClear();
+  const {rerender, unmount} = render(<AdminApp />);
+  const router = state.provider.mock.calls[0]![0].router;
+  try {
+    await waitFor(() => expect(router.state.initialized).toBe(true));
+    expect(Object.values(router.state.loaderData)).toContain('real admin insights loader');
+    rerender(<AdminApp />);
+    expect(state.provider.mock.calls.at(-1)![0].router).toBe(router);
+    expect(state.authorization).toHaveBeenCalledTimes(1);
+  } finally {
+    unmount();
     router.dispose();
   }
 });
