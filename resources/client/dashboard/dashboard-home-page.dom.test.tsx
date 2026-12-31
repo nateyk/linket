@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import {cleanup, fireEvent, render, screen, within} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
@@ -137,8 +137,7 @@ it('renders API-provided verified revenue and recent verification statuses', asy
   expect(screen.getByRole('link', {name: 'View all'})).toBeTruthy();
   expect(screen.getAllByText('#paid').length).toBeGreaterThan(0);
   expect(screen.queryByText('No completed sales in this period')).toBeNull();
-  expect(await screen.findByText('Gross revenue', {exact: false})).toBeTruthy();
-  expect(document.querySelector('[data-slot="chart"]')).toBeTruthy();
+  await waitFor(() => expect(document.querySelector('[data-slot="chart"]')).toBeTruthy());
   expect(document.getElementById('fillSalesTrend')).toBeTruthy();
   const tooltip = document.querySelector('[data-slot="chart-tooltip-content"]');
   expect(tooltip?.textContent).toContain('Gross revenue');
