@@ -5,6 +5,8 @@ namespace App\Storefront;
 use App\Biolinks\Models\Biolink;
 use App\Links\Actions\LinkeablePublicPolicy;
 use App\Stores\Models\Store;
+use App\Stores\Actions\StoreAliasLookup;
+use App\Stores\Actions\StoreAliasLocation;
 use App\Storefront\Models\DigitalProduct;
 
 class PublicDigitalProducts
@@ -19,6 +21,23 @@ class PublicDigitalProducts
         abort_unless($biolink, 404);
 
         return $this->assertBiolink($biolink);
+    }
+
+    /**
+     * Only the already verified order's stable storefront id can unlock its
+     * receipt. An active historical name is resolved internally, never by redirect.
+     */
+    public function findReceiptBiolink(string $backHalf, int $storeId): Store
+    {
+        $direct = Store::findForRendering($backHalf);
+        if ($direct && (int) $direct->id === $storeId) {
+            return $this->assertBiolink($direct);
+        }
+
+        $alias = app(StoreAliasLookup::class)->find(StoreAliasLocation::forRequest($backHalf), $direct);
+        abort_unless($alias && (int) $alias->id === $storeId, 404);
+
+        return $this->assertBiolink($alias);
     }
 
     public function assertBiolink(Biolink|Store $biolink): Biolink|Store

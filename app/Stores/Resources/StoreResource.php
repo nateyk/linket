@@ -30,6 +30,11 @@ class StoreResource extends LinkeableResource
         return [
             'id' => $this->id,
             'back_half' => $this->back_half,
+            /** @var array{allowed: bool, free: bool, min_length: int, next_change_at: string|null} */
+            'slug_edit_policy' => $this->when(
+                $this->fieldsPreset === 'show' && \Illuminate\Support\Facades\Gate::allows('update', $this->resource),
+                fn () => app(\App\Stores\Actions\StoreSlugPolicy::class)->describe($this->resource),
+            ),
             'name' => $this->name,
             'workspace_id' => $this->workspace_id,
             /** @var 'legacy'|'creator_profile' */

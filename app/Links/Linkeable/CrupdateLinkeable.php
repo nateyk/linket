@@ -126,6 +126,7 @@ abstract class CrupdateLinkeable
     protected function filterOutDataBasedOnUserPermissions(
         array $data,
         array $extraFieldsToRemove = [],
+        bool $allowStoreSlugEdit = false,
     ): array {
         $authModel = Auth::user() ?: Role::where('guests', true)->first();
 
@@ -154,7 +155,7 @@ abstract class CrupdateLinkeable
             unset($data[$field]);
         }
 
-        if (!$authModel->getRestrictionValue('links.create', 'back_half')) {
+        if (!$allowStoreSlugEdit && !$authModel->getRestrictionValue('links.create', 'back_half')) {
             unset($data['back_half']);
         }
 

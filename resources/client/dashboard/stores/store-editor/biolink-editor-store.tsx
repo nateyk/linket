@@ -1,3 +1,4 @@
+import type {StoreSlugEditPolicy} from '@app/dashboard/links/forms/short-url-field';
 import {Biolink} from '@app/gen/schemas/biolink';
 import {Store} from '@app/gen/schemas/store';
 import {
@@ -6,11 +7,11 @@ import {
   getCreatorProfileConfig,
 } from '@app/dashboard/stores/store-editor/creator-profile-types';
 import {ParsedApiError} from '@common/http/errors/parsed-api-error';
-import {createContext, ReactNode, use, useState} from 'react';
+import {createContext, ReactNode, use, useEffect, useState} from 'react';
 import {create} from 'zustand';
 import {useStoreWithEqualityFn} from 'zustand/traditional';
 
-type StoreBiolink = Biolink | Store;
+type StoreBiolink = (Biolink | Store) & {slug_edit_policy?: StoreSlugEditPolicy};
 type Appearance = Required<StoreBiolink>['appearance']['config'];
 export type SuggestedButtonTokens = {
   variant?: 'outline' | 'solid';
@@ -309,6 +310,12 @@ export function BiolinkEditorStoreProvider({
   const [store] = useState(() => {
     return createBiolinkEditorStore(data);
   });
+
+  // Refresh server-owned settings without resetting unsaved profile/appearance edits.
+  useEffect(() => {
+    const {appearance, content, ...metadata} = data;
+    store.setState(state => ({biolink: {...state.biolink, ...metadata}}));
+  }, [data, store]);
 
   return (
     <BiolinkEditorStoreContext.Provider value={store}>

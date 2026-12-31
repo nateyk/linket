@@ -38,6 +38,169 @@ class StorefrontEntitlementParityTest extends TestCase
         }
     }
 
+    public function testFreeSlugChangeIsSharedBetweenCanonicalAndLegacyRoutes(): void
+    {
+        $creator = $this->creator();
+        $this->legacyFreePlan($creator);
+        $store = $this->store($creator, $creator->workspaces()->first()->id);
+        $this->asCreator($creator);
+        $this->travelTo(now()->startOfSecond());
+        $this->getJson("/api/v1/stores/{$store->id}")
+            ->assertOk()
+            ->assertJsonPath('data.slug_edit_policy.allowed', true)
+            ->assertJsonPath('data.slug_edit_policy.free', true)
+            ->assertJsonPath('data.slug_edit_policy.next_change_at', null);
+
+        settings()->save(['links.back_half_min' => 3]);
+        $this->putJson("/api/v1/stores/{$store->id}", ['back_half' => 'abc'])
+            ->assertUnprocessable();
+        $this->assertNull($store->fresh()->back_half_changed_at);
+
+        $first = Str::lower(Str::random(8));
+        $second = Str::lower(Str::random(8));
+        $this->putJson("/api/v1/stores/{$store->id}", ['back_half' => $first])
+            ->assertOk()
+            ->assertJsonPath('data.back_half', $first);
+        $changedAt = $store->fresh()->back_half_changed_at;
+        $this->assertNotNull($changedAt);
+        $this->getJson("/api/v1/stores/{$store->id}")
+            ->assertOk()
+            ->assertJsonPath('data.slug_edit_policy.allowed', false);
+        $this->putJson("/api/v1/biolinks/{$store->id}", ['back_half' => $second])
+            ->assertUnprocessable();
+        $this->travel(29)->days();
+        $this->putJson("/api/v1/biolinks/{$store->id}", [
+            'name' => 'Renamed display title',
+            'back_half' => $first,
+        ])->assertOk()->assertJsonPath('data.back_half', $first);
+        $this->assertTrue($changedAt->equalTo($store->fresh()->back_half_changed_at));
+        $this->putJson("/api/v1/stores/{$store->id}", ['back_half' => $second])
+            ->assertUnprocessable();
+        $this->travel(1)->days();
+        $this->putJson("/api/v1/biolinks/{$store->id}", ['back_half' => $second])
+            ->assertOk()
+            ->assertJsonPath('data.back_half', $second);
+        $this->assertTrue($changedAt->copy()->addDays(30)->equalTo($store->fresh()->back_half_changed_at));
+        $this->travelBack();
+    }
+
+    public function testExistingShortSlugDoesNotBlockUnrelatedStoreSettingsAndNoOtherUserMayRename(): void
+    {
+        $creator = $this->creator();
+        $this->legacyFreePlan($creator);
+        $store = $this->store($creator, $creator->workspaces()->first()->id);
+        $store->update(['back_half' => 'abc']);
+        $this->asCreator($creator)->putJson("/api/v1/stores/{$store->id}", [
+            'name' => 'Updated display name',
+            'back_half' => 'abc',
+        ])->assertOk();
+        $this->assertNull($store->fresh()->back_half_changed_at);
+
+        $other = $this->creator();
+        $this->asCreator($other)->putJson("/api/v1/biolinks/{$store->id}", [
+            'back_half' => Str::lower(Str::random(8)),
+        ])->assertForbidden();
+        $this->assertSame('abc', $store->fresh()->back_half);
+    }
+
+    public function testPaidPermissionAndDowngradeUseLastActualRename(): void
+    {
+        $creator = $this->creator();
+        $this->legacyFreePlan($creator);
+        $this->subscribe($creator, $this->legacyProPlan());
+        $permission = Permission::query()->firstOrCreate(['name' => 'links.create']);
+        $creator->permissions()->syncWithoutDetaching([
+            $permission->id => ['restrictions' => json_encode([['name' => 'back_half', 'value' => true]])],
+        ]);
+        $store = $this->store($creator, $creator->workspaces()->first()->id);
+        $this->asCreator($creator);
+        $first = Str::lower(Str::random(8));
+        $second = Str::lower(Str::random(8));
+        $this->putJson("/api/v1/stores/{$store->id}", ['back_half' => $first])->assertOk();
+        $this->putJson("/api/v1/stores/{$store->id}", ['back_half' => $second])->assertOk();
+        $this->assertSame($second, $store->fresh()->back_half);
+        $creator->subscriptions()->delete();
+        $this->asCreator($creator)->putJson("/api/v1/stores/{$store->id}", [
+            'back_half' => Str::lower(Str::random(8)),
+        ])->assertUnprocessable();
+        $this->assertSame($second, $store->fresh()->back_half);
+    }
+
+    public function testAutomaticStoreNameUsesSignupUsernameWithoutRenamingExistingStore(): void
+    {
+        $creator = $this->creator();
+        $existing = $this->store($creator, $creator->workspaces()->first()->id);
+        $existingName = $existing->name;
+        event(new \Common\Auth\Events\UserCreated($creator, []));
+        $this->assertDatabaseHas((new Store())->getTable(), [
+            'user_id' => $creator->id,
+            'name' => $creator->username . ' Store',
+        ]);
+        $this->assertSame($existingName, $existing->fresh()->name);
+    }
+
+    public function testFreeSlugStillRespectsUniquenessAndReservedKeywordValidation(): void
+    {
+        $creator = $this->creator();
+        $other = $this->creator();
+        $this->legacyFreePlan($creator);
+        $store = $this->store($creator, $creator->workspaces()->first()->id);
+        $occupied = $this->store($other, $other->workspaces()->first()->id);
+
+        settings()->save(['links.blacklist.keywords' => 'blocked']);
+        $this->asCreator($creator);
+        foreach ([$occupied->back_half, 'blockedone'] as $suffix) {
+            $this->putJson("/api/v1/stores/{$store->id}", ['back_half' => $suffix])
+                ->assertUnprocessable();
+        }
+        $this->assertNull($store->fresh()->back_half_changed_at);
+    }
+
+    public function testFreeSlugEditDoesNotGrantUnrelatedCustomDomainAccess(): void
+    {
+        $creator = $this->creator();
+        $other = $this->creator();
+        $this->legacyFreePlan($creator);
+        $store = $this->store($creator, $creator->workspaces()->first()->id);
+        $foreignDomain = \Common\Domains\CustomDomain::query()->create([
+            'host' => 'https://other-store.example.test',
+            'user_id' => $other->id,
+            'workspace_id' => $other->workspaces()->first()->id,
+            'global' => false,
+        ]);
+        $this->asCreator($creator)->putJson("/api/v1/stores/{$store->id}", [
+            'back_half' => Str::lower(Str::random(8)),
+            'domain_id' => $foreignDomain->id,
+        ])->assertUnprocessable();
+        $this->assertNull($store->fresh()->back_half_changed_at);
+
+        // Even a Free owner with the pre-existing domain selection permission
+        // cannot use the new URL edit path to claim another tenant's domain.
+        settings()->save(['custom_domains.allow_select' => true]);
+        $permission = Permission::query()->firstOrCreate(['name' => 'links.create']);
+        $creator->permissions()->syncWithoutDetaching([
+            $permission->id => ['restrictions' => json_encode([['name' => 'back_half', 'value' => true]])],
+        ]);
+        $this->asCreator($creator)->putJson("/api/v1/stores/{$store->id}", [
+            'back_half' => Str::lower(Str::random(8)),
+            'domain_id' => $foreignDomain->id,
+        ])->assertUnprocessable();
+        $this->assertNull($store->fresh()->back_half_changed_at);
+
+        $ownDomain = \Common\Domains\CustomDomain::query()->create([
+            'host' => 'https://own-store.example.test',
+            'user_id' => $creator->id,
+            'workspace_id' => $store->workspace_id,
+            'global' => false,
+        ]);
+        // A legacy existing custom domain survives a Free suffix-only change.
+        $store->update(['domain_id' => $ownDomain->id]);
+        $this->asCreator($creator)->putJson("/api/v1/biolinks/{$store->id}", [
+            'back_half' => Str::lower(Str::random(8)),
+        ])->assertOk();
+        $this->assertSame($ownDomain->id, $store->fresh()->domain_id);
+    }
+
     public function testLegacyNullCapsHaveTheSamePublicApiAndSsrPricingLabel(): void
     {
         $free = $this->legacyFreePlan($this->creator());

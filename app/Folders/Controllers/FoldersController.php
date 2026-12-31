@@ -157,7 +157,10 @@ class FoldersController extends Controller
 
         Gate::authorize('destroy', [Folder::class, $ids]);
 
-        Folder::onlyTrashed()->whereIn('id', $ids)->restore();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($ids) {
+            Folder::onlyTrashed()->whereIn('id', $ids)->orderBy('id')->get()
+                ->each(fn (Folder $folder) => app(\App\Stores\Actions\PublicSlugNamespace::class)->restore($folder));
+        });
 
         return response()->noContent();
     }

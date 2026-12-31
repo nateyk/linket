@@ -330,7 +330,7 @@ class AppServiceProvider extends ServiceProvider
             );
 
             (new CrupdateBiolink())->execute([
-                'name' => __('Landing page'),
+                'name' => Str::limit(trim($e->user->username ?: $e->user->name ?: Str::before((string) $e->user->email, '@')) ?: 'Creator', 94, '') . ' Store',
                 'user_id' => $e->user->id,
                 'workspace_id' => $workspace->id,
             ]);

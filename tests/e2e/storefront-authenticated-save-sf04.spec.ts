@@ -257,3 +257,46 @@ test('profile photo edit badge sits on the avatar edge at mobile and desktop wid
     await attach(page, info, `profile-avatar-${width}`);
   }
 });
+
+
+test('store settings fits mobile screens and displays the actual default domain', async ({page}, info) => {
+  test.skip(!local, 'Requires isolated loopback + disposable belink_test DB');
+  test.setTimeout(90_000);
+  const data = fixture();
+  await page.setViewportSize({width: 375, height: 812});
+  await page.goto('/login');
+  await expect(page.getByRole('heading', {name: 'Login to your account'})).toBeVisible();
+  await page.getByRole('textbox', {name: 'Email Address'}).fill('e2e-buyer-creator@example.test');
+  await page.getByRole('textbox', {name: 'Password'}).fill('E2eBuyerCreator!23');
+  await page.getByRole('button', {name: 'Login', exact: true}).click();
+  await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
+  await page.goto(`/dashboard/stores/${data.store_id}?lang=en`);
+  await page.getByRole('button', {name: 'More actions', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Settings', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: 'Store settings'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('127.0.0.1:8081', {exact: true})).toBeVisible();
+  await expect(dialog.getByText('All my domains (including default)', {exact: true})).toHaveCount(0);
+  for (const width of [320, 375, 430]) {
+    await page.setViewportSize({width, height: 812});
+    await expect.poll(() => dialog.evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      const body = element.querySelector('[data-slot="dialog-body"]')!;
+      return bounds.left >= 0 && bounds.right <= innerWidth + 1 && body.scrollWidth <= body.clientWidth + 1;
+    })).toBe(true);
+    const input = dialog.locator('input[placeholder="Storefront URL slug"]');
+    await expect(input).toBeVisible();
+    await expect(input).toHaveValue(data.slug);
+    if (await input.isEnabled()) {
+      await expect(dialog.getByText('Your old public URL redirects for 30 days, then becomes available to another creator.')).toBeVisible();
+    }
+    for (const name of ['Tracking', 'Retargeting', 'Password', 'Schedule', 'Update']) {
+      const control = dialog.getByRole('button', {name, exact: true});
+      await expect(control).toBeVisible();
+      const bounds = await control.boundingBox();
+      expect(bounds?.x).toBeGreaterThanOrEqual(0);
+      expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width + 1);
+    }
+    await attach(page, info, `store-settings-${width}px`);
+  }
+});

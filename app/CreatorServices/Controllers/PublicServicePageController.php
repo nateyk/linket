@@ -7,6 +7,8 @@ use App\Core\Seo\StorefrontMetadata;
 use App\CreatorServices\PublicCreatorServices;
 use App\CreatorServices\Resources\PublicServiceDetailResource;
 use App\Links\Actions\StorefrontPasswordAccess;
+use App\Stores\Actions\StoreAliasRedirect;
+use App\Stores\Actions\StoreAliasLocation;
 use Common\Core\Rendering\RendersClientSideApp;
 use Illuminate\Routing\Controller;
 
@@ -16,6 +18,10 @@ class PublicServicePageController extends Controller
 
     public function show(string $storeSlug, string $service)
     {
+        if ($redirect = app(StoreAliasRedirect::class)->service(StoreAliasLocation::forRequest($storeSlug), $service)) {
+            return $redirect;
+        }
+
         $store = app(PublicCreatorServices::class)->findStore($storeSlug);
         $creatorService = app(PublicCreatorServices::class)->service($store, $service);
         $passwordAccess = app(StorefrontPasswordAccess::class);

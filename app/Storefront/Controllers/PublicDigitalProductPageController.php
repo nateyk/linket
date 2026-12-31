@@ -7,11 +7,14 @@ use App\Core\Seo\CanonicalUrl;
 use App\Core\Seo\ProductMetadata;
 use App\Core\Seo\ProductSearchOverrides;
 use App\Links\Actions\StorefrontPasswordAccess;
+use App\Links\Exceptions\LinkRedirectFailed;
 use App\Payments\ChapaPaymentFulfillment;
 use App\Storefront\Actions\RecordProductView;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\PublicDigitalProducts;
+use App\Stores\Actions\StoreAliasRedirect;
+use App\Stores\Actions\StoreAliasLocation;
 use App\Storefront\Resources\PublicDigitalProductResource;
 use App\Storefront\Resources\PublicStorefrontOrderResource;
 use Common\Core\Rendering\RendersClientSideApp;
@@ -25,6 +28,10 @@ class PublicDigitalProductPageController extends Controller
 
     public function show(string $storeSlug, DigitalProduct $digitalProduct)
     {
+        if ($redirect = app(StoreAliasRedirect::class)->product(StoreAliasLocation::forRequest($storeSlug), $digitalProduct)) {
+            return $redirect;
+        }
+
         $biolink = app(PublicDigitalProducts::class)->findBiolink($storeSlug);
         $product = app(PublicDigitalProducts::class)->product($biolink, $digitalProduct);
         $passwordAccess = app(StorefrontPasswordAccess::class);
@@ -63,6 +70,10 @@ class PublicDigitalProductPageController extends Controller
 
     public function redirectAlias(string $storeSlug, DigitalProduct $digitalProduct): RedirectResponse
     {
+        if ($redirect = app(StoreAliasRedirect::class)->product(StoreAliasLocation::forRequest($storeSlug), $digitalProduct)) {
+            return $redirect;
+        }
+
         $public = app(PublicDigitalProducts::class);
         $store = $public->findBiolink($storeSlug);
         abort_if($store->password, 404);
@@ -74,13 +85,11 @@ class PublicDigitalProductPageController extends Controller
 
     public function success(Request $request, string $storeSlug, int $digitalProduct, string $order)
     {
-        $biolink = app(PublicDigitalProducts::class)->findBiolink($storeSlug);
-        $product = app(PublicDigitalProducts::class)->productForOrder($biolink, $digitalProduct);
+        // Verify the exact order and payment reference before resolving a
+        // historical storefront URL. Never redirect a private receipt token.
         $storefrontOrder = StorefrontOrder::query()
             ->where('uuid', $order)
-            ->where('digital_product_id', $product->id)
-            ->where('biolink_id', $biolink->id)
-            ->with(['product', 'entitlements.file'])
+            ->where('digital_product_id', $digitalProduct)
             ->firstOrFail();
 
         $paymentReference = $storefrontOrder->chapa_tx_ref
@@ -89,6 +98,17 @@ class PublicDigitalProductPageController extends Controller
         $expectedReference = $storefrontOrder->chapa_tx_ref
             ?: $storefrontOrder->stripe_checkout_session_id;
         abort_unless($expectedReference && hash_equals((string) $expectedReference, (string) $paymentReference), 403);
+
+        $public = app(PublicDigitalProducts::class);
+        try {
+            $biolink = $public->findReceiptBiolink($storeSlug, (int) $storefrontOrder->biolink_id);
+            $product = $public->productForOrder($biolink, $digitalProduct);
+        } catch (LinkRedirectFailed) {
+            // Private receipt tokens must never follow an expiration or
+            // click-limit retargeting URL from the public storefront policy.
+            abort(404);
+        }
+        $storefrontOrder->load(['product', 'entitlements.file']);
 
         app(ChapaPaymentFulfillment::class)->syncPendingStorefrontOrder($storefrontOrder);
         $storefrontOrder->refresh()->load(['product', 'entitlements.file', 'latestPaymentAttempt']);
@@ -105,7 +125,7 @@ class PublicDigitalProductPageController extends Controller
                     'product' => (new PublicDigitalProductResource($product))->resolve(),
                     'order' => (new PublicStorefrontOrderResource($storefrontOrder))->resolve(),
                     'retry_url' => route('digital-products.public.show', [
-                        'storeSlug' => $storeSlug,
+                        'storeSlug' => $biolink->back_half,
                         'digitalProduct' => $product->id,
                         'checkout' => 'cancelled',
                     ]),

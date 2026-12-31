@@ -7,6 +7,7 @@ use App\Links\Models\Link;
 use App\Links\Resources\LinkResource;
 use App\Webhooks\Models\Webhook;
 use App\Tags\Models\Tag;
+use App\Stores\Actions\PublicSlugNamespace;
 use Illuminate\Support\Facades\Auth;
 
 class BatchUpdateLinks
@@ -37,7 +38,7 @@ class BatchUpdateLinks
                     $link->delete();
                     $eventType = Webhook::EVENT_DELETED;
                 } elseif (!empty($data['unarchive']) && $link->trashed()) {
-                    $link->restore();
+                    $link = app(PublicSlugNamespace::class)->restore($link);
                 }
 
                 DispatchWebhooksForEvent::dispatch(
