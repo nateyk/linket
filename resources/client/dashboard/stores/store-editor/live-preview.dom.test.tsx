@@ -14,7 +14,8 @@ import {
  * of which exist here. Stubbing the panel's own output is enough to assert the
  * fit rules, which are the part worth protecting.
  */
-const {location, store} = vi.hoisted(() => ({
+const {location, store, viewport} = vi.hoisted(() => ({
+  viewport: {desktop: true},
   location: {pathname: '/dashboard/stores/demo'},
   store: {
     biolink: {back_half: 'demo'},
@@ -28,6 +29,10 @@ const {location, store} = vi.hoisted(() => ({
 vi.mock('@app/dashboard/stores/store-editor/biolink-editor-store', () => ({
   useBiolinkEditorStore: (selector: (s: unknown) => unknown) =>
     selector(store),
+}));
+
+vi.mock('@ui/utils/hooks/use-media-query', () => ({
+  useMediaQuery: () => viewport.desktop,
 }));
 
 vi.mock('react-router', () => ({
@@ -70,6 +75,8 @@ function frameOf(fitBox: HTMLElement): HTMLElement {
 }
 
 beforeEach(() => {
+  viewport.desktop = true;
+  location.pathname = '/dashboard/stores/demo';
   // jsdom computes no layout; the frame's width is the value under test.
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
@@ -346,6 +353,7 @@ describe('desktop storefront preview', () => {
 
 describe('preview bottom drawer below lg (A-19)', () => {
   beforeEach(() => {
+    viewport.desktop = false;
     location.pathname = '/dashboard/stores/demo';
     store.openSection = 'profile';
     store.profileConfig = null;
@@ -381,8 +389,8 @@ describe('preview bottom drawer below lg (A-19)', () => {
   test('the drawer is a titled modal that lazily mounts its own frame', async () => {
     render(<EditorPreviews />);
 
-    // One frame — the panel's — until the drawer has actually been opened.
-    expect(document.querySelectorAll('iframe').length).toBe(1);
+    // No hidden desktop iframe and no mobile iframe until explicitly opened.
+    expect(document.querySelectorAll('iframe')).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('button', {name: 'Preview'}));
 
@@ -392,7 +400,7 @@ describe('preview bottom drawer below lg (A-19)', () => {
     expect(dialog.getAttribute('role')).toBe('dialog');
     expect(document.querySelector('[data-slot="drawer-overlay"]')).toBeTruthy();
     await waitFor(() =>
-      expect(document.querySelectorAll('iframe').length).toBe(2),
+      expect(document.querySelectorAll('iframe')).toHaveLength(1),
     );
   });
 
@@ -430,7 +438,7 @@ describe('preview bottom drawer below lg (A-19)', () => {
     expect(drawerContent).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     // The lazily mounted frame is kept, not torn down and rebuilt on reopen.
-    expect(document.querySelectorAll('iframe').length).toBe(2);
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
   });
 
   test('the drawer frame receives debounced edits and the A-06 tab message', async () => {
@@ -489,10 +497,46 @@ describe('preview bottom drawer below lg (A-19)', () => {
 });
 
 test('mobile preview is a secondary action with dialog semantics', () => {
+  viewport.desktop = false;
   location.pathname = '/dashboard/stores/demo';
   const {unmount} = render(<EditorPreviews />);
   const button = screen.getByRole('button', {name: 'Preview'});
   expect(button.getAttribute('aria-haspopup')).toBe('dialog');
   expect(button.getAttribute('aria-expanded')).toBe('false');
   unmount();
+});
+
+
+describe('preview network eligibility', () => {
+  test.each(['insights', 'seo'])('cold desktop %s omits preview until the editor is opened', tab => {
+    location.pathname = `/dashboard/stores/demo/${tab}`;
+    const {container, rerender} = render(<LivePreview />);
+    expect(container.querySelectorAll('iframe')).toHaveLength(0);
+    location.pathname = '/dashboard/stores/demo';
+    rerender(<LivePreview />);
+    const iframe = container.querySelector('iframe');
+    expect(iframe).toBeTruthy();
+    location.pathname = `/dashboard/stores/demo/${tab}`;
+    rerender(<LivePreview />);
+    expect(container.querySelector('iframe')).toBe(iframe);
+    location.pathname = '/dashboard/stores/demo/appearance';
+    rerender(<LivePreview />);
+    expect(container.querySelector('iframe')).toBe(iframe);
+  });
+
+  test('crossing the breakpoint never keeps a hidden desktop frame', async () => {
+    const {rerender} = render(<EditorPreviews />);
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
+    expect(screen.queryByRole('button', {name: 'Preview'})).toBeNull();
+    viewport.desktop = false;
+    rerender(<EditorPreviews />);
+    expect(document.querySelectorAll('iframe')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', {name: 'Preview'}));
+    await screen.findByRole('dialog');
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
+    viewport.desktop = true;
+    rerender(<EditorPreviews />);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
+  });
 });
