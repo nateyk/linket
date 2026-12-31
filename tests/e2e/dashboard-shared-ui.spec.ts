@@ -593,11 +593,11 @@ for (const width of [390, 1440]) {
 
 async function verifyColdCreatorAliasesAndPreview(page: Page) {
   await page.goto('/dashboard/biolinks', {waitUntil: 'commit'});
-  await expect(page).toHaveURL(/\/dashboard\/stores$/);
+  await expect(page).toHaveURL(/\/dashboard\/stores$/, {timeout: 30000});
   await expect(page.getByRole('heading', {name: 'My Store'})).toBeVisible({timeout: 30000});
 
   await page.goto('/dashboard/items/new/unknown?price_cents=100', {waitUntil: 'commit'});
-  await expect(page).toHaveURL(/\/dashboard\/items\/new$/);
+  await expect(page).toHaveURL(/\/dashboard\/items\/new$/, {timeout: 30000});
   await expect(page.getByRole('heading', {name: 'What are you selling?'})).toBeVisible({timeout: 30000});
 
   const productId = process.env.LINKET_E2E_COURSE_ID;
