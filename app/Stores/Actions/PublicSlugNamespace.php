@@ -178,24 +178,27 @@ final class PublicSlugNamespace
         if ($slug === '') {
             return;
         }
+        $expiresAt = now()->addDays(30);
         foreach ($this->domainScopes($store, $domainId) as $scope) {
-            $this->reserve($store, $slug, $scope);
+            $this->reserve($store, $slug, $scope, $expiresAt);
         }
     }
 
-    private function reserve(Store $store, string $slug, int $scope): void
+    private function reserve(Store $store, string $slug, int $scope, \Carbon\CarbonInterface $expiresAt): void
     {
         $key = ['domain_id' => $scope, 'back_half' => $slug];
         // An active reservation must never be overwritten by another owner.
         $active = DB::table('storefront_url_aliases')->where($key)
             ->where('expires_at', '>', now())->lockForUpdate()->first();
-        if ($active) {
+        if ($active && (int) $active->store_id !== (int) $store->id) {
             return;
         }
 
+        // Case-only edits can refer to an existing collated alias for this
+        // same storefront. A later actual rename renews that URL's grace.
         DB::table('storefront_url_aliases')->updateOrInsert($key, [
             'store_id' => $store->id,
-            'expires_at' => now()->addDays(30),
+            'expires_at' => $expiresAt,
         ]);
     }
 }
