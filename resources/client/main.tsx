@@ -16,6 +16,7 @@ import type {UpdateArticlePageData} from '@app/help-center/articles/article-edit
 import type {SearchArticlesResponse} from '@app/help-center/search/search-articles-response';
 import type {PublicServicePageData} from '@app/services/public/service-types';
 import {BaseBackendBootstrapData} from '@common/core/base-backend-bootstrap-data';
+import {isGuestAuthEntryPath} from '@app/auth/auth-entry-paths';
 import {getSettingsPreviewMode} from '@common/admin/settings/preview/use-settings-preview-mode';
 import {BaseBackendSettings} from '@common/core/settings/base-backend-settings';
 import {ignoredSentryErrors} from '@common/http/errors/ignored-sentry-errors';
@@ -178,15 +179,19 @@ const data = getBootstrapData();
 ).stores;
 async function mountApplication() {
   const path = window.location.pathname;
+  const insidePreview = getSettingsPreviewMode().isInsideSettingsPreview;
+  const guestAuthEntry = !data.user && !insidePreview && isGuestAuthEntryPath(path);
   const publicLanding = !data.user && (
     (path === '/' && !!data.loaders?.landingPage && data.settings.homepage?.type !== 'loginPage') ||
     ['/hc', '/help'].includes(path)
-  ) && !getSettingsPreviewMode().isInsideSettingsPreview;
-  const application = publicLanding
-    ? path === '/'
-      ? import('@app/public-home-app').then(module => module.PublicHomeApp)
-      : import('@app/public-help-app').then(module => module.PublicHelpApp)
-    : import('@app/full-application').then(module => module.FullApplication);
+  ) && !insidePreview;
+  const application = guestAuthEntry
+    ? import('@app/guest-auth-app').then(module => module.GuestAuthApp)
+    : publicLanding
+      ? path === '/'
+        ? import('@app/public-home-app').then(module => module.PublicHomeApp)
+        : import('@app/public-help-app').then(module => module.PublicHelpApp)
+      : import('@app/full-application').then(module => module.FullApplication);
 
   // Monitoring is optional. A slow or failed telemetry chunk must never
   // prevent the main application or the server-rendered homepage from loading.
