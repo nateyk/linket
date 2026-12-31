@@ -728,7 +728,7 @@ function ServiceFormPage() {
                         </Select.Content>
                       </Select.Root>
                     </ServiceFormField>
-                    {loading && <p role="status" className="text-sm text-muted-foreground"><Trans message="Loading storefronts..." /></p>}
+                    {loading && <p role="status" className="text-sm text-muted-foreground"><Trans message="Loading storefronts" /></p>}
 
                     <ServiceFormField
                       name="title"
