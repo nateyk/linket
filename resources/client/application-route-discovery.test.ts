@@ -91,6 +91,22 @@ describe('application route discovery', () => {
     expect(patch).toHaveBeenCalledTimes(2);
   });
 
+  test('admin routes coexist with later canonical expansion without duplicating admin authorization', async () => {
+    const discover = createApplicationRouteDiscovery([{path: 'dashboard'}]);
+    const patch = vi.fn();
+    await invoke(discover, '/admin/insights', patch);
+    await invoke(discover, '/account/purchases', patch);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect((patch.mock.calls[1]![1] as RouteObject[]).map(route => route.path)).toEqual(['login', 'account/purchases', '*']);
+  });
+
+  test('unknown admin paths retain canonical not-found handling', async () => {
+    const discover = createApplicationRouteDiscovery([{path: 'dashboard'}]);
+    const patch = vi.fn();
+    await invoke(discover, '/admin/unknown/path', patch);
+    expect((patch.mock.calls[0]![1] as RouteObject[]).map(route => route.path)).toEqual(['login', 'admin', 'account/purchases', '*']);
+  });
+
   test('unknown authenticated dashboard path discovers the canonical catch-all', async () => {
     const discover = createApplicationRouteDiscovery([{path: 'login'}]);
     const patch = vi.fn();
