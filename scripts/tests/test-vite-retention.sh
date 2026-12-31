@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Integration fixture: real retained file serving across current symlink swaps.
 set -euo pipefail
+umask 0022
 cd "$(dirname "$0")/../.."
 helper="$PWD/deploy/retain-vite-assets.php"
 tmp="$(mktemp -d)"
@@ -25,7 +26,7 @@ build_release() {
   chmod 0644 "$dir"/public/build/assets/* "$dir/public/build/manifest.json"
 }
 retain() {
-  php "$helper" "$releases" "$1" "${2:-}" "${3:-5}"
+  php "$helper" "$releases" "$1" "${2:-}" "${3:-5}" "${4:-both}"
 }
 swap() {
   ln -s "$1" "$tmp/current.next"
@@ -47,6 +48,11 @@ printf 'release_id=%s\n' "$(basename "$a")" > "$a/DEPLOY_META"
 build_release "$(basename "$b")" lazy-BBBB0002.js beta
 manifest_a="$(sha256sum "$a/public/build/manifest.json")"
 manifest_b="$(sha256sum "$b/public/build/manifest.json")"
+old_ledger="$(sha256sum "$a/.retained-vite-assets")"
+retain "$b" "$a" 5 candidate-only
+test "$old_ledger" = "$(sha256sum "$a/.retained-vite-assets")"
+test ! -e "$a/public/build/assets/lazy-BBBB0002.js"
+test "$a/public/build/assets/lazy-AAAA0001.js" -ef "$b/public/build/assets/lazy-AAAA0001.js"
 retain "$b" "$a"
 test "$manifest_a" = "$(sha256sum "$a/public/build/manifest.json")"
 test "$manifest_b" = "$(sha256sum "$b/public/build/manifest.json")"
@@ -105,7 +111,12 @@ test ! -e "$g/public/build/assets/lazy-AAAA0001.js"
 test ! -e "$g/public/build/assets/lazy-BBBB0002.js"
 test -f "$g/public/build/assets/lazy-CCCC0003.js"
 test -f "$g/public/build/assets/lazy-CCCC0007.js"
-test ! -e "$releases/20260106-000000-cccccc6/public/build/assets/lazy-BBBB0002.js"
+# An immediate rollback protects the full previously active window plus the incoming version.
+test -f "$releases/20260106-000000-cccccc6/public/build/assets/lazy-BBBB0002.js"
+swap "$releases/20260106-000000-cccccc6"
+test "$(curl -fsS "$url/lazy-BBBB0002.js")" = beta
+test "$(curl -fsS "$url/lazy-CCCC0007.js")" = bytes-7
+swap "$g"
 test -f "$releases/20260106-000000-cccccc6/public/build/assets/lazy-CCCC0007.js"
 test "$(curl -s -o /dev/null -w '%{http_code}' "$url/lazy-BBBB0002.js")" = 404
 

@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-// Run under deploy.sh's lock, before migrations or symlink activation. Assets
+// Run under deploy.sh's lock: validate both paths before migrations, then
+// prepare the rollback path only immediately before activation. Assets
 // are immutable Vite outputs; a hardlink is a regular static file to Apache.
 const MAX_RELEASES = 5;
 const MAX_ASSETS = 10000;
@@ -260,8 +261,8 @@ function applyRetention(string $release, array $plan): void
 }
 
 try {
-    if ($argc !== 5 || ! ctype_digit($argv[4])) {
-        throw new RuntimeException('Usage: retain-vite-assets.php <releases> <candidate> <previous-or-empty> <keep-releases>');
+    if ($argc < 5 || $argc > 6 || ! ctype_digit($argv[4]) || ! in_array($argv[5] ?? 'both', ['candidate-only', 'both'], true)) {
+        throw new RuntimeException('Usage: retain-vite-assets.php <releases> <candidate> <previous-or-empty> <keep-releases> [candidate-only|both]');
     }
     umask(0077);
     [, $root, $candidate, $previous, $keep] = $argv;
@@ -274,22 +275,30 @@ try {
         throw new RuntimeException('Candidate and previous releases must be distinct.');
     }
 
-    $selected = selectReleases($root, $candidate, $previous, min(MAX_RELEASES, max(3, (int) $keep)));
+    $limit = min(MAX_RELEASES, max(3, (int) $keep));
+    $selected = selectReleases($root, $candidate, $previous, $limit);
+    // An immediate rollback must retain the previous successful window even
+    // when the new deployment fails health. Allow one extra candidate set on
+    // the rollback target, never a recursively accumulated set of imports.
+    $rollback = $previous === '' ? [] : selectReleases($root, $previous, $candidate, $limit + 1);
     $native = [];
-    foreach ($selected as $release) {
+    foreach (array_unique([...$selected, ...$rollback]) as $release) {
         $native[$release] = nativeAssets($release);
     }
-    $wanted = wantedAssets($native);
+    $wanted = wantedAssets(array_intersect_key($native, array_fill_keys($selected, true)));
     // Validate every source and destination before changing either release.
-    $targets = $previous === '' ? [$candidate] : [$candidate, $previous];
-    $plans = [];
-    foreach ($targets as $target) {
-        $plans[$target] = planRetention($target, $native[$target], $wanted);
+    $plans = [$candidate => planRetention($candidate, $native[$candidate], $wanted)];
+    if ($previous !== '') {
+        $rollbackWanted = wantedAssets(array_intersect_key($native, array_fill_keys($rollback, true)));
+        $plans[$previous] = planRetention($previous, $native[$previous], $rollbackWanted);
     }
     foreach ($plans as $target => $plan) {
-        applyRetention($target, $plan);
+        if (($argv[5] ?? 'both') === 'both' || $target === $candidate) {
+            applyRetention($target, $plan);
+        }
     }
-    printf("Vite retention ready for %d release(s), %d immutable paths.\n", count($selected), count($wanted));
+    printf("Vite retention ready for %d release(s), %d immutable paths, %d bytes.\n",
+        count($selected), count($wanted), array_sum(array_map('filesize', $wanted)));
 } catch (Throwable $error) {
     fwrite(STDERR, 'VITE RETENTION: '.$error->getMessage()."\n");
     exit(1);
