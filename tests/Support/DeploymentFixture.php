@@ -15,11 +15,13 @@ final class DeploymentFixture
 
     public const SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
+    public const PREVIOUS_PATH = 'releases/20261104-115900-bbbbbbb';
+
     public function __construct()
     {
         $this->root = sys_get_temp_dir().'/linket-deploy-permissions-'.bin2hex(random_bytes(8));
         mkdir($this->root, 0700);
-        foreach (['shared/storage/app/digital-products', 'deploy', 'bin', 'source/public/build', 'source/scripts/dist', 'source/vendor', 'releases/previous/bootstrap/cache', 'releases/previous/vendor'] as $directory) {
+        foreach (['shared/storage/app/digital-products', 'deploy', 'bin', 'source/public/build/assets', 'source/scripts/dist', 'source/vendor', self::PREVIOUS_PATH.'/bootstrap/cache', self::PREVIOUS_PATH.'/vendor', self::PREVIOUS_PATH.'/public/build/assets'] as $directory) {
             mkdir($this->root.'/'.$directory, 0755, true);
         }
 
@@ -34,15 +36,17 @@ final class DeploymentFixture
 
         $autoload = '<?php require '.var_export(base_path('vendor/autoload.php'), true).';';
         $this->write('source/vendor/autoload.php', $autoload);
-        $this->write('releases/previous/vendor/autoload.php', $autoload);
+        $this->write(self::PREVIOUS_PATH.'/vendor/autoload.php', $autoload);
         $this->write('source/artisan', '<?php // Synthetic deployment boundary.');
         $this->write('source/RELEASE_SHA', self::SHA."\n");
         $this->write('source/CI_META', 'CI_SHA='.self::SHA."\n");
-        $this->write('source/public/build/manifest.json', '{}');
+        $this->writeBuild('source', 'candidate-AAAA0001.js');
+        $this->writeBuild(self::PREVIOUS_PATH, 'previous-BBBB0002.js');
+        $this->write(self::PREVIOUS_PATH.'/DEPLOY_META', 'release_id='.basename(self::PREVIOUS_PATH)."\n");
         $this->write('source/scripts/dist/render-email.cjs', '// Synthetic render email');
-        symlink($this->root.'/shared/storage', $this->root.'/releases/previous/storage');
-        symlink($this->root.'/shared/.env', $this->root.'/releases/previous/.env');
-        symlink($this->root.'/releases/previous', $this->root.'/current');
+        symlink($this->root.'/shared/storage', $this->root.'/'.self::PREVIOUS_PATH.'/storage');
+        symlink($this->root.'/shared/.env', $this->root.'/'.self::PREVIOUS_PATH.'/.env');
+        symlink($this->root.'/'.self::PREVIOUS_PATH, $this->root.'/current');
 
         foreach (glob(base_path('deploy/*')) as $script) {
             if (is_file($script)) {
@@ -69,6 +73,13 @@ SH, 0700);
         $artifact = $this->root.'/linket-aaaaaaa-20261104-120000.tar.gz';
         (new Process(['tar', '-czf', $artifact, '-C', $this->root.'/source', '.']))->mustRun();
         file_put_contents($artifact.'.sha256', hash_file('sha256', $artifact).'  '.basename($artifact)."\n");
+    }
+
+    private function writeBuild(string $release, string $asset): void
+    {
+        $build = $release.'/public/build';
+        $this->write($build.'/manifest.json', json_encode(['entry' => ['file' => 'assets/'.$asset]], JSON_THROW_ON_ERROR));
+        $this->write($build.'/assets/'.$asset, 'synthetic '.$asset);
     }
 
     public function environment(string $extra = ''): void
