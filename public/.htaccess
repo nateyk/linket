@@ -12,6 +12,11 @@
 
     RewriteEngine On
 
+    # Missing/expired Vite paths must return a real HTTP 404 rather than
+    # falling through to Laravel's document/router response.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^build/assets(?:/|$) - [R=404,L]
+
     ##
     ## You may need to uncomment (remove #) the following line for some hosting environments,
     ## if you have installed to a subdirectory, enter the name here also.

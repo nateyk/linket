@@ -347,6 +347,16 @@ jobs:
           test -d public/build/assets
           test -s scripts/dist/render-email.cjs
 
+      - name: Set up PHP for the Vite retention contract
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Verify retention against the actual production Vite build
+        shell: bash
+        run: bash scripts/tests/test-vite-retention-build.sh
+
       # Only main push runs need to transfer frontend assets to release job.
       # Short retention limits the cost of temporary cross-job artifacts.
       - name: Transfer frontend assets for the release job (main only)
