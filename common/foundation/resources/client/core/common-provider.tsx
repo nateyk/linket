@@ -6,6 +6,12 @@ import {ColorSchemeProvider} from '@common/core/color-scheme-provider';
 import {BaseSiteConfig} from '@common/core/settings/base-site-config';
 import {SiteConfigContext} from '@common/core/settings/site-config-context';
 import {useShowGlobalLoadingBar} from '@common/core/use-show-global-loading-bar';
+import {
+  claimAutomaticRouteReload,
+  isRouteModuleLoadError,
+  reloadCurrentRouteDocument,
+  shouldAutomaticallyReloadRoute,
+} from '@common/http/errors/route-module-recovery';
 import {PageErrorMessage} from '@common/http/errors/page-error-message';
 import {apiErrorStatusIs} from '@common/http/errors/parsed-api-error';
 import {queryClient} from '@common/http/query-client';
@@ -31,6 +37,7 @@ import {
   redirect,
   RouterProvider,
   ScrollRestoration,
+  useLocation,
   useNavigation,
   useRouteError,
   useRevalidator,
@@ -69,7 +76,17 @@ export function CommonProvider({router}: Props) {
   );
 }
 
+// The error boundary replaces this route tree. Remember the last committed
+// pathname so an import failure *on* an existing editor is never mistaken for
+// a navigation between read-only screens.
+let lastCommittedPath: string | undefined;
+
 export function RootRoute() {
+  const {pathname} = useLocation();
+  useEffect(() => {
+    lastCommittedPath = pathname;
+  }, [pathname]);
+
   return (
     <Fragment>
       <GlobalTopLoadingBar />
@@ -88,8 +105,17 @@ export function RootErrorElement() {
   const [bar] = useState(() => new TopProgressBar());
   const {isLoggedIn} = useAuth();
   const error = useRouteError();
+  const {pathname} = useLocation();
   const revalidator = useRevalidator();
+  const moduleLoadFailed = isRouteModuleLoadError(error);
   const retryRoute = () => {
+    // Chromium caches a failed dynamic ES module import in the current
+    // document. A router revalidation cannot reliably fetch it again.
+    // A full reload obtains a new module map and fresh release manifest.
+    if (moduleLoadFailed) {
+      reloadCurrentRouteDocument();
+      return;
+    }
     // Remove only failed, inactive queries without usable data. Preserve
     // other screens' cache and avoid cancelling healthy in-flight requests.
     queryClient.removeQueries({
@@ -115,14 +141,31 @@ export function RootErrorElement() {
     const status = isAxiosError(error) ? error.response?.status : undefined;
     if (status && status < 500) return;
     if (apiErrorStatusIs(error, 404) || apiErrorStatusIs(error, 401) || apiErrorStatusIs(error, 403)) return;
-    const category = isAxiosError(error) ? (status ? 'server' : 'network') : 'route';
+    const category = moduleLoadFailed ? 'route_module' : isAxiosError(error) ? (status ? 'server' : 'network') : 'route';
     void import('@sentry/react').then(Sentry => {
       Sentry.captureMessage('Application route failed to load', {
         level: 'error',
         tags: {category, http_status: status ? String(status) : 'none'},
       });
     }).catch(() => {});
-  }, [error]);
+  }, [error, moduleLoadFailed]);
+
+  useEffect(() => {
+    // One automatic fresh-document attempt is allowed only for the specific
+    // read-only navigations affected by the production incident. A failed
+    // import within an editor, when offline, or any subsequent failure stays
+    // behind an explicit Retry action. Never bypass the existing form guards.
+    if (
+      moduleLoadFailed &&
+      isLoggedIn &&
+      window.location.pathname === pathname &&
+      navigator.onLine &&
+      shouldAutomaticallyReloadRoute(lastCommittedPath, pathname) &&
+      claimAutomaticRouteReload()
+    ) {
+      reloadCurrentRouteDocument();
+    }
+  }, [moduleLoadFailed, isLoggedIn, pathname]);
 
   if (apiErrorStatusIs(error, 404)) {
     return <NotFoundPage />;
@@ -135,7 +178,7 @@ export function RootErrorElement() {
     return <Navigate to="/login" replace />;
   }
 
-  return <PageErrorMessage onRetry={retryRoute} showReload />;
+  return <PageErrorMessage onRetry={retryRoute} showReload={!moduleLoadFailed} />;
 }
 
 export const rootRouteMiddleware: MiddlewareFunction[] = [
