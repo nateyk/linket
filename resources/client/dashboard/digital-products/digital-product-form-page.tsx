@@ -481,7 +481,7 @@ function DigitalProductForm() {
     setStorefrontLoadStatus('loading');
     void (async () => {
       try {
-        const response = await apiClient.get('/api/v1/biolinks?fields_preset=minimal');
+        const response = await apiClient.get('/api/v1/biolinks?fields_preset=editor-picker');
         const records: unknown = response.data?.data;
         if (!Array.isArray(records)) throw new Error('Invalid Storefront list response');
         if (cancelled) return;

@@ -76,7 +76,7 @@ describe('course builder data loading', () => {
       /await apiClient\.get\(\s*`\/api\/v1\/courses\/\$\{courseId\}`\s*,?\s*\)/,
     );
     expect(source).toMatch(
-      /apiClient\s*\.get\(\s*'\/api\/v1\/biolinks\?fields_preset=minimal'\s*,?\s*\)/,
+      /apiClient\s*\.get\(\s*'\/api\/v1\/biolinks\?fields_preset=editor-picker'\s*,?\s*\)/,
     );
   });
 });

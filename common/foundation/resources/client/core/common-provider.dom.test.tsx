@@ -5,6 +5,12 @@ import {createMemoryRouter} from 'react-router';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {CommonProvider, CommonProviders, RootErrorElement} from './common-provider';
 import {queryClient} from '@common/http/query-client';
+import {reloadCurrentRouteDocument} from '@common/http/errors/route-module-recovery';
+
+vi.mock('@common/http/errors/route-module-recovery', async importOriginal => ({
+  ...await importOriginal<typeof import('@common/http/errors/route-module-recovery')>(),
+  reloadCurrentRouteDocument: vi.fn(),
+}));
 
 vi.mock('@app/site-config', () => ({SiteConfig: {}}));
 vi.mock('@common/core/settings/base-site-config', () => ({BaseSiteConfig: {}}));
@@ -65,6 +71,27 @@ describe('shared application providers', () => {
       router.dispose();
       consoleError.mockRestore();
       queryClient.clear();
+    }
+  });
+
+  it('reloads the document on explicit Retry for a failed route module, rather than revalidating the cached import', async () => {
+    const lazy = vi.fn().mockRejectedValue(new TypeError('Failed to fetch dynamically imported module: /build/assets/admin-layout-test.js'));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const router = createMemoryRouter([{
+      path: '/', lazy, errorElement: <RootErrorElement />,
+    }]);
+    try {
+      render(<CommonProvider router={router} />);
+      expect(await screen.findByText('There was an issue loading this page')).toBeTruthy();
+      expect(reloadCurrentRouteDocument).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', {name: 'Reload page'})).toBeNull();
+      fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+      expect(reloadCurrentRouteDocument).toHaveBeenCalledTimes(1);
+      expect(lazy).toHaveBeenCalledTimes(1);
+    } finally {
+      router.dispose();
+      consoleError.mockRestore();
+      vi.clearAllMocks();
     }
   });
 

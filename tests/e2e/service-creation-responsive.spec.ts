@@ -237,6 +237,8 @@ async function verifyServicePreview(page: Page, width: number, testInfo: TestInf
 async function verifyStorefrontRetry(page: Page) {
   await signIn(page);
   let outageActive = true;
+  let finishSlowLookup!: () => void;
+  const slowLookup = new Promise<void>(resolve => { finishSlowLookup = resolve; });
   let interceptedStoreRequests = 0;
   let attemptedCreates = 0;
 
@@ -252,10 +254,11 @@ async function verifyStorefrontRetry(page: Page) {
   // remounts while initialization is still settling.
   await page.route(
     url => url.pathname === '/api/v1/stores'
-      && url.searchParams.get('per_page') === '100',
+      && url.searchParams.get('fields_preset') === 'editor-picker',
     async route => {
       interceptedStoreRequests++;
       if (outageActive) {
+        await slowLookup;
         await route.fulfill({
           status: 503,
           contentType: 'application/json',
@@ -267,8 +270,20 @@ async function verifyStorefrontRetry(page: Page) {
     },
   );
 
-  await page.goto('/dashboard/services/new');
+  await page.goto('/dashboard/services/new', {waitUntil: 'commit'});
+  // Leave storefront selection unresolved while the real form accepts typing.
+  try {
+    const title = page.getByRole('textbox', {name: 'Title', exact: true});
+    await expect(title).toBeEditable();
+    await title.fill('Synthetic typing during slow startup');
+    await expect(page.getByRole('button', {name: 'Publish service'})).toBeDisabled();
+    await expect(page.getByRole('button', {name: 'Save draft'})).toBeDisabled();
+    expect(attemptedCreates).toBe(0);
+  } finally {
+    finishSlowLookup();
+  }
   await expect(page.getByText('Unable to load service')).toBeVisible();
+  await expect(page.getByRole('textbox', {name: 'Title', exact: true})).toHaveValue('Synthetic typing during slow startup');
   await expect(page.getByRole('button', {name: 'Try again'})).toBeVisible();
   expect(interceptedStoreRequests).toBeGreaterThan(0);
   await expect(page.getByText('Create a storefront first')).toHaveCount(0);
@@ -276,7 +291,9 @@ async function verifyStorefrontRetry(page: Page) {
   outageActive = false;
   await page.getByRole('button', {name: 'Try again'}).click();
   await expect(page.getByRole('heading', {name: 'Create a service', level: 1})).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Preview', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Preview', exact: true})).toBeEnabled();
+  await expect(page.getByRole('button', {name: 'Publish service'})).toBeEnabled();
+  await expect(page.getByRole('textbox', {name: 'Title', exact: true})).toHaveValue('Synthetic typing during slow startup');
   expect(interceptedStoreRequests).toBeGreaterThan(1);
   expect(attemptedCreates).toBe(0);
 }

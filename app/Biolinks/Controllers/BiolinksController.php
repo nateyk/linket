@@ -45,7 +45,10 @@ class BiolinksController extends Controller
 
         $pagination = (new BiolinksQueryBuilder($data))->paginate();
 
-        app(LoadStoreVisitStats::class)->forPage($pagination);
+        // The editor picker never displays historical visitor statistics.
+        if (($data['fields_preset'] ?? null) !== 'editor-picker') {
+            app(LoadStoreVisitStats::class)->forPage($pagination);
+        }
 
         return BiolinkResource::collection($pagination);
     }

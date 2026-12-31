@@ -87,7 +87,7 @@ describe('digital product form submission', () => {
     );
     expect(
       source.indexOf('/api/v1/items/${productId}'),
-    ).toBeLessThan(source.indexOf('/api/v1/biolinks?fields_preset=minimal'));
+    ).toBeLessThan(source.indexOf('/api/v1/biolinks?fields_preset=editor-picker'));
   });
 
   test('loads product and Storefront data through the shared API client', () => {
@@ -102,7 +102,7 @@ describe('digital product form submission', () => {
       /await apiClient\.get\(\s*`\/api\/v1\/items\/\$\{productId\}`\s*,?\s*\)/,
     );
     expect(source).toMatch(
-      /await apiClient\.get\(\s*'\/api\/v1\/biolinks\?fields_preset=minimal'\s*,?\s*\)/,
+      /await apiClient\.get\(\s*'\/api\/v1\/biolinks\?fields_preset=editor-picker'\s*,?\s*\)/,
     );
   });
 
