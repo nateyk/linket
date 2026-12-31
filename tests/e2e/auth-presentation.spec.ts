@@ -86,7 +86,7 @@ test('login artwork stays dormant on mobile, then settles and respects reduced m
   await expect(page.getByLabel('Password', {exact: true})).toBeVisible();
 });
 
-test('mobile guest auth paints and authenticates while the full application is blocked', async ({page}) => {
+test('mobile guest auth and creator dashboard work while the full route graph is blocked', async ({page}) => {
   test.skip(process.env.LINKET_ISOLATED_E2E !== '1', 'Requires isolated synthetic creator');
   test.setTimeout(90000);
   await page.setViewportSize({width: 390, height: 844});
@@ -141,12 +141,23 @@ test('mobile guest auth paints and authenticates while the full application is b
     );
     await page.getByRole('button', {name: 'Login', exact: true}).click();
     expect((await loginResponse).ok()).toBe(true);
-    // Even authentication itself must complete without the full route tree.
-    // Release the graph only for the post-auth destination.
-    release();
     await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 30000});
     await expect(page.getByRole('link', {name: 'Overview', exact: true}).first()).toBeAttached({timeout: 30000});
-    expect(deferredRequests.some(url => url.includes('app-router-'))).toBe(true);
+    await expect(page.getByRole('region', {name: 'Sales summary'})).toBeVisible({timeout: 30000});
+    // Post-login creator routes must also be independent of admin and support.
+    expect(deferredRequests, JSON.stringify(deferredInitiators)).toEqual([]);
+    await expect(page.locator('html')).toHaveAttribute('data-auth-entry-test', 'same-document');
+
+    await page.getByRole('button', {name: 'Account', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Purchases', exact: true}).click();
+    await expect.poll(() => deferredRequests.some(url => url.includes('app-router-'))).toBe(true);
+    release();
+    await expect(page).toHaveURL(/\/account\/purchases(?:\?|$)/, {timeout: 30000});
+    await expect(page.getByText('Recover purchases made with another email', {exact: true})).toBeVisible({timeout: 30000});
+    await expect(page.locator('html')).toHaveAttribute('data-auth-entry-test', 'same-document');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard(?:\/|$)/);
+    await expect(page.getByRole('region', {name: 'Sales summary'})).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-auth-entry-test', 'same-document');
   } finally {
     release();

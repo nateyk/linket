@@ -476,3 +476,112 @@ test('tracking pixels replaces the previous title and exposes its H1 during SPA 
   await expect(page.getByText('No tracking pixels yet')).toBeVisible();
   expect(await page.locator('body').getAttribute('data-pixels-navigation')).toBe('same-document');
 });
+
+// Read the same built manifest for both route entry strategies. This measures
+// the emitted static JS closure, including the route and shell, not merely a
+// source-level import count. Browser timings below are separate observations.
+test('creator cold entry has a smaller built JS graph on common routes', async () => {
+  test.skip(!isolatedDashboardQA, 'Requires isolated production Vite build');
+  const {readFileSync} = await import('node:fs');
+  const {gzipSync} = await import('node:zlib');
+  const manifest: Record<string, {file: string; imports?: string[]}> =
+    JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
+  const prefix = 'resources/client/';
+  function measure(entries: string[]) {
+    const keys = new Set<string>();
+    const files = new Set<string>();
+    function visit(key: string) {
+      if (keys.has(key)) return;
+      keys.add(key);
+      const asset = manifest[key];
+      if (!asset) throw new Error('Missing Vite manifest entry: ' + key);
+      if (asset.file.endsWith('.js')) files.add(asset.file);
+      for (const imported of asset.imports ?? []) visit(imported);
+    }
+    entries.forEach(visit);
+    return {
+      chunks: files.size,
+      gzipBytes: [...files].reduce(
+        (sum, file) => sum + gzipSync(readFileSync('public/build/' + file)).length, 0,
+      ),
+    };
+  }
+
+  for (const route of [
+    'dashboard/dashboard-home-page.tsx',
+    'dashboard/digital-products/digital-product-form-page.tsx',
+    'dashboard/courses/create-course-page.tsx',
+    'dashboard/services/service-form-page.tsx',
+  ]) {
+    const shared = ['main.tsx', 'dashboard/layout/app-dasbboard-layout.tsx', route];
+    const full = measure([...shared, 'full-application.tsx'].map(path => prefix + path));
+    const creator = measure([...shared, 'creator-dashboard-app.tsx'].map(path => prefix + path));
+    console.log('CREATOR_ENTRY_BUILD', JSON.stringify({route, full, creator}));
+    expect(creator.gzipBytes, route + ' initial compressed JS').toBeLessThan(full.gzipBytes);
+  }
+});
+
+const coldCreatorCases = [
+  {path: '/dashboard', ready: (page: Page) => page.getByRole('region', {name: 'Sales summary'}), editor: false},
+  {path: '/dashboard/items/new/digital', ready: (page: Page) => page.locator('#product-title'), editor: true},
+  {path: '/dashboard/items/new/course', ready: (page: Page) => page.locator('#course-title'), editor: true},
+  {path: '/dashboard/services/new', ready: (page: Page) => page.locator('#title'), editor: true},
+];
+
+async function benchmarkColdCreator(page: Page, target: (typeof coldCreatorCases)[number], width: number) {
+  await page.goto(target.path, {waitUntil: 'commit'});
+  await expect(page).toHaveURL(url => url.pathname === target.path);
+  const ready = target.ready(page);
+  await expect(ready).toBeVisible({timeout: 30000});
+  if (target.editor) {
+    await expect(ready).toBeEditable();
+  } else {
+    await expect(ready.locator('[data-slot="skeleton"]')).toHaveCount(0, {timeout: 30000});
+  }
+  const metrics = await page.evaluate(() => {
+    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const scripts = resources.filter(resource => /\/build\/assets\/[^?]+\.js(?:\?|$)/.test(resource.name));
+    return {
+      readyMs: Math.round(performance.now()),
+      jsRequests: scripts.length,
+      jsEncodedBodyBytes: scripts.reduce((sum, script) => sum + script.encodedBodySize, 0),
+    };
+  });
+  console.log('CREATOR_ENTRY_BROWSER', JSON.stringify({route: target.path, width, latencyMs: 120, downloadKiBps: 240, ...metrics}));
+  await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+  await noDocumentOverflow(page);
+}
+
+for (const width of [390, 1440]) {
+  test('cold creator routes remain usable without the full application at ' + width + 'px', async ({page}) => {
+    test.skip(!isolatedDashboardQA, 'Requires disposable belink_test and loopback server');
+    test.setTimeout(240000);
+    await page.setViewportSize({width, height: 900});
+    await signIn(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false, latency: 120, downloadThroughput: 240 * 1024,
+      uploadThroughput: 90 * 1024,
+    });
+    // Block rather than merely slow the unrelated graph. A cold route must
+    // never request it, including via eager Vite modulepreload.
+    const fullGraph = /\/build\/assets\/(?:full-application|app-router)-[^/]+\.js(?:\?.*)?$/;
+    const attempted: string[] = [];
+    cdp.on('Network.requestWillBeSent', event => {
+      if (fullGraph.test(event.request.url)) attempted.push(event.request.url);
+    });
+    const abort = (route: import('@playwright/test').Route) => route.abort();
+    await page.route(fullGraph, abort);
+    try {
+      for (const target of coldCreatorCases) {
+        await benchmarkColdCreator(page, target, width);
+        expect(attempted, target.path).toEqual([]);
+      }
+    } finally {
+      await page.unroute(fullGraph, abort);
+      await cdp.detach();
+    }
+  });
+}
