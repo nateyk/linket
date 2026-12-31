@@ -269,6 +269,60 @@ const isolatedDashboardQA =
   process.env.DB_DATABASE === 'belink_test' &&
   process.env.E2E_BASE_URL === 'http://127.0.0.1:8081';
 
+test('cold Overview starts one sales request while the lazy page module is still downloading', async ({page}) => {
+  test.skip(!isolatedDashboardQA, 'Use only isolated loopback browser QA and synthetic accounts');
+  test.setTimeout(90_000);
+  await page.setViewportSize({width: 390, height: 844});
+  await signIn(page);
+
+  // Route interception disables the browser HTTP cache for the cold reload.
+  // Hold the Overview chunk while allowing the genuine synthetic API to run.
+  let chunkRequests = 0;
+  let salesRequests = 0;
+  let releaseChunk: () => void = () => {};
+  let releaseSales: () => void = () => {};
+  const chunkGate = new Promise<void>(resolve => {releaseChunk = resolve;});
+  const salesGate = new Promise<void>(resolve => {releaseSales = resolve;});
+  await page.route('**/build/assets/dashboard-home-page-*.js*', async route => {
+    chunkRequests++;
+    await chunkGate;
+    await route.continue();
+  });
+  await page.route('**/api/v1/storefront/direct-orders?*', async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('per_page') === '5') {
+      salesRequests++;
+      await salesGate;
+    }
+    await route.continue();
+  });
+
+  try {
+    await page.goto('/dashboard', {waitUntil: 'commit'});
+    await expect.poll(() => chunkRequests, {timeout: 25_000}).toBeGreaterThan(0);
+    await expect.poll(() => salesRequests, {
+      timeout: 20_000,
+      message: 'Sales I/O must start before the held Overview chunk is released',
+    }).toBe(1);
+    releaseChunk();
+    const summary = page.getByRole('region', {name: 'Sales summary'});
+    await expect(summary).toBeVisible({timeout: 25_000});
+    await expect(summary.locator('[data-slot="skeleton"]').first()).toBeVisible();
+    const response = page.waitForResponse(r =>
+      new URL(r.url()).pathname === '/api/v1/storefront/direct-orders' &&
+      new URL(r.url()).searchParams.get('per_page') === '5' && r.request().method() === 'GET',
+    );
+    releaseSales();
+    expect((await response).ok()).toBe(true);
+    await expect(summary.locator('[data-slot="skeleton"]')).toHaveCount(0);
+    // Prefetch and all three Overview observers share one in-flight read.
+    expect(salesRequests).toBe(1);
+  } finally {
+    releaseChunk();
+    releaseSales();
+  }
+});
+
 type RouteAcceptance = {
   path: string;
   title: string;
