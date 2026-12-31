@@ -145,6 +145,9 @@ Route::name('blog.')->prefix('blog')->group(function () {
 // separate list page. The old list URL still resolves, but sends the visitor
 // to that tab so inbound links and search results keep working.
 Route::get('{storeSlug}/services', function (string $storeSlug) {
+    if ($redirect = app(\App\Stores\Actions\StoreAliasRedirect::class)->services($storeSlug)) {
+        return $redirect;
+    }
     app(PublicCreatorServices::class)->findStore($storeSlug);
 
     return redirect("/{$storeSlug}?section=services", 301);

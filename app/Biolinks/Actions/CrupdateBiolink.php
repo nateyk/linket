@@ -12,6 +12,7 @@ use App\Stores\Actions\StoreSlugPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use App\Webhooks\Models\Webhook;
+use App\Stores\Actions\PublicSlugNamespace;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -91,13 +92,13 @@ class CrupdateBiolink extends CrupdateLinkeable
             ? User::query()->find($inlineData['user_id'])
             : Auth::user();
 
-        return Biolink::query()->create([
+        return app(PublicSlugNamespace::class)->save(new Biolink([
             ...$inlineData,
             'user_id' => $inlineData['user_id'] ?? Auth::id(),
             'back_half' => $inlineData['back_half'] ?? $this->initialStoreSlug($creator),
             'builder_mode' => Biolink::BUILDER_MODE_CREATOR_PROFILE,
             'profile_config' => $this->initialProfileConfig($creator, $inlineData),
-        ]);
+        ]), generatedSlug: !isset($inlineData['back_half']));
     }
 
     private function initialStoreSlug(?User $creator): string
@@ -145,7 +146,6 @@ class CrupdateBiolink extends CrupdateLinkeable
             $slugPolicy->validateChange($biolink, $inlineData['back_half']);
             $inlineData['back_half_changed_at'] = now();
         }
-        $biolink->fill($inlineData)->save();
-        return $biolink;
+        return app(PublicSlugNamespace::class)->save($biolink->fill($inlineData));
     }
 }

@@ -226,6 +226,7 @@ describe('storefront URL field', () => {
     expect(slug.required).toBe(true);
     expect(screen.queryByRole('button', {name: 'Upgrade'})).toBeNull();
     expect(screen.getByText('Free plans can change their URL once every 30 days.')).toBeTruthy();
+    expect(screen.getByText('Your old public URL redirects for 30 days, then becomes available to another creator.')).toBeTruthy();
     expect((screen.getByRole('button', {name: 'Default domain'}) as HTMLButtonElement).disabled).toBe(true);
   });
 

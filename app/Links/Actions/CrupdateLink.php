@@ -7,6 +7,7 @@ use App\Webhooks\Jobs\DispatchWebhooksForEvent;
 use App\Links\Linkeable\CrupdateLinkeable;
 use App\Links\Models\Link;
 use App\Webhooks\Models\Webhook;
+use App\Stores\Actions\PublicSlugNamespace;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -43,6 +44,7 @@ class CrupdateLink extends CrupdateLinkeable
         ];
 
         if ($isCreating) {
+            $generatedSlug = !isset($inlineData['back_half']);
             $inlineData = [
                 ...$inlineData,
                 'user_id' => Arr::get($specifiedData, 'user_id') ?? Auth::id(),
@@ -65,9 +67,9 @@ class CrupdateLink extends CrupdateLinkeable
                 ];
             }
 
-            $link = Link::query()->create($inlineData);
+            $link = app(PublicSlugNamespace::class)->save(new Link($inlineData), generatedSlug: $generatedSlug);
         } else {
-            $link->fill($inlineData)->save();
+            $link = app(PublicSlugNamespace::class)->save($link->fill($inlineData));
         }
 
         $this->saveLinkeableRules($link, $specifiedData);

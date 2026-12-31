@@ -7,6 +7,7 @@ use App\Folders\Resources\FolderResource;
 use App\Webhooks\Jobs\DispatchWebhooksForEvent;
 use App\Links\Linkeable\CrupdateLinkeable;
 use App\Webhooks\Models\Webhook;
+use App\Stores\Actions\PublicSlugNamespace;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -37,14 +38,14 @@ class CrupdateFolder extends CrupdateLinkeable
         ];
 
         if ($isCreating) {
-            $folder = Folder::query()->create([
+            $folder = app(PublicSlugNamespace::class)->save(new Folder([
                 ...$inlineData,
                 'user_id' => Auth::id(),
                 'back_half' => $specifiedData['back_half'] ?? Str::random(5),
                 'clicks_count' => 0,
-            ]);
+            ]), generatedSlug: !isset($specifiedData['back_half']));
         } else {
-            $folder->fill($inlineData)->save();
+            $folder = app(PublicSlugNamespace::class)->save($folder->fill($inlineData));
         }
 
         $this->saveLinkeableRules($folder, $specifiedData);

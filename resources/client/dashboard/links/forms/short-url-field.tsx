@@ -92,7 +92,7 @@ export function ShortUrlField({
           </Field.Description>
         )}
         {storeSettings && !slugDisabled && (
-          <Field.Description><Trans message="Changing your URL can break shared links. The old URL may become available to another creator." /></Field.Description>
+          <Field.Description><Trans message="Your old public URL redirects for 30 days, then becomes available to another creator." /></Field.Description>
         )}
         <Field.Error />
       </HookForm.Field>

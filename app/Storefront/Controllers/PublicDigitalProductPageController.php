@@ -12,6 +12,7 @@ use App\Storefront\Actions\RecordProductView;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\PublicDigitalProducts;
+use App\Stores\Actions\StoreAliasRedirect;
 use App\Storefront\Resources\PublicDigitalProductResource;
 use App\Storefront\Resources\PublicStorefrontOrderResource;
 use Common\Core\Rendering\RendersClientSideApp;
@@ -25,6 +26,10 @@ class PublicDigitalProductPageController extends Controller
 
     public function show(string $storeSlug, DigitalProduct $digitalProduct)
     {
+        if ($redirect = app(StoreAliasRedirect::class)->product($storeSlug, $digitalProduct)) {
+            return $redirect;
+        }
+
         $biolink = app(PublicDigitalProducts::class)->findBiolink($storeSlug);
         $product = app(PublicDigitalProducts::class)->product($biolink, $digitalProduct);
         $passwordAccess = app(StorefrontPasswordAccess::class);
@@ -63,6 +68,10 @@ class PublicDigitalProductPageController extends Controller
 
     public function redirectAlias(string $storeSlug, DigitalProduct $digitalProduct): RedirectResponse
     {
+        if ($redirect = app(StoreAliasRedirect::class)->product($storeSlug, $digitalProduct)) {
+            return $redirect;
+        }
+
         $public = app(PublicDigitalProducts::class);
         $store = $public->findBiolink($storeSlug);
         abort_if($store->password, 404);
