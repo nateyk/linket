@@ -18,7 +18,7 @@ class TelegramAccessPrivateApiTest extends TestCase
     public function testPrivateRoutesRemainDisabledByDefault(): void
     {
         $buyer = User::factory()->create(['email_verified_at' => now()]);
-        $this->actingAs($buyer)->getJson('/api/v1/telegram-access/identity')->assertNotFound();
+        $this->stateful()->actingAs($buyer)->getJson('/api/v1/telegram-access/identity')->assertNotFound();
         $this->assertDatabaseMissing('telegram_access_identities', ['user_id' => $buyer->id]);
     }
 
@@ -29,7 +29,7 @@ class TelegramAccessPrivateApiTest extends TestCase
         $this->bindTelegramResponses([['id' => 123456789, 'is_bot' => true, 'username' => 'SyntheticAccessBot']], $history);
         config()->set('telegram-access.ui_enabled', true);
         config()->set('telegram-access.bot_username', 'SyntheticAccessBot');
-        $this->actingAs($buyer)->getJson('/api/v1/telegram-access/identity')->assertOk()->assertJsonPath('connected', false);
+        $this->stateful()->actingAs($buyer)->getJson('/api/v1/telegram-access/identity')->assertOk()->assertJsonPath('connected', false);
         $response = $this->postJson('/api/v1/telegram-access/identity/start')->assertCreated()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $data = $response->json();
         $this->assertStringStartsWith('https://t.me/SyntheticAccessBot?start=ta_', $data['connect_url']);
@@ -58,8 +58,8 @@ class TelegramAccessPrivateApiTest extends TestCase
         config()->set('telegram-access.ui_enabled', true);
         config()->set('telegram-access.membership_enabled', true);
         $path = '/api/v1/telegram-access/purchases/' . $order->uuid;
-        $this->actingAs(User::factory()->create(['email_verified_at' => now()]))->getJson($path)->assertNotFound();
-        $response = $this->actingAs($buyer)->getJson($path)->assertOk()->assertJsonPath('active', true)
+        $this->stateful()->actingAs(User::factory()->create(['email_verified_at' => now()]))->getJson($path)->assertNotFound();
+        $response = $this->stateful()->actingAs($buyer)->getJson($path)->assertOk()->assertJsonPath('active', true)
             ->assertJsonPath('status', 'connect_required')->assertJsonPath('duration_days', 30);
         $this->assertStringNotContainsString((string) self::CHAT, $response->getContent());
         $this->postJson($path . '/join')->assertUnprocessable();
@@ -86,7 +86,7 @@ class TelegramAccessPrivateApiTest extends TestCase
         ], $history, verifyChatHealth: true);
         config()->set('telegram-access.ui_enabled', true);
         $path = '/api/v1/telegram-access/purchases/' . $grant->order()->firstOrFail()->uuid . '/join';
-        $this->actingAs($buyer)->postJson($path)->assertOk()->assertExactJson(['join_url' => self::INVITE, 'status' => 'join_pending']);
+        $this->stateful()->actingAs($buyer)->postJson($path)->assertOk()->assertExactJson(['join_url' => self::INVITE, 'status' => 'join_pending']);
         $this->assertCount(6, $history);
         DB::table('telegram_access_chats')->where('id', $chat)->update(['telegram_owner_user_id' => 999]);
         $this->postJson($path)->assertUnprocessable();
