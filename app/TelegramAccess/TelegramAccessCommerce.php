@@ -20,6 +20,9 @@ final class TelegramAccessCommerce
 
         abort_unless(config('telegram-access.commerce_enabled'), 404);
         abort_unless($product->price_cents >= 100, 422, __('Telegram access requires a paid purchase.'));
+        if (config('telegram-access.qa_only')) {
+            app(TelegramAccessQaGate::class)->assertTestMerchant();
+        }
     }
 
     public function capturePurchase(DigitalProduct $product, StorefrontOrder $order): void
@@ -63,6 +66,7 @@ final class TelegramAccessCommerce
         $this->assertPlatformOrder($order);
         throw_unless(($gatewayAttributes['payment_gateway'] ?? null) === 'chapa', DomainException::class, 'Telegram access requires verified Chapa settlement.');
         throw_unless($mode !== null, DomainException::class, 'Telegram access requires a verified platform merchant profile.');
+        throw_if(config('telegram-access.qa_only') && $mode !== ChapaProfileMode::Test, DomainException::class, 'Telegram QA accepts only TEST settlement.');
     }
 
     public function queueDelivery(StorefrontOrder $order): void
