@@ -211,6 +211,7 @@ class AppServiceProvider extends ServiceProvider
     {
         \Illuminate\Support\Facades\Route::prefix('api/v1')->middleware(['api', 'optionalAuth:sanctum', 'verified', 'verifyApiAccess'])->group(function () {
             // Creator course management
+            \Illuminate\Support\Facades\Route::get('items/{digitalProduct}/course-builder', [\App\Courses\Controllers\CoursesController::class, 'showForProduct'])->whereNumber('digitalProduct');
             \Illuminate\Support\Facades\Route::get('courses/{course}', [\App\Courses\Controllers\CoursesController::class, 'show']);
             \Illuminate\Support\Facades\Route::get('courses/{course}/analytics', [\App\Courses\Controllers\CoursesController::class, 'analytics']);
             \Illuminate\Support\Facades\Route::put('courses/{course}', [\App\Courses\Controllers\CoursesController::class, 'update']);
