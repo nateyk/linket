@@ -31,6 +31,7 @@ final class TelegramInviteIssuer
         $this->access->assertJoinAllowed($context);
         $member = $this->records->ensure($context);
         $status = $this->presence->check($context);
+        $this->access->assertJoinAllowed($this->access->context($buyerId, $chatRecordId));
 
         if ($status === TelegramMemberStatus::Member || $status === TelegramMemberStatus::Administrative) {
             $this->recordExistingMember($member, $status);
@@ -56,7 +57,7 @@ final class TelegramInviteIssuer
         if ($status === TelegramMemberStatus::Member && $member->status === 'managed') {
             return;
         }
-        if ($member->status === 'approval_uncertain') {
+        if (in_array($member->status, ['approving', 'approval_uncertain', 'removing', 'removal_uncertain'], true)) {
             return;
         }
 
