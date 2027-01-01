@@ -306,6 +306,7 @@ class AppServiceProvider extends ServiceProvider
             DeleteOldWebhookDeliveries::class,
             \App\Telegram\Commands\PruneTelegramRecords::class,
             \App\Telegram\Commands\DrainTelegramDeliveries::class,
+            \App\TelegramAccess\Commands\DrainTelegramAccess::class,
             ArchiveExpiredLinkeables::class,
             DisableExpiredLeapLinks::class,
             \App\Storefront\Commands\ReconcileMarketplaceFinancesCommand::class,
