@@ -16,13 +16,14 @@ use App\Storefront\Notifications\ChapaPayoutStatusNotification;
 use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Services\StorefrontPayoutProcessingService;
 use App\Storefront\Services\MarketplacePayoutPolicy;
+use App\Storefront\Services\PayoutDestinationAvailability;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class PayoutRequestService
 {
-    public function create(int $creatorId, int $workspaceId, int $amountCents, ?int $payoutMethodId = null): PayoutRequest
+    public function create(int $creatorId, int $workspaceId, int $amountCents, int|DigitalProductPayoutMethod|null $payoutMethodId = null): PayoutRequest
     {
         if (settings('kyc.enabled', false)) {
             $creator = User::query()->find($creatorId);
@@ -33,24 +34,11 @@ class PayoutRequestService
             // Serialize reservations for this creator, including requests to different accounts.
             User::query()->whereKey($creatorId)->lockForUpdate()->firstOrFail();
 
-            $accountQuery = DigitalProductPayoutMethod::query()
-                ->with('withdrawalMethod')
-                ->where('creator_id', $creatorId)
-                ->where('is_active', true)
-                ->where('status', DigitalProductPayoutMethod::STATUS_ACTIVE)
-                ->whereNotNull('approved_at');
-
-            $account = $payoutMethodId
-                ? $accountQuery->where('id', $payoutMethodId)->lockForUpdate()->first()
-                : $accountQuery->orderByDesc('is_default')->latest('id')->lockForUpdate()->first();
-
-            $method = $account?->withdrawalMethod;
-            if ($account && ChapaPayoutService::canonicalBankCode((string) $account->bank_code) === null) {
-                throw ValidationException::withMessages(['withdrawal_method' => __('This bank is no longer supported by Chapa. Choose another approved payout account.')]);
-            }
-            if (!$account || !$method?->is_active) {
-                throw ValidationException::withMessages(['withdrawal_method' => __('Choose an active withdrawal method before requesting a payout.')]);
-            }
+            $account = app(PayoutDestinationAvailability::class)->lockSelected(
+                DigitalProductPayoutMethod::query()->where('creator_id', $creatorId),
+                $payoutMethodId,
+            );
+            $method = $account->withdrawalMethod;
 
             // Chapa v1 transfers require at least 1.00 ETB, even if Finance
             // configures a lower provider minimum.

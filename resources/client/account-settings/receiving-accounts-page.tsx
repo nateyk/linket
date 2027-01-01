@@ -40,6 +40,8 @@ export type PayoutAccount = {
   type: string;
   withdrawal_method_id?: number | null;
   bank_code?: string | null;
+  bank_enabled?: boolean;
+  withdrawal_method?: {is_active: boolean} | null;
   bank_name?: string | null;
   account_holder: string;
   account_number_last_four?: string | null;
@@ -160,12 +162,14 @@ function PayoutAccountsInfo() {
 function PayoutAccountCard({
   account,
   busy,
+  availability,
   onEdit,
   onSetDefault,
   onDelete,
 }: {
   account: PayoutAccount;
   busy: boolean;
+  availability: 'Available' | 'Temporarily unavailable' | 'Availability unknown' | 'Disabled' | 'Checking availability';
   onEdit: (account: PayoutAccount) => void;
   onSetDefault: (account: PayoutAccount) => void;
   onDelete: (account: PayoutAccount) => void;
@@ -240,6 +244,11 @@ function PayoutAccountCard({
           <Badge variant="positive">
             <CheckIcon aria-hidden="true" />
             <Trans message="Approved" />
+          </Badge>
+        )}
+        {isApproved && (
+          <Badge variant={availability === 'Available' ? 'positive' : 'outline'}>
+            <Trans message={availability} />
           </Badge>
         )}
         {account.is_default && (
@@ -504,7 +513,7 @@ export function Component() {
           <Alert.Root role="status" variant="warning" fillStyle="subtleFill">
             <CircleAlertIcon aria-hidden="true" />
             <Alert.Description>
-              <Trans message="No Chapa payout destinations are currently available. Check with Linket support." />
+              <Trans message="No Chapa payout destinations are currently available. Please try again later." />
             </Alert.Description>
           </Alert.Root>
         )}
@@ -552,6 +561,14 @@ export function Component() {
               key={account.id}
               account={account}
               busy={busy || loading || loadError}
+              availability={
+                account.bank_enabled === false || account.withdrawal_method?.is_active === false
+                  ? 'Disabled'
+                  : loading ? 'Checking availability'
+                  : bankLoadError ? 'Availability unknown'
+                  : availableBanks.some(bank => bank.code === (account.bank_code ?? account.type)) ? 'Available'
+                  : 'Temporarily unavailable'
+              }
               onEdit={openEditAccount}
               onSetDefault={setDefault}
               onDelete={deleteAccount}

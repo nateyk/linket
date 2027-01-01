@@ -127,6 +127,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   beforeEach(() => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') {
         return Promise.resolve({data: {summary: mockSummary}});
       }
@@ -171,6 +172,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('explains a reconciliation mismatch only when requesting a withdrawal and blocks zero funds', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') {
         return Promise.resolve({data: {summary: {
           ...mockSummary,
@@ -201,6 +203,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('explains held earnings and permits inspecting withdrawal readiness without submitting zero funds', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') {
         return Promise.resolve({data: {summary: {
           ...mockSummary,
@@ -235,6 +238,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('explains that a default Telebirr account still needs administrator approval', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') {
         return Promise.resolve({data: {summary: mockSummary}});
       }
@@ -264,6 +268,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('honors the configured platform minimum even when a method allows less', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: {...mockSummary, available_for_payout_cents: 3000, minimum_withdrawal_cents: 5000}}});
       if (url.includes('/api/v1/items/payout-requests')) return Promise.resolve({data: {data: []}});
       if (url === '/api/v1/items/payout-methods') return Promise.resolve({data: {data: mockDestinations}});
@@ -309,6 +314,7 @@ describe('CreatorWithdrawalsPage', () => {
     fireEvent.change(amountInput, {target: {value: '200'}});
 
     const submitBtn = screen.getByRole('button', {name: /Confirm withdrawal/i});
+    await waitFor(() => expect(submitBtn).toHaveProperty('disabled', false));
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -337,12 +343,116 @@ describe('CreatorWithdrawalsPage', () => {
     const select = screen.getByRole('combobox', {name: 'Destination account'});
     expect(select.textContent).toContain('Dashen Bank');
     await userEvent.click(select);
-    expect(await screen.findAllByRole('option')).toHaveLength(2);
+    expect(await screen.findAllByRole('option')).toHaveLength(3);
+    await waitFor(() => expect(screen.getByRole('option', {name: /Dashen Bank/}).getAttribute('aria-disabled')).not.toBe('true'));
     await userEvent.click(screen.getByRole('option', {name: /Dashen Bank/}));
     fireEvent.click(screen.getByRole('button', {name: /Confirm withdrawal/i}));
     await waitFor(() => expect(mockApiClient.post).toHaveBeenCalledWith('/api/v1/items/payout-requests', {
       amount_cents: 18000, payout_method_id: dashen.id,
     }));
+  });
+
+  it('keeps unavailable approved accounts visible and allows an available alternative', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: mockDestinations}})
+      .mockResolvedValueOnce({data: {data: [{code: 'cbe'}]}});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
+    expect(await screen.findByText('Temporarily unavailable')).toBeTruthy();
+    expect(screen.getByRole('button', {name: /Confirm withdrawal/i})).toHaveProperty('disabled', true);
+    await userEvent.click(screen.getByRole('combobox', {name: 'Destination account'}));
+    await userEvent.click(await screen.findByRole('option', {name: /CBE/}));
+    fireEvent.change(screen.getByLabelText(/Withdrawal amount/i), {target: {value: '160'}});
+    fireEvent.click(screen.getByRole('button', {name: /Confirm withdrawal/i}));
+    await waitFor(() => expect(mockApiClient.post).toHaveBeenCalledWith('/api/v1/items/payout-requests', {
+      amount_cents: 16000, payout_method_id: 2,
+    }));
+  });
+
+  it('preserves approved accounts and blocks new requests when the catalog is unknown', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: mockDestinations}})
+      .mockRejectedValueOnce(new Error('Provider down'));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
+    expect(await screen.findByText('Payout availability could not be verified. Please try again shortly.')).toBeTruthy();
+    expect(screen.getAllByText('Availability unknown')).toHaveLength(2);
+    expect(screen.getByRole('button', {name: /Confirm withdrawal/i})).toHaveProperty('disabled', true);
+    expect(mockApiClient.post).not.toHaveBeenCalled();
+  });
+
+  it('rechecks invalid and empty catalogs without changing the selected account', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: mockDestinations}})
+      .mockResolvedValueOnce({data: {data: null}})
+      .mockResolvedValueOnce({data: {data: [null]}})
+      .mockResolvedValueOnce({data: {data: [{}]}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: [{code: 'telebirr'}]}});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
+    const confirm = screen.getByRole('button', {name: /Confirm withdrawal/i});
+    const unknown = 'Payout availability could not be verified. Please try again shortly.';
+    expect(await screen.findByText(unknown)).toBeTruthy();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      fireEvent.click(screen.getByRole('button', {name: 'Refresh availability'}));
+      expect(await screen.findByText(unknown)).toBeTruthy();
+      expect(confirm).toHaveProperty('disabled', true);
+    }
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh availability'}));
+    expect(await screen.findByText('None of your approved payout accounts are currently available. Please try again later.')).toBeTruthy();
+    expect(confirm).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh availability'}));
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    expect(screen.getByRole('combobox', {name: 'Destination account'}).textContent).toContain('Telebirr');
+    expect(mockApiClient.post).not.toHaveBeenCalled();
+  });
+
+  it('rechecks availability after a rejected withdrawal request without resubmitting it', async () => {
+    const original = mockApiClient.get.getMockImplementation()!;
+    let banks = [{code: 'telebirr'}, {code: 'cbe'}];
+    mockApiClient.get.mockImplementation((url: string) =>
+      url === '/api/v1/items/payout-banks'
+        ? Promise.resolve({data: {data: banks}})
+        : original(url),
+    );
+    mockApiClient.post.mockRejectedValueOnce(new Error('Bank temporarily unavailable'));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
+    const confirm = screen.getByRole('button', {name: /Confirm withdrawal/i});
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    banks = [{code: 'cbe'}];
+    fireEvent.click(confirm);
+    const availability = screen.getByRole('list', {name: 'Payout account availability'});
+    await waitFor(() => {
+      const accounts = Array.from(availability.querySelectorAll('li'));
+      expect(accounts.find(row => row.textContent?.includes('Telebirr'))?.textContent).toContain('Temporarily unavailable');
+      expect(accounts.find(row => row.textContent?.includes('CBE'))?.textContent).toContain('Available');
+      expect(confirm).toHaveProperty('disabled', true);
+    });
+    expect(mockApiClient.get.mock.calls.filter(([url]) => url === '/api/v1/items/payout-banks')).toHaveLength(2);
+    expect(mockApiClient.post).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('combobox', {name: 'Destination account'}).textContent).toContain('Telebirr');
+  });
+
+  it('does not select accounts disabled by their shared method or lacking a catalog code', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: [
+        {...mockDestinations[0], withdrawal_method: {...mockDestinations[0].withdrawal_method, is_active: false}},
+        {...mockDestinations[1], bank_code: null},
+        {...mockDestinations[1], id: 3, bank_code: 'dashen', bank_enabled: false},
+      ]}})
+      .mockResolvedValueOnce({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
+    expect(await screen.findByText('Temporarily unavailable')).toBeTruthy();
+    expect(screen.getAllByText('Disabled')).toHaveLength(2);
+    expect(screen.getByRole('button', {name: /Confirm withdrawal/i})).toHaveProperty('disabled', true);
+    expect(mockApiClient.post).not.toHaveBeenCalled();
   });
 
   it('enforces the selected approved bank method limits and caps Max accordingly', async () => {
@@ -351,7 +461,9 @@ describe('CreatorWithdrawalsPage', () => {
     fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
     const select = screen.getByRole('combobox', {name: 'Destination account'});
     await userEvent.click(select);
-    await userEvent.click(await screen.findByRole('option', {name: /CBE/}));
+    const cbe = await screen.findByRole('option', {name: /CBE/});
+    await waitFor(() => expect(cbe.getAttribute('aria-disabled')).not.toBe('true'));
+    await userEvent.click(cbe);
 
     const amountInput = screen.getByLabelText(/Withdrawal amount/i) as HTMLInputElement;
     expect(amountInput.min).toBe('150');
@@ -387,6 +499,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('displays empty state with link to configure payout accounts when none exist', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') {
         return Promise.resolve({data: {summary: mockSummary}});
       }
@@ -427,6 +540,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('shows verified net, fee and final paid activity for a settled withdrawal', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});
       if (url.startsWith('/api/v1/items/payout-requests')) return Promise.resolve({data: {data: [{
         ...mockPayouts[1],
@@ -452,6 +566,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('renders snapshot details and falls back to masked destination in withdrawal details dialog', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});
       if (url.startsWith('/api/v1/items/payout-requests')) {
         return Promise.resolve({data: {data: [
@@ -478,6 +593,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('renders dashes and omits account holder snapshot in details dialog when data is missing', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});
       if (url.startsWith('/api/v1/items/payout-requests')) {
         return Promise.resolve({data: {data: [
@@ -505,6 +621,7 @@ describe('CreatorWithdrawalsPage', () => {
 
   it('keeps bank code and account holder in details and warning badge in history', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});
       if (url.startsWith('/api/v1/items/payout-requests')) {
         return Promise.resolve({data: {data: [
@@ -531,10 +648,13 @@ describe('CreatorWithdrawalsPage', () => {
     fireEvent.click(screen.getByRole('button', {name: /View details/i}));
     expect(await screen.findByText('Chala Gemechu')).toBeTruthy();
     expect(screen.getByText('telebirr')).toBeTruthy();
+    expect(screen.getByText('Your withdrawal has been approved and is awaiting submission to Chapa.')).toBeTruthy();
+    expect(screen.queryByText('Your withdrawal has been approved and queued with our payout provider for settlement.')).toBeNull();
   });
 
   it('renders distinct provider status badges for in progress and queued payouts', async () => {
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});
       if (url.startsWith('/api/v1/items/payout-requests')) {
         return Promise.resolve({data: {data: [
@@ -575,6 +695,7 @@ describe('CreatorWithdrawalsPage', () => {
       latest_payout_intent: {status: 'provider_pending', provider_status: providerStatus},
     };
     mockApiClient.get.mockImplementation((url: string) => {
+      if (url === '/api/v1/items/payout-banks') return Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
       if (url === '/api/v1/items/sales') return Promise.resolve({data: {summary: mockSummary}});
       if (url.startsWith('/api/v1/items/payout-requests')) return Promise.resolve({data: {data: [payout]}});
       if (url === '/api/v1/items/payout-methods') return Promise.resolve({data: {data: mockDestinations}});
@@ -589,6 +710,20 @@ describe('CreatorWithdrawalsPage', () => {
     expect(screen.getAllByText(label)).toHaveLength(2);
     expect(screen.getAllByText('telebirr')).toHaveLength(1);
     expect(screen.getAllByText('•••• 1234')).toHaveLength(2);
+    expect(mockApiClient.post).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {status: 'processing', provider_status: null, latest_payout_intent: {status: 'submitted'}, description: 'Transfer submission is not yet confirmed. Linket will verify its existing reference.'},
+    {status: 'processing', provider_status: null, latest_payout_intent: {status: 'provider_pending'}, description: 'Your withdrawal has been approved and queued with our payout provider for settlement.'},
+    {status: 'processing', provider_status: 'pending', latest_payout_intent: null, description: 'Your withdrawal has been approved and queued with our payout provider for settlement.'},
+  ])('reports the actual transfer state in details', async ({description, ...state}) => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: [{...mockPayouts[0], ...state}]}})
+      .mockResolvedValueOnce({data: {data: mockDestinations}});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /View details/i}));
+    expect(await screen.findByText(description)).toBeTruthy();
     expect(mockApiClient.post).not.toHaveBeenCalled();
   });
 

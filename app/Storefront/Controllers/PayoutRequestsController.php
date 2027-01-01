@@ -7,6 +7,7 @@ namespace App\Storefront\Controllers;
 use App\Storefront\Models\PayoutRequest;
 use App\Storefront\PayoutRequestService;
 use App\Storefront\Resources\PayoutRequestResource;
+use App\Storefront\Services\PayoutDestinationAvailability;
 use Common\Workspaces\ActiveWorkspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,11 +40,15 @@ class PayoutRequestsController extends Controller
 
         $workspaceId = ActiveWorkspace::get()?->id ?? 1;
 
+        $destination = app(PayoutDestinationAvailability::class)->verify(
+            $request->user(),
+            $data['payout_method_id'] ?? null,
+        );
         $payout = app(PayoutRequestService::class)->create(
             $request->user()->id,
             $workspaceId,
             $data['amount_cents'],
-            $data['payout_method_id'] ?? null
+            $destination,
         );
 
         return (new PayoutRequestResource($payout->load(['withdrawalMethod', 'activities.actor', 'latestPayoutIntent'])))

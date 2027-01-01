@@ -48,6 +48,25 @@ class ChapaV1BankCatalogCacheTest extends TestCase
         $this->assertNull(Cache::get('chapa:v1:transfer-banks'));
     }
 
+    public function testCatalogRefreshesWithinTwoMinutes(): void
+    {
+        Cache::flush();
+        Http::fakeSequence()
+            ->push(['status' => 'success', 'data' => [['id' => 10, 'slug' => 'telebirr']]])
+            ->push(['status' => 'success', 'data' => [['id' => 20, 'slug' => 'cbebirr']]]);
+        $manager = $this->createMock(LinketChapaManager::class);
+        $manager->method('platformSecret')->willReturn('CHASECK_TEST-availability-refresh');
+        $this->app->instance(LinketChapaManager::class, $manager);
+        $service = app(ChapaPayoutService::class);
+
+        $this->assertSame('telebirr', $service->getBanks()[0]['slug']);
+        $this->travel(119)->seconds();
+        $this->assertSame('telebirr', $service->getBanks()[0]['slug']);
+        $this->travel(2)->seconds();
+        $this->assertSame('cbebirr', $service->getBanks()[0]['slug']);
+        Http::assertSentCount(2);
+    }
+
     public function testMissingSecretDoesNotReturnAnotherMerchantsCachedCatalog(): void
     {
         $manager = $this->createMock(LinketChapaManager::class);

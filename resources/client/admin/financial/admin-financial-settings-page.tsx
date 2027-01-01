@@ -163,6 +163,7 @@ function PayoutMethodsTab() {
       setProviderUnavailable(!!response.data?.provider_unavailable);
       setError(undefined);
     } catch (reason: unknown) {
+      setProviderUnavailable(true);
       setError(getApiErrorMessage(reason));
     } finally {
       setLoading(false);
@@ -197,13 +198,15 @@ function PayoutMethodsTab() {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        {destination.provider_available
+        {providerUnavailable
+          ? <Badge variant="outline"><Trans message="Availability unknown" /></Badge>
+          : destination.provider_available
           ? <Badge variant="positive"><Trans message="Available at Chapa" /></Badge>
-          : <Badge variant="outline"><Trans message="Unavailable at Chapa" /></Badge>}
+          : <Badge variant="outline"><Trans message="Temporarily unavailable at Chapa" /></Badge>}
         <Switch
           aria-label={destination.name + ' payouts'}
-          checked={destination.enabled}
-          disabled={busyCode !== null || !destination.provider_available}
+          checked={destination.admin_enabled}
+          disabled={busyCode !== null || providerUnavailable || !destination.provider_available}
           onCheckedChange={enabled => void toggle(destination, enabled)}
         />
       </div>
@@ -217,10 +220,11 @@ function PayoutMethodsTab() {
       <Card.Header>
         <Card.Title><Trans message="Chapa payout destinations" /></Card.Title>
         <Card.Description>
-          <Trans message="Enable each supported bank or wallet individually. Sellers only see methods active at Chapa and enabled here. Chapa bank IDs come from your current merchant environment." />
+          <Trans message="Enable each supported bank or wallet individually. The switch shows Linket configuration, and the status shows Chapa catalog availability. Availability is not a guarantee of settlement." />
         </Card.Description>
       </Card.Header>
       <Card.Content className="space-y-5">
+        <Button variant="outline" size="sm" disabled={busyCode !== null} onClick={() => void load()}><Trans message="Refresh availability" /></Button>
         {providerUnavailable && (
           <p role="status" className="text-sm text-muted-foreground">
             <Trans message="Chapa bank availability could not be checked. No unavailable destination can be enabled until the catalog recovers." />

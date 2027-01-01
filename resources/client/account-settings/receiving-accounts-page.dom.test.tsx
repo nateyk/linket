@@ -150,6 +150,29 @@ it('lists payout accounts with default badges and masked account numbers', async
   expect(screen.getByText('Default')).toBeTruthy();
 });
 
+it('shows each approved account availability independently from its approval', async () => {
+  const base = {
+    type: 'bank_transfer', account_holder: 'Creator Example', is_active: true,
+    status: 'active', approved_at: '2026-11-19T12:00:00Z', is_default: false,
+    bank_enabled: true, withdrawal_method: {is_active: true},
+  };
+  api.get.mockImplementation((url: string) => url.endsWith('payout-banks')
+    ? Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'mpesa'}]}})
+    : Promise.resolve({data: {data: [
+      {...base, id: 1, type: 'telebirr', bank_code: 'telebirr', bank_name: 'Telebirr'},
+      {...base, id: 2, bank_code: 'dashen', bank_name: 'Dashen Bank'},
+      {...base, id: 3, bank_code: 'cbe', bank_name: 'CBE', bank_enabled: false},
+      {...base, id: 4, bank_code: 'cbebirr', bank_name: 'CBEBirr', withdrawal_method: {is_active: false}},
+      {...base, id: 5, type: 'mpesa', bank_code: null, bank_name: 'M-Pesa'},
+    ]}}));
+
+  render(<Component />);
+  expect(await screen.findByText('Temporarily unavailable')).toBeTruthy();
+  expect(screen.getAllByText('Available')).toHaveLength(2);
+  expect(screen.getAllByText('Disabled')).toHaveLength(2);
+  expect(screen.getAllByText('Approved')).toHaveLength(5);
+});
+
 it('distinguishes default Telebirr from an administrator-approved account', async () => {
   const base = {
     type: 'telebirr',
@@ -249,7 +272,7 @@ it('keeps account creation disabled if no providers are enabled', async () => {
   render(<Component />);
 
   expect(await screen.findByText(
-    'No Chapa payout destinations are currently available. Check with Linket support.',
+    'No Chapa payout destinations are currently available. Please try again later.',
   )).toBeTruthy();
   expect((screen.getByRole('button', {name: 'Add payout account'}) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.queryByRole('button', {name: 'Add your first payout account'})).toBeNull();

@@ -134,11 +134,11 @@ class ChapaPayoutService
 
         // The active bank catalog is merchant-specific. Never reuse the cached
         // test-key result when the platform switches to a different merchant.
-        $key = 'chapa:v1:transfer-banks:'.hash('sha256', $secret);
+        $key = 'chapa:v1:transfer-banks:availability-v2:'.hash('sha256', $secret);
 
         $failureKey = $key.':failure';
 
-        return Cache::remember($key, 1800, function () use ($secret, $failureKey): array {
+        return Cache::remember($key, 120, function () use ($secret, $failureKey): array {
             // A failed read is never a valid destination catalog. Limit repeated
             // calls during short provider outages without returning stale banks.
             if (Cache::has($failureKey)) {
