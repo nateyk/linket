@@ -411,7 +411,12 @@ describe('course builder quiz save payload', () => {
   });
 
   test('sends options as plain strings', () => {
-    expect(source).toContain('options?: string[];');
+    const quizModel = fs.readFileSync(
+      path.resolve('resources/client/dashboard/courses/use-lesson-quiz.ts'),
+      'utf8',
+    );
+    expect(quizModel).toContain('options?: string[];');
+    expect(source).toContain("options: q.type === 'multiple_choice' ? q.options : undefined");
     expect(source).not.toContain('is_correct');
   });
 
