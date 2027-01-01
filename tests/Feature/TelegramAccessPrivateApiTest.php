@@ -9,11 +9,13 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Concerns\BuildsTelegramMembershipFixtures;
 use Tests\TestCase;
+use Tests\Feature\Concerns\UsesStatefulTelegramApi;
 
 class TelegramAccessPrivateApiTest extends TestCase
 {
     use BuildsTelegramMembershipFixtures;
     use DatabaseTransactions;
+    use UsesStatefulTelegramApi;
 
     public function testPrivateRoutesRemainDisabledByDefault(): void
     {
