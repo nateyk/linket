@@ -135,9 +135,9 @@ function OfferEditor() {
       <DashboardLayout.SectionHeader>
         <DashboardLayout.SidebarToggle />
         <DashboardLayout.SectionTitle render={<h1 />}><Trans message={productId ? 'Edit Telegram access' : 'Create Telegram access'} /></DashboardLayout.SectionTitle>
-        <Button type="button" variant="outline" className="min-h-10" disabled={loading || unavailable} onClick={() => setPreview(true)} aria-label="Preview"><EyeIcon data-icon="inline-start" aria-hidden="true" /><span className="hidden sm:inline"><Trans message="Preview" /></span></Button>
-        <Button type="button" variant="outline" className="max-sm:px-2" disabled={!canSave} onClick={() => void save(false)} aria-label="Save draft"><SaveIcon data-icon="inline-start" aria-hidden="true" /><span className="max-sm:sr-only"><Trans message="Save" /></span></Button>
-        {(status === 'draft' || status === 'rejected') && <Button type="button" className="max-sm:px-2" disabled={!canSave} onClick={() => void save(true)} aria-label="Submit for review"><SendIcon data-icon="inline-start" aria-hidden="true" /><span className="max-sm:sr-only"><Trans message="Submit" /></span></Button>}
+        <Button type="button" variant="outline" className="min-h-11 shrink-0 max-sm:size-11 max-sm:p-0" disabled={loading || unavailable} onClick={() => setPreview(true)} aria-label="Preview"><EyeIcon data-icon="inline-start" aria-hidden="true" /><span className="hidden sm:inline"><Trans message="Preview" /></span></Button>
+        <Button type="button" variant="outline" className="min-h-11 shrink-0 max-sm:size-11 max-sm:p-0" disabled={!canSave} onClick={() => void save(false)} aria-label="Save draft"><SaveIcon data-icon="inline-start" aria-hidden="true" /><span className="hidden sm:inline"><Trans message="Save" /></span></Button>
+        {(status === 'draft' || status === 'rejected') && <Button type="button" className="max-sm:px-2" disabled={!canSave} onClick={() => void save(true)} aria-label="Submit for review"><SendIcon data-icon="inline-start" aria-hidden="true" /><span className="hidden sm:inline"><Trans message="Submit" /></span></Button>}
       </DashboardLayout.SectionHeader>
       <DashboardLayout.SectionContent className="overflow-y-auto">
         <div className="mx-auto flex max-w-6xl flex-col gap-4">
