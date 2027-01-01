@@ -30,7 +30,9 @@ export function TelegramPurchaseAccessDialog({orderId, title, onClose}: {orderId
     setLoadFailed(false);
     setJoinUrl(undefined);
     apiClient.get(`/api/v1/telegram-access/purchases/${orderId}`, {signal: controller.signal}).then(({data}) => {
-      if (!controller.signal.aborted) setAccess(data);
+      if (controller.signal.aborted) return;
+      if (typeof data?.active !== 'boolean' || typeof data.status !== 'string' || !Number.isInteger(data.duration_days)) throw new Error('Invalid Telegram purchase status.');
+      setAccess(data);
     }).catch(() => { if (!controller.signal.aborted) setLoadFailed(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -44,6 +46,7 @@ export function TelegramPurchaseAccessDialog({orderId, title, onClose}: {orderId
     setJoinUrl(undefined);
     try {
       const {data} = await apiClient.post(`/api/v1/telegram-access/purchases/${orderId}/join`);
+      if (typeof data?.status !== 'string') throw new Error('Invalid Telegram membership status.');
       if (validPrivateInvite(data.join_url)) setJoinUrl(data.join_url);
       else if (data.join_url !== null) throw new Error('Invalid private join link.');
       setAccess(previous => previous ? {...previous, status: data.status} : previous);
