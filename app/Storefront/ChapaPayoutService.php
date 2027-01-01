@@ -6,12 +6,14 @@ namespace App\Storefront;
 
 use App\Payments\Chapa\ChapaMerchantProfiles;
 use App\Payments\Chapa\ChapaV1TransferClient;
+use App\Payments\Chapa\Exceptions\ChapaBankCatalogException;
 use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\Models\StorefrontPayoutIntent;
 use App\Storefront\Services\ChapaPayoutMerchantContext;
 use App\Storefront\Notifications\CreatorFinanceNotifications;
 use App\Storefront\Support\EtbMajorAmount;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /** Chapa v1 transfer destination validation and provider dispatch. */
@@ -134,8 +136,36 @@ class ChapaPayoutService
         // test-key result when the platform switches to a different merchant.
         $key = 'chapa:v1:transfer-banks:'.hash('sha256', $secret);
 
-        return Cache::remember($key, 1800, fn () => app(ChapaV1TransferClient::class)
-            ->banks($secret));
+        $failureKey = $key.':failure';
+
+        return Cache::remember($key, 1800, function () use ($secret, $failureKey): array {
+            // A failed read is never a valid destination catalog. Limit repeated
+            // calls during short provider outages without returning stale banks.
+            if (Cache::has($failureKey)) {
+                throw new ChapaBankCatalogException('cooldown');
+            }
+
+            try {
+                $banks = app(ChapaV1TransferClient::class)->banks($secret);
+            } catch (ChapaBankCatalogException $exception) {
+                $cooldown = max(30, min(300, $exception->retryAfterSeconds ?? 30));
+                if (Cache::add($failureKey, true, $cooldown)) {
+                    // Never include the merchant secret, request/response body or
+                    // exception trace in this diagnostic.
+                    Log::warning('Chapa bank catalog temporarily unavailable.', [
+                        'reason' => $exception->reason,
+                        'http_status' => $exception->httpStatus,
+                        'cooldown_seconds' => $cooldown,
+                    ]);
+                }
+
+                throw $exception;
+            }
+
+            Cache::forget($failureKey);
+
+            return $banks;
+        });
     }
 
     public function resolveBank(string $code, ?string $secret = null): array
