@@ -5,6 +5,7 @@ namespace App\TelegramAccess\Bot;
 use App\TelegramAccess\Identity\PrivateTelegramSender;
 use App\TelegramAccess\Identity\TelegramAccessIdentityService;
 use App\TelegramAccess\Membership\TelegramJoinApproval;
+use App\TelegramAccess\Membership\TelegramMemberEventRecorder;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,7 @@ final class TelegramAccessWebhookController extends Controller
         private readonly TelegramAccessIdentityService $identities,
         private readonly TelegramJoinApproval $joins,
         private readonly TelegramAccessMembershipApi $api,
+        private readonly TelegramMemberEventRecorder $events,
     ) {}
 
     public function handle(Request $request): Response
@@ -32,6 +34,10 @@ final class TelegramAccessWebhookController extends Controller
         if (!is_int($updateId) || $updateId < 0) {
             return response()->noContent();
         }
+        if (is_array($payload['chat_member'] ?? null)) {
+            $this->persistMembershipEvent($updateId, $payload['chat_member']);
+            return response()->noContent();
+        }
         if (!$this->claimUpdate($updateId)) {
             return response()->noContent();
         }
@@ -39,6 +45,16 @@ final class TelegramAccessWebhookController extends Controller
         $this->processClaimedUpdate($updateId, $payload);
 
         return response()->noContent();
+    }
+
+    private function persistMembershipEvent(int $updateId, array $payload): void
+    {
+        try {
+            $this->events->record($updateId, $payload);
+        } catch (Throwable) {
+            // Acknowledge only after durable evidence, so Telegram can retry.
+            abort(503, 'Telegram access membership evidence could not be recorded.');
+        }
     }
 
     private function claimUpdate(int $updateId): bool
@@ -51,7 +67,7 @@ final class TelegramAccessWebhookController extends Controller
     private function processClaimedUpdate(int $updateId, array $payload): void
     {
         try {
-            $this->processUpdate($payload);
+            $this->processUpdate($updateId, $payload);
             $status = 'processed';
         } catch (Throwable) {
             // No raw payload, exception or token in logs. An uncertain provider
@@ -64,10 +80,10 @@ final class TelegramAccessWebhookController extends Controller
         ]);
     }
 
-    private function processUpdate(array $payload): void
+    private function processUpdate(int $updateId, array $payload): void
     {
         if (is_array($payload['chat_join_request'] ?? null)) {
-            $this->joins->handle($payload['chat_join_request']);
+            $this->joins->handle($payload['chat_join_request'], $updateId);
 
             return;
         }
