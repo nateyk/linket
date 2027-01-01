@@ -2,16 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Payments\Chapa\ChapaProfileMode;
 use App\Payments\Chapa\LinketChapaManager;
 use App\Storefront\Commission\CommissionPolicy;
 use App\Storefront\DigitalProductRefundService;
 use App\Storefront\Jobs\DeliverStorefrontOrder;
 use App\Storefront\Jobs\SendStorefrontReceipt;
+use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Models\StorefrontPaymentAttempt;
 use App\Storefront\Services\PlatformOrderRefundRequest;
 use App\Storefront\Services\StorefrontPaymentVerificationService;
 use App\Storefront\StorefrontCheckout;
+use App\Storefront\StorefrontWebhookHandler;
 use App\TelegramAccess\Models\TelegramAccessGrant;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
@@ -50,6 +53,7 @@ class TelegramAccessCommerceTest extends TestCase
         Http::assertSentCount(2);
         $this->assertSame('paid', $order->fresh()->status);
         $this->assertSame(StorefrontOrder::DELIVERY_DELIVERING, $order->fresh()->delivery_status);
+        Bus::assertDispatchedTimes(DeliverStorefrontOrder::class, 1);
         $this->assertNull($grant->refresh()->starts_at);
 
         (new DeliverStorefrontOrder($order->id))->handle();
@@ -67,11 +71,37 @@ class TelegramAccessCommerceTest extends TestCase
         $refunds->refundPlatformOrder(PlatformOrderRefundRequest::forOrder($order, 20000, 'Synthetic full', $product->user_id)
             ->withExternalReference('telegram-test-full-' . $order->id)->withoutProviderCall());
         $this->assertSame('refunded', $order->fresh()->status);
+        app(StorefrontWebhookHandler::class)->fulfill($order, $buyer->email, ['payment_gateway' => 'chapa'], ChapaProfileMode::Test);
+        $this->assertSame('refunded', $order->fresh()->status);
         $this->assertNotNull($grant->refresh()->revoked_at);
         $this->assertFalse(TelegramAccessGrant::query()->activeForBuyerInChat($buyer->id, $chatId, now())->exists());
         (new DeliverStorefrontOrder($order->id))->handle();
         $this->assertNotNull($grant->refresh()->revoked_at);
         Http::assertSentCount(2);
+    }
+
+    public function testExistingFileOrdersStillUseNormalDeliveryWithoutTelegramGrant(): void
+    {
+        [$telegramOffer, $buyer] = $this->telegramOffer();
+        $product = DigitalProduct::query()->create([
+            'workspace_id' => $telegramOffer->workspace_id,
+            'user_id' => $telegramOffer->user_id,
+            'title' => 'Ordinary digital file',
+            'price_cents' => 30000,
+            'currency' => 'ETB',
+            'status' => 'approved',
+            'type' => 'digital',
+        ]);
+        $this->addUnrelatedFile($product);
+        $order = $this->syntheticPlatformOrder($product, $buyer);
+        $order->update(['status' => 'paid', 'paid_at' => now(), 'delivery_status' => StorefrontOrder::DELIVERY_DELIVERING]);
+        Bus::fake([SendStorefrontReceipt::class]);
+
+        (new DeliverStorefrontOrder($order->id))->handle();
+        (new DeliverStorefrontOrder($order->id))->handle();
+        $this->assertSame(StorefrontOrder::DELIVERY_DELIVERED, $order->fresh()->delivery_status);
+        $this->assertSame(1, $order->entitlements()->count());
+        $this->assertFalse(TelegramAccessGrant::query()->where('storefront_order_id', $order->id)->exists());
     }
 
     private function prepareSyntheticGateway(): void
