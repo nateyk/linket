@@ -26,6 +26,7 @@ function closure(entries: string[]) {
   entries.forEach(visit);
   return {
     chunks: files.size,
+    commerceChartInInitialGraph: [...files].some(file => /admin-commerce-trend-charts-/.test(file)),
     gzipBytes: [...files].reduce((sum, file) =>
       sum + gzipSync(readFileSync('public/build/' + file)).length, 0),
   };
@@ -50,6 +51,7 @@ test('admin cold entry has a smaller emitted static graph for Insights and Items
     const admin = closure([...shared, ...pages, 'resources/client/admin-app.tsx']);
     console.log('ADMIN_COLD_BUILD', JSON.stringify({route, full, admin}));
     expect(admin.gzipBytes, route + ' static compressed JS').toBeLessThan(full.gzipBytes);
+    expect(admin.commerceChartInInitialGraph, route + ' lazy chart entry').toBe(false);
   }
 });
 
@@ -120,6 +122,63 @@ test('direct admin entry retains the real permission guard for an ordinary creat
     const response = await page.request.get('/api/v1/admin/analytics/commerce');
     expect([401, 403]).toContain(response.status());
   } finally {
+    await context.close();
+  }
+});
+
+
+test('admin commerce summaries and tables stay usable during a delayed or failed chart module', async ({browser}) => {
+  test.skip(!isolated, 'Requires disposable belink_test and loopback server');
+  test.setTimeout(120000);
+  const password = process.env.LINKET_E2E_REVIEWER_PASSWORD;
+  expect(password, 'Temporary isolated reviewer credential').toBeTruthy();
+  const chartEntry = manifest()['resources/client/admin/reports/admin-commerce-trend-charts.tsx'];
+  expect(chartEntry, 'Actual emitted chart module').toBeTruthy();
+  const chartAsset = '**/build/' + chartEntry.file;
+  const context = await browser.newContext({baseURL, viewport: {width:390, height:844}});
+  const page = await context.newPage();
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => {release = resolve;});
+  let requested = false;
+  try {
+    await signIn(page, process.env.LINKET_E2E_REVIEWER_EMAIL ?? 'e2e-product-reviewer@example.test', password!);
+    // Preserve the real authorized API response; supply deterministic graph
+    // rows in the isolated fixture so both chart components must load.
+    await page.route('**/api/v1/admin/analytics/commerce?*', async route => {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      const json = await response.json();
+      json.data.trend = [{date:'2026-12-30', gross_sales_cents:10000, refunds_cents:0, net_sales_cents:10000, paid_orders:1}];
+      json.data.creator_trend = [{date:'2026-12-30', new_creators:1}];
+      await route.fulfill({response, json});
+    });
+    await page.route(chartAsset, async route => {
+      requested = true;
+      await hold;
+      await route.continue();
+    });
+    await page.goto('/admin/insights', {waitUntil:'commit'});
+    await expect(page.getByRole('heading', {name:'Business overview', exact:true})).toBeVisible();
+    await expect(page.getByText('Net sales', {exact:true}).first()).toBeVisible();
+    await expect(page.getByText('Recent sales', {exact:true})).toBeVisible();
+    await expect(page.getByText('Loading chart…')).toHaveCount(2);
+    await expect.poll(() => requested).toBe(true);
+    expect(await page.locator('.recharts-surface').count()).toBe(0);
+    console.log('ADMIN_CHART_ISOLATION', JSON.stringify({reportReadyBeforeChart:true}));
+    release();
+    await expect(page.locator('.recharts-surface').first()).toBeVisible({timeout:30000});
+    await page.unroute(chartAsset);
+    // A new document has an independent module map; intentionally deny the
+    // chart module while still fetching authorized report data.
+    await page.route(chartAsset, route => route.abort());
+    await page.reload({waitUntil:'commit'});
+    await expect(page.getByRole('heading', {name:'Business overview', exact:true})).toBeVisible();
+    await expect(page.getByText('Unable to load chart', {exact:true})).toHaveCount(2);
+    await expect(page.getByText('Recent sales', {exact:true})).toBeVisible();
+    await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+    console.log('ADMIN_CHART_FAILURE', JSON.stringify({reportStillUsable:true, failureLocal:true}));
+  } finally {
+    release();
     await context.close();
   }
 });
