@@ -11,7 +11,9 @@ import {
 // The fallback is an honest, named status rather than a fake text field.
 // Its ID is the same as the eventual editable control so a service's
 // server-validation focus remains reachable during a slow download.
-export function DeferredCreationRichTextEditor(props: CreationRichTextEditorProps) {
+export function DeferredCreationRichTextEditor({
+  lessonEditor = false, ...props
+}: CreationRichTextEditorProps & {lessonEditor?: boolean}) {
   const {trans} = useTrans();
   const [Editor, setEditor] = useState(() => getCreationRichTextEditor());
   const [failed, setFailed] = useState(false);
@@ -72,7 +74,7 @@ export function DeferredCreationRichTextEditor(props: CreationRichTextEditorProp
             id={attrs?.id}
             tabIndex={0}
             role="group"
-            aria-label={attrs?.['aria-label'] ?? trans({message: 'Description'})}
+            aria-label={attrs?.['aria-label'] ?? trans({message: lessonEditor ? 'Lesson content' : 'Description'})}
             aria-labelledby={attrs?.['aria-labelledby']}
             aria-describedby={attrs?.['aria-describedby']}
             aria-invalid={attrs?.['aria-invalid'] === 'true' || undefined}
@@ -81,7 +83,9 @@ export function DeferredCreationRichTextEditor(props: CreationRichTextEditorProp
             {failed ? (
               <div className="flex flex-col items-start gap-2">
                 <span role="alert" className="text-sm text-muted-foreground">
-                  <Trans message="Could not load the description editor. Other fields are still available." />
+                  <Trans message={lessonEditor
+                    ? 'Could not load the lesson editor. Other fields are still available.'
+                    : 'Could not load the description editor. Other fields are still available.'} />
                 </span>
                 <Button
                   type="button"
@@ -93,12 +97,12 @@ export function DeferredCreationRichTextEditor(props: CreationRichTextEditorProp
                     setAttempt(value => value + 1);
                   }}
                 >
-                  <Trans message="Retry description editor" />
+                  <Trans message={lessonEditor ? 'Retry lesson editor' : 'Retry description editor'} />
                 </Button>
               </div>
             ) : (
               <span role="status" className="text-sm text-muted-foreground">
-                <Trans message="Loading description editor…" />
+                <Trans message={lessonEditor ? 'Loading lesson editor…' : 'Loading description editor…'} />
               </span>
             )}
           </div>
