@@ -104,6 +104,20 @@ final class TelegramOfferService
         return $offer ? ['chat_record_id' => (int) $offer->telegram_access_chat_id, 'duration_days' => (int) $offer->duration_days] : null;
     }
 
+    public function adminTerms(DigitalProduct $product): ?array
+    {
+        $offer = DB::table('telegram_access_offers as offer')->join('telegram_access_chats as chat', 'chat.id', '=', 'offer.telegram_access_chat_id')
+            ->where('offer.digital_product_id', $product->id)
+            ->first(['offer.duration_days', 'chat.chat_type', 'chat.verified_at', 'chat.disconnected_at']);
+        if (!$offer) {
+            return null;
+        }
+
+        return ['duration_days' => (int) $offer->duration_days, 'chat_type' => $offer->chat_type,
+            'connected' => $offer->verified_at !== null && $offer->disconnected_at === null,
+            'listing_enabled' => TelegramOfferVisibility::enabled()];
+    }
+
     private function verifyHealth(int $chatId): void
     {
         try {
