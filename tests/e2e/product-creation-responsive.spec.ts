@@ -1111,3 +1111,94 @@ test('saved course opens a standalone private storefront preview, never public c
   }
   expect(sideEffects).toEqual([]);
 });
+
+
+// This independent UI fixture exercises the gated editor, without changing
+// server feature flags, purchasing anything, or contacting Telegram. The
+// actual provider lifecycle is a separate QA acceptance gate.
+test.describe('Telegram access editor (synthetic provider UI)', () => {
+  test.skip(
+    process.env.LINKET_ISOLATED_E2E !== '1' ||
+      process.env.E2E_BASE_URL !== 'http://127.0.0.1:8081',
+    'Requires loopback-only disposable browser QA',
+  );
+
+  for (const width of [320, 390, 1440]) {
+    test(`creator can configure and privately preview access at ${width}px`, async ({page}, testInfo) => {
+      await page.setViewportSize({width, height: 900});
+      await loginAsSeededCreator(page);
+      await page.addInitScript(() => {
+        if (!location.pathname.startsWith('/dashboard/items/new')) return;
+        let bootstrap: unknown;
+        Object.defineProperty(window, 'bootstrapData', {
+          configurable: true,
+          get: () => bootstrap,
+          set: (value: unknown) => {
+            const source = typeof value === 'string' ? JSON.parse(value) : value;
+            bootstrap = {...source, telegram_access_enabled: true, telegram_access_bot_username: 'SyntheticAccessBot'};
+          },
+        });
+      });
+
+      let writes = 0;
+      await page.route('**/api/v1/telegram-access/**', async route => {
+        const request = route.request();
+        if (request.method() !== 'GET') {
+          writes++;
+          await route.abort();
+          return;
+        }
+        const path = new URL(request.url()).pathname;
+        const data = path.endsWith('/identity') ? {connected: true} : path.endsWith('/chats') ? {
+          chats: [{id: 19, chat_type: 'supergroup', verified_at: '2027-01-01T20:00:00Z', disconnected_at: null}],
+        } : null;
+        if (data === null) await route.abort();
+        else await route.fulfill({json: data});
+      });
+      await page.route('**/api/v1/items**', async route => {
+        if (route.request().method() === 'GET') await route.continue();
+        else { writes++; await route.abort(); }
+      });
+      await page.goto('/dashboard/items/new');
+      await expect(page.getByRole('radio', {name: /Telegram access/i})).toBeVisible();
+      await page.getByRole('radio', {name: /Telegram access/i}).click();
+      await page.getByRole('button', {name: 'Continue'}).click();
+      await expect(page).toHaveURL(/\/dashboard\/items\/new\/telegram_access$/);
+      await expect(page.getByRole('heading', {name: 'Create Telegram access', level: 1})).toBeVisible();
+      const save = page.getByRole('button', {name: 'Save draft'});
+      const submit = page.getByRole('button', {name: 'Submit for review'});
+      await expect(save).toBeDisabled();
+      await expect(submit).toBeDisabled();
+
+      await page.getByLabel(/Product title/).fill('Example private design community');
+      await page.getByLabel(/One-time price/).fill('300');
+      const chat = page.getByRole('combobox', {name: 'Private group or channel'});
+      await expect(chat.getByRole('option', {name: 'Group #19'})).toHaveCount(1);
+      await chat.selectOption('19');
+      await page.getByRole('combobox', {name: /Access duration/}).selectOption('90');
+      await expect(save).toBeEnabled();
+      await expect(submit).toBeEnabled();
+
+      const preview = page.getByRole('button', {name: 'Preview', exact: true});
+      if (width < 640) {
+        for (const action of [preview, save, submit]) {
+          const rect = await action.boundingBox();
+          expect(rect).not.toBeNull();
+          expect(rect!.height).toBeGreaterThanOrEqual(44);
+          expect(rect!.width).toBeGreaterThanOrEqual(44);
+          expect(rect!.x + rect!.width).toBeLessThanOrEqual(width + 1);
+        }
+      }
+      await verifyNoProductOverflow(page, 'telegram_access', width, testInfo);
+      await preview.press('Enter');
+      const dialog = page.getByRole('dialog', {name: 'Customer preview'});
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText('90 days of private Telegram access')).toBeVisible();
+      await expect(dialog.getByRole('button', {name: 'Buy now'})).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(preview).toBeFocused();
+      expect(writes).toBe(0);
+    });
+  }
+});
