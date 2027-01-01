@@ -1,17 +1,14 @@
 <?php
 
-return [
-    // Internal commerce can be exercised in isolated QA. Do not expose or
-    // configure an environment switch until membership and public UI are ready.
-    'commerce_enabled' => false,
-    'public_listing_enabled' => false,
-    'ui_enabled' => false,
-    'membership_enabled' => false,
-    'recovery_enabled' => false,
-    'webhook_enabled' => false,
-    // No live credential or registration switch until isolated bot QA.
-    'bot_token' => null,
-    'bot_username' => null,
-    'webhook_secret' => null,
-    'webhook_url' => null,
-];
+use App\TelegramAccess\TelegramAccessQaConfiguration;
+
+// The only environment switch in this release is for the exact isolated
+// QA origin. Production and any other host stay disabled, even if the
+// QA flag or credentials are accidentally present.
+return TelegramAccessQaConfiguration::build(
+    (string) env('APP_URL', ''),
+    env('TELEGRAM_ACCESS_QA_ENABLED', false) === true,
+    (string) env('TELEGRAM_ACCESS_QA_BOT_TOKEN', ''),
+    (string) env('TELEGRAM_ACCESS_QA_BOT_USERNAME', ''),
+    (string) env('TELEGRAM_ACCESS_QA_WEBHOOK_SECRET', ''),
+);
