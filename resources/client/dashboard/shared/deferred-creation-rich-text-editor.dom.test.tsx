@@ -82,3 +82,29 @@ test('a failed engine stays local; retry keeps the form and receives current val
   expect(document.activeElement).toBe(title);
   expect(props.onChange).not.toHaveBeenCalled();
 });
+
+test('lesson editor has a lesson-specific error and keeps the title usable', async () => {
+  const first = pending();
+  const retry = pending();
+  load.mockReturnValueOnce(first.promise).mockReturnValueOnce(retry.promise);
+  render(<>
+    <input aria-label="Lesson title" defaultValue="Draft lesson" />
+    <DeferredCreationRichTextEditor
+      {...props}
+      lessonEditor
+      syncValue
+      contentAttributes={{id: 'lesson-body', role: 'textbox', 'aria-label': 'Content'}}
+    />
+  </>);
+  const title = screen.getByRole('textbox', {name: 'Lesson title'});
+  title.focus();
+  fireEvent.change(title, {target: {value: 'Keep this lesson title'}});
+  expect(screen.getByRole('status').textContent).toContain('Loading lesson editor');
+  await act(async () => first.reject(new Error('Offline')));
+  expect(screen.getByRole('alert').textContent).toContain('Could not load the lesson editor');
+  fireEvent.click(screen.getByRole('button', {name: 'Retry lesson editor'}));
+  await act(async () => retry.resolve(Editor));
+  const content = await screen.findByRole('textbox', {name: 'Content'});
+  await waitFor(() => expect(document.activeElement).toBe(content));
+  expect((title as HTMLInputElement).value).toBe('Keep this lesson title');
+});

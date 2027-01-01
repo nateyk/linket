@@ -515,6 +515,7 @@ test('creator cold entry has a smaller built JS graph on common routes', async (
     'dashboard/dashboard-home-page.tsx',
     'dashboard/digital-products/digital-product-form-page.tsx',
     'dashboard/courses/create-course-page.tsx',
+    'dashboard/courses/course-builder-page.tsx',
     'dashboard/services/service-form-page.tsx',
   ]) {
     const shared = ['main.tsx', 'dashboard/layout/app-dasbboard-layout.tsx', route];
@@ -524,6 +525,18 @@ test('creator cold entry has a smaller built JS graph on common routes', async (
     expect(creator.gzipBytes, route + ' initial compressed JS').toBeLessThan(full.gzipBytes);
     expect(creator.richTextEntryInInitialGraph, route + ' lazy editor entry').toBe(false);
   }
+
+  const builderEntries = ['main.tsx', 'creator-dashboard-app.tsx', 'dashboard/layout/app-dasbboard-layout.tsx', 'dashboard/courses/course-builder-page.tsx'].map(path => prefix + path);
+  const initial = measure(builderEntries);
+  const withEditor = measure([...builderEntries, prefix + 'dashboard/shared/creation-rich-text-editor.tsx']);
+  expect(initial.richTextEntryInInitialGraph).toBe(false);
+  expect(withEditor.richTextEntryInInitialGraph).toBe(true);
+  expect(initial.gzipBytes).toBeLessThan(withEditor.gzipBytes);
+  console.log('COURSE_BUILDER_ENTRY_BUILD', JSON.stringify({
+    initialBytes: initial.gzipBytes,
+    withEditorBytes: withEditor.gzipBytes,
+    deferredBytes: withEditor.gzipBytes - initial.gzipBytes,
+  }));
 });
 
 const coldCreatorCases = [
@@ -855,5 +868,55 @@ test('creation forms remain usable while the rich description engine loads', asy
   } finally {
     await failurePage.unroute(engineUrl, fail);
     await failurePage.close();
+  }
+});
+
+test('mobile course curriculum and lesson title are independent of the rich editor download', async ({page}) => {
+  test.skip(!isolatedDashboardQA, 'Requires isolated production build and course fixture');
+  test.setTimeout(90000);
+  const courseId = process.env.LINKET_E2E_COURSE_ID;
+  if (!courseId || !/^[1-9]\d*$/.test(courseId)) throw new Error('Missing isolated Course fixture');
+  await page.setViewportSize({width: 360, height: 800});
+  await signIn(page);
+  const {readFileSync} = await import('node:fs');
+  const manifest: Record<string, {file: string}> = JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
+  const engineUrl = '**/build/' + manifest['resources/client/dashboard/shared/creation-rich-text-editor.tsx'].file;
+  let attempted = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const hold = async (route: import('@playwright/test').Route) => {
+    attempted++;
+    await gate;
+    await route.continue();
+  };
+  await page.route(engineUrl, hold);
+  try {
+    await page.goto(`/dashboard/items/${courseId}/course`, {waitUntil: 'commit'});
+    const resume = page.getByRole('button', {name: 'Continue editing'});
+    await expect(resume).toBeVisible({timeout: 30000});
+    await expect(page.locator('.ProseMirror')).toHaveCount(0);
+    expect(attempted).toBe(0);
+    const curriculumReadyMs = await page.evaluate(() => Math.round(performance.now()));
+    await resume.press('Enter');
+    await expect(page.getByRole('button', {name: 'Back to curriculum'})).toBeFocused();
+    const title = page.getByRole('textbox', {name: 'Lesson title'});
+    await expect(title).toBeEditable();
+    await title.fill('Unsaved mobile lesson title');
+    await expect(page.getByText('Loading lesson editor…')).toBeVisible();
+    await expect.poll(() => attempted).toBeGreaterThan(0);
+    release();
+    const body = page.locator('.ProseMirror:visible').first();
+    await expect(body).toBeEditable({timeout: 30000});
+    await expect(title).toBeFocused();
+    await expect(title).toHaveValue('Unsaved mobile lesson title');
+    await page.getByRole('button', {name: 'Back to curriculum'}).press('Enter');
+    await expect(resume).toBeFocused();
+    await resume.press('Enter');
+    await expect(title).toHaveValue('Unsaved mobile lesson title');
+    await noDocumentOverflow(page);
+    console.log('COURSE_BUILDER_MOBILE_EDITOR', JSON.stringify({curriculumReadyMs, engineRequestedOnlyOnOpen: true, draftPreserved: true, focusPreserved: true}));
+  } finally {
+    release();
+    await page.unroute(engineUrl, hold);
   }
 });

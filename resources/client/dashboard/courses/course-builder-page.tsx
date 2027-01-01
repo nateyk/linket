@@ -1,20 +1,12 @@
+import {DeferredCreationRichTextEditor} from '../shared/deferred-creation-rich-text-editor';
+import {useMediaQuery} from '@ui/utils/hooks/use-media-query';
 import {ProductPreviewDialog} from '../digital-products/product-preview-dialog';
 import {StorefrontProductPreview, previewPriceCents} from '../preview/storefront-preview';
-import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
 import {useLogout} from '@common/auth/requests/use-logout';
 import {useWorkspaceStore} from '@common/workspace/workspace-store';
 import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {apiErrorStatusIs, getApiErrorMessage, parseApiError} from '@common/http/errors/parsed-api-error';
 import {apiClient} from '@common/http/query-client';
-import {ClearFormatButton} from '@common/text-editor/menubar/clear-format-button';
-import {Divider} from '@common/text-editor/menubar/divider';
-import {FontStyleButtons} from '@common/text-editor/menubar/font-style-buttons';
-import {FormatDropdown} from '@common/text-editor/menubar/format-dropdown';
-import {LinkButton} from '@common/text-editor/menubar/link-button';
-import {ListButtons} from '@common/text-editor/menubar/list-buttons';
-import {TiptapEditorContent} from '@common/text-editor/tiptap-editor-content';
-import {TipTapEditorProvider} from '@common/text-editor/tiptap-editor-provider';
-import {useCurrentTextEditor} from '@common/text-editor/tiptap-editor-context';
 import {DashboardLayout} from '@common/ui/dashboard/dashboard-layout';
 import {FileUploadProvider} from '@common/uploads/uploader/file-upload-provider';
 import {Alert} from '@shadcn/alert/alert';
@@ -188,6 +180,36 @@ export function Component() {
   );
 }
 
+function useCourseBuilderSections() {
+  const [activeSection, setActiveSection] = useState<CourseSection>('curriculum');
+  const [visitedSettings, setVisitedSettings] = useState(false);
+  const [visitedSearch, setVisitedSearch] = useState(false);
+  const selectSection = (section: CourseSection) => {
+    if (section === 'settings') setVisitedSettings(true);
+    if (section === 'search') setVisitedSearch(true);
+    setActiveSection(section);
+  };
+  return {activeSection, selectSection, visitedSettings, visitedSearch};
+}
+
+function useCourseBuilderEditorSurface(mobileSurface: 'curriculum' | 'editor') {
+  const isMobile = useMediaQuery('(max-width: 1023px)');
+  const [openedLessonEditor, setOpenedLessonEditor] = useState(!isMobile);
+  const previousMobileSurface = useRef(mobileSurface);
+  // Mount the phone editor only on the first visit. Once opened, keep its
+  // draft mounted and return keyboard focus when switching surfaces.
+  useEffect(() => {
+    if (!isMobile || mobileSurface === 'editor') setOpenedLessonEditor(true);
+    const previous = previousMobileSurface.current;
+    previousMobileSurface.current = mobileSurface;
+    if (!isMobile || previous === mobileSurface) return;
+    const target = mobileSurface === 'editor' ? 'course-lesson-back' : 'course-lesson-resume';
+    document.getElementById(target)?.focus({preventScroll: true});
+  }, [isMobile, mobileSurface]);
+
+  return !isMobile || mobileSurface === 'editor' || openedLessonEditor;
+}
+
 function CourseBuilder() {
   const {trans} = useTrans();
   const {productId} = useParams();
@@ -224,7 +246,8 @@ function CourseBuilder() {
   const user = getBootstrapData()?.user ?? null;
   const logout = useLogout();
   const activeWorkspace = useWorkspaceStore(s => s.activeWorkspace);
-  const [activeSection, setActiveSection] = useState<CourseSection>('curriculum');
+  const {activeSection, selectSection, visitedSettings, visitedSearch} = useCourseBuilderSections();
+  const showLessonEditor = useCourseBuilderEditorSurface(mobileSurface);
   const [biolinks, setBiolinks] = useState<Biolink[]>([]);
   const [savingSettings, setSavingSettings] = useState(false);
   const settingsSaveInFlight = useRef(false);
@@ -974,7 +997,7 @@ function CourseBuilder() {
       <DashboardLayout.SectionContent className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
         <Tabs.Root
           value={activeSection}
-          onValueChange={(section: CourseSection) => setActiveSection(section)}
+          onValueChange={selectSection}
           className="min-h-0 min-w-0 flex-1 gap-0"
         >
           <div className="shrink-0 border-b border-border px-2 sm:px-4">
@@ -1211,7 +1234,7 @@ function CourseBuilder() {
                                           <button
                                             type="button"
                                             className={cn(
-                                              'min-w-0 flex-1 truncate rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                                              'min-w-0 flex-1 truncate rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:min-h-11',
                                               selectedLesson?.id === lesson.id
                                                 ? 'font-semibold text-foreground'
                                                 : 'font-medium text-foreground/85',
@@ -1244,6 +1267,7 @@ function CourseBuilder() {
                                                   aria-label="Lesson actions"
                                                   size="icon-sm"
                                                   variant="ghost"
+                                                  className="max-lg:size-11"
                                                 >
                                                   <MoreHorizontalIcon className="size-4" />
                                                 </Button>
@@ -1395,7 +1419,7 @@ function CourseBuilder() {
               mobileSurface === 'curriculum' && 'hidden lg:flex',
             )}
           >
-            {selectedLesson ? (
+            {selectedLesson && showLessonEditor ? (
               <LessonEditor
                 key={selectedLesson.id}
                 lesson={selectedLesson}
@@ -1424,22 +1448,22 @@ function CourseBuilder() {
         </div>
           </Tabs.Panel>
           <Tabs.Panel value="settings" keepMounted className="min-h-0 overflow-y-auto">
-            <CourseSettingsPanel
+            {visitedSettings && <CourseSettingsPanel
               key={course.id}
               course={course}
               biolinks={biolinks}
               saving={savingSettings}
               onSave={saveCourseSettings}
-            />
+            />}
           </Tabs.Panel>
           <Tabs.Panel value="search" keepMounted className="min-h-0 overflow-y-auto">
-            <CourseSearchPanel
+            {visitedSearch && <CourseSearchPanel
               key={course.id}
               course={course}
               biolinks={biolinks}
               saving={savingSettings}
               onSave={saveCourseSettings}
-            />
+            />}
           </Tabs.Panel>
         </Tabs.Root>
       </DashboardLayout.SectionContent>
@@ -1696,23 +1720,6 @@ function SortableCurriculumItem({
       {children(dragHandleRef)}
     </div>
   );
-}
-
-function EditorContentSync({content}: {content: string}) {
-  const editor = useCurrentTextEditor();
-  const prevContentRef = useRef(content);
-  useEffect(() => {
-    if (editor && editor.isEditable && content !== prevContentRef.current) {
-      const cur = editor.getHTML();
-      const normCur = cur === '<p></p>' ? '' : cur;
-      const normTarget = content === '<p></p>' ? '' : content;
-      if (normCur !== normTarget) {
-        editor.commands.setContent(content);
-      }
-      prevContentRef.current = content;
-    }
-  }, [content, editor]);
-  return null;
 }
 
 function LessonEditor({
@@ -2183,7 +2190,8 @@ function LessonEditor({
           type="button"
           variant="ghost"
           size="sm"
-          className="self-start lg:hidden"
+          id="course-lesson-back"
+          className="min-h-11 self-start lg:hidden"
           onClick={onBackToCurriculum}
         >
           <ArrowLeftIcon data-icon="inline-start" />
@@ -2339,29 +2347,18 @@ function LessonEditor({
               >
                 <Trans message="Summary" />
               </Field.Label>
-              <TipTapEditorProvider
-                key={lesson.id}
-                extensions={articleEditorTipTapExtensions}
-                initialContent={content}
-                onChange={setContent}
-                contentAttributes={summaryContentAttributes}
-              >
-                <EditorContentSync content={content} />
-                <div className="rounded-input border bg-background focus-within:border-ring">
-                  <div className="flex flex-wrap items-center gap-0.5 border-b p-1.5">
-                    <FormatDropdown />
-                    <Divider />
-                    <FontStyleButtons />
-                    <Divider />
-                    <ListButtons />
-                    <Divider />
-                    <LinkButton />
-                    <Divider />
-                    <ClearFormatButton />
-                  </div>
-                  <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert min-w-0 w-full [overflow-wrap:anywhere]" />
+              <div className="min-w-0 overflow-hidden rounded-input border bg-background focus-within:outline-2 focus-within:outline-ring">
+                  <DeferredCreationRichTextEditor
+                    key={lesson.id}
+                    value={content}
+                    onChange={setContent}
+                    syncValue
+                    lessonEditor
+                    contentAttributes={summaryContentAttributes}
+                    toolbarClassName="flex min-w-0 flex-wrap items-center gap-0.5 border-b p-1.5"
+                    contentClassName="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert min-w-0 w-full [overflow-wrap:anywhere]"
+                  />
                 </div>
-              </TipTapEditorProvider>
               {publishErrors.content && (
                 <Field.Error id={summaryEditorErrorId}>{publishErrors.content}</Field.Error>
               )}
@@ -2378,29 +2375,18 @@ function LessonEditor({
               >
                 <Trans message="Content" />
               </Field.Label>
-              <TipTapEditorProvider
-                key={lesson.id}
-                extensions={articleEditorTipTapExtensions}
-                initialContent={content}
-                onChange={setContent}
-                contentAttributes={contentContentAttributes}
-              >
-                <EditorContentSync content={content} />
-                <div className="rounded-input border bg-background focus-within:border-ring">
-                  <div className="flex flex-wrap items-center gap-0.5 border-b p-1.5">
-                    <FormatDropdown />
-                    <Divider />
-                    <FontStyleButtons />
-                    <Divider />
-                    <ListButtons />
-                    <Divider />
-                    <LinkButton />
-                    <Divider />
-                    <ClearFormatButton />
-                  </div>
-                  <TiptapEditorContent className="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert min-w-0 w-full [overflow-wrap:anywhere]" />
+              <div className="min-w-0 overflow-hidden rounded-input border bg-background focus-within:outline-2 focus-within:outline-ring">
+                  <DeferredCreationRichTextEditor
+                    key={lesson.id}
+                    value={content}
+                    onChange={setContent}
+                    syncValue
+                    lessonEditor
+                    contentAttributes={contentContentAttributes}
+                    toolbarClassName="flex min-w-0 flex-wrap items-center gap-0.5 border-b p-1.5"
+                    contentClassName="prose prose-sm min-h-[180px] max-w-[60ch] p-3 dark:prose-invert min-w-0 w-full [overflow-wrap:anywhere]"
+                  />
                 </div>
-              </TipTapEditorProvider>
               {publishErrors.content && (
                 <Field.Error id={contentEditorErrorId}>{publishErrors.content}</Field.Error>
               )}

@@ -129,7 +129,7 @@ describe('course builder mobile navigation', () => {
     );
 
     expect(source).toMatch(
-      /function LessonEditor\([\s\S]*?className="self-start lg:hidden"\s*onClick=\{onBackToCurriculum\}[\s\S]*?<Trans message="Back to curriculum" \/>/,
+      /function LessonEditor\([\s\S]*?className="min-h-11 self-start lg:hidden"\s*onClick=\{onBackToCurriculum\}[\s\S]*?<Trans message="Back to curriculum" \/>/,
     );
     expect(source).toContain(
       "onBackToCurriculum={() => setMobileSurface('curriculum')}",

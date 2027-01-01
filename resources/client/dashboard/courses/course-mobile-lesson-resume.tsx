@@ -17,7 +17,7 @@ export function CourseMobileLessonResume({
         </p>
         <p className="truncate text-sm font-medium">{lessonTitle}</p>
       </div>
-      <Button variant="outline" size="sm" type="button" onClick={onResume}>
+      <Button id="course-lesson-resume" className="min-h-11" variant="outline" size="sm" type="button" onClick={onResume}>
         <PencilIcon aria-hidden="true" data-icon="inline-start" />
         <Trans message="Continue editing" />
       </Button>
