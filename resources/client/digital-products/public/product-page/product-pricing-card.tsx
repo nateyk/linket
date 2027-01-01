@@ -45,6 +45,7 @@ export function ProductPricingCard({
 }) {
   const buttonAppearance = resolveBiolinkButtonAppearance(appearance);
   const isCourse = !!product.is_course;
+  const isTelegram = product.type === 'telegram_access';
   const isFree = product.payment_mode === 'free';
   const lessons = product.lessons_count ?? 0;
   const chapters = product.chapters_count ?? 0;
@@ -167,7 +168,11 @@ export function ProductPricingCard({
               />
             </IncludesItem>
           )}
-          {(isCourse ? files > 0 : typeof product.files_count === 'number') && (
+          {isTelegram && <IncludesItem icon={productTypeIcon(product.type)}>
+            {product.telegram_duration_days === 0 ? <Trans message="Private Telegram access with no set expiry" /> :
+              <Trans message=":count days of private Telegram access" values={{count: product.telegram_duration_days ?? 0}} />}
+          </IncludesItem>}
+          {!isTelegram && (isCourse ? files > 0 : typeof product.files_count === 'number') && (
             <IncludesItem icon={productTypeIcon(product.type)}>
               <Trans
                 message="[one :count file included|other :count files included]"
@@ -176,7 +181,7 @@ export function ProductPricingCard({
             </IncludesItem>
           )}
           <IncludesItem icon={ShoppingBagIcon}>
-            <Trans message="Access anytime from Purchases" />
+            {isTelegram ? <Trans message="Connect and join from Purchases" /> : <Trans message="Access anytime from Purchases" />}
           </IncludesItem>
           <IncludesItem icon={TimerIcon}>
             {isFree ? (
@@ -187,7 +192,7 @@ export function ProductPricingCard({
           </IncludesItem>
           {!isFree && (
             <IncludesItem icon={ReceiptIcon}>
-              <Trans message="Receipt and download links by email" />
+              {isTelegram ? <Trans message="Receipt by email" /> : <Trans message="Receipt and download links by email" />}
             </IncludesItem>
           )}
         </ul>
