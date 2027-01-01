@@ -1,3 +1,5 @@
+import {useCurrentTextEditor} from '@common/text-editor/tiptap-editor-context';
+import {useEffect, useRef} from 'react';
 import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
 import {ClearFormatButton} from '@common/text-editor/menubar/clear-format-button';
 import {Divider} from '@common/text-editor/menubar/divider';
@@ -15,12 +17,27 @@ export interface CreationRichTextEditorProps {
   contentClassName: string;
   contentAttributes?: Record<string, string>;
   autoFocus?: false;
+  /** Lesson forms receive sanitized content back after saving. */
+  syncValue?: boolean;
+}
+
+function SyncControlledValue({value}: {value: string}) {
+  const editor = useCurrentTextEditor();
+  const previous = useRef(value);
+  useEffect(() => {
+    if (!editor || !editor.isEditable || value === previous.current) return;
+    const current = editor.getHTML();
+    const normalize = (html: string) => html === '<p></p>' ? '' : html;
+    if (normalize(current) !== normalize(value)) editor.commands.setContent(value);
+    previous.current = value;
+  }, [editor, value]);
+  return null;
 }
 
 // Kept out of the form entry graph: nothing about the basic fields,
 // uploads or save actions depends on the editor engine being available.
 export function CreationRichTextEditor({
-  value, onChange, toolbarClassName, contentClassName, contentAttributes,
+  value, onChange, toolbarClassName, contentClassName, contentAttributes, syncValue,
 }: CreationRichTextEditorProps) {
   return (
     <TipTapEditorProvider
@@ -30,6 +47,7 @@ export function CreationRichTextEditor({
       onChange={onChange}
       contentAttributes={contentAttributes}
     >
+      {syncValue && <SyncControlledValue value={value} />}
       <div className={toolbarClassName}>
         <FormatDropdown />
         <Divider />
