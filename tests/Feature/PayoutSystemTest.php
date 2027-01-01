@@ -710,11 +710,57 @@ class PayoutSystemTest extends TestCase
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
         $this->createPayoutMethod($creator, $workspaceId);
+        $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
+            ->once()->andReturn([['code' => 'cbe']]);
 
         $this->stateful()->actingAs($creator);
         $this->postJson('/api/v1/items/payout-requests', ['amount_cents' => 1000])
             ->assertCreated()
             ->assertJsonPath('data.status', 'requested');
+    }
+
+    public function testUnavailableDestinationDoesNotPreventWithdrawalUsingAnotherApprovedAccount(): void
+    {
+        $creator = $this->createVerifiedCreator();
+        $workspaceId = $creator->workspaces()->first()->id;
+        $this->creditSale($creator, 10000);
+        $bank = $this->createPayoutMethod($creator, $workspaceId);
+        $wallet = $this->createPayoutMethod($creator, $workspaceId);
+        $wallet->update(['bank_code' => 'telebirr']);
+        $bank->update(['is_default' => true]);
+        $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
+            ->twice()->andReturn([['code' => 'telebirr']]);
+
+        $this->stateful()->actingAs($creator);
+        $this->postJson('/api/v1/items/payout-requests', [
+            'amount_cents' => 1000, 'payout_method_id' => $bank->id,
+        ])->assertUnprocessable()->assertJsonValidationErrorFor('withdrawal_method');
+        $this->assertDatabaseMissing('payout_requests', ['creator_id' => $creator->id]);
+        $this->postJson('/api/v1/items/payout-requests', [
+            'amount_cents' => 1000, 'payout_method_id' => $wallet->id,
+        ])->assertCreated()->assertJsonPath('data.status', 'requested');
+        $this->assertDatabaseHas('payout_requests', [
+            'creator_id' => $creator->id,
+            'digital_product_payout_method_id' => $wallet->id,
+            'bank_code_snapshot' => 'telebirr',
+            'amount_cents' => 1000,
+        ]);
+    }
+
+    public function testUnknownBankAvailabilityDoesNotReserveFunds(): void
+    {
+        $creator = $this->createVerifiedCreator();
+        $workspaceId = $creator->workspaces()->first()->id;
+        $this->creditSale($creator, 10000);
+        $account = $this->createPayoutMethod($creator, $workspaceId);
+        $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
+            ->once()->andThrow(new \App\Payments\Chapa\Exceptions\ChapaBankCatalogException('provider_unavailable'));
+
+        $this->stateful()->actingAs($creator);
+        $this->postJson('/api/v1/items/payout-requests', [
+            'amount_cents' => 1000, 'payout_method_id' => $account->id,
+        ])->assertUnprocessable()->assertJsonValidationErrorFor('withdrawal_method');
+        $this->assertDatabaseMissing('payout_requests', ['creator_id' => $creator->id]);
     }
 
     public function testWorkspacePayoutConfigShowReturnsEmptyConfigWhenUnset(): void
