@@ -190,3 +190,59 @@ test('admin commerce summaries and tables stay usable during a delayed or failed
     await context.close();
   }
 });
+
+
+test('mobile dashboard to Admin Insights recovers one failed admin layout import', async ({browser}) => {
+  test.skip(!isolated, 'Requires disposable belink_test and loopback server');
+  test.setTimeout(120_000);
+  const password = process.env.LINKET_E2E_REVIEWER_PASSWORD;
+  expect(password, 'Temporary isolated reviewer credential').toBeTruthy();
+  const context = await browser.newContext({baseURL, viewport: {width: 390, height: 844}});
+  const page = await context.newPage();
+  try {
+    await signIn(page, process.env.LINKET_E2E_REVIEWER_EMAIL ?? 'e2e-product-reviewer@example.test', password!);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('region', {name: 'Sales summary'})).toBeVisible({timeout: 30_000});
+
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false, latency: 120, downloadThroughput: 240 * 1024,
+      uploadThroughput: 90 * 1024,
+    });
+
+    // Reproduce the exact Sentry module failure on the real account menu
+    // journey. A subsequent document may fetch the same hashed asset normally.
+    let layoutRequests = 0;
+    let documentLoads = 0;
+    page.on('request', request => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame() &&
+          new URL(request.url()).pathname === '/admin/insights') {
+        documentLoads++;
+      }
+    });
+    const layoutEntry = manifest()['common/foundation/resources/client/admin/admin-layout.tsx'];
+    expect(layoutEntry, 'Actual emitted admin layout module').toBeTruthy();
+    await page.route('**/build/' + layoutEntry.file, async route => {
+      layoutRequests++;
+      if (layoutRequests === 1) {
+        await route.abort('failed');
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.getByRole('button', {name: 'Account', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Admin area', exact: true}).click();
+    await expect(page).toHaveURL(/\/admin\/insights$/, {timeout: 30_000});
+    await expect(page.getByRole('heading', {name: 'Business overview', exact: true})).toBeVisible({timeout: 45_000});
+    expect(layoutRequests).toBeGreaterThanOrEqual(2);
+    expect(documentLoads).toBe(1);
+    await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+    console.log('ADMIN_LAYOUT_TRANSIENT_RECOVERY', JSON.stringify({layoutRequests, documentLoads}));
+    await cdp.detach();
+  } finally {
+    await context.close();
+  }
+});
