@@ -1,4 +1,4 @@
-import type {ProductType} from './product-type-picker';
+import type {ProductType, SelectableProductType} from './product-type-picker';
 import {getProductPricePolicy, paidPriceError} from './product-price-policy';
 
 export type BillingMode = 'free' | 'paid';
@@ -79,7 +79,7 @@ export function resolveCreateType(raw: string | null): ProductType | null {
     : null;
 }
 
-export function productTypeCreateUrl(type: ProductType | null): string | null {
+export function productTypeCreateUrl(type: SelectableProductType | null): string | null {
   return type ? `/dashboard/items/new/${type}` : null;
 }
 
