@@ -423,8 +423,13 @@ describe('CreatorWithdrawalsPage', () => {
     const confirm = screen.getByRole('button', {name: /Confirm withdrawal/i});
     await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
     fireEvent.click(confirm);
-    expect(await screen.findByText('Temporarily unavailable')).toBeTruthy();
-    expect(confirm).toHaveProperty('disabled', true);
+    const availability = screen.getByRole('list', {name: 'Payout account availability'});
+    await waitFor(() => {
+      const accounts = Array.from(availability.querySelectorAll('li'));
+      expect(accounts.find(row => row.textContent?.includes('Telebirr'))?.textContent).toContain('Temporarily unavailable');
+      expect(accounts.find(row => row.textContent?.includes('CBE'))?.textContent).toContain('Available');
+      expect(confirm).toHaveProperty('disabled', true);
+    });
     expect(mockApiClient.post).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('combobox', {name: 'Destination account'}).textContent).toContain('Telebirr');
   });
