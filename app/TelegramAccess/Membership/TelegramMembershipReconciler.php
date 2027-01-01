@@ -5,6 +5,7 @@ namespace App\TelegramAccess\Membership;
 use App\TelegramAccess\Bot\TelegramAccessMembershipApi;
 use App\TelegramAccess\Bot\TelegramChatHealth;
 use Illuminate\Support\Facades\Cache;
+use Carbon\CarbonImmutable;
 use Throwable;
 
 final class TelegramMembershipReconciler
@@ -66,6 +67,31 @@ final class TelegramMembershipReconciler
             return 'external';
         }
         if ($status !== TelegramMemberStatus::Member || $member->status !== 'managed') {
+            return 'uncertain';
+        }
+        if ($this->access->hasGrant($context)) {
+            return 'active_grant';
+        }
+
+        return $this->removeIfAuthorityVerified($context, $member);
+    }
+
+    private function removeIfAuthorityVerified(MembershipContext $context, object $member): string
+    {
+        $authority = app(TelegramMembershipEvidence::class)->authority($member);
+        if ($authority === MembershipAuthority::External) {
+            $this->records->mark($member->id, 'external', ['managed_at' => null]);
+            return 'external';
+        }
+        if ($authority !== MembershipAuthority::Verified) {
+            return 'uncertain';
+        }
+        try {
+            $this->health->assertWebhookReadyForRemoval(CarbonImmutable::parse($member->managed_at)->timestamp);
+        } catch (Throwable) {
+            return 'blocked';
+        }
+        if (app(TelegramMembershipEvidence::class)->authority($member) !== MembershipAuthority::Verified) {
             return 'uncertain';
         }
         if ($this->access->hasGrant($context)) {
