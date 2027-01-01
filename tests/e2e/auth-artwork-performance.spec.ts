@@ -135,3 +135,55 @@ test('failed desktop decoration module retains the static theme fallback and reg
   await expect(page.getByRole('button', {name: 'Create account', exact: true})).toBeVisible();
   await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
 });
+
+for (const name of ['register', 'login'] as const) {
+  test(`cold mobile ${name} starts its form before the guest shell completes`, async ({page}) => {
+    test.skip(!isolatedAuthPerf, 'Requires isolated production browser build');
+    test.setTimeout(90_000);
+    await page.setViewportSize({width: 390, height: 844});
+    const manifest = await authBuildManifest();
+    const shell = '/build/' + manifest['resources/client/guest-auth-app.tsx'].file;
+    const selected = '/build/' + manifest['resources/client/auth/app-' + name + '-page.tsx'].file;
+    const other = '/build/' + manifest['resources/client/auth/app-' + (name === 'login' ? 'register' : 'login') + '-page.tsx'].file;
+    const full = '/build/' + manifest['resources/client/full-application.tsx'].file;
+    const artwork = '/build/' + manifest[artworkEntry].file;
+    const requests: string[] = [];
+    page.on('request', request => requests.push(new URL(request.url()).pathname));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false, latency: 120, downloadThroughput: 240 * 1024,
+      uploadThroughput: 90 * 1024,
+    });
+    let releaseShell!: () => void;
+    const shellGate = new Promise<void>(resolve => { releaseShell = resolve; });
+    let shellBlocked = false;
+    await page.route(url => url.pathname === shell, async route => {
+      shellBlocked = true;
+      await shellGate;
+      await route.continue();
+    });
+    try {
+      const rendererRequest = page.waitForRequest(url => new URL(url.url()).pathname === selected, {timeout: 20000});
+      const started = Date.now();
+      await page.goto('/' + name, {waitUntil: 'commit'});
+      await rendererRequest;
+      await expect.poll(() => shellBlocked, {timeout: 20000}).toBe(true);
+      console.log('AUTH_PARALLEL_ENTRY', JSON.stringify({name, rendererRequestedMs: Date.now() - started}));
+      releaseShell();
+      await expect(page.getByRole('heading', {
+        name: name === 'register' ? 'Create a new account' : 'Login to your account',
+      })).toBeVisible({timeout: 30000});
+      await expect(page.getByLabel('Email Address')).toBeEditable();
+      await expect(page.getByLabel('Password', {exact: true})).toBeEditable();
+      expect(requests).not.toContain(other);
+      expect(requests).not.toContain(full);
+      expect(requests).not.toContain(artwork);
+    } finally {
+      releaseShell();
+      await page.unroute(url => url.pathname === shell);
+      await cdp.detach();
+    }
+  });
+}

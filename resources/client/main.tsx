@@ -16,7 +16,7 @@ import type {UpdateArticlePageData} from '@app/help-center/articles/article-edit
 import type {SearchArticlesResponse} from '@app/help-center/search/search-articles-response';
 import type {PublicServicePageData} from '@app/services/public/service-types';
 import {BaseBackendBootstrapData} from '@common/core/base-backend-bootstrap-data';
-import {isGuestAuthEntryPath} from '@app/auth/auth-entry-paths';
+import {isGuestAuthEntryPath, preloadGuestAuthPage} from '@app/auth/auth-entry-paths';
 import {isCreatorDashboardEntry} from '@app/dashboard/dashboard-entry-paths';
 import {isAdminEntry} from '@app/admin/admin-entry-paths';
 import {isPublicBuyerEntry, loadPublicBuyerRoute} from '@app/public-buyer-entry';
@@ -187,6 +187,9 @@ async function selectApplication() {
   const path = window.location.pathname;
   const insidePreview = getSettingsPreviewMode().isInsideSettingsPreview;
   if (!data.user && !insidePreview && isGuestAuthEntryPath(path)) {
+    // Cold login/signup no longer waits for the entire guest shell before
+    // requesting its form. Leave guard evaluation and error recovery to the router.
+    void preloadGuestAuthPage(path).catch(() => {});
     const {GuestAuthApp} = await import('@app/guest-auth-app');
     return GuestAuthApp;
   }
