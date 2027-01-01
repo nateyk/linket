@@ -66,6 +66,7 @@ class PublicDigitalProducts
                     'lessons' => fn($lessonQuery) => $lessonQuery->where('course_lessons.status', 'published'),
                 ]),
             ])
+            ->when(\App\TelegramAccess\TelegramOfferVisibility::enabled(), fn ($query) => $query->with('telegramOffer'))
             ->withCount('files')
             ->latest('digital_products.approved_at');
     }
