@@ -157,18 +157,20 @@ it('shows each approved account availability independently from its approval', a
     bank_enabled: true, withdrawal_method: {is_active: true},
   };
   api.get.mockImplementation((url: string) => url.endsWith('payout-banks')
-    ? Promise.resolve({data: {data: [{code: 'telebirr'}]}})
+    ? Promise.resolve({data: {data: [{code: 'telebirr'}, {code: 'mpesa'}]}})
     : Promise.resolve({data: {data: [
       {...base, id: 1, type: 'telebirr', bank_code: 'telebirr', bank_name: 'Telebirr'},
       {...base, id: 2, bank_code: 'dashen', bank_name: 'Dashen Bank'},
       {...base, id: 3, bank_code: 'cbe', bank_name: 'CBE', bank_enabled: false},
+      {...base, id: 4, bank_code: 'cbebirr', bank_name: 'CBEBirr', withdrawal_method: {is_active: false}},
+      {...base, id: 5, type: 'mpesa', bank_code: null, bank_name: 'M-Pesa'},
     ]}}));
 
   render(<Component />);
   expect(await screen.findByText('Temporarily unavailable')).toBeTruthy();
-  expect(screen.getByText('Available')).toBeTruthy();
-  expect(screen.getByText('Disabled')).toBeTruthy();
-  expect(screen.getAllByText('Approved')).toHaveLength(3);
+  expect(screen.getAllByText('Available')).toHaveLength(2);
+  expect(screen.getAllByText('Disabled')).toHaveLength(2);
+  expect(screen.getAllByText('Approved')).toHaveLength(5);
 });
 
 it('distinguishes default Telebirr from an administrator-approved account', async () => {
