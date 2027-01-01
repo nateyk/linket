@@ -1,9 +1,13 @@
 import {authRoutes} from '@common/auth/auth-routes';
-import {isGuestAuthEntryPath} from './auth-entry-paths';
+import {
+  isGuestAuthEntryPath,
+  loadGuestLoginPage,
+  loadGuestRegisterPage,
+} from './auth-entry-paths';
 
 export const appAuthPageOverrides = {
-  loginRoute: {lazy: () => import('@app/auth/app-login-page')},
-  registerRoute: {lazy: () => import('@app/auth/app-register-page')},
+  loginRoute: {lazy: loadGuestLoginPage},
+  registerRoute: {lazy: loadGuestRegisterPage},
 } satisfies Parameters<typeof authRoutes>[0];
 
 export function guestAuthEntryRoutes() {

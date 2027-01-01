@@ -1,5 +1,5 @@
-import {describe, expect, test} from 'vitest';
-import {isGuestAuthEntryPath} from './auth-entry-paths';
+import {describe, expect, test, vi} from 'vitest';
+import {isGuestAuthEntryPath, preloadGuestAuthPage, loadGuestLoginPage, loadGuestRegisterPage} from './auth-entry-paths';
 import {guestAuthEntryRoutes} from './app-auth-entry-routes';
 
 describe('guest auth startup route boundary', () => {
@@ -18,4 +18,24 @@ describe('guest auth startup route boundary', () => {
       ['/forgot-password', '/login', '/register', '/workspace/join/login', '/workspace/join/register'],
     );
   });
+});
+
+const components = vi.hoisted(() => ({login: () => null, register: () => null}));
+vi.mock('@app/auth/app-login-page', () => ({Component: components.login}));
+vi.mock('@app/auth/app-register-page', () => ({Component: components.register}));
+
+test('auth route renderer loaders are the same ones used by the canonical router', async () => {
+  const routes = guestAuthEntryRoutes();
+  for (const path of ['/login', '/workspace/join/login']) {
+    expect(routes.find(route => route.path === path)?.lazy).toBe(loadGuestLoginPage);
+    await expect(preloadGuestAuthPage(path)).resolves.toBeUndefined();
+  }
+  for (const path of ['/register', '/workspace/join/register']) {
+    expect(routes.find(route => route.path === path)?.lazy).toBe(loadGuestRegisterPage);
+    await expect(preloadGuestAuthPage(path)).resolves.toBeUndefined();
+  }
+  await expect(preloadGuestAuthPage('/register/')).resolves.toBeUndefined();
+  await expect(preloadGuestAuthPage('/forgot-password')).resolves.toBeUndefined();
+  expect((await loadGuestLoginPage()).Component).toBe(components.login);
+  expect((await loadGuestRegisterPage()).Component).toBe(components.register);
 });
