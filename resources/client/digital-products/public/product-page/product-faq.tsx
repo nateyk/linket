@@ -29,10 +29,11 @@ type FaqEntry = {
  */
 export function ProductFaq({product, previewOnly = false}: {product: PublicDigitalProduct; previewOnly?: boolean}) {
   const isCourse = !!product.is_course;
+  const isTelegram = product.type === 'telegram_access';
   const isFree = product.payment_mode === 'free';
   const formats = getBootstrapData()?.product_file_formats;
   const formatHint = formats
-    ? isCourse
+    ? isCourse || isTelegram
       ? undefined
       : formats[(product.type ?? 'digital') as keyof typeof formats]?.hint
     : undefined;
@@ -40,7 +41,9 @@ export function ProductFaq({product, previewOnly = false}: {product: PublicDigit
   const entries: FaqEntry[] = [
     {
       question: <Trans message="How do I receive my purchase?" />,
-      answer: isFree ? (
+      answer: isTelegram ? (
+        <Trans message="After payment is confirmed, sign in with your checkout email and open Purchases to connect Telegram and request to join the private group or channel." />
+      ) : isFree ? (
         <Trans message="Complete the free checkout, then use your checkout email to access the product in Purchases." />
       ) : isCourse ? (
         <Trans message="As soon as your payment is confirmed, we email your receipt to the address you used at checkout." />
@@ -59,7 +62,9 @@ export function ProductFaq({product, previewOnly = false}: {product: PublicDigit
     },
   ];
 
-  if (isCourse) {
+  if (isTelegram) {
+    entries.push({question: <Trans message="Does access renew automatically?" />, answer: <Trans message="No. This is a one-time payment for the stated access duration." />});
+  } else if (isCourse) {
     entries.push({
       question: <Trans message="How do I start my course?" />,
       answer: (
