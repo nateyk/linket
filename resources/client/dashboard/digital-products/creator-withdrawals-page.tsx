@@ -114,9 +114,16 @@ export type PayoutDestination = {
 };
 
 const isApprovedDestination = (destination: PayoutDestination): boolean =>
-  destination.is_active && destination.status === 'active' && !!destination.approved_at &&
-  destination.withdrawal_method?.is_active === true &&
-  destination.bank_enabled === true;
+  destination.is_active && destination.status === 'active' && !!destination.approved_at;
+
+type BankAvailability = {state: 'checking'} | {state: 'unknown'} | {state: 'verified'; codes: string[]};
+
+function destinationAvailability(destination: PayoutDestination, availability: BankAvailability): string {
+  if (destination.withdrawal_method?.is_active !== true || destination.bank_enabled !== true) return 'Disabled';
+  if (availability.state === 'checking') return 'Checking availability';
+  if (availability.state === 'unknown') return 'Availability unknown';
+  return availability.codes.includes(destination.bank_code ?? '') ? 'Available' : 'Temporarily unavailable';
+}
 
 const statusLabels: Record<PayoutStatus, string> = {
   requested: 'Requested',
@@ -737,7 +744,31 @@ function RequestWithdrawalModal({
 }) {
   const {trans} = useTrans();
   const approvedDestinations = destinations.filter(isApprovedDestination);
-  const defaultDest = approvedDestinations.find(d => d.is_default) ?? approvedDestinations[0];
+  const enabledDestinations = approvedDestinations.filter(d => d.bank_enabled && d.withdrawal_method?.is_active);
+  const defaultDest = enabledDestinations.find(d => d.is_default) ?? enabledDestinations[0];
+  const [availability, setAvailability] = useState<BankAvailability>({state: 'checking'});
+  const [availabilityRetry, setAvailabilityRetry] = useState(0);
+
+  // Fetch independently of the balance and history, and recheck on every open.
+  // A failed provider read is not equivalent to a verified empty bank list.
+  useEffect(() => {
+    if (!open) {
+      setAvailability({state: 'checking'});
+      return;
+    }
+    let current = true;
+    setAvailability({state: 'checking'});
+    void apiClient.get('/api/v1/items/payout-banks').then(response => {
+      const banks: unknown = response.data?.data;
+      if (!Array.isArray(banks) || banks.some(bank => !bank || typeof bank.code !== 'string')) {
+        throw new Error('Invalid payout bank catalog');
+      }
+      if (current) setAvailability({state: 'verified', codes: banks.map(bank => bank.code)});
+    }).catch(() => {
+      if (current) setAvailability({state: 'unknown'});
+    });
+    return () => { current = false; };
+  }, [open, availabilityRetry]);
   const [selectedDestId, setSelectedDestId] = useState<number | null>(null);
   const [amountStr, setAmountStr] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
@@ -759,7 +790,8 @@ function RequestWithdrawalModal({
   const minimumCents = Math.max(100, minimumWithdrawalCents, methodMinCents);
   const maximumCents = Math.min(available, methodMaxCents || available);
   const amountCents = Math.round((parseFloat(amountStr) || 0) * 100);
-  const isValidAmount = !!selectedDest && amountCents >= minimumCents &&
+  const selectedAvailable = !!selectedDest && destinationAvailability(selectedDest, availability) === 'Available';
+  const isValidAmount = selectedAvailable && amountCents >= minimumCents &&
     amountCents <= maximumCents;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -776,6 +808,9 @@ function RequestWithdrawalModal({
       await onSuccess();
     } catch (reason) {
       setSubmitError(getApiErrorMessage(reason));
+      // Recheck if the catalog changed between selection and submission.
+      setAvailability({state: 'checking'});
+      setAvailabilityRetry(value => value + 1);
     } finally {
       setSubmitting(false);
     }
@@ -866,14 +901,38 @@ function RequestWithdrawalModal({
                     <Select.Content align="start" className="max-h-[min(17rem,42dvh)] min-w-[var(--anchor-width)]">
                       <Select.Group>
                         {activeDestinations.map(d => (
-                          <Select.Item key={d.id} value={String(d.id)} className="min-h-10">
+                          <Select.Item key={d.id} value={String(d.id)} className="min-h-10" disabled={destinationAvailability(d, availability) !== 'Available'}>
                             <span className="min-w-0 whitespace-normal">{d.display_label}</span>
                             {d.is_default && <span className="ms-1 text-xs text-muted-foreground"><Trans message="Default" /></span>}
+                            <span className="ms-auto text-xs text-muted-foreground"><Trans message={destinationAvailability(d, availability)} /></span>
                           </Select.Item>
                         ))}
                       </Select.Group>
                     </Select.Content>
                   </Select.Root>
+                  <ul className="space-y-1 text-xs text-muted-foreground" aria-label={trans({message: 'Payout account availability'})}>
+                    {activeDestinations.map(d => (
+                      <li key={d.id} className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="break-words">{d.display_label}</span>
+                        <Badge variant={destinationAvailability(d, availability) === 'Available' ? 'positive' : 'outline'}>
+                          <Trans message={destinationAvailability(d, availability)} />
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                  {availability.state === 'checking' && <p role="status" className="text-xs text-muted-foreground"><Trans message="Checking Chapa payout availability…" /></p>}
+                  {availability.state === 'unknown' && (
+                    <p role="status" className="text-xs text-muted-foreground"><Trans message="Payout availability could not be verified. Please try again shortly." /></p>
+                  )}
+                  {availability.state === 'verified' && !activeDestinations.some(d => destinationAvailability(d, availability) === 'Available') && (
+                    <p role="status" className="text-xs text-muted-foreground"><Trans message="None of your approved payout accounts are currently available. Please try again later." /></p>
+                  )}
+                  {availability.state !== 'checking' && (
+                    <Button type="button" variant="outline" size="sm" disabled={submitting} onClick={() => {
+                      setAvailability({state: 'checking'});
+                      setAvailabilityRetry(value => value + 1);
+                    }}><Trans message="Refresh availability" /></Button>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -1023,8 +1082,12 @@ function WithdrawalDetailsDialog({
               <div className="rounded-input border bg-muted/20 p-3 text-xs text-muted-foreground">
                 {(payout.provider_status ?? payout.latest_payout_intent?.provider_status) === 'processing' ? (
                   <Trans message="Your transfer has been dispatched to your beneficiary bank and is currently processing." />
-                ) : (
+                ) : payout.latest_payout_intent?.status === 'submitted' ? (
+                  <Trans message="Transfer submission is not yet confirmed. Linket will verify its existing reference." />
+                ) : payout.status === 'provider_pending' || payout.latest_payout_intent?.status === 'provider_pending' || payout.provider_status === 'pending' ? (
                   <Trans message="Your withdrawal has been approved and queued with our payout provider for settlement." />
+                ) : (
+                  <Trans message="Your withdrawal has been approved and is awaiting submission to Chapa." />
                 )}
               </div>
             )}
