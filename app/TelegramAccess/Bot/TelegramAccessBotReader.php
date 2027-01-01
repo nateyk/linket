@@ -24,6 +24,11 @@ final class TelegramAccessBotReader
         return $this->transport()->objectResult('getChatMember', ['chat_id' => $chatId, 'user_id' => $userId]);
     }
 
+    public function webhookInfo(): array
+    {
+        return $this->transport()->objectResult('getWebhookInfo');
+    }
+
     private function transport(): TelegramAccessBotTransport
     {
         return new TelegramAccessBotTransport($this->client);
