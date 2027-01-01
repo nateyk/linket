@@ -697,7 +697,8 @@ describe('builder copy is translatable', () => {
     expect(source).toContain('<Trans message="or" />');
     expect(source).toContain('message="Current: :name"');
     expect(source).toContain('<Trans message="View" />');
-    expect(source).toContain('message="Error loading quiz"');
+    expect(source).toContain("'Could not load quiz'");
+    expect(source).toContain('onClick={retryQuiz}');
     expect(source).toContain('message=".mp4, .mov, .mpeg, or .webm"');
   });
 
