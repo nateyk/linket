@@ -45,7 +45,8 @@ final class TelegramAccessCommerce
     {
         // Persisted with the snapshot before settlement. Existing orders do not
         // query Telegram tables or depend on the new feature being enabled.
-        return (bool) $order->telegram_access_order || $order->product?->isTelegramAccess() === true;
+        return (bool) ($order->getAttributes()['telegram_access_order'] ?? false)
+            || $order->product?->isTelegramAccess() === true;
     }
 
     public function assertPlatformOrder(StorefrontOrder $order): void
