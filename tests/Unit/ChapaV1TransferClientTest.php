@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Payments\Chapa\Exceptions\ChapaBankCatalogException;
 use App\Payments\Chapa\Exceptions\ChapaTransferRejectedException;
 use App\Payments\Chapa\ChapaV1TransferClient;
 use App\Payments\Chapa\LinketChapaManager;
@@ -159,6 +160,39 @@ class ChapaV1TransferClientTest extends TestCase
             (new ChapaV1TransferClient())->banks('');
         } finally {
             Http::assertNothingSent();
+        }
+    }
+
+    public function testBankCatalogConnectionFailureIsSanitized(): void
+    {
+        Http::fake(['https://api.chapa.co/v1/banks' => Http::failedConnection()]);
+
+        try {
+            (new ChapaV1TransferClient())->banks('CHASECK_TEST-private');
+            $this->fail('A transport failure must not return a bank catalog.');
+        } catch (ChapaBankCatalogException $exception) {
+            $this->assertSame('connection_error', $exception->reason);
+            $this->assertNull($exception->httpStatus);
+            $this->assertNull($exception->getPrevious());
+            $this->assertStringNotContainsString('CHASECK_TEST-private', $exception->getMessage());
+        }
+    }
+
+    public function testBankCatalogFailurePayloadCannotAuthorizeDestinations(): void
+    {
+        Http::fake(['https://api.chapa.co/v1/banks' => Http::response([
+            'status' => 'failed',
+            'message' => 'provider-private-response',
+            'data' => [['id' => 10, 'currency' => 'ETB', 'active' => 1, 'is_active' => 1]],
+        ])]);
+
+        try {
+            (new ChapaV1TransferClient())->banks('CHASECK_TEST-private');
+            $this->fail('An unsuccessful provider payload must not return bank options.');
+        } catch (ChapaBankCatalogException $exception) {
+            $this->assertSame('invalid_response', $exception->reason);
+            $this->assertSame(200, $exception->httpStatus);
+            $this->assertStringNotContainsString('provider-private-response', $exception->getMessage());
         }
     }
 }
