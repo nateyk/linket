@@ -170,10 +170,18 @@ test('admin commerce summaries and tables stay usable during a delayed or failed
     await page.unroute(chartAsset);
     // A new document has an independent module map; intentionally deny the
     // chart module while still fetching authorized report data.
-    await page.route(chartAsset, route => route.abort());
+    let denied = false;
+    await page.route(chartAsset, route => {
+      denied = true;
+      return route.abort();
+    });
     await page.reload({waitUntil:'commit'});
     await expect(page.getByRole('heading', {name:'Business overview', exact:true})).toBeVisible();
-    await expect(page.getByText('Unable to load chart', {exact:true})).toHaveCount(2);
+    await expect.poll(() => denied).toBe(true);
+    // The alert includes both the message and its Reload page action.
+    const chartAlerts = page.getByRole('alert').filter({hasText:'Unable to load chart'});
+    await expect(chartAlerts).toHaveCount(2);
+    await expect(chartAlerts.getByRole('button', {name:'Reload page', exact:true})).toHaveCount(2);
     await expect(page.getByText('Recent sales', {exact:true})).toBeVisible();
     await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
     console.log('ADMIN_CHART_FAILURE', JSON.stringify({reportStillUsable:true, failureLocal:true}));
