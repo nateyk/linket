@@ -1,12 +1,4 @@
-import {articleEditorTipTapExtensions} from '@common/article-editor/article-editor-tiptap-extensions';
-import {ClearFormatButton} from '@common/text-editor/menubar/clear-format-button';
-import {Divider} from '@common/text-editor/menubar/divider';
-import {FontStyleButtons} from '@common/text-editor/menubar/font-style-buttons';
-import {FormatDropdown} from '@common/text-editor/menubar/format-dropdown';
-import {LinkButton} from '@common/text-editor/menubar/link-button';
-import {ListButtons} from '@common/text-editor/menubar/list-buttons';
-import {TiptapEditorContent} from '@common/text-editor/tiptap-editor-content';
-import {TipTapEditorProvider} from '@common/text-editor/tiptap-editor-provider';
+import {DeferredCreationRichTextEditor} from '../shared/deferred-creation-rich-text-editor';
 import {CroppedCover} from '@common/uploads/components/cropped-image-selector';
 import {CreationCoverInput} from '../digital-products/creation-cover-input';
 import {Button} from '@shadcn/button/button';
@@ -47,33 +39,21 @@ function CourseSettingsDescriptionEditor({
   }, [id, labelId, descriptionId]);
 
   return (
-    <TipTapEditorProvider
-      extensions={articleEditorTipTapExtensions}
-      initialContent={value}
-      onChange={onChange}
-      contentAttributes={contentAttributes}
-    >
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-input border border-input bg-background transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring">
-        <div className={cn(
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-input border border-input bg-background transition-colors focus-within:border-transparent focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring">
+      <DeferredCreationRichTextEditor
+        value={value}
+        onChange={onChange}
+        contentAttributes={contentAttributes}
+        toolbarClassName={cn(
           'flex min-w-0 shrink-0 flex-wrap items-center gap-0.5 border-b border-border bg-muted/20 px-1.5 py-1 text-muted-foreground [&>button]:shrink-0',
           compact && 'max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain',
-        )}>
-          <FormatDropdown />
-          <Divider />
-          <FontStyleButtons />
-          <Divider />
-          <ListButtons />
-          <Divider />
-          <LinkButton />
-          <Divider />
-          <ClearFormatButton />
-        </div>
-        <TiptapEditorContent className={cn(
+        )}
+        contentClassName={cn(
           'prose prose-sm min-h-[180px] w-full min-w-0 max-w-[60ch] [overflow-wrap:anywhere] px-3 py-2.5 text-foreground',
           compact && 'min-h-28 sm:min-h-36',
-        )} />
-      </div>
-    </TipTapEditorProvider>
+        )}
+      />
+    </div>
   );
 }
 

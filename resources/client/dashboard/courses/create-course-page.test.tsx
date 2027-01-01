@@ -396,7 +396,7 @@ describe('inline course settings', () => {
     expect(screen.queryByText('Course settings')).toBeNull();
     expect(screen.getByText('Cover image')).toBeTruthy();
     expect(await screen.findByText('Description')).toBeTruthy();
-    expect(screen.getByRole('textbox', {name: 'Description'})).toBeTruthy();
+    expect(await screen.findByRole('textbox', {name: 'Description'})).toBeTruthy();
     expect(screen.getByRole('textbox', {name: "What you'll learn"})).toBeTruthy();
     await vi.waitFor(() => {
       expect(document.querySelector('.ProseMirror')).toBeTruthy();

@@ -604,8 +604,14 @@ describe('course settings description', () => {
 
   test('edits the description in rich text', () => {
     expect(source).toContain('CourseSettingsDescriptionEditor');
-    expect(source).toContain('TipTapEditorProvider');
-    expect(source).toContain('TiptapEditorContent');
+    expect(source).toContain('<DeferredCreationRichTextEditor');
+    const editor = fs.readFileSync(
+      path.resolve('resources/client/dashboard/shared/creation-rich-text-editor.tsx'),
+      'utf8',
+    );
+    expect(editor).toContain('TipTapEditorProvider');
+    expect(editor).toContain('TiptapEditorContent');
+    expect(editor).toContain('autoFocus={false}');
     expect(source).not.toContain('maxLength={20000}');
     expect(builder).toContain('<CourseSettingsDescriptionField');
   });
