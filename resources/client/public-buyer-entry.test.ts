@@ -1,6 +1,6 @@
-import {describe, expect, test} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 import type {BootstrapData} from '@ui/bootstrap-data/bootstrap-data';
-import {isPublicBuyerEntry} from './public-buyer-entry';
+import {isPublicBuyerEntry, loadPublicBuyerRoute} from './public-buyer-entry';
 
 function boot(loaders: unknown, user: unknown = null, base = '/') {
   return {loaders, user, settings: {html_base_uri: base}} as Pick<BootstrapData, 'user' | 'loaders' | 'settings'>;
@@ -31,4 +31,19 @@ describe('public buyer entry routing boundary', () => {
     expect(isPublicBuyerEntry('/MyStore/products/7/orders/UUID/success', '?tx_ref=test', boot({digitalProductOrderSuccessPage: {data: {}}}), false)).toBe(false);
     expect(isPublicBuyerEntry('/MyStore', '', boot({linkeablePage: {data: {model_type: 'link'}}}), false)).toBe(false);
   });
+});
+
+const routeComponents = vi.hoisted(() => ({
+  storefront: () => null,
+  product: () => null,
+  service: () => null,
+}));
+vi.mock('@app/short-links/public-storefront-entry-page', () => ({Component: routeComponents.storefront}));
+vi.mock('@app/digital-products/public/public-product-entry-page', () => ({Component: routeComponents.product}));
+vi.mock('@app/services/public/public-service-entry-page', () => ({Component: routeComponents.service}));
+
+test('selects the exact authorized buyer renderer for each bootstrap', async () => {
+  expect((await loadPublicBuyerRoute(boot(store).loaders)).Component).toBe(routeComponents.storefront);
+  expect((await loadPublicBuyerRoute(boot(product).loaders)).Component).toBe(routeComponents.product);
+  expect((await loadPublicBuyerRoute(boot(service).loaders)).Component).toBe(routeComponents.service);
 });

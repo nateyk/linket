@@ -19,7 +19,7 @@ import {BaseBackendBootstrapData} from '@common/core/base-backend-bootstrap-data
 import {isGuestAuthEntryPath} from '@app/auth/auth-entry-paths';
 import {isCreatorDashboardEntry} from '@app/dashboard/dashboard-entry-paths';
 import {isAdminEntry} from '@app/admin/admin-entry-paths';
-import {isPublicBuyerEntry} from '@app/public-buyer-entry';
+import {isPublicBuyerEntry, loadPublicBuyerRoute} from '@app/public-buyer-entry';
 import {getSettingsPreviewMode} from '@common/admin/settings/preview/use-settings-preview-mode';
 import {BaseBackendSettings} from '@common/core/settings/base-backend-settings';
 import {ignoredSentryErrors} from '@common/http/errors/ignored-sentry-errors';
@@ -199,6 +199,11 @@ async function selectApplication() {
     return CreatorDashboardApp;
   }
   if (isPublicBuyerEntry(path, window.location.search, data, insidePreview)) {
+    // The server has already resolved this public route. Fetch its renderer
+    // alongside the buyer shell instead of waiting for the router to mount.
+    // The router owns the error boundary; a speculative failure must not
+    // prevent the shell from starting or its recovery UI from rendering.
+    void loadPublicBuyerRoute(data.loaders).catch(() => {});
     const {PublicBuyerApp} = await import('@app/public-buyer-app');
     return PublicBuyerApp;
   }

@@ -118,6 +118,63 @@ async function checkMobileCatalogHeader(page: Page) {
   expect(metrics.shadow).toBe('none');
 }
 
+test.describe('SF-12 parallel public buyer startup', () => {
+  test.skip(!isolated, 'Requires loopback / DDEV server and disposable test DB');
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    reducedMotion: 'reduce',
+  });
+  test.setTimeout(90_000);
+
+  for (const kind of ['storefront', 'product', 'service'] as const) {
+    test(`cold ${kind} starts its exact renderer before the buyer shell finishes`, async ({page}) => {
+      test.skip(kind === 'service' && !process.env.LINKET_E2E_PUBLIC_SERVICE_URL, 'Requires the isolated service fixture');
+      const fixture = loadFixture();
+      const route = kind === 'storefront'
+        ? `/${fixture.store_slug}`
+        : kind === 'product' ? fixture.product_url : process.env.LINKET_E2E_PUBLIC_SERVICE_URL!;
+      expect(new URL(route, baseUrl).origin).toBe(new URL(baseUrl).origin);
+      await page.setViewportSize({width: 390, height: 844});
+      const entryMatcher = new RegExp(`/build/assets/public-${kind}-entry-page-[^/]+\\.js$`);
+      const shellMatcher = /\/build\/assets\/public-buyer-app-[^/]+\.js$/;
+      const otherKinds = ['storefront', 'product', 'service'].filter(item => item !== kind);
+      const unrelated = new RegExp(`/build/assets/(?:full-application|app-router|linkeable-renderer|${otherKinds.map(item => `public-${item}-entry-page`).join('|')})-[^/]+\\.js$`);
+      const observation = await observeColdPublicBuyer(page, unrelated);
+      let releaseShell!: () => void;
+      const shellGate = new Promise<void>(resolve => { releaseShell = resolve; });
+      let shellBlocked = false;
+      await page.route(shellMatcher, async intercepted => {
+        shellBlocked = true;
+        await shellGate;
+        await intercepted.continue();
+      });
+      try {
+        const requestedRenderer = page.waitForRequest(entryMatcher, {timeout: 15000});
+        const started = Date.now();
+        await page.goto(route, {waitUntil: 'commit'});
+        await requestedRenderer;
+        await expect.poll(() => shellBlocked, {timeout: 15000}).toBe(true);
+        console.log('PUBLIC_BUYER_PARALLEL_ENTRY', JSON.stringify({kind, rendererRequestedMs: Date.now() - started}));
+        releaseShell();
+        if (kind === 'product') {
+          await expect(page.getByRole('heading', {level: 1, name: fixture.product_title})).toBeVisible({timeout: 30000});
+        } else if (kind === 'service') {
+          await expect(page.getByRole('heading', {level: 1, name: /Brand Identity Service/})).toBeVisible({timeout: 30000});
+        } else {
+          await expect(page.getByRole('heading', {level: 1})).toBeVisible({timeout: 30000});
+          await expect(page.getByRole('button', {name: 'Profile', exact: true})).toHaveAttribute('aria-pressed', 'true');
+        }
+        observation.assertNoUnrelatedRequests();
+      } finally {
+        releaseShell();
+        await page.unroute(shellMatcher);
+        await observation.dispose();
+      }
+    });
+  }
+});
+
 test.describe('SF-12 published storefront and product responsive evidence', () => {
   test.skip(!isolated, 'Requires loopback / DDEV server and disposable test DB');
   test.use({

@@ -1,4 +1,5 @@
 import {CreatorConversionRoot} from '@app/application-root';
+import {loadPublicBuyerRoute} from '@app/public-buyer-entry';
 import {guestAuthEntryRoutes} from '@app/auth/app-auth-entry-routes';
 import {StorefrontHydrationFallback} from '@app/short-links/renderers/biolink-renderer/storefront-loading';
 import {
@@ -19,18 +20,7 @@ export function createPublicBuyerRouter() {
     {
       path: initialPath,
       caseSensitive: true,
-      lazy: async () => {
-        // Separate awaited imports prevent the build from preloading the
-        // union of the three public renderer graphs.
-        const loaders = getBootstrapData().loaders;
-        if (loaders?.digitalProductPage) {
-          return await import('@app/digital-products/public/public-product-entry-page');
-        }
-        if (loaders?.servicePage) {
-          return await import('@app/services/public/public-service-entry-page');
-        }
-        return await import('@app/short-links/public-storefront-entry-page');
-      },
+      lazy: () => loadPublicBuyerRoute(getBootstrapData().loaders),
     },
     ...authRoutes,
   ];
