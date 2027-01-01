@@ -412,16 +412,19 @@ describe('CreatorWithdrawalsPage', () => {
   });
 
   it('rechecks availability after a rejected withdrawal request without resubmitting it', async () => {
-    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
-      .mockResolvedValueOnce({data: {data: []}})
-      .mockResolvedValueOnce({data: {data: mockDestinations}})
-      .mockResolvedValueOnce({data: {data: [{code: 'telebirr'}, {code: 'cbe'}]}})
-      .mockResolvedValueOnce({data: {data: [{code: 'cbe'}]}});
+    const original = mockApiClient.get.getMockImplementation()!;
+    let banks = [{code: 'telebirr'}, {code: 'cbe'}];
+    mockApiClient.get.mockImplementation((url: string) =>
+      url === '/api/v1/items/payout-banks'
+        ? Promise.resolve({data: {data: banks}})
+        : original(url),
+    );
     mockApiClient.post.mockRejectedValueOnce(new Error('Bank temporarily unavailable'));
     renderPage();
     fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
     const confirm = screen.getByRole('button', {name: /Confirm withdrawal/i});
     await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    banks = [{code: 'cbe'}];
     fireEvent.click(confirm);
     const availability = screen.getByRole('list', {name: 'Payout account availability'});
     await waitFor(() => {
@@ -430,6 +433,7 @@ describe('CreatorWithdrawalsPage', () => {
       expect(accounts.find(row => row.textContent?.includes('CBE'))?.textContent).toContain('Available');
       expect(confirm).toHaveProperty('disabled', true);
     });
+    expect(mockApiClient.get.mock.calls.filter(([url]) => url === '/api/v1/items/payout-banks')).toHaveLength(2);
     expect(mockApiClient.post).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('combobox', {name: 'Destination account'}).textContent).toContain('Telebirr');
   });
