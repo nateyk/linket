@@ -39,7 +39,7 @@ class PayoutRequestsController extends Controller
 
         $workspaceId = ActiveWorkspace::get()?->id ?? 1;
 
-        $payout = app(PayoutRequestService::class)->create(
+        $payout = app(PayoutRequestService::class)->createWithAvailableDestination(
             $request->user()->id,
             $workspaceId,
             $data['amount_cents'],
