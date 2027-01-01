@@ -31,6 +31,20 @@ type Product = {
   cover?: {url: string} | null;
 };
 
+// Short in-memory reuse is opt-in for public mobile navigation. Preview and
+// other consumers retain their existing fresh reads.
+export const PUBLIC_CATALOG_FRESH_MS = 15_000;
+
+export function loadPublicStoreProducts(storeId: number, staleTime = 0) {
+  return queryClient.fetchQuery({
+    queryKey: ['public-storefront', storeId, 'digital-products'],
+    queryFn: () =>
+      apiClient.get(`/api/v1/public/stores/${storeId}/digital-products`).then(response => response.data),
+    retry: false,
+    staleTime,
+  });
+}
+
 type ShopLoadState = 'loading' | 'ready' | 'error';
 
 /**
@@ -51,9 +65,11 @@ export function ShopWidgetRenderer({
   appearance,
   titleOverride,
   showHeading = true,
+  reuseCatalog = false,
 }: WidgetRendererProps & {
   titleOverride?: ReactNode;
   showHeading?: boolean;
+  reuseCatalog?: boolean;
 }) {
   const config = widget.config as ShopWidgetConfig;
   const productIds = Array.isArray(config.product_ids)
@@ -72,13 +88,7 @@ export function ShopWidgetRenderer({
 
     let cancelled = false;
     setLoadState('loading');
-    queryClient.fetchQuery({
-      queryKey: ['public-storefront', storeId, 'digital-products'],
-      queryFn: () =>
-        apiClient.get(`/api/v1/public/stores/${storeId}/digital-products`).then(response => response.data),
-      retry: false,
-      staleTime: 0,
-    })
+    loadPublicStoreProducts(storeId, reuseCatalog ? PUBLIC_CATALOG_FRESH_MS : 0)
       .then(payload => {
         if (!cancelled) {
           const payloadProducts = payload.data ?? [];
@@ -113,7 +123,7 @@ export function ShopWidgetRenderer({
     return () => {
       cancelled = true;
     };
-  }, [variant, storeId, productIdsKey]);
+  }, [variant, storeId, productIdsKey, reuseCatalog]);
 
   useEffect(() => {
     return loadProducts();

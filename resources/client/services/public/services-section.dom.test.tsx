@@ -56,6 +56,20 @@ describe('services section', () => {
     expect(container.querySelector('[data-slot="storefront-card-skeleton"]')).toBeNull();
   });
 
+  it('reuses a fresh mobile service list on remount but preview keeps a fresh request', async () => {
+    (apiClient.get as Mock).mockResolvedValue({data: {data: services}});
+    const first = render(<ServicesSection biolink={biolink} appearance={null} reuseCatalog />);
+    expect(await screen.findByText('Brand identity sprint')).toBeTruthy();
+    first.unmount();
+    const second = render(<ServicesSection biolink={biolink} appearance={null} reuseCatalog />);
+    expect(await screen.findByText('Brand identity sprint')).toBeTruthy();
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    second.unmount();
+    render(<ServicesSection biolink={biolink} appearance={null} />);
+    expect(await screen.findByText('Brand identity sprint')).toBeTruthy();
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
+  });
+
   it('renders the cards once the list arrives', async () => {
     (apiClient.get as Mock).mockResolvedValue({data: {data: services}});
 

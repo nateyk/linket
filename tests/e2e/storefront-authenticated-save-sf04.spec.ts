@@ -67,7 +67,7 @@ test('SF-04 logged-in Appearance Save survives reload and updates published page
   const target = '#334155';
 
   try {
-    const original = await visitor.goto(`/${data.slug}`);
+    const original = await visitor.goto(`/${data.slug}?section=products`);
     expect(original?.ok()).toBe(true);
     const savedBefore = await readTextColor(visitor);
     // Wait for asynchronous product data, not merely the theme root:
