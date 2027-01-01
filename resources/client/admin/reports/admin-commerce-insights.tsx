@@ -3,7 +3,6 @@ import {apiClient} from '@common/http/query-client';
 import {Badge} from '@shadcn/badge/badge';
 import {Button} from '@shadcn/button/button';
 import {Card} from '@shadcn/card/card';
-import {Chart} from '@shadcn/chart/chart';
 import {Empty} from '@shadcn/empty/empty';
 import {Skeleton} from '@shadcn/skeleton/skeleton';
 import {Table} from '@shadcn/table/table';
@@ -11,7 +10,6 @@ import {useQuery} from '@tanstack/react-query';
 import {FormattedCurrency} from '@ui/i18n/formatted-currency';
 import {FormattedDate} from '@ui/i18n/formatted-date';
 import {FormattedNumber} from '@ui/i18n/formatted-number';
-import {useSelectedLocale} from '@ui/i18n/selected-locale';
 import {Trans} from '@ui/i18n/trans';
 import {cn} from '@ui/utils/cn';
 import {
@@ -30,12 +28,12 @@ import {
   WalletCardsIcon,
   type LucideIcon,
 } from 'lucide-react';
-import {ReactNode, useMemo} from 'react';
+import {Component as ReactComponent, lazy, Suspense, type ReactNode} from 'react';
+import {reloadCurrentRouteDocument} from '@common/http/errors/route-module-recovery';
 import {useOutletContext} from 'react-router';
 import {Link} from 'react-router';
-import {Area, AreaChart, CartesianGrid, XAxis, YAxis} from 'recharts';
 
-interface CommerceInsights {
+export interface CommerceInsights {
   currency: string;
   period: {start: string; end: string};
   creator_trend: Array<{date: string; new_creators: number}>;
@@ -88,6 +86,37 @@ interface CommerceInsights {
     refunds_cents: number;
     paid_at: string;
   }>;
+}
+
+// Keep the report and its real financial results available even if the
+// graph engine is slow or unavailable. No chart bundle for empty reports.
+const SalesTrendChart = lazy(() => import('./admin-commerce-trend-charts').then(module => ({default: module.SalesTrendChart})));
+const CreatorGrowthChart = lazy(() => import('./admin-commerce-trend-charts').then(module => ({default: module.CreatorGrowthChart})));
+
+class CommerceChartBoundary extends ReactComponent<{children: ReactNode}, {failed: boolean}> {
+  state = {failed: false};
+
+  static getDerivedStateFromError() {
+    return {failed: true};
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 text-center">
+          <Trans message="Unable to load chart" />
+          <Button variant="outline" size="sm" onClick={reloadCurrentRouteDocument}>
+            <Trans message="Reload page" />
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <Suspense fallback={<div role="status" className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground"><Trans message="Loading chart…" /></div>}>
+        {this.props.children}
+      </Suspense>
+    );
+  }
 }
 
 interface CommerceInsightsResponse {
@@ -342,24 +371,9 @@ function OperationalMetrics({
 }
 
 function SalesTrend({data}: {data: CommerceInsights}) {
-  const {localeCode} = useSelectedLocale();
-  const chartData = useMemo(
-    () =>
-      data.trend.map(item => ({
-        ...item,
-        grossSales: item.gross_sales_cents / 100,
-        netSales: item.net_sales_cents / 100,
-      })),
-    [data.trend],
-  );
   const hasActivity = data.trend.some(
     item => item.gross_sales_cents !== 0 || item.refunds_cents !== 0,
   );
-  const formatDate = (date: string) =>
-    new Intl.DateTimeFormat(localeCode, {month: 'short', day: 'numeric'}).format(
-      new Date(`${date}T00:00:00Z`),
-    );
-
   return (
     <Card size="sm" className="min-w-0">
       <Card.Header>
@@ -369,53 +383,7 @@ function SalesTrend({data}: {data: CommerceInsights}) {
       </Card.Header>
       <Card.Content className="relative h-64 min-w-0 md:h-72">
         {hasActivity ? (
-          <Chart.Container className="size-full">
-            <AreaChart data={chartData} margin={{left: 0, right: 8}}>
-              <defs>
-                <linearGradient id="adminNetSales" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.03} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="date"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={10}
-                minTickGap={32}
-                tickFormatter={formatDate}
-              />
-              <YAxis hide />
-              <Chart.Tooltip
-                content={
-                  <Chart.TooltipContent
-                    labelFormatter={label => formatDate(String(label))}
-                  />
-                }
-              />
-              <Area
-                type="monotone"
-                dataKey="grossSales"
-                name={`Gross sales (${data.currency})`}
-                stroke="var(--chart-2)"
-                fill="transparent"
-                strokeWidth={1.5}
-                strokeDasharray="4 4"
-                dot={false}
-              />
-              <Area
-                type="monotone"
-                dataKey="netSales"
-                name={`Net sales (${data.currency})`}
-                stroke="var(--chart-1)"
-                fill="url(#adminNetSales)"
-                strokeWidth={2}
-                dot={false}
-                activeDot={{r: 4}}
-              />
-            </AreaChart>
-          </Chart.Container>
+          <CommerceChartBoundary><SalesTrendChart data={data} /></CommerceChartBoundary>
         ) : (
           <Empty className="h-full border-0 p-6">
             <Empty.Header>
@@ -470,7 +438,7 @@ function PlatformSnapshot({platform}: {platform: CommerceInsights['platform']}) 
 
 function CreatorGrowth({data}: {data: CommerceInsights}) {
   return <Card size="sm" className="min-w-0"><Card.Header><Card.Title><Trans message="Creator growth" /></Card.Title><Card.Description><Trans message="New account registrations by day" /></Card.Description></Card.Header><Card.Content className="relative h-56 min-w-0">
-    {data.creator_trend.some(item => item.new_creators > 0) ? <Chart.Container className="size-full"><AreaChart data={data.creator_trend}><CartesianGrid vertical={false} /><XAxis dataKey="date" /><YAxis hide /><Chart.Tooltip /><Area type="monotone" dataKey="new_creators" name="New creators" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.12} /></AreaChart></Chart.Container> : <CompactEmptyState message={<Trans message="No new creators in this period." />} />}
+    {data.creator_trend.some(item => item.new_creators > 0) ? <CommerceChartBoundary><CreatorGrowthChart data={data} /></CommerceChartBoundary> : <CompactEmptyState message={<Trans message="No new creators in this period." />} />}
   </Card.Content></Card>;
 }
 
