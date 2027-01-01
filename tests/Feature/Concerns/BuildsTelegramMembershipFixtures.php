@@ -44,7 +44,7 @@ trait BuildsTelegramMembershipFixtures
         config()->set('telegram-access.membership_enabled', true);
         config()->set('telegram-access.webhook_enabled', true);
         config()->set('telegram-access.webhook_secret', self::SECRET);
-        $responses = array_map(fn ($result) => $result instanceof Response
+        $responses = array_map(fn ($result) => $result instanceof Response || is_callable($result)
             ? $result
             : new Response(200, [], json_encode(['ok' => true, 'result' => $result], JSON_THROW_ON_ERROR)), $results);
         $stack = HandlerStack::create(new MockHandler($responses));
@@ -53,6 +53,7 @@ trait BuildsTelegramMembershipFixtures
         if (!$verifyChatHealth) {
             $health = \Mockery::mock(TelegramChatHealth::class);
             $health->shouldReceive('verify')->andReturnNull();
+            $health->shouldReceive('assertWebhookReadyForRemoval')->andReturnNull();
             $this->app->instance(TelegramChatHealth::class, $health);
         }
         $this->app->instance(TelegramAccessBotReader::class, new TelegramAccessBotReader($client));
@@ -70,6 +71,24 @@ trait BuildsTelegramMembershipFixtures
             'invite_link' => self::INVITE, 'creates_join_request' => true, 'is_revoked' => false,
             'expire_date' => now()->addMinutes(10)->startOfSecond()->timestamp,
         ];
+    }
+
+    private function memberEvent(int $updateId, string $old = 'left', string $new = 'member', bool $byBot = true): array
+    {
+        return ['update_id' => $updateId, 'chat_member' => [
+            'date' => now()->timestamp,
+            'chat' => ['id' => self::CHAT, 'type' => 'channel'],
+            'from' => ['id' => $byBot ? 123456789 : 1200, 'is_bot' => $byBot],
+            'old_chat_member' => $this->presence($old), 'new_chat_member' => $this->presence($new),
+        ]];
+    }
+
+    private function recordSyntheticManagedEvidence(int $memberId): void
+    {
+        config()->set('telegram-access.bot_token', '123456789:synthetic_token_for_tests_only');
+        DB::table('telegram_access_memberships')->where('id', $memberId)->update(['approval_request_update_id' => 100, 'approval_requested_at' => now()]);
+        $payload = $this->memberEvent(101);
+        app(\App\TelegramAccess\Membership\TelegramMemberEventRecorder::class)->record($payload['update_id'], $payload['chat_member']);
     }
 
     private function joinRequest(int $userId = self::TELEGRAM_BUYER): array
