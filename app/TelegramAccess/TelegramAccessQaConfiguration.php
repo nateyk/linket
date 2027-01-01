@@ -6,8 +6,10 @@ final class TelegramAccessQaConfiguration
 {
     public const ORIGIN = 'https://linket.agrigebeya.com';
 
-    public static function build(string $origin, bool $requested, string $token, string $username, string $secret): array
+    /** @param array{token: string, username: string, secret: string} $credentials */
+    public static function build(string $origin, bool $requested, array $credentials): array
     {
+        ['token' => $token, 'username' => $username, 'secret' => $secret] = $credentials;
         $enabled = $requested && rtrim(strtolower($origin), '/') === self::ORIGIN
             && self::validCredentials($token, $username, $secret);
 
