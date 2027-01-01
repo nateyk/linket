@@ -45,7 +45,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
 
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 4000);
 
@@ -71,7 +71,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
 
         $first = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 4000);
         $first->update(['status' => 'processing']);
@@ -95,7 +95,7 @@ class PayoutSystemTest extends TestCase
     {
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
 
         // Simulate an older earnings record without a Chapa settlement journal.
         app(DigitalProductFinance::class)->record(
@@ -126,7 +126,7 @@ class PayoutSystemTest extends TestCase
         config()->set('storefront.currency', 'etb');
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
         $this->creditSale($creator, 10000);
         // A separate currency must not inflate the ETB earnings or produce
         // a false mismatch on the Chapa balance summary.
@@ -169,7 +169,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 5000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
 
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 1000);
         $this->assertSame('requested', $payout->status);
@@ -200,7 +200,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId, active: false);
+        $this->createPayoutMethod($creator, active: false);
 
         try {
             app(PayoutRequestService::class)->create($creator->id, $workspaceId, 1000);
@@ -218,7 +218,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 5000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
 
         try {
             app(PayoutRequestService::class)->create($creator->id, $workspaceId, 6000);
@@ -237,7 +237,7 @@ class PayoutSystemTest extends TestCase
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 5000);
         // minimum_amount_cents defaults to 100 in the factory.
-        $this->createPayoutMethod($creator, $workspaceId, minimum: 200);
+        $this->createPayoutMethod($creator, minimum: 200);
 
         try {
             app(PayoutRequestService::class)->create($creator->id, $workspaceId, 100);
@@ -252,7 +252,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId, minimum: 100);
+        $this->createPayoutMethod($creator, minimum: 100);
 
         settings()->set('marketplace.minimum_payout_cents', 5000);
         try {
@@ -283,7 +283,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 5000);
-        $this->createPayoutMethod($creator, $workspaceId, minimum: 0);
+        $this->createPayoutMethod($creator, minimum: 0);
 
         foreach ([0, 99] as $cents) {
             try {
@@ -304,7 +304,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 30000);
-        $account = $this->createPayoutMethod($creator, $workspaceId, maximum: 20000);
+        $account = $this->createPayoutMethod($creator, maximum: 20000);
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 10000);
 
         DigitalProductWithdrawalMethod::query()->findOrFail($account->withdrawal_method_id)
@@ -325,7 +325,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $account = $this->createPayoutMethod($creator, $workspaceId, minimum: 100);
+        $account = $this->createPayoutMethod($creator, minimum: 100);
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 1000);
 
         DigitalProductWithdrawalMethod::query()->findOrFail($account->withdrawal_method_id)
@@ -346,7 +346,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 30000);
-        $account = $this->createPayoutMethod($creator, $workspaceId, maximum: 20000);
+        $account = $this->createPayoutMethod($creator, maximum: 20000);
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 10000);
         app(PayoutRequestService::class)->transition($payout, 'start_processing', $creator->id);
 
@@ -379,7 +379,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 100000);
-        $this->createPayoutMethod($creator, $workspaceId, maximum: 50000);
+        $this->createPayoutMethod($creator, maximum: 50000);
 
         try {
             app(PayoutRequestService::class)->create($creator->id, $workspaceId, 60000);
@@ -397,7 +397,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
 
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 1000);
         $this->assertSame('requested', $payout->status);
@@ -539,7 +539,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 1000);
 
         $this->stateful()->actingAs($creator);
@@ -613,7 +613,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 1000);
 
         $this->stateful()->actingAs($creator);
@@ -633,7 +633,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 1000);
 
         $this->stateful()->actingAs($creator);
@@ -690,7 +690,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 5000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
 
         $this->stateful()->actingAs($creator);
         $this->postJson('/api/v1/items/payout-requests', ['amount_cents' => 1000])
@@ -703,7 +703,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
         $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
             ->once()->andReturn([['code' => 'cbe']]);
 
@@ -969,7 +969,7 @@ class PayoutSystemTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $this->createPayoutMethod($creator, $workspaceId);
+        $this->createPayoutMethod($creator);
         $payout = app(PayoutRequestService::class)->create($creator->id, $workspaceId, 1000);
         $admin = $withAdmin ? $this->createAdmin() : null;
 
