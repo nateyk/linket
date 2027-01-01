@@ -27,6 +27,7 @@ class StorefrontOrder extends StorefrontModel
 
     protected $guarded = [];
     protected $casts = [
+        'telegram_access_order' => 'boolean',
         'gross_amount_cents' => 'integer',
         'commission_bps' => 'integer',
         'commission_plan_id' => 'integer',
