@@ -10,7 +10,12 @@ Telegram Access is a fifth first-class item type alongside digital files, e-book
 - Account ownership follows existing verified buyer purchases, including secure guest claims. No Telegram username-based authorization. No bot token, public invite link, live Telegram call or live money in this PR.
 - Migration and models are additive. The existing product type whitelist, publishing, order delivery, payment and refund behavior are unchanged. Do not expose the new item until all phases are integrated.
 
-## Phase 2 — native commerce and management
+## Phase 2A — internal native commerce (draft follow-up)
+- The explicit Telegram item predicate and order fulfillment marker isolate paid access from file and course delivery. New sales are disabled by default in config; public listings, creator creation/submission and direct/free checkout remain closed. Existing order settlement and refunds do not depend on the new-sale switch.
+- Chapa platform checkout captures immutable terms and sets the marker in the same pending-order transaction before contacting the provider. The verified Chapa settlement records the paid order and standard finance records, then schedules database grant delivery after commit. No Telegram network requests are made. Missing snapshots fail delivery without releasing files; refund revocation uses the existing full-refund calculation for exactly that order.
+- An explicit type conversion guard protects the purchase snapshot, even while an order is pending. Public product rendering and the bot are still pending; no production enablement.
+
+## Phase 2B — native management and public integration
 - Audit all non-course=file assumptions in product validation, quota, review snapshot, private preview, listing, checkout, receipts, order history, reporting and refund/dispute handling.
 - Add explicit Telegram access type and paid-only validation, moderation and private buyer-style preview; retain existing prices, commissions and ledger. Create snapshot in the same transaction as pending order, activate in the durable paid-order delivery path. Full refund must revoke entitlement atomically; dispute/chargeback policy must deny access and reconcile.
 - Decide renewal semantics before exposing renewals: a new manually paid order must not shorten existing access. Serialize renewal allocation per buyer/chat and handle guest claims, overlapping grants and refund of a renewal. No automatic recurring charge without verified provider capability and explicit consent.
