@@ -314,6 +314,7 @@ class AppServiceProvider extends ServiceProvider
             \App\Telegram\Commands\PruneTelegramRecords::class,
             \App\Telegram\Commands\DrainTelegramDeliveries::class,
             \App\TelegramAccess\Commands\DrainTelegramAccess::class,
+            \App\TelegramAccess\Commands\ConfigureTelegramAccessQaWebhook::class,
             ArchiveExpiredLinkeables::class,
             DisableExpiredLeapLinks::class,
             \App\Storefront\Commands\ReconcileMarketplaceFinancesCommand::class,
