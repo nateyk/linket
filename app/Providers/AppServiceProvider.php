@@ -100,6 +100,8 @@ class AppServiceProvider extends ServiceProvider
                 app('clockwork')->shouldCollect()->except([
                     '/api/v1/public/(?:stores|biolinks)/[^/]+/digital-products/[^/]+/checkout',
                     '/api/v1/(?:storefront/products|digital-products)/[^/]+/checkout',
+                    '/api/v1/telegram-access/.*',
+                    '/integrations/telegram-access/webhook',
                 ]);
             }
         });
