@@ -99,7 +99,7 @@ trait BuildsPayoutFixtures
         );
     }
 
-    private function createPayoutMethod(User $creator, int $workspaceId, bool $active = true, ?int $minimum = 100, ?int $maximum = null): DigitalProductPayoutMethod
+    private function createPayoutMethod(User $creator, bool $active = true, ?int $minimum = 100, ?int $maximum = null): DigitalProductPayoutMethod
     {
         $code = 'bank_transfer_' . $creator->id . '_' . Str::random(4);
         $withdrawalMethod = DigitalProductWithdrawalMethod::query()->create([
@@ -114,7 +114,7 @@ trait BuildsPayoutFixtures
         ]);
 
         return DigitalProductPayoutMethod::query()->create([
-            'workspace_id' => $workspaceId,
+            'workspace_id' => $creator->workspaces()->first()->id,
             'creator_id' => $creator->id,
             'withdrawal_method_id' => $withdrawalMethod->id,
             'type' => $withdrawalMethod->code,
