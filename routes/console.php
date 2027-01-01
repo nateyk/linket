@@ -46,3 +46,6 @@ Schedule::command(\App\Console\Commands\CleanPendingFileDeletions::class)
 
 Schedule::command(\App\Console\Commands\DrainCreatorConversionEvents::class)
     ->everyMinute()->withoutOverlapping()->onOneServer();
+
+Schedule::command(\App\TelegramAccess\Commands\DrainTelegramAccess::class)
+    ->everyMinute()->withoutOverlapping(2)->onOneServer();
