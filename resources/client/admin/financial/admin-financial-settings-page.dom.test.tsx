@@ -200,11 +200,29 @@ describe('Admin Chapa environment controls', () => {
     expect(screen.getByText(/Chapa ID 656/)).toBeTruthy();
     const unavailableWallet = screen.getByRole('switch', {name: 'YaYaWallet payouts'});
     expect(unavailableWallet.hasAttribute('data-disabled') || unavailableWallet.hasAttribute('disabled')).toBe(true);
+    expect(unavailableWallet.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Temporarily unavailable at Chapa')).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', {name: 'Awash Bank payouts'}));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith(
       '/api/v1/admin/financial/chapa-payout-destinations/awash', {enabled: false},
     ));
     expect(screen.queryByText('Manage provider limits')).toBeNull();
+  });
+
+  it('distinguishes an unknown catalog from a disabled configuration', async () => {
+    const original = api.get.getMockImplementation()!;
+    api.get.mockImplementation((url: string) => url.endsWith('/chapa-payout-destinations')
+      ? Promise.resolve({data: {provider_unavailable: true, data: [
+        {code: 'awash', name: 'Awash Bank', method: 'bank_transfer', provider_available: false, admin_enabled: true, enabled: false},
+      ]}})
+      : original(url));
+    view();
+    await screen.findByText('Platform Chapa environments');
+    fireEvent.click(screen.getByRole('tab', {name: 'Payout methods'}));
+    expect(await screen.findByText('Availability unknown')).toBeTruthy();
+    expect(screen.getByRole('switch', {name: 'Awash Bank payouts'}).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('button', {name: 'Refresh availability'})).toBeTruthy();
+    expect(api.put).not.toHaveBeenCalled();
   });
 
   it('preserves the financial reconciliation panel', async () => {
