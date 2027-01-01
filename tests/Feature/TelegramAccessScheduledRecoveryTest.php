@@ -56,6 +56,7 @@ class TelegramAccessScheduledRecoveryTest extends TestCase
         $records = app(MembershipRecords::class);
         $member = $records->ensure($context);
         $records->mark($member->id, 'managed', ['managed_at' => now()]);
+        $this->recordSyntheticManagedEvidence($member->id);
         $history = [];
         $this->bindTelegramResponses([$this->presence('member'), true, $this->presence('left')], $history);
         config()->set('telegram-access.recovery_enabled', true);
