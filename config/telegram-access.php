@@ -13,4 +13,5 @@ return [
     'bot_token' => null,
     'bot_username' => null,
     'webhook_secret' => null,
+    'webhook_url' => null,
 ];
