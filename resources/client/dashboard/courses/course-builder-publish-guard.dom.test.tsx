@@ -106,8 +106,7 @@ beforeEach(() => {
   toastDanger.mockReset();
   toastPositive.mockReset();
   get.mockImplementation(async (url: string) => {
-    if (url === '/api/v1/items/44') return {data: {data: {course: {id: 4}}}};
-    if (url === '/api/v1/courses/4') return {data: {data: course}};
+    if (url === '/api/v1/items/44/course-builder') return {data: {data: course}};
     if (url.startsWith('/api/v1/biolinks')) {
       return {
         data: {
@@ -146,8 +145,7 @@ test('blocks submission and explains the missing publishable lesson when asked',
 
 test('offers one chapter action and explains why an empty course cannot be submitted', async () => {
   get.mockImplementation(async (url: string) => {
-    if (url === '/api/v1/items/44') return {data: {data: {course: {id: 4}}}};
-    if (url === '/api/v1/courses/4') return {data: {data: {...course, chapters: []}}};
+    if (url === '/api/v1/items/44/course-builder') return {data: {data: {...course, chapters: []}}};
     return {data: {data: []}};
   });
   mount();
@@ -362,8 +360,7 @@ test('saves a changed chapter title on blur', async () => {
 
 test('quiz drafts survive saving the same lesson without a repeated quiz request', async () => {
   get.mockImplementation(async (url: string) => {
-    if (url === '/api/v1/items/44') return {data: {data: {course: {id: 4}}}};
-    if (url === '/api/v1/courses/4' || url === '/api/v1/items/44/course-builder') return {data: {data: course}};
+    if (url === '/api/v1/items/44/course-builder') return {data: {data: course}};
     if (url === '/api/v1/course-lessons/13/quiz') return {data: {data: {
       id: 17, require_pass_to_progress: false, passing_score: 70,
       questions: [{id: 3, type: 'true_false', question_text: 'Is this a test?', correct_answer: 'true'}],

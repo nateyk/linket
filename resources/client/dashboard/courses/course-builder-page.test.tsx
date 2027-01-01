@@ -61,7 +61,7 @@ describe('course builder analytics navigation', () => {
 });
 
 describe('course builder data loading', () => {
-  test('loads product, course, and Storefront data through the shared API client', () => {
+  test('loads the builder in one product-keyed authenticated request', () => {
     const source = fs.readFileSync(
       path.resolve(
         'resources/client/dashboard/courses/course-builder-page.tsx',
@@ -69,12 +69,9 @@ describe('course builder data loading', () => {
       'utf8',
     );
 
-    expect(source).toMatch(
-      /await apiClient\.get\(\s*`\/api\/v1\/items\/\$\{productId\}`\s*,?\s*\)/,
-    );
-    expect(source).toMatch(
-      /await apiClient\.get\(\s*`\/api\/v1\/courses\/\$\{courseId\}`\s*,?\s*\)/,
-    );
+    expect(source).toContain('`/api/v1/items/${productId}/course-builder`');
+    expect(source).not.toContain('const productRes = await apiClient.get');
+    expect(source).not.toContain('await apiClient.get(`/api/v1/courses/${courseId}`)');
     expect(source).toMatch(
       /apiClient\s*\.get\(\s*'\/api\/v1\/biolinks\?fields_preset=editor-picker'\s*,?\s*\)/,
     );
@@ -129,7 +126,7 @@ describe('course builder mobile navigation', () => {
     );
 
     expect(source).toMatch(
-      /function LessonEditor\([\s\S]*?className="self-start lg:hidden"\s*onClick=\{onBackToCurriculum\}[\s\S]*?<Trans message="Back to curriculum" \/>/,
+      /function LessonEditor\([\s\S]*?className="min-h-11 self-start lg:hidden"\s*onClick=\{onBackToCurriculum\}[\s\S]*?<Trans message="Back to curriculum" \/>/,
     );
     expect(source).toContain(
       "onBackToCurriculum={() => setMobileSurface('curriculum')}",

@@ -23,6 +23,26 @@ use Illuminate\Support\Facades\DB;
 class CoursesController extends Controller
 {
     use AuthorizesRequests;
+    /**
+     * The builder opens by product ID, not course ID. Authorize the product
+     * before resolving its private curriculum, then reuse the canonical owner
+     * response so the browser needs only one authenticated request.
+     */
+    public function showForProduct(Request $request, DigitalProduct $digitalProduct)
+    {
+        abort_unless(
+            $request->user() &&
+                $digitalProduct->workspace_id === ActiveWorkspace::get()->id &&
+                $digitalProduct->user_id === $request->user()->id,
+            403,
+        );
+        abort_unless($digitalProduct->isCourse(), 404, __('Course not found.'));
+        $course = $digitalProduct->course()->firstOrFail();
+        $course->setRelation('product', $digitalProduct);
+
+        return $this->show($request, $course)->response()->header('Cache-Control', 'private, no-store');
+    }
+
     public function show(Request $request, Course $course)
     {
         $this->assertOwner($course, $request);

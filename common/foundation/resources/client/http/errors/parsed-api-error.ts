@@ -14,9 +14,10 @@ export function parseApiError(err: unknown): ParsedApiError {
   if (axios.isAxiosError(err) && err.response) {
     return {
       status: err.response.status,
-      message: err.response.data.message ?? defaultErrorMessage,
-      errors: err.response.data.errors ?? {},
-      type: err.response.data.type ?? 'error',
+      // Proxies and temporary upstream failures may respond without JSON.
+      message: err.response.data?.message ?? defaultErrorMessage,
+      errors: err.response.data?.errors ?? {},
+      type: err.response.data?.type ?? 'error',
       data: err.response.data,
     };
   }
