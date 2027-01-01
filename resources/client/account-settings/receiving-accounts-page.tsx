@@ -295,7 +295,9 @@ export function Component() {
   const [accounts, setAccounts] = useState<PayoutAccount[]>([]);
   const [availableBanks, setAvailableBanks] = useState<BankOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [accountLoadError, setAccountLoadError] = useState(false);
+  const [bankLoadError, setBankLoadError] = useState(false);
+  const loadError = accountLoadError || bankLoadError;
   const [actionError, setActionError] = useState(false);
   const [formError, setFormError] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -314,38 +316,46 @@ export function Component() {
   const invalidNumber = accountNumber.trim().length > 0 && !validNumber;
   const invalidName = accountHolder.trim().length > 0 && accountHolder.trim().length < 3;
   const providerAvailable = availableBanks.some(bank => bank.code === bankCode);
-  const canSubmit = providerAvailable && validNumber && accountHolder.trim().length >= 3 && !busy;
+  const canSubmit = !loading && !loadError && providerAvailable && validNumber && accountHolder.trim().length >= 3 && !busy;
 
   const load = useCallback(async () => {
     setLoading(true);
-    try {
-      const [methodsResponse, accountsResponse] = await Promise.all([
-        apiClient.get('/api/v1/items/payout-banks'),
-        apiClient.get('/api/v1/items/payout-methods'),
-      ]);
-      const methods = methodsResponse.data?.data;
-      const destinations = accountsResponse.data?.data;
-      if (!Array.isArray(methods) || !Array.isArray(destinations)) {
-        throw new Error('Invalid payout methods response');
-      }
+    setAvailableBanks([]);
+    setAccountLoadError(false);
+    setBankLoadError(false);
 
-      // Fail closed if Chapa is unavailable or returns no verified ETB providers.
-      setAvailableBanks(methods.flatMap((method: BankOption & {is_active?: boolean}) => {
-        const fallback = ETHIOPIAN_BANKS.find(bank => bank.code === method.code);
-        if (!fallback || method.is_active === false) return [];
-        return [{
-          ...fallback,
-          name: method.name || fallback.name,
-          type: fallback.type,
-        }];
-      }));
-      setAccounts(destinations);
-      setLoadError(false);
-    } catch {
-      // Do not substitute checkout receiving methods or present a blank select as valid.
-      setAvailableBanks([]);
-      setAccounts([]);
-      setLoadError(true);
+    // A provider outage must not hide independently loaded saved accounts.
+    // Never substitute a static catalog or allow changes with incomplete data.
+    const loadBanks = async () => {
+      try {
+        const response = await apiClient.get('/api/v1/items/payout-banks');
+        const methods = response.data?.data;
+        if (!Array.isArray(methods)) throw new Error('Invalid bank response');
+        setAvailableBanks(methods.flatMap((method: BankOption & {is_active?: boolean}) => {
+          const fallback = ETHIOPIAN_BANKS.find(bank => bank.code === method.code);
+          if (!fallback || method.is_active === false) return [];
+          return [{...fallback, name: method.name || fallback.name, type: fallback.type}];
+        }));
+      } catch {
+        setAvailableBanks([]);
+        setBankLoadError(true);
+      }
+    };
+
+    const loadAccounts = async () => {
+      try {
+        const response = await apiClient.get('/api/v1/items/payout-methods');
+        const destinations = response.data?.data;
+        if (!Array.isArray(destinations)) throw new Error('Invalid account response');
+        setAccounts(destinations);
+      } catch {
+        setAccounts([]);
+        setAccountLoadError(true);
+      }
+    };
+
+    try {
+      await Promise.all([loadBanks(), loadAccounts()]);
     } finally {
       setLoading(false);
     }
@@ -365,12 +375,14 @@ export function Component() {
   };
 
   const openNewAccount = () => {
+    if (loading || loadError || busy || availableBanks.length === 0) return;
     resetForm();
     setIsDefault(accounts.length === 0);
     setOpen(true);
   };
 
   const openEditAccount = (account: PayoutAccount) => {
+    if (loading || loadError || busy) return;
     resetForm();
     setEditingAccount(account);
     setBankCode(account.bank_code ?? account.type ?? '');
@@ -414,7 +426,7 @@ export function Component() {
   };
 
   const setDefault = async (account: PayoutAccount) => {
-    if (busy || account.is_default) return;
+    if (busy || loading || loadError || account.is_default) return;
     setBusy(true);
     setActionError(false);
     try {
@@ -428,7 +440,7 @@ export function Component() {
   };
 
   const deleteAccount = async (account: PayoutAccount) => {
-    if (busy) return;
+    if (busy || loading || loadError) return;
     setBusy(true);
     setActionError(false);
     try {
@@ -475,11 +487,15 @@ export function Component() {
         {!loading && loadError && (
           <Alert.Root variant="destructive" fillStyle="subtleFill">
             <CircleAlertIcon aria-hidden="true" />
-            <Alert.Title><Trans message="Unable to load payout accounts" /></Alert.Title>
+            <Alert.Title>{accountLoadError ? <Trans message="Unable to load payout accounts" /> : <Trans message="Payout destinations temporarily unavailable" />}</Alert.Title>
             <Alert.Description className="space-y-3">
-              <p><Trans message="Unable to load Chapa payout destinations or accounts. Retry to continue." /></p>
+              <p>{accountLoadError ? (
+                <Trans message="Unable to load your saved payout accounts. Retry to continue." />
+              ) : (
+                <Trans message="Chapa payout destinations could not be verified. You can view saved accounts, but changes are temporarily disabled." />
+              )}</p>
               <Button variant="outline" size="sm" onClick={() => void load()}>
-                <Trans message="Retry loading payout destinations" />
+                <Trans message="Retry loading payout accounts" />
               </Button>
             </Alert.Description>
           </Alert.Root>
@@ -503,7 +519,7 @@ export function Component() {
           </p>
         )}
 
-        {!loading && !loadError && accounts.length === 0 && (
+        {!loading && !accountLoadError && accounts.length === 0 && (
           <Empty.Root className="border border-border px-4 py-8 sm:py-12">
             <Empty.Header>
               <Empty.Media variant="icon"><LandmarkIcon className="size-5" aria-hidden="true" /></Empty.Media>
@@ -511,14 +527,14 @@ export function Component() {
                 <Trans message="No payout accounts yet" />
               </Empty.Title>
               <Empty.Description>
-                {availableBanks.length > 0 ? (
+                {!loadError && availableBanks.length > 0 ? (
                   <Trans message="Add a bank or mobile money account to receive your Linket earnings." />
                 ) : (
                   <Trans message="You can add an account when a payout provider becomes available." />
                 )}
               </Empty.Description>
             </Empty.Header>
-            {availableBanks.length > 0 && (
+            {!loadError && availableBanks.length > 0 && (
               <Empty.Content>
                 <Button disabled={busy} onClick={openNewAccount}>
                   <PlusIcon aria-hidden="true" />
@@ -535,7 +551,7 @@ export function Component() {
             <PayoutAccountCard
               key={account.id}
               account={account}
-              busy={busy || loading}
+              busy={busy || loading || loadError}
               onEdit={openEditAccount}
               onSetDefault={setDefault}
               onDelete={deleteAccount}
