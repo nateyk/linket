@@ -41,6 +41,10 @@ class TelegramManagedMembershipTest extends TestCase
         $this->assertSame('managed', $member->status);
         $this->assertNotNull($member->managed_at);
         $this->assertCount(6, $history);
+        $event = $this->memberEvent(102);
+        $this->postJson('/integrations/telegram-access/webhook', $event, $headers)->assertNoContent();
+        $this->postJson('/integrations/telegram-access/webhook', $event, $headers)->assertNoContent();
+        $this->assertDatabaseCount('telegram_access_member_events', 1);
         $request = json_decode((string) $history[1]['request']->getBody(), true);
         $this->assertTrue($request['creates_join_request']);
         $this->assertArrayNotHasKey('member_limit', $request);
