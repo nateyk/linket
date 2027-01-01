@@ -52,6 +52,7 @@ final class ChapaStorefrontCheckout
         User $creator,
     ): StorefrontOrder {
         $this->validateProductAndCreator($product, $creator);
+        app(\App\TelegramAccess\TelegramOfferService::class)->verifyProduct($product);
 
         $reference = $this->refGenerator()->generate();
 
