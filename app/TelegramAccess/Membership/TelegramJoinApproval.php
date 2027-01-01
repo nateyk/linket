@@ -19,7 +19,7 @@ final class TelegramJoinApproval
     ) {}
 
     /** Ignore unrelated/manual requests, even if the bot is an administrator. */
-    public function handle(array $payload): string
+    public function handle(array $payload, ?int $updateId = null): string
     {
         if (!config('telegram-access.membership_enabled')) {
             return 'ignored';
@@ -38,10 +38,10 @@ final class TelegramJoinApproval
         }
         $context = $this->records->contextForMember($member, $this->access);
 
-        return Cache::lock($context->lockKey(), 60)->block(5, fn () => $this->handleLocked($request, $context));
+        return Cache::lock($context->lockKey(), 60)->block(5, fn () => $this->handleLocked($request, $context, $updateId));
     }
 
-    private function handleLocked(TelegramJoinRequest $request, MembershipContext $context): string
+    private function handleLocked(TelegramJoinRequest $request, MembershipContext $context, ?int $updateId): string
     {
         $context = $this->access->context($context->buyerId, $context->chatRecordId);
         $invite = $this->records->findInvite($request->inviteLink);
@@ -53,10 +53,10 @@ final class TelegramJoinApproval
             return 'ignored';
         }
 
-        return $this->approveIfEligible($context, $member, $invite);
+        return $this->approveIfEligible($context, $member, $invite, $updateId);
     }
 
-    private function approveIfEligible(MembershipContext $context, object $member, object $invite): string
+    private function approveIfEligible(MembershipContext $context, object $member, object $invite, ?int $updateId): string
     {
         try {
             $this->access->assertJoinAllowed($context);
@@ -74,12 +74,12 @@ final class TelegramJoinApproval
             return 'ignored';
         }
 
-        return $this->approveExactMember($context, $member, $invite);
+        return $this->approveExactMember($context, $member, $invite, $updateId);
     }
 
-    private function approveExactMember(MembershipContext $context, object $member, object $invite): string
+    private function approveExactMember(MembershipContext $context, object $member, object $invite, ?int $updateId): string
     {
-        $this->records->mark($member->id, 'approving');
+        $this->records->mark($member->id, 'approving', ['approval_request_update_id' => $updateId, 'approval_requested_at' => now()]);
         $this->records->consumeInvite($invite->id);
         try {
             $this->api->approve($context->telegramChatId, $context->telegramUserId);
