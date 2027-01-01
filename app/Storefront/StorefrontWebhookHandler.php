@@ -42,8 +42,8 @@ class StorefrontWebhookHandler
 
             $telegram = app(TelegramAccessCommerce::class);
             $telegramOrder = $telegram->handlesOrder($locked);
+            if ($telegramOrder && $locked->status === 'refunded') return;
             if ($telegramOrder) {
-                if ($locked->status === 'refunded') return;
                 $telegram->assertVerifiedSettlement($locked, $gatewayAttributes, $verifiedMode);
             }
 
@@ -54,26 +54,20 @@ class StorefrontWebhookHandler
                 ...$gatewayAttributes,
             ]);
             $order = $locked;
-        $fresh = $order->fresh('product');
-        Log::info('store.order.fulfilled', [
-            'store_id' => $order->store_id ?? $order->biolink_id,
-            'workspace_id' => $fresh?->product?->workspace_id ?? $order->product?->workspace_id ?? null,
-            'order_id' => $order->id,
-            'product_id' => $order->digital_product_id,
-        ]);
-        app(DigitalProductFinance::class)->creditOrder($fresh ?? $order->fresh('product'));
-        if ($telegramOrder) {
-            $telegram->queueDelivery($order);
-        } else {
-            $this->deliverExistingProduct($order, $fresh);
-        }
-        if (($order->payment_gateway ?? '') === 'chapa') {
-            app(CreatorFinanceNotifications::class)->sale($order, $verifiedMode);
-            if ($verifiedMode !== ChapaProfileMode::Test) {
-                $order->loadMissing('creator');
-                $order->creator?->notify(new ChapaCreatorSaleNotification($order->id, telegramViaOutbox: $verifiedMode !== null));
+            $fresh = $order->fresh('product');
+            Log::info('store.order.fulfilled', [
+                'store_id' => $order->store_id ?? $order->biolink_id,
+                'workspace_id' => $fresh?->product?->workspace_id ?? $order->product?->workspace_id ?? null,
+                'order_id' => $order->id,
+                'product_id' => $order->digital_product_id,
+            ]);
+            app(DigitalProductFinance::class)->creditOrder($fresh ?? $order->fresh('product'));
+            if ($telegramOrder) {
+                $telegram->queueDelivery($order);
+            } else {
+                $this->deliverExistingProduct($order, $fresh);
             }
-        }
+            $this->notifyChapaSale($order, $verifiedMode);
         });
     }
 
@@ -111,6 +105,21 @@ class StorefrontWebhookHandler
         }
 
         SendStorefrontReceipt::dispatch($order->id)->afterCommit();
+    }
+
+    private function notifyChapaSale(StorefrontOrder $order, ?ChapaProfileMode $verifiedMode): void
+    {
+        if (($order->payment_gateway ?? '') !== 'chapa') {
+            return;
+        }
+
+        app(CreatorFinanceNotifications::class)->sale($order, $verifiedMode);
+        if ($verifiedMode === ChapaProfileMode::Test) {
+            return;
+        }
+
+        $order->loadMissing('creator');
+        $order->creator?->notify(new ChapaCreatorSaleNotification($order->id, telegramViaOutbox: $verifiedMode !== null));
     }
 
 }
