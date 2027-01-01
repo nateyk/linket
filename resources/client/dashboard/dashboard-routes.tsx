@@ -495,6 +495,14 @@ export const dashboardRoutes: RouteObject[] = [
         lazy: () => import('@app/dashboard/courses/create-course-page'),
       },
       {
+        path: 'items/new/telegram_access',
+        lazy: () => import('@app/dashboard/telegram-access/telegram-offer-page'),
+      },
+      {
+        path: 'items/:productId/telegram',
+        lazy: () => import('@app/dashboard/telegram-access/telegram-offer-page'),
+      },
+      {
         path: 'items/new/:creationType',
         loader: ({params}) =>
           ['digital', 'ebook', 'audio'].includes(params.creationType ?? '')
