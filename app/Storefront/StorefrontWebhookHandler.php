@@ -43,6 +43,7 @@ class StorefrontWebhookHandler
             $telegram = app(TelegramAccessCommerce::class);
             $telegramOrder = $telegram->handlesOrder($locked);
             if ($telegramOrder) {
+                if ($locked->status === 'refunded') return;
                 $telegram->assertVerifiedSettlement($locked, $gatewayAttributes, $verifiedMode);
             }
 
