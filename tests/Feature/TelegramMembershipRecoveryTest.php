@@ -195,6 +195,7 @@ class TelegramMembershipRecoveryTest extends TestCase
         $records = app(MembershipRecords::class);
         $member = $records->ensure($context);
         $records->mark($member->id, 'managed', ['managed_at' => now()]);
+        $this->recordSyntheticManagedEvidence($member->id);
 
         return $member;
     }
