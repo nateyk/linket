@@ -408,7 +408,12 @@ describe('course builder quiz save payload', () => {
   });
 
   test('sends options as plain strings', () => {
-    expect(source).toContain('options?: string[];');
+    const quizModel = fs.readFileSync(
+      path.resolve('resources/client/dashboard/courses/use-lesson-quiz.ts'),
+      'utf8',
+    );
+    expect(quizModel).toContain('options?: string[];');
+    expect(source).toContain("options: q.type === 'multiple_choice' ? q.options : undefined");
     expect(source).not.toContain('is_correct');
   });
 
@@ -694,7 +699,8 @@ describe('builder copy is translatable', () => {
     expect(source).toContain('<Trans message="or" />');
     expect(source).toContain('message="Current: :name"');
     expect(source).toContain('<Trans message="View" />');
-    expect(source).toContain('message="Error loading quiz"');
+    expect(source).toContain("'Could not load quiz'");
+    expect(source).toContain('onClick={retryQuiz}');
     expect(source).toContain('message=".mp4, .mov, .mpeg, or .webm"');
   });
 

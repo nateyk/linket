@@ -102,6 +102,7 @@ import {
 } from './course-settings-fields';
 import {chooseLessonAfterReload, resolveLessonNavigation} from './course-lesson-navigation';
 import {CourseMobileLessonResume} from './course-mobile-lesson-resume';
+import {useLessonQuiz} from './use-lesson-quiz';
 import {
   isLessonEditorDirty,
   isLessonPublishable,
@@ -1828,26 +1829,17 @@ function LessonEditor({
     lesson.resources ?? [],
   );
   // Quiz state
-  const [quiz, setQuiz] = useState<{
-    id?: number;
-    require_pass_to_progress: boolean;
-    passing_score: number;
-    questions: Array<{
-      id?: number;
-      key: string;
-      type: 'multiple_choice' | 'true_false';
-      question_text: string;
-      options?: string[];
-      correct_answer: string;
-    }>;
-  } | null>(null);
-  const [quizLoading, setQuizLoading] = useState(false);
+  const {
+    quiz, setQuiz, quizLoading, quizError, setQuizError,
+    quizSnapshotRef, openQuiz, retryQuiz,
+  } = useLessonQuiz(lesson.id);
+  const selectLessonTab = (tab: typeof activeTab) => {
+    if (tab === 'quiz') openQuiz();
+    setActiveTab(tab);
+  };
   const [quizSaving, setQuizSaving] = useState(false);
-  const [quizError, setQuizError] = useState<string | null>(null);
   const [expandedQuestionKeys, setExpandedQuestionKeys] = useState<Set<string>>(new Set());
   const lessonSnapshotRef = useRef<LessonDirtySnapshot | null>(null);
-  const quizSnapshotRef = useRef<string | null>(null);
-  const quizAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setTitle(lesson.title);
@@ -1859,42 +1851,6 @@ function LessonEditor({
     setContentType(lesson.content_type ?? 'video');
     setResources(lesson.resources ?? []);
     setPublishErrors({});
-    // Load quiz for this lesson
-    setQuiz(null);
-    setExpandedQuestionKeys(new Set());
-    setQuizLoading(true);
-    setQuizError(null);
-    const controller = new AbortController();
-    quizAbortRef.current = controller;
-    apiClient
-      .get(`/api/v1/course-lessons/${lesson.id}/quiz`, {signal: controller.signal})
-      .then((res) => {
-        if (controller.signal.aborted) return;
-        const data = res.data.data;
-        setQuiz(
-          data
-            ? {
-                ...data,
-                questions: (data.questions ?? []).map((q: any) => ({
-                  ...q,
-                  key: crypto.randomUUID(),
-                })),
-              }
-            : null,
-        );
-        quizSnapshotRef.current = normalizeQuizForCompare(data ?? null);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        if (err.response?.status !== 404) {
-          setQuizError(err.response?.data?.message ?? 'Failed to load quiz');
-        }
-        setQuiz(null);
-        quizSnapshotRef.current = null;
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setQuizLoading(false);
-      });
     lessonSnapshotRef.current = {
       title: lesson.title,
       status: lesson.status,
@@ -1906,7 +1862,6 @@ function LessonEditor({
       resourceIds: (lesson.resources ?? []).map(r => r.id).sort((a, b) => a - b),
       quizJson: null,
     };
-    return () => controller.abort();
   }, [lesson]);
 
   const hasUnsavedChanges = () => {
@@ -2031,11 +1986,13 @@ function LessonEditor({
       };
       if (quiz.id) {
         await apiClient.put(`/api/v1/quizzes/${quiz.id}`, payload);
+        quizSnapshotRef.current = normalizeQuizForCompare(quiz);
       } else {
         const res = await apiClient.post(`/api/v1/course-lessons/${lesson.id}/quiz`, payload);
-        setQuiz((prev) => (prev ? { ...prev, id: res.data.data.id } : null));
+        const id = res.data.data.id;
+        setQuiz((prev) => (prev ? {...prev, id} : null));
+        quizSnapshotRef.current = normalizeQuizForCompare({...quiz, id});
       }
-      quizSnapshotRef.current = normalizeQuizForCompare(quiz);
       toast.positive('Quiz saved');
     } catch (e: any) {
       const msg = e.response?.data?.message ?? e.message ?? 'Unable to save quiz';
@@ -2190,7 +2147,9 @@ function LessonEditor({
         return;
       }
     }
+    quizSnapshotRef.current = null;
     setQuiz(null);
+    setExpandedQuestionKeys(new Set());
     setDeleteQuizOpen(false);
   };
 
@@ -2354,7 +2313,7 @@ function LessonEditor({
 
       <Tabs.Root
         value={activeTab}
-        onValueChange={setActiveTab}
+        onValueChange={selectLessonTab}
         className="w-full gap-4"
       >
         <Tabs.List
@@ -2502,16 +2461,24 @@ function LessonEditor({
         <Tabs.Panel value="quiz">
           <div className="flex flex-col gap-4">
             {quizLoading && (
-              <div className="flex items-center justify-center py-8">
-                <Skeleton className="h-4 w-48" />
+              <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+                <Spinner />
+                <Trans message="Loading quiz…" />
               </div>
             )}
             {quizError && !quizLoading && (
-              <Alert variant="destructive" fillStyle="subtleFill">
+              <Alert.Root role="alert" variant="destructive" fillStyle="subtleFill">
                 <TriangleAlertIcon />
-                <Alert.Title><Trans message="Error loading quiz" /></Alert.Title>
-                <Alert.Description>{quizError}</Alert.Description>
-              </Alert>
+                <Alert.Title><Trans message={quiz ? 'Could not save quiz' : 'Could not load quiz'} /></Alert.Title>
+                <Alert.Description>
+                  {quizError}
+                  {!quiz && (
+                    <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11" onClick={retryQuiz}>
+                      <Trans message="Retry quiz" />
+                    </Button>
+                  )}
+                </Alert.Description>
+              </Alert.Root>
             )}
             {!quizLoading && !quiz && !quizError && (
               <Empty.Root>

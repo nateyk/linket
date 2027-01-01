@@ -357,3 +357,29 @@ test('saves a changed chapter title on blur', async () => {
   );
   expect(toastPositive).toHaveBeenCalledWith('Chapter title saved');
 });
+
+test('quiz drafts survive saving the same lesson without a repeated quiz request', async () => {
+  get.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/items/44/course-builder') return {data: {data: course}};
+    if (url === '/api/v1/course-lessons/13/quiz') return {data: {data: {
+      id: 17, require_pass_to_progress: false, passing_score: 70,
+      questions: [{id: 3, type: 'true_false', question_text: 'Is this a test?', correct_answer: 'true'}],
+    }}};
+    return {data: {data: null}};
+  });
+  const user = userEvent.setup();
+  mount();
+  await screen.findByRole('tab', {name: 'Curriculum'});
+  await user.click(screen.getByRole('button', {name: 'Second lesson'}));
+  const quizRequests = () => get.mock.calls.filter(([url]) => url === '/api/v1/course-lessons/13/quiz').length;
+  expect(quizRequests()).toBe(0);
+  await user.click(screen.getByRole('tab', {name: 'Quiz'}));
+  const score = await screen.findByRole('spinbutton');
+  fireEvent.change(score, {target: {value: '89'}});
+  await user.click(screen.getByRole('tab', {name: 'Summary'}));
+  await user.click(screen.getByRole('button', {name: 'Save changes'}));
+  await waitFor(() => expect(toastPositive).toHaveBeenCalledWith('Lesson saved'));
+  await user.click(screen.getByRole('tab', {name: 'Quiz'}));
+  expect((await screen.findByRole('spinbutton') as HTMLInputElement).value).toBe('89');
+  expect(quizRequests()).toBe(1);
+}, 15000);
