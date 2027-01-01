@@ -15,15 +15,7 @@ final class MembershipAccess
         $chat = DB::table('telegram_access_chats')->where('id', $chatRecordId)->first();
         throw_unless($chat !== null, DomainException::class, 'Telegram access chat is unavailable.');
 
-        return new MembershipContext(
-            $buyerId,
-            (int) $identity->id,
-            (int) $identity->telegram_user_id,
-            (int) $chat->id,
-            (int) $chat->telegram_chat_id,
-            (string) $chat->chat_type,
-            $chat->verified_at !== null && $chat->disconnected_at === null && $chat->telegram_owner_user_id !== null,
-        );
+        return new MembershipContext($buyerId, $identity, $chat);
     }
 
     public function hasGrant(MembershipContext $context): bool
