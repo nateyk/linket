@@ -6,7 +6,6 @@ use App\Payments\Chapa\ChapaProfileMode;
 use App\Storefront\Jobs\DeliverStorefrontOrder;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
-use App\TelegramAccess\Models\TelegramAccessGrant;
 use DomainException;
 use Illuminate\Validation\ValidationException;
 
@@ -34,6 +33,7 @@ final class TelegramAccessCommerce
 
         try {
             app(TelegramAccessGrantService::class)->snapshotForOrder($order->id);
+            $order->update(['telegram_access_order' => true]);
         } catch (DomainException) {
             throw ValidationException::withMessages([
                 'product' => __('This Telegram access offer is temporarily unavailable.'),
@@ -43,8 +43,9 @@ final class TelegramAccessCommerce
 
     public function handlesOrder(StorefrontOrder $order): bool
     {
-        return $order->product?->isTelegramAccess()
-            || TelegramAccessGrant::query()->where('storefront_order_id', $order->id)->exists();
+        // Persisted with the snapshot before settlement. Existing orders do not
+        // query Telegram tables or depend on the new feature being enabled.
+        return (bool) $order->telegram_access_order || $order->product?->isTelegramAccess() === true;
     }
 
     public function assertPlatformOrder(StorefrontOrder $order): void
