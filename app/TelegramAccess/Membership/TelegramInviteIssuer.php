@@ -3,6 +3,7 @@
 namespace App\TelegramAccess\Membership;
 
 use App\TelegramAccess\Bot\TelegramAccessMembershipApi;
+use App\TelegramAccess\Bot\TelegramChatHealth;
 use DomainException;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -14,6 +15,7 @@ final class TelegramInviteIssuer
         private readonly MembershipRecords $records,
         private readonly TelegramMembershipPresence $presence,
         private readonly TelegramAccessMembershipApi $api,
+        private readonly TelegramChatHealth $health,
     ) {}
 
     /** Return a private link to the authenticated buyer, or null if already a member. */
@@ -29,6 +31,7 @@ final class TelegramInviteIssuer
     {
         $context = $this->access->context($buyerId, $chatRecordId);
         $this->access->assertJoinAllowed($context);
+        $this->health->verify($context->chatRecordId);
         $member = $this->records->ensure($context);
         $status = $this->presence->check($context);
         $this->access->assertJoinAllowed($this->access->context($buyerId, $chatRecordId));
