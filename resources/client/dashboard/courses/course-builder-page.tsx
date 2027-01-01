@@ -2383,6 +2383,7 @@ function LessonEditor({
               <TipTapEditorProvider
                 key={lesson.id}
                 extensions={articleEditorTipTapExtensions}
+                autoFocus={false}
                 initialContent={content}
                 onChange={setContent}
                 contentAttributes={summaryContentAttributes}
@@ -2422,6 +2423,7 @@ function LessonEditor({
               <TipTapEditorProvider
                 key={lesson.id}
                 extensions={articleEditorTipTapExtensions}
+                autoFocus={false}
                 initialContent={content}
                 onChange={setContent}
                 contentAttributes={contentContentAttributes}
