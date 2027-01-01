@@ -74,39 +74,36 @@ class TelegramMembershipRecoveryTest extends TestCase
         $this->assertCount(3, $history);
     }
 
-    public function testSuccessfulApprovalWithoutObservedMembershipIsUncertain(): void
-    {
+    #[\PHPUnit\Framework\Attributes\DataProvider('approvalResults')]
+    public function testApprovalRequiresObservedMembershipAndPreservesUncertainState(
+        string $observed, string $result, string $state, int $calls,
+    ): void {
         $this->freezeTime();
         [, $buyer, $chat] = $this->activeMembershipOffer();
         $history = [];
-        $this->bindTelegramResponses([
-            $this->presence('left'), $this->inviteResponse(), $this->presence('left'),
-            true, $this->presence('left'), $this->presence('member'),
-        ], $history);
+        $responses = [$this->presence('left'), $this->inviteResponse(), $this->presence('left'),
+            true, $this->presence($observed)];
+        if ($result === 'approved') {
+            $responses[] = new Response(503);
+        }
+        $responses[] = $this->presence('member');
+        $this->bindTelegramResponses($responses, $history);
         $issuer = app(TelegramInviteIssuer::class);
         $issuer->issue($buyer->id, $chat);
-        $this->assertSame('uncertain', app(TelegramJoinApproval::class)->handle($this->joinRequest()));
+        $this->assertSame($result, app(TelegramJoinApproval::class)->handle($this->joinRequest()));
         $this->assertNull($issuer->issue($buyer->id, $chat));
-        $this->assertDatabaseHas('telegram_access_memberships', [
-            'telegram_access_chat_id' => $chat, 'status' => 'approval_uncertain', 'managed_at' => null,
-        ]);
+        $member = DB::table('telegram_access_memberships')->where('telegram_access_chat_id', $chat)->first();
+        $this->assertSame($state, $member->status);
+        $this->assertSame($result === 'approved', $member->managed_at !== null);
+        $this->assertCount($calls, $history);
     }
 
-    public function testRevocationFailureDoesNotUndoConfirmedApprovalOrCreateAnotherInvite(): void
+    public static function approvalResults(): array
     {
-        $this->freezeTime();
-        [, $buyer, $chat] = $this->activeMembershipOffer();
-        $history = [];
-        $this->bindTelegramResponses([
-            $this->presence('left'), $this->inviteResponse(), $this->presence('left'),
-            true, $this->presence('member'), new Response(503), $this->presence('member'),
-        ], $history);
-        $issuer = app(TelegramInviteIssuer::class);
-        $issuer->issue($buyer->id, $chat);
-        $this->assertSame('approved', app(TelegramJoinApproval::class)->handle($this->joinRequest()));
-        $this->assertNull($issuer->issue($buyer->id, $chat));
-        $this->assertDatabaseHas('telegram_access_memberships', ['telegram_access_chat_id' => $chat, 'status' => 'managed']);
-        $this->assertCount(7, $history);
+        return [
+            'unobserved approval' => ['left', 'uncertain', 'approval_uncertain', 6],
+            'confirmed approval with revocation outage' => ['member', 'approved', 'managed', 7],
+        ];
     }
 
     public function testUncertainRemovalIsReadOnlyAndEventuallyRecordsDeparture(): void
