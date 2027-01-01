@@ -1,0 +1,77 @@
+<?php
+
+namespace Tests\Feature\Concerns;
+
+use App\TelegramAccess\Bot\TelegramAccessBotReader;
+use App\TelegramAccess\Bot\TelegramAccessBotTransport;
+use App\TelegramAccess\TelegramAccessGrantService;
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Response;
+use Illuminate\Support\Facades\DB;
+
+trait BuildsTelegramMembershipFixtures
+{
+    use BuildsTelegramCommerceFixtures;
+
+    private const CHAT = -1009876543210;
+    private const TELEGRAM_BUYER = 2001;
+    private const INVITE = 'https://t.me/+syntheticPrivateInvite';
+    private const SECRET = 'synthetic_telegram_access_webhook_secret_only';
+
+    private function activeMembershipOffer(): array
+    {
+        [$product, $buyer, $chatId] = $this->telegramOffer();
+        DB::table('telegram_access_chats')->where('id', $chatId)->update(['telegram_owner_user_id' => 1200]);
+        DB::table('telegram_access_identities')->insert([
+            'user_id' => $buyer->id, 'telegram_user_id' => self::TELEGRAM_BUYER, 'confirmed_at' => now(),
+        ]);
+        $order = $this->syntheticPlatformOrder($product, $buyer);
+        $grants = app(TelegramAccessGrantService::class);
+        $grants->snapshotForOrder($order->id);
+        $order->update(['status' => 'paid', 'paid_at' => now()]);
+        $grant = $grants->activateForOrder($order->id);
+
+        return [$product, $buyer, $chatId, $grant];
+    }
+
+    private function bindTelegramResponses(array $results, array &$history): void
+    {
+        config()->set('telegram-access.bot_token', '123456789:synthetic_token_for_tests_only');
+        config()->set('telegram-access.membership_enabled', true);
+        config()->set('telegram-access.webhook_enabled', true);
+        config()->set('telegram-access.webhook_secret', self::SECRET);
+        $responses = array_map(fn ($result) => $result instanceof Response
+            ? $result
+            : new Response(200, [], json_encode(['ok' => true, 'result' => $result], JSON_THROW_ON_ERROR)), $results);
+        $stack = HandlerStack::create(new MockHandler($responses));
+        $stack->push(Middleware::history($history));
+        $client = new Client(['handler' => $stack]);
+        $this->app->instance(TelegramAccessBotReader::class, new TelegramAccessBotReader($client));
+        $this->app->instance(TelegramAccessBotTransport::class, new TelegramAccessBotTransport($client));
+    }
+
+    private function presence(string $status): array
+    {
+        return ['status' => $status, 'user' => ['id' => self::TELEGRAM_BUYER, 'is_bot' => false]];
+    }
+
+    private function inviteResponse(): array
+    {
+        return [
+            'invite_link' => self::INVITE, 'creates_join_request' => true, 'is_revoked' => false,
+            'expire_date' => now()->addMinutes(10)->startOfSecond()->timestamp,
+        ];
+    }
+
+    private function joinRequest(int $userId = self::TELEGRAM_BUYER): array
+    {
+        return [
+            'chat' => ['id' => self::CHAT, 'type' => 'channel'],
+            'from' => ['id' => $userId, 'is_bot' => false],
+            'invite_link' => ['invite_link' => self::INVITE, 'creates_join_request' => true],
+        ];
+    }
+}
