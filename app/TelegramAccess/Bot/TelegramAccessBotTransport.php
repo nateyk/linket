@@ -28,7 +28,7 @@ final class TelegramAccessBotTransport
                 'POST',
                 'https://api.telegram.org/bot' . $token . '/' . $method,
                 [
-                    'json' => $payload,
+                    'json' => $payload === [] ? (object) [] : $payload,
                     'connect_timeout' => 3,
                     'timeout' => 8,
                     'allow_redirects' => false,
