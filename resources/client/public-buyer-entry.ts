@@ -32,3 +32,15 @@ export function isPublicBuyerEntry(
   }
   return false;
 }
+
+/** Shared by cold startup and the router. Keep separate awaited imports so
+ * the Vite preload dependency list never expands to unrelated buyer routes. */
+export async function loadPublicBuyerRoute(loaders: BootstrapData['loaders']) {
+  if (loaders?.digitalProductPage) {
+    return await import('@app/digital-products/public/public-product-entry-page');
+  }
+  if (loaders?.servicePage) {
+    return await import('@app/services/public/public-service-entry-page');
+  }
+  return await import('@app/short-links/public-storefront-entry-page');
+}
