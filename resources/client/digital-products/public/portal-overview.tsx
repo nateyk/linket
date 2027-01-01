@@ -49,7 +49,7 @@ export function PortalOverview({
   const purchaseCount = (count: number) => purchasesProblem ? null : count;
   const shortcuts = [
     {id: 'courses', label: 'My courses', icon: GraduationCapIcon, count: courseFailed || (purchasesProblem && !realCourses.length) ? null : realCourses.length},
-    {id: 'downloads', label: 'Downloads', icon: PackageOpenIcon, count: purchaseCount(realOrders.filter(order => order.product_type !== 'course' && order.product_type !== 'audio' && !order.course_id).length)},
+    {id: 'downloads', label: 'Downloads', icon: PackageOpenIcon, count: purchaseCount(realOrders.filter(order => order.product_type !== 'course' && order.product_type !== 'audio' && order.product_type !== 'telegram_access' && !order.course_id).length)},
     {id: 'audio', label: 'Audio library', icon: HeadphonesIcon, count: purchaseCount(realOrders.filter(order => order.product_type === 'audio').length)},
     {id: 'orders', label: 'Orders', icon: ReceiptIcon, count: purchaseCount(realOrders.length)},
   ] as const;
