@@ -11,6 +11,7 @@ final class PrivateAccessResponse
     public static function verifiedActor(Request $request): User
     {
         abort_unless(config('telegram-access.ui_enabled'), 404);
+        abort_if(config('telegram-access.qa_only') && $request->getHost() !== 'linket.agrigebeya.com', 404);
         $user = $request->user();
         abort_unless($user instanceof User, 401);
         abort_unless($user->email_verified_at !== null && filled($user->email), 403);
