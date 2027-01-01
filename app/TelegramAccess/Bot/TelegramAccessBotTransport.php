@@ -11,7 +11,7 @@ use Throwable;
 final class TelegramAccessBotTransport
 {
     private const METHODS = [
-        'getMe', 'getChat', 'getChatMember', 'createChatInviteLink',
+        'getMe', 'getChat', 'getChatMember', 'getWebhookInfo', 'createChatInviteLink',
         'approveChatJoinRequest', 'revokeChatInviteLink', 'unbanChatMember', 'sendMessage',
     ];
 
@@ -29,8 +29,8 @@ final class TelegramAccessBotTransport
                 'https://api.telegram.org/bot' . $token . '/' . $method,
                 [
                     'json' => $payload === [] ? (object) [] : $payload,
-                    'connect_timeout' => 3,
-                    'timeout' => 8,
+                    'connect_timeout' => 2,
+                    'timeout' => 5,
                     'allow_redirects' => false,
                     'http_errors' => false,
                     'verify' => true,
