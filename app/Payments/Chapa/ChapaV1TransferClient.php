@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Payments\Chapa;
 
+use App\Payments\Chapa\Exceptions\ChapaBankCatalogException;
 use App\Payments\Chapa\Exceptions\ChapaTransferRejectedException;
 use App\Payments\Chapa\Exceptions\ChapaTransferVerificationException;
 use Illuminate\Http\Client\ConnectionException;
@@ -36,14 +37,31 @@ final class ChapaV1TransferClient
     /** @return array<int, array<string, mixed>> */
     public function banks(string $secret): array
     {
-        $response = $this->request($secret)->get(self::BASE_URL.'/banks');
-        if (!$response->successful() || $response->json('status') === 'failed') {
-            throw new RuntimeException('Unable to retrieve Chapa payout destinations.');
+        try {
+            $response = $this->request($secret)->get(self::BASE_URL.'/banks');
+        } catch (ConnectionException) {
+            throw new ChapaBankCatalogException('connection_error');
+        }
+
+        if (!$response->successful()) {
+            $code = match ($response->status()) {
+                401, 403 => 'access_denied',
+                429 => 'rate_limited',
+                404, 408 => 'provider_unavailable',
+                default => $response->serverError() ? 'provider_unavailable' : 'invalid_response',
+            };
+            $retryAfter = $response->header('Retry-After');
+
+            throw new ChapaBankCatalogException(
+                $code,
+                $response->status(),
+                ctype_digit((string) $retryAfter) ? min(300, (int) $retryAfter) : null,
+            );
         }
 
         $banks = $response->json('data');
-        if (!is_array($banks) || !array_is_list($banks)) {
-            throw new RuntimeException('Chapa bank list was not valid.');
+        if ($response->json('status') === 'failed' || !is_array($banks) || !array_is_list($banks)) {
+            throw new ChapaBankCatalogException('invalid_response', $response->status());
         }
 
         return $banks;
