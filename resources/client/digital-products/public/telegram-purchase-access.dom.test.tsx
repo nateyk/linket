@@ -44,3 +44,35 @@ test('private storefront pricing previews membership terms and never offers down
   expect(screen.queryByText(/file included|download links/i)).toBeNull();
   expect(screen.getByRole('button', {name: 'Buy now'}).hasAttribute('disabled')).toBe(true);
 });
+
+test('expired purchase cannot request an invite, even when previously joined', async () => {
+  api.get.mockResolvedValue({data: {active: false, status: 'joined', duration_days: 30, starts_at: null, expires_at: '2027-01-01T10:00:00Z'}});
+  render(<TelegramPurchaseAccessDialog orderId={order.id} title={order.product_title!} onClose={() => {}} />);
+  await screen.findByText('Access not active');
+  expect(screen.queryByRole('button', {name: 'Get private invitation'})).toBeNull();
+  expect(screen.queryByRole('button', {name: 'Check membership'})).toBeNull();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+test('malformed access response can be retried but unsafe invite is never rendered', async () => {
+  api.get.mockResolvedValueOnce({data: {active: 'true', status: 'join_available', duration_days: 30}})
+    .mockResolvedValueOnce({data: {active: true, status: 'join_available', duration_days: 30, starts_at: null, expires_at: null}});
+  api.post.mockResolvedValue({data: {status: 'join_pending', join_url: 'https://example.test/not-a-private-invite'}});
+  render(<TelegramPurchaseAccessDialog orderId={order.id} title={order.product_title!} onClose={() => {}} />);
+  await screen.findByText('Unable to load access for this purchase.');
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+  await screen.findByText('Active purchase');
+  fireEvent.click(screen.getByRole('button', {name: 'Get private invitation'}));
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('link', {name: 'Open private invitation'})).toBeNull();
+});
+
+test('join response indicating existing membership never invents an invitation', async () => {
+  api.get.mockResolvedValue({data: {active: true, status: 'join_available', duration_days: 30, starts_at: null, expires_at: null}});
+  api.post.mockResolvedValue({data: {status: 'joined', join_url: null}});
+  render(<TelegramPurchaseAccessDialog orderId={order.id} title={order.product_title!} onClose={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', {name: 'Get private invitation'}));
+  await screen.findByRole('button', {name: 'Check membership'});
+  expect(screen.queryByRole('link', {name: 'Open private invitation'})).toBeNull();
+});
