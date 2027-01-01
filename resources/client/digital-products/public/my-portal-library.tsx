@@ -203,6 +203,7 @@ export function MyPortalLibrary({mode, account = false}: {mode: 'auth' | 'guest'
       (!order.status || order.status === 'completed') &&
       order.product_type !== 'course' &&
       order.product_type !== 'audio' &&
+      order.product_type !== 'telegram_access' &&
       !order.course_id,
   );
   const realAudioOrders = orders.filter(
@@ -455,6 +456,7 @@ export function MyPortalLibrary({mode, account = false}: {mode: 'auth' | 'guest'
             <section className="flex flex-col gap-4">
               <PortalOrdersTable
                 orders={orders}
+                allowTelegramAccess={account && mode === 'auth'}
                 busy={busy}
                 onResend={resend as any}
                 onReview={
