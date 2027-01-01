@@ -31,10 +31,10 @@ final class DigitalProductMutationService
                 : null;
             $workspaceId = ActiveWorkspace::get()->id;
             $type = $data['type'] ?? 'digital';
-            abort_if($type === \App\TelegramAccess\TelegramAccessGrantService::PRODUCT_TYPE, 422, __('Telegram access creation is not yet available.'));
+            app(\App\TelegramAccess\TelegramOfferService::class)->assertCreateAllowed($lockedCreator, $workspaceId, $data);
             $quota->assertMutationAllowed($lockedCreator, $workspaceId, $data);
             $product = DigitalProduct::create([
-                ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'status', 'sample_file_ids', 'sample_titles', 'sample_durations']),
+                ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'status', 'sample_file_ids', 'sample_titles', 'sample_durations', 'telegram_chat_record_id', 'telegram_duration_days']),
                 'type' => $type,
                 'status' => 'draft',
                 'user_id' => $creator->id,
@@ -43,6 +43,7 @@ final class DigitalProductMutationService
             ]);
 
             $this->assertCoverBelongsToWorkspace($product);
+            app(\App\TelegramAccess\TelegramOfferService::class)->createTerms($product, $data);
             if ($type === 'course') {
                 $this->courses->ensureForProduct($product);
             }
@@ -191,6 +192,7 @@ final class DigitalProductMutationService
 
     public function duplicate(DigitalProduct $source, User $creator, ?int $maxUploadBytes): DigitalProduct
     {
+        abort_if($source->isTelegramAccess(), 422, __('Create a new Telegram access offer instead of duplicating one.'));
         $source->loadMissing(['files', 'samples', 'biolinks', 'cover']);
 
         return $this->create([
@@ -220,6 +222,7 @@ final class DigitalProductMutationService
     {
         $type = $data['type'] ?? $product->type ?? 'digital';
         app(\App\TelegramAccess\TelegramAccessCommerce::class)->assertTypeUnchanged($product, $type);
+        app(\App\TelegramAccess\TelegramOfferService::class)->assertUpdateAllowed($product, $data);
         if ($type === ($product->type ?? 'digital')) {
             return;
         }
