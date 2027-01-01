@@ -1,6 +1,6 @@
 import {CreatorSearchSettings} from './creator-search-settings';
 import {CharacterCounter} from '@app/dashboard/stores/store-editor/character-counter';
-import {CreatorAboutEditor} from '@app/dashboard/stores/store-editor/creator-about-editor';
+import {DeferredCreatorAboutEditor} from './deferred-creator-about-editor';
 import {
   parseSkills,
   SkillsChipsField,
@@ -343,7 +343,7 @@ export function CreatorProfileEditor({
                 <Trans message="About" />
               </h2>
               <Field.Root>
-                <CreatorAboutEditor
+                <DeferredCreatorAboutEditor
                   key={biolink.id}
                   value={values.about_html || ''}
                   onChange={aboutHtml =>
