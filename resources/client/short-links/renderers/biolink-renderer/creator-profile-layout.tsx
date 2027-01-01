@@ -9,7 +9,7 @@ import {
   SocialsList,
   SocialsType,
 } from '@app/dashboard/stores/store-editor/content/widgets/socials-widget/socials-list';
-import {ShopWidgetRenderer} from '@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer';
+import {ShopWidgetRenderer, loadPublicStoreProducts, PUBLIC_CATALOG_FRESH_MS} from '@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer';
 import {ServicesSection} from '@app/services/public/services-section';
 import {MessagingContactAction} from '@app/messaging/messaging-contact-dialog';
 import {CreatorFollowAction} from '@app/creator-follows/creator-follow-action';
@@ -88,26 +88,29 @@ export function CreatorProfileLayout({
     () => profileConfig || getCreatorProfileConfig(biolink),
     [profileConfig, biolink],
   );
+  const {mainRef, mobileRef, desktopRef, visibleBranches} = useVisibleStorefrontBranches(isPreview);
   const activeContent = content.filter(item => item.active);
   const shopWidget = activeContent
     .filter(item => item.model_type === 'biolinkWidget' && item.type === 'shop')
     .at(-1) as BiolinkWidget | undefined;
 
   return (
-    <main className="relative z-4 min-h-screen px-4 pt-[max(1.25rem,var(--safe-top,env(safe-area-inset-top,0px)))] pb-[calc(6rem_+_var(--safe-bottom,env(safe-area-inset-bottom,0px)))] sm:px-6 sm:pt-8 @4xl:px-8 @4xl:py-10">
-      <div className="mx-auto w-full max-w-7xl @4xl:hidden">
-        <MobileCreatorProfile
+    <main ref={mainRef} className="relative z-4 min-h-screen px-4 pt-[max(1.25rem,var(--safe-top,env(safe-area-inset-top,0px)))] pb-[calc(6rem_+_var(--safe-bottom,env(safe-area-inset-bottom,0px)))] sm:px-6 sm:pt-8 @4xl:px-8 @4xl:py-10">
+      <div ref={mobileRef} className="mx-auto w-full max-w-7xl @4xl:hidden">
+        {visibleBranches.mobile && <MobileCreatorProfile
           biolink={biolink}
           appearance={appearance}
           profile={profile}
           shopWidget={shopWidget}
           showAds={showAds}
           previewSection={previewSection}
-        />
+          isPreview={isPreview}
+        />}
       </div>
 
       {!isPreview && (
-        <div className="mx-auto hidden w-full max-w-7xl gap-6 @4xl:grid @4xl:grid-cols-[360px_minmax(0,1fr)] @4xl:items-start @4xl:gap-8">
+        <div ref={desktopRef} data-testid="creator-desktop-layout" className="mx-auto hidden w-full max-w-7xl gap-6 @4xl:grid @4xl:grid-cols-[360px_minmax(0,1fr)] @4xl:items-start @4xl:gap-8">
+          {visibleBranches.desktop && <>
           <CreatorCard
             biolink={biolink}
             appearance={appearance}
@@ -123,10 +126,40 @@ export function CreatorProfileLayout({
               appearance={appearance}
             />
           </div>
+          </>}
         </div>
       )}
     </main>
   );
+}
+
+function useVisibleStorefrontBranches(isPreview: boolean) {
+  const mainRef = useRef<HTMLElement>(null);
+  const mobileRef = useRef<HTMLDivElement>(null);
+  const desktopRef = useRef<HTMLDivElement>(null);
+  const [visibleBranches, setVisibleBranches] = useState({mobile: true, desktop: false});
+
+  // The CSS container query is the source of truth, including embedded frames
+  // and zoom. Avoid mounting hidden cards, effects and catalog image requests.
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    const update = () => {
+      const isVisible = (node: HTMLElement | null) => node !== null && getComputedStyle(node).display !== 'none';
+      const mobile = isPreview || isVisible(mobileRef.current);
+      const desktop = !isPreview && isVisible(desktopRef.current);
+      setVisibleBranches(previous => previous.mobile === mobile && previous.desktop === desktop ? previous : {mobile, desktop});
+    };
+    update();
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
+    if (main) observer?.observe(main);
+    window.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [isPreview]);
+
+  return {mainRef, mobileRef, desktopRef, visibleBranches};
 }
 
 /**
@@ -232,6 +265,25 @@ function MobileCatalogHeading({
   );
 }
 
+function useWarmMobileProducts(storeId: number, enabled: boolean) {
+  // Warm only the product data after the profile has painted. On constrained
+  // connections respect data saving; selecting Products still loads it directly.
+  // The same query key deduplicates the in-flight request on a fast tab tap.
+  useEffect(() => {
+    if (!enabled) return;
+    const connection = (navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}).connection;
+    if (connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType ?? '')) return;
+    const warm = () => {void loadPublicStoreProducts(storeId, PUBLIC_CATALOG_FRESH_MS).catch(() => {});};
+    if (typeof requestIdleCallback !== 'undefined') {
+      const callback = requestIdleCallback(warm, {timeout: 1500});
+      return () => cancelIdleCallback(callback);
+    }
+    const timer = window.setTimeout(warm, 500);
+    return () => window.clearTimeout(timer);
+  }, [enabled, storeId]);
+
+}
+
 function MobileCreatorProfile({
   biolink,
   appearance,
@@ -239,6 +291,7 @@ function MobileCreatorProfile({
   shopWidget,
   showAds = false,
   previewSection,
+  isPreview,
 }: {
   biolink: Biolink;
   appearance: BiolinkAppearanceConfig | null;
@@ -246,6 +299,7 @@ function MobileCreatorProfile({
   shopWidget?: BiolinkWidget;
   showAds?: boolean;
   previewSection?: StorePreviewSection;
+  isPreview: boolean;
 }) {
   const configuredProductIds = Array.isArray(shopWidget?.config?.product_ids)
     ? shopWidget.config.product_ids
@@ -258,8 +312,8 @@ function MobileCreatorProfile({
   const hasAbout = hasVisibleAbout(profile.about_html);
   const hasServices = serviceCount(biolink) > 0;
   const showNavigation = hasProducts || hasServices || hasAbout;
-  // Bio page IS the store: open on Products when the shop has items, matching
-  // desktop StoreFront defaultTab="products". Profile-only pages stay on Profile.
+  // Mobile public storefronts open with the creator identity. Explicit
+  // ?section=... links remain intact, as does editor-directed preview navigation.
   const [activeTab, setActiveTab] = useState(() => {
     const requested = requestedSection();
 
@@ -268,8 +322,12 @@ function MobileCreatorProfile({
     if (requested === 'about' && hasAbout) return 'about';
     if (requested === 'profile') return 'profile';
 
-    return hasProducts ? 'products' : hasServices ? 'services' : 'profile';
+    if (isPreview && hasProducts) return 'products';
+    if (isPreview && hasServices) return 'services';
+    return 'profile';
   });
+  useWarmMobileProducts(biolink.id, !isPreview && hasProducts && activeTab === 'profile');
+
   const {trans} = useTrans();
   const biolinkNavItems = [
     {label: trans(message('Profile')), icon: UserIcon, value: 'profile'},
@@ -368,6 +426,7 @@ function MobileCreatorProfile({
             biolink={biolink}
             appearance={appearance}
             showHeading={false}
+            reuseCatalog={!isPreview}
           />
         </section>
       )}
@@ -387,6 +446,7 @@ function MobileCreatorProfile({
             biolink={biolink}
             appearance={appearance}
             showHeading={false}
+            reuseCatalog={!isPreview}
           />
         </section>
       )}
@@ -884,11 +944,13 @@ function ShopSection({
   biolink,
   appearance,
   showHeading = true,
+  reuseCatalog = false,
 }: {
   widget: BiolinkWidget;
   biolink: Biolink;
   appearance: BiolinkAppearanceConfig | null;
   showHeading?: boolean;
+  reuseCatalog?: boolean;
 }) {
   return (
     <ShopWidgetRenderer
@@ -898,6 +960,7 @@ function ShopSection({
       appearance={appearance}
       titleOverride={<Trans message="Products" />}
       showHeading={showHeading}
+      reuseCatalog={reuseCatalog}
     />
   );
 }

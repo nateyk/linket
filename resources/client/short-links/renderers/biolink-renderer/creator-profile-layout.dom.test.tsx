@@ -48,6 +48,8 @@ vi.mock('react-router', () => ({
 }));
 
 vi.mock('@app/dashboard/stores/store-editor/content/widgets/shop-widget/shop-widget-renderer', () => ({
+  loadPublicStoreProducts: vi.fn().mockResolvedValue({data: []}),
+  PUBLIC_CATALOG_FRESH_MS: 15000,
   ShopWidgetRenderer: ({showHeading}: {showHeading?: boolean}) => (
     <div data-testid="shop-widget">
       {showHeading !== false && <h2>Products</h2>}
@@ -175,6 +177,7 @@ function section(name: string): HTMLElement | null {
 
 beforeEach(() => {
   queryClient.clear();
+  window.history.replaceState({}, '', '/');
   // The layout resets scroll on a section switch.
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
@@ -213,22 +216,33 @@ describe('addressing a storefront section from the URL', () => {
     // visitor on an empty section.
     renderProfile();
 
-    expect(section('Products')).toBeTruthy();
+    expect(section('Profile')).toBeTruthy();
+    expect(section('Products')).toBeNull();
     expect(section('Services')).toBeNull();
   });
 });
 
 describe('creator profile on mobile', () => {
-  test('(a) Products is the default home when the shop has items', () => {
+  test('opens Profile first and mounts Products only when selected', () => {
     renderProfile();
-
-    // Bio page IS the store — match desktop defaultTab="products".
+    expect(section('Profile')).toBeTruthy();
+    expect(navButton('Profile').getAttribute('aria-pressed')).toBe('true');
+    expect(section('Products')).toBeNull();
+    expect(within(mobileBranch()).queryByTestId('shop-widget')).toBeNull();
+    fireEvent.click(navButton('Products'));
     expect(section('Products')).toBeTruthy();
     expect(within(mobileBranch()).getByTestId('shop-widget')).toBeTruthy();
-    // The Products | About strip belongs to the desktop grid.
-    expect(within(mobileBranch()).queryByTestId('storefront')).toBeNull();
     expect(section('Profile')).toBeNull();
     expect(section('About')).toBeNull();
+    expect(within(mobileBranch()).queryByTestId('storefront')).toBeNull();
+  });
+
+  test('explicit Products deep links still open the catalog', () => {
+    window.history.replaceState({}, '', '/natee?section=products');
+    renderProfile();
+    expect(navButton('Products').getAttribute('aria-pressed')).toBe('true');
+    expect(section('Products')).toBeTruthy();
+    expect(section('Profile')).toBeNull();
   });
 
   test.each(['native', 'cancel', 'clipboard', 'manual'])(
@@ -250,6 +264,7 @@ describe('creator profile on mobile', () => {
         Object.defineProperty(navigator, 'share', {configurable: true, value: mode === 'clipboard' ? undefined : share});
         Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}});
         renderProfile();
+        fireEvent.click(navButton('Products'));
         const catalog = within(section('Products')!);
         fireEvent.click(catalog.getByRole('button', {name: 'Share'}));
         const url = 'https://link.et/test';
@@ -280,6 +295,7 @@ describe('creator profile on mobile', () => {
   test('Products has a sticky creator header, no count, and the original bottom nav', () => {
     renderProfile();
 
+    fireEvent.click(navButton('Products'));
     const title = within(section('Products')!).getByRole('heading', {
       name: 'Products',
       level: 2,
@@ -311,6 +327,7 @@ describe('creator profile on mobile', () => {
         content={[shopWidget]}
       />,
     );
+    fireEvent.click(navButton('Products'));
     const header = within(section('Products')!).getByTestId('mobile-catalog-heading');
     const avatar = header.querySelector('[data-slot="avatar"]')!;
     const name = within(header).getByText(longName);
@@ -340,6 +357,7 @@ describe('creator profile on mobile', () => {
         content={[shopWidget]}
       />,
     );
+    fireEvent.click(navButton('Products'));
     const header = within(section('Products')!).getByTestId('mobile-catalog-heading');
     expect(within(header).getByText('Nathanael')).toBeTruthy();
     expect(within(header).queryByRole('button', {name: 'Share'})).toBeNull();
@@ -372,6 +390,7 @@ describe('creator profile on mobile', () => {
     const user = userEvent.setup();
     renderProfile();
 
+    await user.click(navButton('Products'));
     await user.click(navButton('Profile'));
 
     expect(section('Profile')).toBeTruthy();
@@ -425,8 +444,10 @@ describe('creator profile on mobile', () => {
     // A nav, not a tablist: buttons with aria-pressed, never tabs without
     // tabpanels.
     expect(within(mobileBranch()).queryByRole('tablist')).toBeNull();
+    expect(navButton('Products').getAttribute('aria-pressed')).toBe('false');
+    expect(navButton('Profile').getAttribute('aria-pressed')).toBe('true');
+    await user.click(navButton('Products'));
     expect(navButton('Products').getAttribute('aria-pressed')).toBe('true');
-    expect(navButton('Profile').getAttribute('aria-pressed')).toBe('false');
 
     await user.click(navButton('About'));
 
@@ -437,6 +458,7 @@ describe('creator profile on mobile', () => {
   test('(d) switching resets the scroll to the top', async () => {
     const user = userEvent.setup();
     renderProfile();
+    await user.click(navButton('Products'));
     (window.scrollTo as ReturnType<typeof vi.fn>).mockClear();
 
     await user.click(navButton('Profile'));
@@ -538,8 +560,9 @@ describe('the preview follows the editor tab (A-06)', () => {
   test('the public page (no previewSection) is untouched', () => {
     renderWithSection(undefined);
 
-    // Public load with a shop opens Products; About stays off until tapped.
-    expect(section('Products')).toBeTruthy();
+    // Profile is the public landing section; explicit preview events still switch tabs.
+    expect(section('Profile')).toBeTruthy();
+    expect(section('Products')).toBeNull();
     expect(section('About')).toBeNull();
     expect(window.scrollTo).not.toHaveBeenCalled();
   });

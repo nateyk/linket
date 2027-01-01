@@ -134,8 +134,13 @@ test.describe('SF-12 published storefront and product responsive evidence', () =
 
       const storeResponse = await page.goto(`/${fixture.store_slug}`);
       expect(storeResponse?.ok()).toBe(true);
-      // Creator Profile includes hidden mobile/desktop branches at different sizes.
-      // Select the *visible* published card, not a hidden CSS branch.
+      // Public mobile links now open Profile. Continue into Products to
+      // preserve the catalog and product-detail visual acceptance coverage.
+      if (size.width < 896) {
+        const profile = page.getByRole('button', {name:'Profile', exact:true});
+        await expect(profile).toHaveAttribute('aria-pressed', 'true');
+        await page.getByRole('button', {name:'Products', exact:true}).click();
+      }
       await expect(
         page.getByRole('heading', {level: 3, name: fixture.product_title})
           .filter({visible: true}).first(),
@@ -170,6 +175,7 @@ test.describe('SF-12 published storefront and product responsive evidence', () =
       test.skip(!process.env.LINKET_E2E_PUBLIC_SERVICE_URL, 'Requires the saved SF-12 Appearance seed');
       await page.setViewportSize({width: 320, height: 900});
       expect((await page.goto(`/sf12-appearance-${variant}`))?.ok()).toBe(true);
+      await page.getByRole('button', {name:'Products', exact:true}).click();
       await checkMobileCatalogHeader(page);
 
       // Stress the live rendered row using a temporary synthetic label only.
@@ -202,6 +208,68 @@ test.describe('SF-12 published storefront and product responsive evidence', () =
       await expect(share).toBeFocused();
     });
   }
+
+
+  test('mobile profile opens independently of slow catalog and reuses one product response across rapid tab switches', async ({page}) => {
+    const fixture = loadFixture();
+    await page.setViewportSize({width:390,height:844});
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', {cacheDisabled:true});
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline:false, latency:120, downloadThroughput:240*1024, uploadThroughput:90*1024,
+    });
+    let requests = 0;
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/v1/public/stores/*/digital-products', async route => {
+      requests++;
+      await hold;
+      await route.continue();
+    });
+    const profile = page.getByRole('button',{name:'Profile',exact:true});
+    const products = page.getByRole('button',{name:'Products',exact:true});
+    const product = page.getByRole('heading',{name:fixture.product_title,level:3});
+    try {
+      await page.goto(`/${fixture.store_slug}`, {waitUntil:'commit'});
+      await expect(profile).toHaveAttribute('aria-pressed','true',{timeout:30000});
+      await expect(page.getByRole('heading',{level:1})).toBeVisible();
+      await expect(page.getByTestId('creator-desktop-layout').locator(':scope > *')).toHaveCount(0);
+      await expect(product).toHaveCount(0);
+      const profileReadyMs = await page.evaluate(() => Math.round(performance.now()));
+      await products.click();
+      await expect(products).toHaveAttribute('aria-pressed','true');
+      await expect.poll(() => requests).toBe(1);
+      await expect(page.locator('[data-slot="storefront-card-skeleton"]').first()).toBeVisible();
+      const switchStart = await page.evaluate(() => performance.now());
+      release();
+      await expect(product).toBeVisible({timeout:30000});
+      const productReadyMs = await page.evaluate(start => Math.round(performance.now()-start), switchStart);
+      await profile.click();
+      await expect(profile).toHaveAttribute('aria-pressed','true');
+      const repeatStart = await page.evaluate(() => performance.now());
+      await products.click();
+      await expect(product).toBeVisible();
+      const repeatMs = await page.evaluate(start => Math.round(performance.now()-start), repeatStart);
+      expect(requests).toBe(1);
+      console.log('PUBLIC_STOREFRONT_PROFILE_FIRST', JSON.stringify({width:390,latencyMs:120,downloadKiBps:240,profileReadyMs,productReadyMs,repeatMs,requests}));
+    } finally {
+      release();
+      await cdp.detach();
+    }
+  });
+
+  test('explicit product deep link still opens catalog and resizing mounts only the visible layout', async ({page}) => {
+    const fixture = loadFixture();
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(`/${fixture.store_slug}?section=products`);
+    await expect(page.getByRole('button',{name:'Products',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(page.getByRole('heading',{name:fixture.product_title,level:3})).toBeVisible();
+    await page.setViewportSize({width:1440,height:900});
+    await expect(page.getByRole('heading',{name:fixture.product_title,level:3})).toBeVisible();
+    await expect(page.getByTestId('mobile-catalog-heading')).toHaveCount(0);
+    await expect(page.getByRole('heading',{level:1})).toBeVisible();
+  });
 
   test('keyboard focus reaches the published product action without submitting checkout', async ({page}) => {
     const fixture = loadFixture();
@@ -276,6 +344,8 @@ test.describe('SF-12 optional public service page evidence', () => {
     const storeLoad = await observeColdPublicBuyer(page, /\/build\/assets\/(?:full-application|app-router|linkeable-renderer|public-product-entry-page|public-service-entry-page)-[^/]+\.js$/);
     try {
       await page.goto(`/${fixture.store_slug}`, {waitUntil: 'commit'});
+      await expect(page.getByRole('button', {name:'Profile', exact:true})).toHaveAttribute('aria-pressed','true');
+      await page.getByRole('button', {name:'Products', exact:true}).click();
       await expect(page.getByRole('heading', {name: fixture.product_title}).filter({visible: true}).first()).toBeVisible({timeout: 15000});
       storeLoad.assertNoUnrelatedRequests();
     } finally {

@@ -23,10 +23,12 @@ export function ServicesSection({
   biolink,
   appearance,
   showHeading = true,
+  reuseCatalog = false,
 }: {
   biolink: Biolink;
   appearance?: BiolinkAppearanceConfig | null;
   showHeading?: boolean;
+  reuseCatalog?: boolean;
 }) {
   const [services, setServices] = useState<PublicService[]>([]);
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -40,7 +42,7 @@ export function ServicesSection({
       queryFn: () =>
         apiClient.get(`/api/v1/public/stores/${biolink.id}/services`).then(response => response.data),
       retry: false,
-      staleTime: 0,
+      staleTime: reuseCatalog ? 15_000 : 0,
     })
       .then(response => {
         if (cancelled) return;
@@ -61,7 +63,7 @@ export function ServicesSection({
     return () => {
       cancelled = true;
     };
-  }, [biolink.id]);
+  }, [biolink.id, reuseCatalog]);
 
   const emptySurfaceClassName = cn(
     biolinkSurfaceClassName,

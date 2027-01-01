@@ -1,6 +1,9 @@
+/** @vitest-environment jsdom */
 import fs from 'node:fs';
 import path from 'node:path';
-import {describe, expect, test} from 'vitest';
+import {beforeEach, describe, expect, test, vi} from 'vitest';
+import {apiClient, queryClient} from '@common/http/query-client';
+import {loadPublicStoreProducts, PUBLIC_CATALOG_FRESH_MS} from './shop-widget-renderer';
 import {resolveBiolinkButtonAppearance} from '@app/short-links/renderers/biolink-renderer/biolink-appearance';
 
 describe('ShopWidgetRenderer product loading', () => {
@@ -121,5 +124,37 @@ describe('ShopWidgetRenderer product action appearance', () => {
         '--biolink-button-text': 'var(--color-primary-foreground)',
       });
     }
+  });
+});
+
+vi.mock('@common/http/query-client', async () => {
+  const {QueryClient} = await import('@tanstack/react-query');
+  return {apiClient:{get:vi.fn()},queryClient:new QueryClient()};
+});
+
+describe('public catalog request reuse', () => {
+  beforeEach(() => {
+    queryClient.clear();
+    vi.mocked(apiClient.get).mockReset();
+  });
+  test('prefetch and tab activation deduplicate, then reuse only fresh store-specific data', async () => {
+    const payload = {data:[{id:12,title:'Digital guide'}]};
+    vi.mocked(apiClient.get).mockResolvedValue({data:payload});
+    const prefetched = loadPublicStoreProducts(31,PUBLIC_CATALOG_FRESH_MS);
+    const selected = loadPublicStoreProducts(31,PUBLIC_CATALOG_FRESH_MS);
+    expect(await prefetched).toEqual(payload);
+    expect(await selected).toEqual(payload);
+    expect(await loadPublicStoreProducts(31,PUBLIC_CATALOG_FRESH_MS)).toEqual(payload);
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    await loadPublicStoreProducts(32,PUBLIC_CATALOG_FRESH_MS);
+    expect(apiClient.get).toHaveBeenLastCalledWith('/api/v1/public/stores/32/digital-products');
+    await loadPublicStoreProducts(31);
+    expect(apiClient.get).toHaveBeenCalledTimes(3);
+  });
+  test('failed warm request can be retried by the actual catalog', async () => {
+    vi.mocked(apiClient.get).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({data:{data:[]}});
+    await expect(loadPublicStoreProducts(31,PUBLIC_CATALOG_FRESH_MS)).rejects.toThrow('offline');
+    await expect(loadPublicStoreProducts(31,PUBLIC_CATALOG_FRESH_MS)).resolves.toEqual({data:[]});
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
   });
 });
