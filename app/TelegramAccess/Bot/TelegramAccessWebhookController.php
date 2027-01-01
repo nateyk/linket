@@ -24,6 +24,7 @@ final class TelegramAccessWebhookController extends Controller
     public function handle(Request $request): Response
     {
         abort_unless(config('telegram-access.webhook_enabled'), 404);
+        abort_if(config('telegram-access.qa_only') && $request->getHost() !== 'linket.agrigebeya.com', 404);
         $secret = (string) config('telegram-access.webhook_secret');
         $provided = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
         abort_unless(preg_match('/\A[A-Za-z0-9_-]{32,256}\z/D', $secret), 401);
