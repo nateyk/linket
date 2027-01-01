@@ -107,6 +107,7 @@ class TelegramAccessCommerceTest extends TestCase
     private function prepareSyntheticGateway(): void
     {
         config()->set('telegram-access.commerce_enabled', true);
+        $this->mock(\App\TelegramAccess\Bot\TelegramChatHealth::class)->shouldReceive('verify')->once();
         Notification::fake();
         Bus::fake([SendStorefrontReceipt::class, DeliverStorefrontOrder::class]);
         Http::preventStrayRequests();
