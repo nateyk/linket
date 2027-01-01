@@ -35,7 +35,7 @@ final class TelegramChatVerifier
     private function assertPrivateChat(array $chat, int $chatId): void
     {
         throw_unless(($chat['id'] ?? null) === $chatId, DomainException::class, 'Telegram chat identity did not match.');
-        throw_unless(in_array($chat['type'] ?? null, ['group', 'supergroup', 'channel'], true), DomainException::class, 'Choose a Telegram group or channel.');
+        throw_unless(in_array($chat['type'] ?? null, ['supergroup', 'channel'], true), DomainException::class, 'Choose a private supergroup or channel.');
         throw_unless(empty($chat['username']), DomainException::class, 'Paid access requires a private Telegram chat.');
         throw_unless(empty($chat['active_usernames']), DomainException::class, 'Paid access requires a private Telegram chat.');
     }
