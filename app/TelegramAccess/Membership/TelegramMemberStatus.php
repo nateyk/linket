@@ -18,7 +18,7 @@ enum TelegramMemberStatus: string
 
         return match ($evidence['status'] ?? null) {
             'member' => self::Member,
-            'restricted' => ($evidence['is_member'] ?? null) === true ? self::Member : self::Unknown,
+            'restricted' => self::Unknown,
             'creator', 'administrator' => self::Administrative,
             'left' => self::Left,
             'kicked' => self::Banned,
