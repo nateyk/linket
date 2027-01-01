@@ -14,6 +14,7 @@ use DomainException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TelegramAccessGrantTest extends TestCase
@@ -133,6 +134,66 @@ class TelegramAccessGrantTest extends TestCase
         $this->assertFalse($this->hasAccess($buyer, $chatId, $at));
         $buyer->forceFill(['email_verified_at' => now()])->save();
         $this->assertTrue($this->hasAccess($buyer, $chatId, $at));
+    }
+
+    #[DataProvider('invalidSnapshotCases')]
+    public function testInvalidSnapshotIsRejected(string $target, array $changes): void
+    {
+        [$order, $chatId, $buyer] = $this->fixture();
+        match ($target) {
+            'order' => $order->update($changes),
+            'creator' => $order->update(['creator_id' => $buyer->id]),
+            'product' => DigitalProduct::query()->whereKey($order->digital_product_id)->update($changes),
+            'chat' => DB::table('telegram_access_chats')->where('id', $chatId)->update($changes),
+            'offer' => DB::table('telegram_access_offers')->where('digital_product_id', $order->digital_product_id)->update($changes),
+            'missing_offer' => DB::table('telegram_access_offers')->where('digital_product_id', $order->digital_product_id)->delete(),
+        };
+
+        $this->expectException(DomainException::class);
+        app(TelegramAccessGrantService::class)->snapshotForOrder($order->id);
+    }
+
+    public static function invalidSnapshotCases(): array
+    {
+        return [
+            'free order' => ['order', ['gross_amount_cents' => 0]],
+            'wrong creator' => ['creator', []],
+            'wrong type' => ['product', ['type' => 'digital']],
+            'unapproved offer' => ['product', ['status' => 'draft']],
+            'unverified chat' => ['chat', ['verified_at' => null]],
+            'unsupported chat' => ['chat', ['chat_type' => 'private']],
+            'positive chat id' => ['chat', ['telegram_chat_id' => 12345]],
+            'unsupported duration' => ['offer', ['duration_days' => 2]],
+            'missing offer' => ['missing_offer', []],
+        ];
+    }
+
+    #[DataProvider('invalidActivationCases')]
+    public function testInvalidPaidOrderCannotActivate(array $changes): void
+    {
+        [$order] = $this->fixture();
+        $service = app(TelegramAccessGrantService::class);
+        $service->snapshotForOrder($order->id);
+        $order->update(['status' => 'paid', 'paid_at' => now(), ...$changes]);
+        $this->expectException(DomainException::class);
+        $service->activateForOrder($order->id);
+    }
+
+    public static function invalidActivationCases(): array
+    {
+        return [
+            'missing verified payment time' => [['paid_at' => null]],
+            'zero purchase amount' => [['gross_amount_cents' => 0]],
+        ];
+    }
+
+    public function testUnpaidOrderCannotBeRevokedAsRefunded(): void
+    {
+        [$order] = $this->fixture();
+        $service = app(TelegramAccessGrantService::class);
+        $service->snapshotForOrder($order->id);
+        $this->expectException(DomainException::class);
+        $service->revokeRefundedOrder($order->id);
     }
 
     private function hasAccess(User $buyer, int $chatId, CarbonImmutable $at): bool
