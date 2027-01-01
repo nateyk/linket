@@ -101,6 +101,7 @@ export type PublicDigitalProduct = {
   chapters_count?: number | null;
   cover?: {url: string} | null;
   files_count?: number;
+  telegram_duration_days?: number | null;
   samples?: PublicProductSample[];
 };
 
@@ -1113,7 +1114,7 @@ function OrderConfirmationDialog({
             </p>
           )}
 
-          {!free && (!isCourse || !!order.downloads?.length) && (
+          {!free && data.product.type !== 'telegram_access' && (!isCourse || !!order.downloads?.length) && (
             <DownloadList appearance={data.appearance} downloads={order.downloads ?? []} />
           )}
 
