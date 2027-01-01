@@ -26,6 +26,7 @@ class AdminDigitalProductResource extends JsonResource
             'learning_outcomes' => $this->learning_outcomes,
             'type' => $this->type ?? 'digital',
             'is_course' => ($this->type ?? 'digital') === 'course',
+            'telegram_access' => $this->when($this->resource->isTelegramAccess(), fn () => app(\App\TelegramAccess\TelegramOfferService::class)->adminTerms($this->resource)),
             'status' => $this->status,
             'rejection_reason' => $this->rejection_reason,
             'review_requested_at' => $this->review_requested_at,
