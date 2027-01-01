@@ -24,6 +24,8 @@ on:
       - 'resources/client/account-settings/**'
       - 'resources/client/dashboard/layout/**'
       - 'tests/e2e/product-creation-responsive.spec.ts'
+      - 'tests/e2e/telegram-access-editor.spec.ts'
+      - 'resources/client/dashboard/telegram-access/**'
       - 'tests/e2e/course-builder-quiz.spec.ts'
       - 'tests/e2e/creator-login-helper.ts'
       - 'tests/e2e/product-creation-contrast-locales.spec.ts'
@@ -251,7 +253,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$APP_ENV" == "testing" && "$DB_DATABASE" == "belink_test" ]]
-          npx playwright test tests/e2e/product-creation-responsive.spec.ts tests/e2e/course-builder-quiz.spec.ts \
+          npx playwright test tests/e2e/product-creation-responsive.spec.ts tests/e2e/course-builder-quiz.spec.ts tests/e2e/telegram-access-editor.spec.ts \
             --project=chromium --workers=1 --retries=0 \
             --grep-invert 'smoke: isolated creator can authenticate' --output=test-results/editors --trace=retain-on-failure
 
