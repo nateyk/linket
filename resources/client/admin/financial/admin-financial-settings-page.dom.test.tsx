@@ -225,6 +225,27 @@ describe('Admin Chapa environment controls', () => {
     expect(api.put).not.toHaveBeenCalled();
   });
 
+  it('marks previously loaded providers unknown after a failed refresh and recovers on retry', async () => {
+    const original = api.get.getMockImplementation()!;
+    let mode: 'available' | 'error' = 'available';
+    api.get.mockImplementation((url: string) => {
+      if (url.endsWith('/chapa-payout-destinations') && mode === 'error') return Promise.reject(new Error('Provider timeout'));
+      return original(url);
+    });
+    view();
+    await screen.findByText('Platform Chapa environments');
+    fireEvent.click(screen.getByRole('tab', {name: 'Payout methods'}));
+    expect(await screen.findAllByText('Available at Chapa')).toHaveLength(2);
+    mode = 'error';
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh availability'}));
+    expect(await screen.findAllByText('Availability unknown')).toHaveLength(3);
+    expect(screen.getByRole('switch', {name: 'Awash Bank payouts'}).getAttribute('aria-checked')).toBe('true');
+    mode = 'available';
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh availability'}));
+    expect(await screen.findAllByText('Available at Chapa')).toHaveLength(2);
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
   it('preserves the financial reconciliation panel', async () => {
     view();
     await screen.findByText('Platform Chapa environments');
