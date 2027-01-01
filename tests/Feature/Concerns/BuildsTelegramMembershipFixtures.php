@@ -4,6 +4,7 @@ namespace Tests\Feature\Concerns;
 
 use App\TelegramAccess\Bot\TelegramAccessBotReader;
 use App\TelegramAccess\Bot\TelegramAccessBotTransport;
+use App\TelegramAccess\Bot\TelegramChatHealth;
 use App\TelegramAccess\TelegramAccessGrantService;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
@@ -37,7 +38,7 @@ trait BuildsTelegramMembershipFixtures
         return [$product, $buyer, $chatId, $grant];
     }
 
-    private function bindTelegramResponses(array $results, array &$history): void
+    private function bindTelegramResponses(array $results, array &$history, bool $verifyChatHealth = false): void
     {
         config()->set('telegram-access.bot_token', '123456789:synthetic_token_for_tests_only');
         config()->set('telegram-access.membership_enabled', true);
@@ -49,6 +50,11 @@ trait BuildsTelegramMembershipFixtures
         $stack = HandlerStack::create(new MockHandler($responses));
         $stack->push(Middleware::history($history));
         $client = new Client(['handler' => $stack]);
+        if (!$verifyChatHealth) {
+            $health = \Mockery::mock(TelegramChatHealth::class);
+            $health->shouldReceive('verify')->andReturnNull();
+            $this->app->instance(TelegramChatHealth::class, $health);
+        }
         $this->app->instance(TelegramAccessBotReader::class, new TelegramAccessBotReader($client));
         $this->app->instance(TelegramAccessBotTransport::class, new TelegramAccessBotTransport($client));
     }
