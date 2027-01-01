@@ -5,7 +5,7 @@ import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {Component} from './admin-commerce-insights';
 
-const fixture = vi.hoisted(() => ({mode: 'success', response: {} as any, requestParams: [] as any[], start: '2026-10-01', end: '2026-10-31', resolvePending: undefined as ((value: unknown) => void) | undefined}));
+const fixture = vi.hoisted(() => ({mode: 'success', chartError: false, response: {} as any, requestParams: [] as any[], start: '2026-10-01', end: '2026-10-31', resolvePending: undefined as ((value: unknown) => void) | undefined}));
 vi.mock('@common/http/query-client', () => ({apiClient: {get: async (_url: string, options: any) => {
   fixture.requestParams.push(options.params);
   if (fixture.mode === 'loading') return new Promise(resolve => {fixture.resolvePending = resolve;});
@@ -18,8 +18,8 @@ vi.mock('@ui/i18n/formatted-number', () => ({FormattedNumber: ({value}: any) => 
 vi.mock('@ui/i18n/formatted-currency', () => ({FormattedCurrency: ({valueInCents}: any) => <>{valueInCents} cents</>}));
 vi.mock('@ui/i18n/formatted-date', () => ({FormattedDate: ({date}: any) => <>{date}</>}));
 vi.mock('@ui/i18n/selected-locale', () => ({useSelectedLocale: () => ({localeCode: 'en'})}));
-vi.mock('@shadcn/chart/chart', () => ({Chart: {Container: ({children}: any) => <div>{children}</div>, Tooltip: () => null, TooltipContent: () => null}}));
-vi.mock('recharts', () => ({Area: () => null, AreaChart: ({children}: any) => <div>{children}</div>, CartesianGrid: () => null, XAxis: () => null, YAxis: () => null}));
+vi.mock('@shadcn/chart/chart', () => ({Chart: {Container: ({children}: any) => {if (fixture.chartError) throw new Error('chart unavailable'); return <div>{children}</div>;}, Tooltip: ({content}: any) => content ?? null, TooltipContent: ({labelFormatter}: any) => <span data-testid="tooltip-label">{labelFormatter('2026-10-01')}</span>}}));
+vi.mock('recharts', () => ({Area: ({name}: any) => <span>{name}</span>, AreaChart: ({children, data}: any) => <div><output data-testid="chart-data">{JSON.stringify(data)}</output>{children}</div>, CartesianGrid: () => null, XAxis: ({tickFormatter}: any) => tickFormatter ? <span data-testid="axis-label">{tickFormatter('2026-10-01')}</span> : null, YAxis: () => null}));
 
 const empty = {
   data: {
@@ -30,7 +30,7 @@ const empty = {
   },
 };
 
-beforeEach(() => { fixture.mode = 'success'; fixture.response = structuredClone(empty); fixture.requestParams = []; fixture.start = '2026-10-01'; fixture.end = '2026-10-31'; fixture.resolvePending = undefined; });
+beforeEach(() => { fixture.mode = 'success'; fixture.chartError = false; fixture.response = structuredClone(empty); fixture.requestParams = []; fixture.start = '2026-10-01'; fixture.end = '2026-10-31'; fixture.resolvePending = undefined; });
 afterEach(cleanup);
 function renderPage() {
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
@@ -58,6 +58,12 @@ it('renders Chapa net sales, subscription revenue and product rankings from API 
   expect(screen.getByText('Chapa subscription revenue')).toBeTruthy();
   expect(screen.getByText('Chapa guide')).toBeTruthy();
   expect(screen.queryByText('Pending verifications')).toBeNull();
+  expect(await screen.findByText('Gross sales (ETB)')).toBeTruthy();
+  await waitFor(() => expect(screen.getAllByTestId('chart-data')).toHaveLength(2));
+  const charts = screen.getAllByTestId('chart-data');
+  expect(JSON.parse(charts[0].textContent!)[0]).toMatchObject({grossSales: 150, netSales: 125});
+  expect(JSON.parse(charts[1].textContent!)).toEqual([{date: '2026-10-01', new_creators: 2}]);
+  expect(screen.getByTestId('axis-label').textContent).toBe(screen.getByTestId('tooltip-label').textContent);
   expect(fixture.requestParams).toContainEqual({start_date: '2026-10-01', end_date: '2026-10-31', timezone: 'UTC'});
 });
 
@@ -114,4 +120,17 @@ it('retries a failed current date range without exposing prior financial results
   fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
   expect(await screen.findByText('No sales in this period')).toBeTruthy();
   expect(fixture.requestParams.at(-1)).toEqual({start_date: '2026-11-01', end_date: '2026-11-30', timezone: 'UTC'});
+});
+
+it('keeps the financial summary and tables visible when both chart components throw', async () => {
+  fixture.chartError = true;
+  fixture.response.data.sales.net_sales_cents = 12500;
+  fixture.response.data.trend = [{date: '2026-10-01', paid_orders: 1, gross_sales_cents: 15000, refunds_cents: 2500, net_sales_cents: 12500}];
+  fixture.response.data.creator_trend = [{date: '2026-10-01', new_creators: 2}];
+  renderPage();
+  await waitFor(() => expect(screen.getAllByRole('alert').filter(alert => alert.textContent?.includes('Unable to load chart'))).toHaveLength(2));
+  expect(screen.getAllByRole('button', {name: 'Reload page'})).toHaveLength(2);
+  expect(screen.getAllByText('12500 cents').length).toBeGreaterThan(0);
+  expect(screen.getByText('Recent sales')).toBeTruthy();
+  expect(screen.queryByText('Unable to load Linket insights')).toBeNull();
 });
