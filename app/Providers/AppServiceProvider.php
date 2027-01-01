@@ -95,16 +95,7 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->booted(function (): void {
-            if (app()->bound('clockwork')) {
-                app('clockwork')->shouldCollect()->except([
-                    '/api/v1/public/(?:stores|biolinks)/[^/]+/digital-products/[^/]+/checkout',
-                    '/api/v1/(?:storefront/products|digital-products)/[^/]+/checkout',
-                    '/api/v1/telegram-access/.*',
-                    '/integrations/telegram-access/webhook',
-                ]);
-            }
-        });
+        $this->excludeSensitiveClockworkRoutes();
 
         Event::listen(FileUploaded::class, ConvertUploadedLinkImageToWebp::class);
         $this->registerTelegramNotificationListeners();
@@ -207,6 +198,20 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerCourseRoutes();
         $this->registerProductStatisticsRoutes();
+    }
+
+    private function excludeSensitiveClockworkRoutes(): void
+    {
+        $this->app->booted(function (): void {
+            if (app()->bound('clockwork')) {
+                app('clockwork')->shouldCollect()->except([
+                    '/api/v1/public/(?:stores|biolinks)/[^/]+/digital-products/[^/]+/checkout',
+                    '/api/v1/(?:storefront/products|digital-products)/[^/]+/checkout',
+                    '/api/v1/telegram-access/.*',
+                    '/integrations/telegram-access/webhook',
+                ]);
+            }
+        });
     }
 
     private function registerCourseRoutes(): void
