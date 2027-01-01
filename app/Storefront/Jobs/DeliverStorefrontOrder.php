@@ -61,8 +61,7 @@ class DeliverStorefrontOrder implements ShouldBeUnique, ShouldQueue
                 return;
             }
 
-            $this->grantDownloads($order);
-            $this->grantCourse($order);
+            $this->grantPurchasedAccess($order);
             $order->update([
                 'delivery_status' => StorefrontOrder::DELIVERY_DELIVERED,
                 'delivered_at' => now(),
@@ -70,6 +69,19 @@ class DeliverStorefrontOrder implements ShouldBeUnique, ShouldQueue
             ]);
             SendStorefrontReceipt::dispatch($order->id)->afterCommit();
         });
+    }
+
+    private function grantPurchasedAccess(StorefrontOrder $order): void
+    {
+        $telegram = app(\App\TelegramAccess\TelegramAccessCommerce::class);
+        if ($telegram->handlesOrder($order)) {
+            $telegram->activatePurchase($order);
+
+            return;
+        }
+
+        $this->grantDownloads($order);
+        $this->grantCourse($order);
     }
 
     private function grantDownloads(StorefrontOrder $order): void
