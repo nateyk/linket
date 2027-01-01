@@ -84,6 +84,21 @@ class PayoutDestinationAvailabilityTest extends TestCase
         $this->assertDatabaseMissing('payout_requests', ['creator_id' => $creator->id]);
     }
 
+    public function testUnsupportedLegacyAccountCannotRequestWithdrawal(): void
+    {
+        $creator = $this->createVerifiedCreator();
+        $this->creditSale($creator, 10000);
+        $account = $this->createPayoutMethod($creator);
+        $account->update(['bank_code' => 'legacy']);
+        $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')->never();
+
+        $this->stateful()->actingAs($creator);
+        $this->postJson('/api/v1/items/payout-requests', [
+            'amount_cents' => 1000, 'payout_method_id' => $account->id,
+        ])->assertUnprocessable()->assertJsonValidationErrorFor('withdrawal_method');
+        $this->assertDatabaseMissing('payout_requests', ['creator_id' => $creator->id]);
+    }
+
     public function testAccountChangedDuringCatalogReadCannotReserveFunds(): void
     {
         $creator = $this->createVerifiedCreator();
