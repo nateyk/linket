@@ -62,6 +62,8 @@ final class ChapaStorefrontCheckout
                 'reference' => $reference,
             ]);
 
+            app(\App\TelegramAccess\TelegramAccessCommerce::class)->capturePurchase($product, $order);
+
             $attempt = StorefrontPaymentAttempt::query()->create([
                 'order_id' => $order->id,
                 'merchant_reference' => $reference,
@@ -128,6 +130,7 @@ final class ChapaStorefrontCheckout
 
     private function validateProductAndCreator(DigitalProduct $product, User $creator): void
     {
+        app(\App\TelegramAccess\TelegramAccessCommerce::class)->assertCheckoutAllowed($product);
         abort_if($creator->isBanned(), 403, __('Temporarily unavailable.'));
         abort_unless(strtoupper((string) $product->currency) === 'ETB', 422);
         abort_unless((int) $product->price_cents >= 100, 422);
