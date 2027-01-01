@@ -52,8 +52,11 @@ class DigitalProduct extends StorefrontModel
                     $course->where('digital_products.type', 'course')
                         ->whereHas('course', fn ($course) => $course->whereNotNull('published_at'));
                 });
+                \App\TelegramAccess\TelegramOfferVisibility::append($query);
             });
     }
+
+    public function telegramOffer(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(\App\TelegramAccess\Models\TelegramAccessOffer::class, 'digital_product_id'); }
 
     public function course(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(\App\Courses\Models\Course::class); }
     public function isCourse(): bool { return ($this->type ?? 'digital') === 'course'; }
