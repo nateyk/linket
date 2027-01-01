@@ -405,6 +405,10 @@ function DigitalProductForm() {
           );
           if (cancelled) return;
           const item = response.data.data as Product;
+          if (item.type === 'telegram_access') {
+            navigate(`/dashboard/items/${item.id}/telegram`, {replace: true});
+            return;
+          }
           if (item.type === 'course') {
             navigate(
               `/dashboard/items/${item.id}/course?notice=moved-to-builder`,
