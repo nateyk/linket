@@ -8,7 +8,9 @@ use App\TelegramAccess\TelegramAccessQaConfiguration;
 return TelegramAccessQaConfiguration::build(
     (string) env('APP_URL', ''),
     env('TELEGRAM_ACCESS_QA_ENABLED', false) === true,
-    (string) env('TELEGRAM_ACCESS_QA_BOT_TOKEN', ''),
-    (string) env('TELEGRAM_ACCESS_QA_BOT_USERNAME', ''),
-    (string) env('TELEGRAM_ACCESS_QA_WEBHOOK_SECRET', ''),
+    [
+        'token' => (string) env('TELEGRAM_ACCESS_QA_BOT_TOKEN', ''),
+        'username' => (string) env('TELEGRAM_ACCESS_QA_BOT_USERNAME', ''),
+        'secret' => (string) env('TELEGRAM_ACCESS_QA_WEBHOOK_SECRET', ''),
+    ],
 );
