@@ -383,6 +383,69 @@ describe('CreatorWithdrawalsPage', () => {
     expect(mockApiClient.post).not.toHaveBeenCalled();
   });
 
+  it('rechecks invalid and empty catalogs without changing the selected account', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: mockDestinations}})
+      .mockResolvedValueOnce({data: {data: null}})
+      .mockResolvedValueOnce({data: {data: [null]}})
+      .mockResolvedValueOnce({data: {data: [{}]}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: [{code: 'telebirr'}]}});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
+    const confirm = screen.getByRole('button', {name: /Confirm withdrawal/i});
+    const unknown = 'Payout availability could not be verified. Please try again shortly.';
+    expect(await screen.findByText(unknown)).toBeTruthy();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      fireEvent.click(screen.getByRole('button', {name: 'Refresh availability'}));
+      expect(await screen.findByText(unknown)).toBeTruthy();
+      expect(confirm).toHaveProperty('disabled', true);
+    }
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh availability'}));
+    expect(await screen.findByText('None of your approved payout accounts are currently available. Please try again later.')).toBeTruthy();
+    expect(confirm).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh availability'}));
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    expect(screen.getByRole('combobox', {name: 'Destination account'}).textContent).toContain('Telebirr');
+    expect(mockApiClient.post).not.toHaveBeenCalled();
+  });
+
+  it('rechecks availability after a rejected withdrawal request without resubmitting it', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: mockDestinations}})
+      .mockResolvedValueOnce({data: {data: [{code: 'telebirr'}, {code: 'cbe'}]}})
+      .mockResolvedValueOnce({data: {data: [{code: 'cbe'}]}});
+    mockApiClient.post.mockRejectedValueOnce(new Error('Bank temporarily unavailable'));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
+    const confirm = screen.getByRole('button', {name: /Confirm withdrawal/i});
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    fireEvent.click(confirm);
+    expect(await screen.findByText('Temporarily unavailable')).toBeTruthy();
+    expect(confirm).toHaveProperty('disabled', true);
+    expect(mockApiClient.post).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('combobox', {name: 'Destination account'}).textContent).toContain('Telebirr');
+  });
+
+  it('does not select accounts disabled by their shared method or lacking a catalog code', async () => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: []}})
+      .mockResolvedValueOnce({data: {data: [
+        {...mockDestinations[0], withdrawal_method: {...mockDestinations[0].withdrawal_method, is_active: false}},
+        {...mockDestinations[1], bank_code: null},
+        {...mockDestinations[1], id: 3, bank_code: 'dashen', bank_enabled: false},
+      ]}})
+      .mockResolvedValueOnce({data: {data: [{code: 'telebirr'}, {code: 'cbe'}, {code: 'dashen'}]}});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /Request withdrawal/i}));
+    expect(await screen.findByText('Temporarily unavailable')).toBeTruthy();
+    expect(screen.getAllByText('Disabled')).toHaveLength(2);
+    expect(screen.getByRole('button', {name: /Confirm withdrawal/i})).toHaveProperty('disabled', true);
+    expect(mockApiClient.post).not.toHaveBeenCalled();
+  });
+
   it('enforces the selected approved bank method limits and caps Max accordingly', async () => {
     renderPage();
 
@@ -638,6 +701,20 @@ describe('CreatorWithdrawalsPage', () => {
     expect(screen.getAllByText(label)).toHaveLength(2);
     expect(screen.getAllByText('telebirr')).toHaveLength(1);
     expect(screen.getAllByText('•••• 1234')).toHaveLength(2);
+    expect(mockApiClient.post).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {status: 'processing', provider_status: null, latest_payout_intent: {status: 'submitted'}, description: 'Transfer submission is not yet confirmed. Linket will verify its existing reference.'},
+    {status: 'processing', provider_status: null, latest_payout_intent: {status: 'provider_pending'}, description: 'Your withdrawal has been approved and queued with our payout provider for settlement.'},
+    {status: 'processing', provider_status: 'pending', latest_payout_intent: null, description: 'Your withdrawal has been approved and queued with our payout provider for settlement.'},
+  ])('reports the actual transfer state in details', async ({description, ...state}) => {
+    mockApiClient.get.mockResolvedValueOnce({data: {summary: mockSummary}})
+      .mockResolvedValueOnce({data: {data: [{...mockPayouts[0], ...state}]}})
+      .mockResolvedValueOnce({data: {data: mockDestinations}});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', {name: /View details/i}));
+    expect(await screen.findByText(description)).toBeTruthy();
     expect(mockApiClient.post).not.toHaveBeenCalled();
   });
 
