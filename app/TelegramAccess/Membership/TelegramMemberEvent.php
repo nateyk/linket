@@ -18,7 +18,13 @@ final readonly class TelegramMemberEvent
         $user = data_get($payload, 'new_chat_member.user.id');
         $date = $payload['date'] ?? null;
         $botId = TelegramAccessBotId::configured();
-        if (!self::validIdentity($payload, $chat, $user) || !self::validDate($date) || $botId === null) {
+        if ($botId === null) {
+            return null;
+        }
+        if (!self::validIdentity($payload, $chat, $user)) {
+            return null;
+        }
+        if (!self::validDate($date)) {
             return null;
         }
 
