@@ -29,8 +29,8 @@ class PayoutDestinationAvailabilityTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $bank = $this->createPayoutMethod($creator, $workspaceId);
-        $wallet = $this->createPayoutMethod($creator, $workspaceId);
+        $bank = $this->createPayoutMethod($creator);
+        $wallet = $this->createPayoutMethod($creator);
         $wallet->update(['bank_code' => 'telebirr']);
         $bank->update(['is_default' => true]);
         $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
@@ -57,7 +57,7 @@ class PayoutDestinationAvailabilityTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $account = $this->createPayoutMethod($creator, $workspaceId);
+        $account = $this->createPayoutMethod($creator);
         $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
             ->once()->andThrow(new \App\Payments\Chapa\Exceptions\ChapaBankCatalogException('provider_unavailable'));
 
@@ -73,7 +73,7 @@ class PayoutDestinationAvailabilityTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $account = $this->createPayoutMethod($creator, $workspaceId);
+        $account = $this->createPayoutMethod($creator);
         settings()->save(['marketplace.payout_bank.cbe.enabled' => 0]);
         $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')->never();
 
@@ -89,7 +89,7 @@ class PayoutDestinationAvailabilityTest extends TestCase
         $creator = $this->createVerifiedCreator();
         $workspaceId = $creator->workspaces()->first()->id;
         $this->creditSale($creator, 10000);
-        $account = $this->createPayoutMethod($creator, $workspaceId);
+        $account = $this->createPayoutMethod($creator);
         $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
             ->once()->andReturnUsing(function () use ($account): array {
                 $account->update(['destination' => '9876543210']);
