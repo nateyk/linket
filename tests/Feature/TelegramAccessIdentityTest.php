@@ -23,6 +23,8 @@ class TelegramAccessIdentityTest extends TestCase
         $this->assertSame(hash('sha256', $challenge->token), $stored->token_hash);
         $this->assertNotSame($challenge->token, $stored->token_hash);
         $this->assertNull($service->captureFromPrivateMessage('ta_invalid', $this->privateMessage(1001)));
+        $this->assertNull($service->captureFromPrivateMessage('ta_' . str_repeat('a', 48), $this->privateMessage(1001)));
+        $this->assertNull($service->captureFromPrivateMessage($challenge->token, ['chat' => ['id' => 1001, 'type' => 'private']]));
         $this->assertNull($service->captureFromPrivateMessage($challenge->token, $this->privateMessage(1001, chatType: 'group')));
         $this->assertNull($service->captureFromPrivateMessage($challenge->token, $this->privateMessage(1001, chatId: 1002)));
         $this->assertNull($service->captureFromPrivateMessage($challenge->token, $this->privateMessage(1001, isBot: true)));
@@ -61,6 +63,11 @@ class TelegramAccessIdentityTest extends TestCase
         $this->assertFalse($service->confirm($user->id, $new->id, $code));
         $this->assertDatabaseHas('telegram_access_link_challenges', ['public_id' => $new->id, 'failed_attempts' => 5]);
         $this->assertDatabaseMissing('telegram_access_identities', ['user_id' => $user->id]);
+
+        $late = $service->issue($user->id);
+        $lateCode = $service->captureFromPrivateMessage($late->token, $this->privateMessage(1002));
+        DB::table('telegram_access_link_challenges')->where('public_id', $late->id)->update(['expires_at' => now()->subMinute()]);
+        $this->assertFalse($service->confirm($user->id, $late->id, $lateCode));
     }
 
     public function testIdentityCannotBeClaimedBySecondLinketAccount(): void
