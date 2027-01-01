@@ -39,6 +39,9 @@ declare module '@ui/bootstrap-data/bootstrap-data' {
      * App\Storefront\ProductFileFormats. Optional so older cached pages
      * keep working; consumers must fall back to uploading_types.
      */
+    telegram_access_enabled?: boolean;
+    telegram_access_sales_enabled?: boolean;
+    telegram_access_bot_username?: string;
     product_file_formats?: Record<
       'digital' | 'ebook' | 'audio' | 'course',
       {extensions: string[]; accept: string; hint: string}
