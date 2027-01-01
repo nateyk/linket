@@ -158,6 +158,8 @@ class TelegramAccessGrantTest extends TestCase
         return [
             'free order' => ['order', ['gross_amount_cents' => 0]],
             'wrong creator' => ['creator', []],
+            'stale price' => ['product', ['price_cents' => 40000]],
+            'stale currency' => ['product', ['currency' => 'USD']],
             'wrong type' => ['product', ['type' => 'digital']],
             'unapproved offer' => ['product', ['status' => 'draft']],
             'unverified chat' => ['chat', ['verified_at' => null]],
