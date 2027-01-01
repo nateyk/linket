@@ -14,7 +14,8 @@ return new class extends Migration
         });
         Schema::create('telegram_access_member_events', function (Blueprint $table): void {
             $table->unsignedBigInteger('update_id')->primary();
-            $table->foreignId('telegram_access_membership_id')->constrained()->restrictOnDelete();
+            $table->foreignId('telegram_access_membership_id');
+            $table->foreign('telegram_access_membership_id', 'telegram_member_event_membership_fk')->references('id')->on('telegram_access_memberships')->restrictOnDelete();
             $table->unsignedBigInteger('access_bot_user_id');
             $table->boolean('performed_by_access_bot');
             $table->string('old_status', 24);
