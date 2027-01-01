@@ -3,6 +3,7 @@
 namespace App\TelegramAccess\Membership;
 
 use App\TelegramAccess\Bot\TelegramAccessMembershipApi;
+use App\TelegramAccess\Bot\TelegramChatHealth;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -13,6 +14,7 @@ final class TelegramMembershipReconciler
         private readonly MembershipRecords $records,
         private readonly TelegramMembershipPresence $presence,
         private readonly TelegramAccessMembershipApi $api,
+        private readonly TelegramChatHealth $health,
     ) {}
 
     public function reconcile(int $memberId): string
@@ -44,6 +46,7 @@ final class TelegramMembershipReconciler
         }
 
         try {
+            $this->health->verify($context->chatRecordId);
             $status = $this->presence->check($context);
         } catch (Throwable) {
             return 'blocked';
