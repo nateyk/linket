@@ -11,7 +11,7 @@ use Throwable;
 final class TelegramAccessBotTransport
 {
     private const METHODS = [
-        'getMe', 'getChat', 'getChatMember', 'getWebhookInfo', 'createChatInviteLink',
+        'getMe', 'getChat', 'getChatMember', 'getWebhookInfo', 'setWebhook', 'createChatInviteLink',
         'approveChatJoinRequest', 'revokeChatInviteLink', 'unbanChatMember', 'sendMessage',
     ];
 
@@ -20,6 +20,9 @@ final class TelegramAccessBotTransport
     public function call(string $method, array $payload = []): mixed
     {
         throw_unless(in_array($method, self::METHODS, true), DomainException::class, 'Unsupported Telegram access operation.');
+        if (config('telegram-access.qa_only')) {
+            app(\App\TelegramAccess\TelegramAccessQaGate::class)->assertDistinctBot();
+        }
         $token = (string) config('telegram-access.bot_token');
         throw_unless(preg_match('/\A[0-9]{5,16}:[A-Za-z0-9_-]{20,100}\z/D', $token), DomainException::class, 'Telegram access bot is not configured.');
 
