@@ -52,6 +52,8 @@ final class TelegramAccessGrantService
         throw_unless($product->type === self::PRODUCT_TYPE, DomainException::class, 'The order is not a Telegram access offer.');
         throw_unless($product->isApproved(), DomainException::class, 'The Telegram access offer has not been approved.');
         throw_unless((int) $product->user_id === (int) $order->creator_id, DomainException::class, 'The Telegram access offer creator does not match the order.');
+        throw_unless($product->price_cents === $order->gross_amount_cents, DomainException::class, 'The Telegram access offer price changed.');
+        throw_unless(strtoupper($product->currency) === strtoupper($order->currency), DomainException::class, 'The Telegram access offer currency changed.');
     }
 
     private function lockedOffer(DigitalProduct $product): object
