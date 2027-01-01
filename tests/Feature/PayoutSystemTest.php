@@ -763,6 +763,42 @@ class PayoutSystemTest extends TestCase
         $this->assertDatabaseMissing('payout_requests', ['creator_id' => $creator->id]);
     }
 
+    public function testDisabledAccountCannotReserveFundsEvenIfCatalogWouldOfferIt(): void
+    {
+        $creator = $this->createVerifiedCreator();
+        $workspaceId = $creator->workspaces()->first()->id;
+        $this->creditSale($creator, 10000);
+        $account = $this->createPayoutMethod($creator, $workspaceId);
+        settings()->save(['marketplace.payout_bank.cbe.enabled' => 0]);
+        $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')->never();
+
+        $this->stateful()->actingAs($creator);
+        $this->postJson('/api/v1/items/payout-requests', [
+            'amount_cents' => 1000, 'payout_method_id' => $account->id,
+        ])->assertUnprocessable()->assertJsonValidationErrorFor('withdrawal_method');
+        $this->assertDatabaseMissing('payout_requests', ['creator_id' => $creator->id]);
+    }
+
+    public function testAccountChangedDuringCatalogReadCannotReserveFunds(): void
+    {
+        $creator = $this->createVerifiedCreator();
+        $workspaceId = $creator->workspaces()->first()->id;
+        $this->creditSale($creator, 10000);
+        $account = $this->createPayoutMethod($creator, $workspaceId);
+        $this->mock(ChapaPayoutService::class)->shouldReceive('availableBankOptions')
+            ->once()->andReturnUsing(function () use ($account): array {
+                $account->update(['destination' => '9876543210']);
+
+                return [['code' => 'cbe']];
+            });
+
+        $this->stateful()->actingAs($creator);
+        $this->postJson('/api/v1/items/payout-requests', [
+            'amount_cents' => 1000, 'payout_method_id' => $account->id,
+        ])->assertUnprocessable()->assertJsonValidationErrorFor('withdrawal_method');
+        $this->assertDatabaseMissing('payout_requests', ['creator_id' => $creator->id]);
+    }
+
     public function testWorkspacePayoutConfigShowReturnsEmptyConfigWhenUnset(): void
     {
         $creator = $this->createCreator();
