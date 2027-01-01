@@ -2,6 +2,8 @@
 
 namespace App\TelegramAccess;
 
+use App\Payments\Chapa\ChapaProfileMode;
+use App\Storefront\Jobs\DeliverStorefrontOrder;
 use App\Storefront\Models\DigitalProduct;
 use App\Storefront\Models\StorefrontOrder;
 use App\TelegramAccess\Models\TelegramAccessGrant;
@@ -49,6 +51,25 @@ final class TelegramAccessCommerce
     {
         throw_unless($order->isPlatformCollected(), DomainException::class, 'Telegram access requires platform checkout.');
         throw_unless($order->payment_gateway === 'chapa', DomainException::class, 'Telegram access requires Chapa payment.');
+    }
+
+    public function assertVerifiedSettlement(
+        StorefrontOrder $order,
+        array $gatewayAttributes,
+        ?ChapaProfileMode $mode,
+    ): void {
+        $this->assertPlatformOrder($order);
+        throw_unless(($gatewayAttributes['payment_gateway'] ?? null) === 'chapa', DomainException::class, 'Telegram access requires verified Chapa settlement.');
+        throw_unless($mode !== null, DomainException::class, 'Telegram access requires a verified platform merchant profile.');
+    }
+
+    public function queueDelivery(StorefrontOrder $order): void
+    {
+        $order->update([
+            'delivery_status' => StorefrontOrder::DELIVERY_DELIVERING,
+            'delivery_error' => null,
+        ]);
+        DeliverStorefrontOrder::dispatch($order->id)->afterCommit();
     }
 
     public function activatePurchase(StorefrontOrder $order): void
