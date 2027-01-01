@@ -195,4 +195,47 @@ class ChapaV1TransferClientTest extends TestCase
             $this->assertStringNotContainsString('provider-private-response', $exception->getMessage());
         }
     }
+
+    public function testBankCatalogUnavailableAndUnexpectedHttpResponsesAreClassifiedWithoutRetries(): void
+    {
+        $expected = [
+            404 => 'provider_unavailable',
+            408 => 'provider_unavailable',
+            500 => 'provider_unavailable',
+            502 => 'provider_unavailable',
+            418 => 'invalid_response',
+        ];
+        $sequence = Http::fakeSequence('https://api.chapa.co/v1/banks');
+        foreach ($expected as $status => $reason) {
+            $sequence->push([
+                'status' => 'failed',
+                'message' => 'provider-private-response',
+                'data' => [['id' => 10, 'currency' => 'ETB', 'active' => 1, 'is_active' => 1]],
+            ], $status);
+        }
+        $sequence->push([
+            'status' => 'success',
+            'data' => [['id' => 20, 'currency' => 'ETB', 'active' => 1, 'is_active' => 1]],
+        ]);
+
+        $client = new ChapaV1TransferClient();
+        $count = 0;
+        foreach ($expected as $status => $reason) {
+            try {
+                $client->banks('CHASECK_TEST-private');
+                $this->fail('An unsuccessful HTTP response must not return bank options.');
+            } catch (ChapaBankCatalogException $exception) {
+                $this->assertSame($reason, $exception->reason);
+                $this->assertSame($status, $exception->httpStatus);
+                $this->assertNull($exception->retryAfterSeconds);
+                $this->assertSame('Unable to retrieve Chapa payout destinations.', $exception->getMessage());
+                $this->assertNull($exception->getPrevious());
+            }
+            Http::assertSentCount(++$count);
+        }
+
+        $this->assertSame(20, $client->banks('CHASECK_TEST-private')[0]['id']);
+        Http::assertSentCount(++$count);
+        Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+    }
 }
