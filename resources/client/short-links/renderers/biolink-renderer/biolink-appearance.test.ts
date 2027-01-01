@@ -638,9 +638,9 @@ describe('storefront bottom nav appearance wiring', () => {
     expect(layout).toContain('supports-[backdrop-filter]:bg-[var(--biolink-surface)]');
     expect(layout).toContain('inactiveButtonClassName');
     expect(layout).toContain('text-[var(--biolink-muted-text)]');
-    expect(layout).toContain(
-      "return hasProducts ? 'products' : hasServices ? 'services' : 'profile';",
-    );
+    expect(layout).toContain("if (isPreview && hasProducts) return 'products';");
+    expect(layout).toContain("if (isPreview && hasServices) return 'services';");
+    expect(layout).toContain("return 'profile';");
   });
 
   test('follows the appearance label color on the active label span', () => {

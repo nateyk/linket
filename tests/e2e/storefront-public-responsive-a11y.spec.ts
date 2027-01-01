@@ -307,6 +307,11 @@ test.describe('SF-12 optional public service page evidence', () => {
     storefront.searchParams.set('lang', 'am');
     expect((await page.goto(storefront.toString()))?.ok()).toBe(true);
     await expect(page.locator('html')).toHaveAttribute('lang', 'am');
+    const productsTab = page.getByRole('button', {name: 'ምርቶች', exact: true});
+    await expect(productsTab).toBeVisible();
+    await expect(productsTab).toHaveAttribute('aria-pressed', 'false');
+    await productsTab.click();
+    await expect(productsTab).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('ምርቶች', {exact: true}).filter({visible: true}).first()).toBeVisible();
     const storeScreenshot = info.outputPath('sf12-amharic-published-store.png');
     await page.screenshot({path: storeScreenshot, fullPage: true});
@@ -344,7 +349,7 @@ test.describe('SF-12 optional public service page evidence', () => {
     const storeLoad = await observeColdPublicBuyer(page, /\/build\/assets\/(?:full-application|app-router|linkeable-renderer|public-product-entry-page|public-service-entry-page)-[^/]+\.js$/);
     try {
       await page.goto(`/${fixture.store_slug}`, {waitUntil: 'commit'});
-      await expect(page.getByRole('button', {name:'Profile', exact:true})).toHaveAttribute('aria-pressed','true');
+      await expect(page.getByRole('button', {name:'Profile', exact:true})).toHaveAttribute('aria-pressed','true', {timeout: 15000});
       await page.getByRole('button', {name:'Products', exact:true}).click();
       await expect(page.getByRole('heading', {name: fixture.product_title}).filter({visible: true}).first()).toBeVisible({timeout: 15000});
       storeLoad.assertNoUnrelatedRequests();
