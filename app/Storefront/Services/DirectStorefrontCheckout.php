@@ -17,6 +17,8 @@ final class DirectStorefrontCheckout
     /** @param array<string, mixed> $buyer */
     public function create(DigitalProduct $product, Biolink|Store|null $store, array $buyer, ?int $paymentMethodId = null): StorefrontOrder
     {
+        abort_if($product->isTelegramAccess(), 422, __('Telegram access requires platform checkout.'));
+
         return \Illuminate\Support\Facades\DB::transaction(function () use ($product, $store, $buyer, $paymentMethodId): StorefrontOrder {
         $creator = \App\Models\User::query()->whereKey($product->user_id)->lockForUpdate()->firstOrFail();
         $allowance = app(CreatorVerificationAllowance::class);
