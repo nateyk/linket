@@ -324,3 +324,115 @@ test('store settings fits mobile screens and displays the actual default domain'
     await attach(page, info, `store-settings-${width}px`);
   }
 });
+
+
+test('storefront Content starts independently of the About rich editor', async ({page}) => {
+  test.skip(!local, 'Requires isolated loopback + disposable belink_test DB');
+  test.setTimeout(120_000);
+  const data = fixture();
+  const {gzipSync} = await import('node:zlib');
+  const manifest: Record<string, {file: string; imports?: string[]}> =
+    JSON.parse(fs.readFileSync('public/build/manifest.json', 'utf8'));
+  const prefix = 'resources/client/';
+  const aboutEntry = manifest[prefix + 'dashboard/stores/store-editor/creator-about-editor.tsx'];
+  expect(aboutEntry, 'Actual deferred About editor build entry').toBeTruthy();
+  const files = new Set<string>();
+  const visited = new Set<string>();
+  function visit(key: string) {
+    if (visited.has(key)) return;
+    visited.add(key);
+    const entry = manifest[key];
+    if (!entry) throw new Error('Missing manifest asset: ' + key);
+    if (entry.file.endsWith('.js')) files.add(entry.file);
+    for (const child of entry.imports ?? []) visit(child);
+  }
+  for (const entry of ['main.tsx', 'creator-dashboard-app.tsx',
+    'dashboard/layout/app-dasbboard-layout.tsx',
+    'dashboard/stores/store-editor/store-editor-page.tsx']) visit(prefix + entry);
+  expect(files.has(aboutEntry.file)).toBe(false);
+  const gzipBytes = [...files].reduce((sum, file) =>
+    sum + gzipSync(fs.readFileSync('public/build/' + file)).length, 0);
+  console.log('STOREFRONT_EDITOR_BUILD', JSON.stringify({chunks: files.size, gzipBytes}));
+
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/login');
+  await page.getByRole('textbox', {name: 'Email Address'}).fill('e2e-buyer-creator@example.test');
+  await page.getByRole('textbox', {name: 'Password'}).fill('E2eBuyerCreator!23');
+  await page.getByRole('button', {name: 'Login', exact: true}).click();
+  await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false, latency: 120, downloadThroughput: 240 * 1024,
+    uploadThroughput: 90 * 1024,
+  });
+  const richAsset = '**/build/' + aboutEntry.file;
+  let requested = false;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(richAsset, async route => {
+    requested = true;
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto(`/dashboard/stores/${data.store_id}`, {waitUntil: 'commit'});
+    const profile = page.getByRole('button', {name: 'Profile', exact: true});
+    await expect(profile).toBeVisible({timeout: 30000});
+    const metrics = await page.evaluate(() => {
+      const scripts = (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+        .filter(resource => /\/build\/assets\/[^?]+\.js(?:\?|$)/.test(resource.name));
+      return {readyMs: Math.round(performance.now()), jsRequests: scripts.length,
+        jsEncodedBodyBytes: scripts.reduce((sum, script) => sum + script.encodedBodySize, 0)};
+    });
+    console.log('STOREFRONT_EDITOR_BROWSER', JSON.stringify({width:390, latencyMs:120, downloadKiBps:240, ...metrics}));
+    expect(requested).toBe(false);
+    await profile.click();
+    const bio = page.getByLabel('Short bio');
+    await expect(bio).toBeEditable();
+    await bio.fill('Unsaved performance QA bio');
+
+    await page.getByRole('tab', {name: 'About'}).click();
+    await expect(page.getByText('Loading About editor…')).toBeVisible();
+    await expect.poll(() => requested).toBe(true);
+    await expect(page.getByRole('toolbar', {name: 'Text formatting'})).toHaveCount(0);
+    release();
+    await expect(page.getByRole('toolbar', {name: 'Text formatting'})).toBeVisible({timeout: 30000});
+    await expect(page.locator('.ProseMirror')).toBeEditable();
+    await page.getByRole('tab', {name: 'Content'}).click();
+    if (!(await bio.isVisible())) await profile.click();
+    await expect(bio).toHaveValue('Unsaved performance QA bio');
+    await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+    console.log('STOREFRONT_ABOUT_ISOLATION', JSON.stringify({profileReady:true, delayedAbout:true, draftPreserved:true}));
+  } finally {
+    release();
+    await page.unroute(richAsset);
+    await cdp.detach();
+  }
+});
+
+
+test('About editor chunk failure stays local and leaves Content editable', async ({page}) => {
+  test.skip(!local, 'Requires isolated loopback + disposable belink_test DB');
+  test.setTimeout(90000);
+  const data = fixture();
+  const assets = JSON.parse(fs.readFileSync('public/build/manifest.json', 'utf8'));
+  const about = assets['resources/client/dashboard/stores/store-editor/creator-about-editor.tsx'].file;
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/login');
+  await page.getByRole('textbox', {name: 'Email Address'}).fill('e2e-buyer-creator@example.test');
+  await page.getByRole('textbox', {name: 'Password'}).fill('E2eBuyerCreator!23');
+  await page.getByRole('button', {name: 'Login', exact: true}).click();
+  await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, {timeout: 15000});
+  await page.route('**/build/' + about, route => route.abort());
+  await page.goto(`/dashboard/stores/${data.store_id}/about`);
+  await expect(page.getByRole('alert').filter({hasText: 'Could not load the About editor'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Retry About editor'})).toBeVisible();
+  await page.getByRole('tab', {name: 'Content'}).click();
+  const bio = page.getByLabel('Short bio');
+  if (!(await bio.isVisible())) await page.getByRole('button', {name: 'Profile', exact: true}).click();
+  await expect(bio).toBeEditable();
+  await expect(page.getByText('There was an issue loading this page')).toHaveCount(0);
+  console.log('STOREFRONT_ABOUT_FAILURE', JSON.stringify({localFailure:true, contentEditable:true}));
+});
