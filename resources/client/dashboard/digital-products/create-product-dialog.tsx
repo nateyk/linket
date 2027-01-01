@@ -6,7 +6,7 @@ import {ArrowRightIcon} from 'lucide-react';
 import {useState} from 'react';
 import {useNavigate} from 'react-router';
 import {productTypeCreateUrl} from './product-create-flow';
-import {ProductTypePicker, type ProductType} from './product-type-picker';
+import {ProductTypePicker, type SelectableProductType} from './product-type-picker';
 
 interface CreateProductDialogProps {
   open: boolean;
@@ -19,7 +19,7 @@ export function CreateProductDialog({
 }: CreateProductDialogProps) {
   const navigate = useNavigate();
   const {trans} = useTrans();
-  const [selectedType, setSelectedType] = useState<ProductType | null>(null);
+  const [selectedType, setSelectedType] = useState<SelectableProductType | null>(null);
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) setSelectedType(null);
@@ -51,6 +51,7 @@ export function CreateProductDialog({
           </Dialog.Header>
           <Dialog.Body className="-mx-4 min-h-0 overflow-y-auto px-4 py-1 sm:-mx-6 sm:px-6">
             <ProductTypePicker
+              allowTelegramAccess
               value={selectedType}
               onValueChange={setSelectedType}
             />
