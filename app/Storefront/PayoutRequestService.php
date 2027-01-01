@@ -22,14 +22,50 @@ use Illuminate\Validation\ValidationException;
 
 class PayoutRequestService
 {
-    public function create(int $creatorId, int $workspaceId, int $amountCents, ?int $payoutMethodId = null): PayoutRequest
+    /** Resolve the selected account before reserving funds, without holding a database lock during Chapa I/O. */
+    public function createWithAvailableDestination(int $creatorId, int $workspaceId, int $amountCents, ?int $payoutMethodId = null): PayoutRequest
+    {
+        $this->assertCreatorVerified($creatorId);
+        $query = DigitalProductPayoutMethod::query()
+            ->with('withdrawalMethod')
+            ->where('creator_id', $creatorId)
+            ->where('is_active', true)
+            ->where('status', DigitalProductPayoutMethod::STATUS_ACTIVE)
+            ->whereNotNull('approved_at');
+        $account = $payoutMethodId
+            ? $query->where('id', $payoutMethodId)->first()
+            : $query->orderByDesc('is_default')->latest('id')->first();
+        $code = ChapaPayoutService::canonicalBankCode((string) $account?->bank_code);
+        if (!$account || !$account->withdrawalMethod?->is_active || $code === null || !ChapaPayoutService::bankEnabled($code)) {
+            throw ValidationException::withMessages(['withdrawal_method' => __('Choose an approved and enabled payout account.')]);
+        }
+
+        try {
+            $available = app(ChapaPayoutService::class)->availableBankOptions();
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['withdrawal_method' => __('Payout availability could not be verified. Please try again shortly.')]);
+        }
+        if (!in_array($code, array_column($available, 'code'), true)) {
+            throw ValidationException::withMessages(['withdrawal_method' => __('This bank or wallet is currently unavailable. Choose another available payout account or try again later.')]);
+        }
+
+        // Pin the selected account and the verified bank; never silently switch recipients.
+        return $this->create($creatorId, $workspaceId, $amountCents, (int) $account->id, $code);
+    }
+
+    private function assertCreatorVerified(int $creatorId): void
     {
         if (settings('kyc.enabled', false)) {
             $creator = User::query()->find($creatorId);
             abort_unless($creator && $creator->isKycVerified(), 422, __('Complete identity verification before requesting a payout.'));
         }
+    }
 
-        return DB::transaction(function () use ($creatorId, $workspaceId, $amountCents, $payoutMethodId): PayoutRequest {
+    public function create(int $creatorId, int $workspaceId, int $amountCents, ?int $payoutMethodId = null, ?string $verifiedBankCode = null): PayoutRequest
+    {
+        $this->assertCreatorVerified($creatorId);
+
+        return DB::transaction(function () use ($creatorId, $workspaceId, $amountCents, $payoutMethodId, $verifiedBankCode): PayoutRequest {
             // Serialize reservations for this creator, including requests to different accounts.
             User::query()->whereKey($creatorId)->lockForUpdate()->firstOrFail();
 
@@ -50,6 +86,11 @@ class PayoutRequestService
             }
             if (!$account || !$method?->is_active) {
                 throw ValidationException::withMessages(['withdrawal_method' => __('Choose an active withdrawal method before requesting a payout.')]);
+            }
+            $bankCode = ChapaPayoutService::canonicalBankCode((string) $account->bank_code);
+            if ($bankCode === null || !ChapaPayoutService::bankEnabled($bankCode)
+                || ($verifiedBankCode !== null && $bankCode !== $verifiedBankCode)) {
+                throw ValidationException::withMessages(['withdrawal_method' => __('The selected payout account changed or is disabled. Choose an available account and try again.')]);
             }
 
             // Chapa v1 transfers require at least 1.00 ETB, even if Finance
