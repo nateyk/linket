@@ -51,6 +51,11 @@ final class TelegramJoinApproval
             return 'ignored';
         }
 
+        return $this->approveIfEligible($context, $member, $invite);
+    }
+
+    private function approveIfEligible(MembershipContext $context, object $member, object $invite): string
+    {
         try {
             $this->access->assertJoinAllowed($context);
             $status = $this->presence->check($context);
