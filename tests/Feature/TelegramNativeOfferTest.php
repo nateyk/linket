@@ -10,10 +10,12 @@ use Common\Workspaces\ActiveWorkspace;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Feature\Concerns\UsesStatefulTelegramApi;
 
 class TelegramNativeOfferTest extends TestCase
 {
     use DatabaseTransactions;
+    use UsesStatefulTelegramApi;
 
     protected function tearDown(): void
     {
