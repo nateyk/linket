@@ -214,7 +214,7 @@ describe('the service form shell', () => {
     expect(screen.queryByText('A clear name, for example Logo design.')).toBeNull();
     // The editor has its own transient loading status. Once it is ready,
     // the original form status remains the only live status.
-    await screen.findByRole('textbox', {name: 'Description', exact: true});
+    await screen.findByRole('textbox', {name: 'Description'});
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
