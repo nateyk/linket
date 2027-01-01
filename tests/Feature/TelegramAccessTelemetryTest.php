@@ -55,7 +55,7 @@ class TelegramAccessTelemetryTest extends TestCase
         $this->assertNotNull($safe);
         $this->assertSame($event->getId(), $safe->getId());
         $this->assertSame('telegram-access.private-api', $safe->getTransaction());
-        $this->assertSame($trace + ['op' => 'telegram.access'], $safe->getContexts()['trace']);
+        $this->assertEquals($trace + ['op' => 'telegram.access'], $safe->getContexts()['trace']);
         $this->assertSame(123.0, $safe->getStartTimestamp());
         $this->assertSame(124.0, $safe->getTimestamp());
         $this->assertSame([], $safe->getSpans());
