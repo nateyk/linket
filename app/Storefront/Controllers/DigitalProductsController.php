@@ -121,6 +121,7 @@ class DigitalProductsController extends Controller
                 __('Only draft or rejected products can be submitted for review.'),
             );
 
+            abort_if($product->isTelegramAccess(), 422, __('Telegram access publishing is not yet available.'));
             $policy = app(ProductSettings::class);
             // A draft may hold a sub-minimum price (draft saves skip the price
             // policy so keystroke autosaves never 422). Submission is the
