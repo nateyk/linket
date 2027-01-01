@@ -69,7 +69,10 @@ describe('bootstrapped storefront hydration', () => {
     expect(html).toContain('aria-label="Test creator"');
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('aspect-[3/1]');
-    expect(html).toContain('hidden @4xl:block');
+    const dom = new DOMParser().parseFromString(html, 'text/html');
+    const skeletons = dom.querySelector('main')!.children;
+    expect(skeletons[0].classList.contains('hidden')).toBe(false);
+    expect(skeletons[1].classList.contains('hidden')).toBe(true);
     expect(html.match(/data-slot="storefront-card-skeleton"/g)).toHaveLength(3);
     expect(html).toContain('w-2/3');
     expect(html).toContain('rounded-badge');
@@ -81,6 +84,9 @@ describe('bootstrapped storefront hydration', () => {
     const html = renderFallback();
     expect(html.match(/data-slot="storefront-card-skeleton"/g)).toHaveLength(2);
     expect(html).toContain('h-3 w-14');
+    const children = new DOMParser().parseFromString(html, 'text/html').querySelector('main')!.children;
+    expect(children[0].classList.contains('hidden')).toBe(true);
+    expect(children[1].classList.contains('hidden')).toBe(false);
   });
 
   test('falls back to service catalog when there are no products', () => {

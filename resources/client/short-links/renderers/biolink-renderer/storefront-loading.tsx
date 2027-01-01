@@ -96,12 +96,16 @@ export function StorefrontHydrationFallback() {
     : requested === 'services' && serviceCount > 0
       ? 'services'
       : productCount > 0 ? 'products' : serviceCount > 0 ? 'services' : null;
+  // On mobile, a bare storefront link lands on Profile; catalog skeletons
+  // should only occupy the mobile first paint for an explicit valid deep link.
+  const mobileCatalog = (requested === 'products' && productCount > 0) ||
+    (requested === 'services' && serviceCount > 0);
   const radius = resolveBiolinkContainerRadius(appearance);
 
   return (
     <div className="@container min-h-screen bg-background" style={resolveBiolinkPublicAppearanceStyle(appearance)}>
       <main aria-busy="true" aria-label={store.name} className="mx-auto grid w-full max-w-7xl gap-6 px-4 pt-[max(1.25rem,var(--safe-top,env(safe-area-inset-top,0px)))] pb-24 sm:px-6 sm:pt-8 @4xl:grid-cols-[360px_minmax(0,1fr)] @4xl:items-start @4xl:gap-8 @4xl:px-8 @4xl:py-10">
-        <div aria-hidden="true" className={cn(biolinkSurfaceClassName, radius.className, 'min-w-0 overflow-hidden', catalog && 'hidden @4xl:block')}>
+        <div aria-hidden="true" className={cn(biolinkSurfaceClassName, radius.className, 'min-w-0 overflow-hidden', mobileCatalog && 'hidden @4xl:block')}>
           <Skeleton className={cn(placeholderClassName, 'aspect-[3/1] w-full rounded-none')} />
           <div className="px-4 pb-4 sm:px-5 sm:pb-5">
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3 sm:gap-4">
@@ -119,7 +123,7 @@ export function StorefrontHydrationFallback() {
           </div>
         </div>
         {catalog && (
-          <div aria-hidden="true" className="min-w-0">
+          <div aria-hidden="true" className={cn('min-w-0', !mobileCatalog && 'hidden @4xl:block')}>
             <Skeleton className={cn(placeholderClassName, 'mb-4 h-6 w-28 rounded-card-xs')} />
             <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4 sm:gap-5">
               {Array.from({length: storefrontSkeletonCount(catalog === 'services' ? serviceCount : productCount)}, (_, key) => <StorefrontCardSkeleton key={key} appearance={appearance} service={catalog === 'services'} />)}
