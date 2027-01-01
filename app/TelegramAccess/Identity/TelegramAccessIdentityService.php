@@ -113,7 +113,7 @@ final class TelegramAccessIdentityService
             'updated_at' => now(),
         ]);
         DB::table(self::CHALLENGES)->where('id', $challenge->id)->update([
-            $inserted ? 'confirmed_at' : 'invalidated_at' => now(),
+            ($inserted === 1 ? 'confirmed_at' : 'invalidated_at') => now(),
             'confirmation_hash' => null,
             'updated_at' => now(),
         ]);
