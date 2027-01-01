@@ -17,6 +17,7 @@ class StorefrontCheckout
         Biolink|Store|null $biolink = null,
         array $buyer = [],
     ): StorefrontOrder {
+        app(\App\TelegramAccess\TelegramAccessCommerce::class)->assertCheckoutAllowed($product);
         $chapaManager = app(\App\Payments\Chapa\LinketChapaManager::class);
 
         if ((int) $product->price_cents > 0) {
