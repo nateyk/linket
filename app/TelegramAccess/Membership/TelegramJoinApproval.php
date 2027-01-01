@@ -3,6 +3,7 @@
 namespace App\TelegramAccess\Membership;
 
 use App\TelegramAccess\Bot\TelegramAccessMembershipApi;
+use App\TelegramAccess\Bot\TelegramChatHealth;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -14,6 +15,7 @@ final class TelegramJoinApproval
         private readonly MembershipRecords $records,
         private readonly TelegramMembershipPresence $presence,
         private readonly TelegramAccessMembershipApi $api,
+        private readonly TelegramChatHealth $health,
     ) {}
 
     /** Ignore unrelated/manual requests, even if the bot is an administrator. */
@@ -58,6 +60,7 @@ final class TelegramJoinApproval
     {
         try {
             $this->access->assertJoinAllowed($context);
+            $this->health->verify($context->chatRecordId);
             $status = $this->presence->check($context);
         } catch (Throwable) {
             return 'ignored';
