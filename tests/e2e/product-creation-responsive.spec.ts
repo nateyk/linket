@@ -931,8 +931,31 @@ test('mobile curriculum returns to unsaved lesson without a false discard prompt
   if (!courseId || !/^[1-9]\d*$/.test(courseId)) {
     throw new Error('Missing numeric LINKET_E2E_COURSE_ID for isolated browser QA');
   }
-  await page.goto(`/dashboard/items/${courseId}/course`);
-  await expect(page.getByRole('heading', {name: 'Curriculum'})).toBeVisible();
+  let builderRequests = 0;
+  let legacyRequests = 0;
+  const builderPath = `/api/v1/items/${courseId}/course-builder`;
+  page.on('request', request => {
+    if (request.method() !== 'GET') return;
+    const path = new URL(request.url()).pathname;
+    if (path === builderPath) builderRequests++;
+    if (path === `/api/v1/items/${courseId}` || /^\/api\/v1\/courses\/\d+$/.test(path)) legacyRequests++;
+  });
+  let interceptedBuildRequests = 0;
+  await page.route(url => url.pathname === builderPath, async route => {
+    if (++interceptedBuildRequests === 1) {
+      await route.fulfill({status: 503, json: {message: 'Temporary synthetic failure'}});
+    } else {
+      await route.continue();
+    }
+  });
+  await page.goto(`/dashboard/items/${courseId}/course?notice=moved-to-builder`);
+  await expect(page.getByRole('alert').filter({hasText: 'Could not open course'})).toBeVisible();
+  const retry = page.getByRole('button', {name: 'Retry loading course'});
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(page.getByRole('heading', {name: 'Curriculum'})).toBeFocused();
+  expect(builderRequests).toBe(2);
+  expect(legacyRequests).toBe(0);
   const resume = page.getByRole('button', {name: 'Continue editing'});
   await expect(resume).toBeVisible();
   await resume.click();
@@ -945,10 +968,16 @@ test('mobile curriculum returns to unsaved lesson without a false discard prompt
 
   await page.getByRole('button', {name: 'Back to curriculum'}).click();
   await expect(page.getByRole('heading', {name: 'Curriculum'})).toBeVisible();
+  // Dismissing the migrated settings hint only updates the URL. It must
+  // not trigger a reload or unmount a lesson with unsaved form edits.
+  await page.getByRole('button', {name: 'Dismiss', exact: true}).click();
+  await expect(page).not.toHaveURL(/notice=/);
   await expect(resume).toBeVisible();
   await resume.click();
 
   await expect(page.getByRole('textbox', {name: 'Lesson title'})).toHaveValue(draft);
+  expect(builderRequests).toBe(2);
+  expect(legacyRequests).toBe(0);
   await expect(page.getByRole('alertdialog', {name: 'Discard unsaved changes?'})).toHaveCount(0);
 
   const screenshotPath = testInfo.outputPath('mobile-lesson-resumed-unsaved.png');

@@ -80,8 +80,7 @@ beforeEach(() => {
   get.mockReset();
   put.mockReset();
   get.mockImplementation(async (url: string) => {
-    if (url === '/api/v1/items/44') return {data: {data: {course: {id: 4}}}};
-    if (url === '/api/v1/courses/4') return {data: {data: course}};
+    if (url === '/api/v1/items/44/course-builder') return {data: {data: course}};
     if (url.startsWith('/api/v1/biolinks')) {
       return {
         data: {
@@ -232,4 +231,23 @@ test('preview changes uses unsaved settings and returns focus without saving', a
   await waitFor(() => expect(screen.queryByRole('dialog', {name: 'Customer preview'})).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(preview));
   expect(within(settings).getByRole('textbox', {name: 'Course title'})).toHaveProperty('value', 'Private course settings draft');
+});
+
+// A transient failure must not permanently trap the user behind the initial
+// error. The recovered load uses the direct product-keyed curriculum endpoint.
+test('shows an accessible transient error and retries in a single request', async () => {
+  get.mockRejectedValueOnce({isAxiosError: true, response: {status: 503}});
+  const user = userEvent.setup();
+  mount();
+  expect((await screen.findByRole('alert')).textContent).toContain('Could not open course');
+  const retry = screen.getByRole('button', {name: 'Retry loading course'});
+  await user.click(retry);
+  await screen.findByRole('tab', {name: 'Curriculum'});
+  expect(screen.queryByText('Could not open course')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', {name: 'Curriculum'})));
+  const requests = get.mock.calls.filter(([url]) => url.includes('/items/44') || url === '/api/v1/courses/4');
+  expect(requests.map(([url]) => url)).toEqual([
+    '/api/v1/items/44/course-builder',
+    '/api/v1/items/44/course-builder',
+  ]);
 });

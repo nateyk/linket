@@ -106,8 +106,7 @@ beforeEach(() => {
   toastDanger.mockReset();
   toastPositive.mockReset();
   get.mockImplementation(async (url: string) => {
-    if (url === '/api/v1/items/44') return {data: {data: {course: {id: 4}}}};
-    if (url === '/api/v1/courses/4') return {data: {data: course}};
+    if (url === '/api/v1/items/44/course-builder') return {data: {data: course}};
     if (url.startsWith('/api/v1/biolinks')) {
       return {
         data: {
@@ -146,8 +145,7 @@ test('blocks submission and explains the missing publishable lesson when asked',
 
 test('offers one chapter action and explains why an empty course cannot be submitted', async () => {
   get.mockImplementation(async (url: string) => {
-    if (url === '/api/v1/items/44') return {data: {data: {course: {id: 4}}}};
-    if (url === '/api/v1/courses/4') return {data: {data: {...course, chapters: []}}};
+    if (url === '/api/v1/items/44/course-builder') return {data: {data: {...course, chapters: []}}};
     return {data: {data: []}};
   });
   mount();

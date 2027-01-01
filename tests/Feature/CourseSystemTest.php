@@ -89,6 +89,60 @@ class CourseSystemTest extends TestCase
         return [$creator, $product, $lesson];
     }
 
+    public function testOwnerCanOpenCourseBuilderByProductId(): void
+    {
+        [$creator, $product, $lesson] = $this->createCourseWithLesson([
+            'content' => '<p>Private draft lesson</p>',
+        ]);
+
+        $response = $this->stateful()
+            ->actingAs($creator)
+            ->getJson("/api/v1/items/{$product->id}/course-builder?workspace_id={$product->workspace_id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $product->course->id)
+            ->assertJsonPath('data.digital_product_id', $product->id)
+            ->assertJsonPath('data.product.title', $product->title)
+            ->assertJsonPath('data.chapters_count', 1)
+            ->assertJsonPath('data.lessons_count', 1)
+            ->assertJsonPath('data.chapters.0.lessons.0.id', $lesson->id)
+            ->assertJsonPath('data.chapters.0.lessons.0.content', '<p>Private draft lesson</p>');
+
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+    }
+
+    public function testCourseBuilderDoesNotExposeAnotherCreatorsPrivateCurriculum(): void
+    {
+        [, $product] = $this->createCourseWithLesson(['content' => '<p>Private draft lesson</p>']);
+        $other = $this->createCreator();
+        $workspace = (new CreateWorkspace())->createPersonalWorkspace($other);
+        ActiveWorkspace::clearCache();
+
+        $this->stateful()
+            ->actingAs($other)
+            ->getJson("/api/v1/items/{$product->id}/course-builder?workspace_id={$workspace->id}")
+            ->assertForbidden()
+            ->assertJsonMissing(['content' => '<p>Private draft lesson</p>']);
+    }
+
+    public function testCourseBuilderRejectsNonCourseProducts(): void
+    {
+        [$creator, $courseProduct] = $this->createCourseWithLesson();
+        $product = DigitalProduct::create([
+            'workspace_id' => $courseProduct->workspace_id,
+            'user_id' => $creator->id,
+            'title' => 'Digital product',
+            'price_cents' => 1000,
+            'currency' => 'ETB',
+            'status' => 'draft',
+            'type' => 'digital',
+        ]);
+
+        $this->stateful()
+            ->actingAs($creator)
+            ->getJson("/api/v1/items/{$product->id}/course-builder?workspace_id={$product->workspace_id}")
+            ->assertNotFound();
+    }
+
     public function testCreatorCanCreateCourseProduct(): void
     {
         $creator = $this->createCreator();

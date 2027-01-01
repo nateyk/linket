@@ -218,6 +218,12 @@ function CourseBuilder() {
   // re-runs `load()` via its deps; the builder had no Retry at all before.
   const [loadForbidden, setLoadForbidden] = useState(false);
   const [loadRetry, setLoadRetry] = useState(0);
+  const retryRequestedRef = useRef(false);
+  const curriculumHeadingRef = useRef<HTMLHeadingElement>(null);
+  const retryLoad = () => {
+    retryRequestedRef.current = true;
+    setLoadRetry(current => current + 1);
+  };
   // P1-A identity: read the signed-in user from bootstrap data directly —
   // useAuth() throws when bootstrap data is absent, and this page must
   // still render its error states then.
@@ -272,30 +278,33 @@ function CourseBuilder() {
     }
   };
 
+  const courseLoadRef = useRef<AbortController | null>(null);
+  const lessonId = Number(searchParams.get('lessonId'));
+  const requestedLessonId =
+    Number.isInteger(lessonId) && lessonId > 0 ? lessonId : null;
+
   const load = useCallback(async (showLoading = true) => {
     if (!productId) return;
+    courseLoadRef.current?.abort();
+    const controller = new AbortController();
+    courseLoadRef.current = controller;
     if (showLoading) {
       setLoading(true);
       setLoadForbidden(false);
+      setError(undefined);
     }
     try {
-      const productRes = await apiClient.get(
-        `/api/v1/items/${productId}`,
+      const res = await apiClient.get(
+        `/api/v1/items/${productId}/course-builder`,
+        {signal: controller.signal},
       );
-      const productData = productRes.data.data;
-      const courseId = productData.course?.id;
-      if (!courseId)
-        throw new Error('Course not found — this product is not a course');
-      const res = await apiClient.get(`/api/v1/courses/${courseId}`);
+      if (controller.signal.aborted) return;
       const payload = res.data.data as Course;
       setCourse(current =>
         showLoading || !current || current.id !== payload.id
           ? payload
           : {...current, chapters: payload.chapters},
       );
-      const lessonId = Number(searchParams.get('lessonId'));
-      const requestedLessonId =
-        Number.isInteger(lessonId) && lessonId > 0 ? lessonId : null;
       // A refresh after saving must not jump back to the first chapter.
       // Existing current selection wins; initial deep links work when no lesson
       // has been selected yet.
@@ -307,6 +316,7 @@ function CourseBuilder() {
       setSelectedLesson(selection?.lesson ?? null);
       setSelectedChapterId(selection?.chapterId ?? null);
     } catch (e) {
+      if (controller.signal.aborted) return;
       // P1-A: a 403 on the initial load means this course belongs to
       // another account or workspace. Only the shown load gets the human
       // message — a background refresh after a save stays a toast.
@@ -314,18 +324,28 @@ function CourseBuilder() {
         setLoadForbidden(true);
         setError(undefined);
       } else {
-        const message = e instanceof Error ? e.message : 'Failed to load course';
+        const message = apiErrorStatusIs(e, 404)
+          ? 'Course not found'
+          : 'Unable to load the course. Check your connection and try again.';
         if (showLoading) setError(message);
         else toast.danger(message);
       }
     } finally {
-      if (showLoading) setLoading(false);
+      if (showLoading && !controller.signal.aborted) setLoading(false);
     }
-  }, [productId, searchParams, loadRetry]);
+  }, [productId, requestedLessonId, loadRetry]);
 
   useEffect(() => {
     void load();
+    return () => courseLoadRef.current?.abort();
   }, [load]);
+
+  useEffect(() => {
+    if (!loading && !error && !loadForbidden && course && retryRequestedRef.current) {
+      retryRequestedRef.current = false;
+      curriculumHeadingRef.current?.focus({preventScroll: true});
+    }
+  }, [loading, error, loadForbidden, course]);
 
   const showSettings = activeSection !== 'curriculum';
   useEffect(() => {
@@ -779,7 +799,10 @@ function CourseBuilder() {
           </DashboardLayout.SectionTitle>
         </DashboardLayout.SectionHeader>
         <DashboardLayout.SectionContent className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
-          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div role="status" className="sr-only">
+            <Trans message="Loading course…" />
+          </div>
+          <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col lg:flex-row">
             <div className="flex min-h-0 w-full min-w-0 flex-col overflow-hidden border-b bg-card p-3 lg:w-[36%] lg:border-r lg:border-b-0">
               <div className="flex items-center justify-between gap-2 border-b pb-3">
                 <Skeleton className="h-5 w-24" />
@@ -851,15 +874,33 @@ function CourseBuilder() {
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setLoadRetry(current => current + 1)}
+                className="min-h-11"
+                onClick={retryLoad}
               >
                 <Trans message="Retry loading course" />
               </Button>
             </div>
           ) : (
-            <Alert.Root variant="destructive" fillStyle="subtleFill">
-              <Alert.Description>{error ?? 'Course not found'}</Alert.Description>
-            </Alert.Root>
+            <div className="flex flex-col items-start gap-3">
+              <Alert.Root role="alert" variant="destructive" fillStyle="subtleFill">
+                <TriangleAlertIcon />
+                <Alert.Title><Trans message="Could not open course" /></Alert.Title>
+                <Alert.Description><Trans message={error ?? 'Course not found'} /></Alert.Description>
+              </Alert.Root>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={retryLoad}
+                >
+                  <Trans message="Retry loading course" />
+                </Button>
+                <DashboardLinkButton variant="outline" className="min-h-11" to="/dashboard/items">
+                  <Trans message="Open My Products" />
+                </DashboardLinkButton>
+              </div>
+            </div>
           )}
         </DashboardLayout.SectionContent>
       </DashboardLayout.MainSection>
@@ -1016,7 +1057,7 @@ function CourseBuilder() {
               </div>
             )}
             <div className="flex items-center justify-between gap-2 border-b border-border p-3">
-              <h2 className="text-sm font-semibold">
+              <h2 ref={curriculumHeadingRef} tabIndex={-1} className="text-sm font-semibold">
                 <Trans message="Curriculum" />
               </h2>
               {hasChapters && (
