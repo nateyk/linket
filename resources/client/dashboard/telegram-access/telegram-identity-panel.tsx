@@ -11,7 +11,8 @@ type Challenge = {challenge_id: string; connect_url: string; expires_at: string}
 function safeBotLink(value: string) {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname === 't.me' &&
+    return url.origin === 'https://t.me' && !url.username && !url.password && !url.hash &&
+      [...url.searchParams.keys()].length === 1 &&
       /^\/[A-Za-z][A-Za-z0-9_]{4,31}$/.test(url.pathname) &&
       /^ta_[A-Za-z0-9]{48}$/.test(url.searchParams.get('start') ?? '');
   } catch {
@@ -35,6 +36,7 @@ export function TelegramIdentityPanel({onConnected}: {onConnected: () => void}) 
     setState('loading');
     apiClient.get('/api/v1/telegram-access/identity', {signal: controller.signal}).then(({data}) => {
       if (controller.signal.aborted) return;
+      if (typeof data?.connected !== 'boolean') throw new Error('Invalid Telegram connection status.');
       setState(data.connected ? 'connected' : 'unconnected');
       if (data.connected) connectedRef.current();
     }).catch(() => { if (!controller.signal.aborted) setState('error'); });
@@ -48,7 +50,8 @@ export function TelegramIdentityPanel({onConnected}: {onConnected: () => void}) 
     setError('');
     try {
       if (confirm && challenge) {
-        await apiClient.post('/api/v1/telegram-access/identity/confirm', {challenge_id: challenge.challenge_id, code});
+        const {data} = await apiClient.post('/api/v1/telegram-access/identity/confirm', {challenge_id: challenge.challenge_id, code});
+        if (data?.connected !== true) throw new Error('Telegram connection was not confirmed.');
         setChallenge(undefined);
         setCode('');
         setState('connected');
