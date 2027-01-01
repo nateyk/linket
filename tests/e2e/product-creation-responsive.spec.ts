@@ -916,21 +916,7 @@ test('approval lifecycle and customer Preview never expose private file details'
   expect(attemptedMutations).toBe(0);
 });
 
-test('mobile curriculum returns to unsaved lesson without a false discard prompt', async ({
-  page,
-}, testInfo) => {
-  test.skip(
-    process.env.LINKET_ISOLATED_E2E !== '1',
-    'Requires an isolated test database with a seeded course containing a lesson',
-  );
-
-  await page.setViewportSize({width: 360, height: 800});
-  await loginAsSeededCreator(page);
-
-  const courseId = process.env.LINKET_E2E_COURSE_ID;
-  if (!courseId || !/^[1-9]\d*$/.test(courseId)) {
-    throw new Error('Missing numeric LINKET_E2E_COURSE_ID for isolated browser QA');
-  }
+async function observeCourseBuilderStartup(page: Page, courseId: string) {
   let builderRequests = 0;
   let legacyRequests = 0;
   const builderPath = `/api/v1/items/${courseId}/course-builder`;
@@ -948,14 +934,37 @@ test('mobile curriculum returns to unsaved lesson without a false discard prompt
       await route.continue();
     }
   });
+  return {
+    assertRecoveredExactlyOnce() {
+      expect(builderRequests).toBe(2);
+      expect(legacyRequests).toBe(0);
+    },
+  };
+}
+
+test('mobile curriculum returns to unsaved lesson without a false discard prompt', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    process.env.LINKET_ISOLATED_E2E !== '1',
+    'Requires an isolated test database with a seeded course containing a lesson',
+  );
+
+  await page.setViewportSize({width: 360, height: 800});
+  await loginAsSeededCreator(page);
+
+  const courseId = process.env.LINKET_E2E_COURSE_ID;
+  if (!courseId || !/^[1-9]\d*$/.test(courseId)) {
+    throw new Error('Missing numeric LINKET_E2E_COURSE_ID for isolated browser QA');
+  }
+  const observation = await observeCourseBuilderStartup(page, courseId);
   await page.goto(`/dashboard/items/${courseId}/course?notice=moved-to-builder`);
   await expect(page.getByRole('alert').filter({hasText: 'Could not open course'})).toBeVisible();
   const retry = page.getByRole('button', {name: 'Retry loading course'});
   await expect(retry).toBeVisible();
   await retry.click();
   await expect(page.getByRole('heading', {name: 'Curriculum'})).toBeFocused();
-  expect(builderRequests).toBe(2);
-  expect(legacyRequests).toBe(0);
+  observation.assertRecoveredExactlyOnce();
   const resume = page.getByRole('button', {name: 'Continue editing'});
   await expect(resume).toBeVisible();
   await resume.click();
@@ -976,8 +985,7 @@ test('mobile curriculum returns to unsaved lesson without a false discard prompt
   await resume.click();
 
   await expect(page.getByRole('textbox', {name: 'Lesson title'})).toHaveValue(draft);
-  expect(builderRequests).toBe(2);
-  expect(legacyRequests).toBe(0);
+  observation.assertRecoveredExactlyOnce();
   await expect(page.getByRole('alertdialog', {name: 'Discard unsaved changes?'})).toHaveCount(0);
 
   const screenshotPath = testInfo.outputPath('mobile-lesson-resumed-unsaved.png');
