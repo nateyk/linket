@@ -31,6 +31,7 @@ final class DigitalProductMutationService
                 : null;
             $workspaceId = ActiveWorkspace::get()->id;
             $type = $data['type'] ?? 'digital';
+            abort_if($type === \App\TelegramAccess\TelegramAccessGrantService::PRODUCT_TYPE, 422, __('Telegram access creation is not yet available.'));
             $quota->assertMutationAllowed($lockedCreator, $workspaceId, $data);
             $product = DigitalProduct::create([
                 ...Arr::except($data, ['file_ids', 'biolink_ids', 'type', 'status', 'sample_file_ids', 'sample_titles', 'sample_durations']),
@@ -218,6 +219,7 @@ final class DigitalProductMutationService
     private function abortUnlessTypeChangeIsSafe(DigitalProduct $product, array $data): void
     {
         $type = $data['type'] ?? $product->type ?? 'digital';
+        app(\App\TelegramAccess\TelegramAccessCommerce::class)->assertTypeUnchanged($product, $type);
         if ($type === ($product->type ?? 'digital')) {
             return;
         }
