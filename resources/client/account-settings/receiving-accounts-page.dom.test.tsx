@@ -265,9 +265,9 @@ it('shows retry instead of a blank picker when provider loading fails', async ()
   render(<Component />);
 
   expect((await screen.findByRole('alert')).textContent).toContain(
-    'Unable to load Chapa payout destinations or accounts. Retry to continue.',
+    'Chapa payout destinations could not be verified.',
   );
-  expect(screen.getByRole('button', {name: 'Retry loading payout destinations'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Retry loading payout accounts'})).toBeTruthy();
   expect((screen.getByRole('button', {name: 'Add payout account'}) as HTMLButtonElement).disabled).toBe(true);
   expect(api.get).not.toHaveBeenCalledWith('/api/v1/storefront/payment-methods');
 });
@@ -577,4 +577,49 @@ it('shows pending and unsupported account states without suggesting approval', a
   expect(await screen.findByText('Awaiting approval')).toBeTruthy();
   expect(screen.getByText('Unsupported for payouts')).toBeTruthy();
   expect(screen.queryByText('Approved')).toBeNull();
+});
+
+it('keeps saved masked accounts visible during a provider failure and restores actions after retry', async () => {
+  const account = {
+    id: 21, type: 'telebirr', bank_code: 'telebirr',
+    account_holder: 'Example Creator', masked_account_number: '•••• 1234',
+    is_active: true, is_default: true, status: 'active',
+    approved_at: '2026-11-19T12:00:00Z',
+  };
+  const accounts = {data: {data: [account]}};
+  api.get.mockImplementation((url: string) =>
+    url.endsWith('payout-banks')
+      ? Promise.reject(new Error('Provider unavailable'))
+      : Promise.resolve(accounts));
+
+  render(<Component />);
+  expect(await screen.findByText('Example Creator')).toBeTruthy();
+  expect(await screen.findByText('Payout destinations temporarily unavailable')).toBeTruthy();
+  expect(screen.getByText('•••• 1234')).toBeTruthy();
+  expect((screen.getByRole('button', {name: 'Add payout account'}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', {name: 'Account actions'}) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByText('No payout accounts yet')).toBeNull();
+
+  api.get.mockImplementation((url: string) =>
+    url.endsWith('payout-banks')
+      ? Promise.resolve({data: {data: [{code: 'telebirr'}]}})
+      : Promise.resolve(accounts));
+  fireEvent.click(screen.getByRole('button', {name: 'Retry loading payout accounts'}));
+  await waitFor(() => expect((screen.getByRole('button', {name: 'Add payout account'}) as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.queryByText('Payout destinations temporarily unavailable')).toBeNull();
+  expect(screen.getByText('Example Creator')).toBeTruthy();
+  expect(api.post).not.toHaveBeenCalled();
+  expect(api.put).not.toHaveBeenCalled();
+  expect(api.delete).not.toHaveBeenCalled();
+});
+
+it('does not show a false empty state or permit additions when saved accounts fail', async () => {
+  api.get.mockImplementation((url: string) =>
+    url.endsWith('payout-banks')
+      ? Promise.resolve({data: {data: [{code: 'telebirr'}]}})
+      : Promise.reject(new Error('Accounts unavailable')));
+  render(<Component />);
+  expect(await screen.findByText('Unable to load payout accounts')).toBeTruthy();
+  expect(screen.queryByText('No payout accounts yet')).toBeNull();
+  expect((screen.getByRole('button', {name: 'Add payout account'}) as HTMLButtonElement).disabled).toBe(true);
 });
