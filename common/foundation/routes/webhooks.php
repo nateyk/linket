@@ -28,6 +28,7 @@ Route::post('billing/chapa/webhook', [
 ])->middleware('throttle:120,1');
 
 Route::post('integrations/telegram/webhook', [TelegramWebhookController::class, 'handle']);
+Route::post('integrations/telegram-access/webhook', [\App\TelegramAccess\Bot\TelegramAccessWebhookController::class, 'handle'])->middleware('throttle:120,1');
 Route::match(['get', 'post'], 'billing/chapa/callback/{txRef}', [
     ChapaCallbackController::class,
     'handle',

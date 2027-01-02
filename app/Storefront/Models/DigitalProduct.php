@@ -45,17 +45,23 @@ class DigitalProduct extends StorefrontModel
         return $query->where('digital_products.status', 'approved')
             ->where(function ($query) {
                 $query->where(function ($digital) {
-                    $digital->where('digital_products.type', '!=', 'course')->whereHas('files');
+                    $digital->where('digital_products.type', '!=', 'course')
+                        ->where('digital_products.type', '!=', \App\TelegramAccess\TelegramAccessGrantService::PRODUCT_TYPE)
+                        ->whereHas('files');
                 })->orWhere(function ($course) {
                     $course->where('digital_products.type', 'course')
                         ->whereHas('course', fn ($course) => $course->whereNotNull('published_at'));
                 });
+                \App\TelegramAccess\TelegramOfferVisibility::append($query);
             });
     }
+
+    public function telegramOffer(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(\App\TelegramAccess\Models\TelegramAccessOffer::class, 'digital_product_id'); }
 
     public function course(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(\App\Courses\Models\Course::class); }
     public function isCourse(): bool { return ($this->type ?? 'digital') === 'course'; }
     public function isDigital(): bool { return !$this->isCourse(); }
+    public function isTelegramAccess(): bool { return $this->type === \App\TelegramAccess\TelegramAccessGrantService::PRODUCT_TYPE; }
 
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'user_id'); }
     public function cover(): BelongsTo { return $this->belongsTo(FileEntry::class, 'cover_file_entry_id'); }

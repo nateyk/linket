@@ -35,6 +35,7 @@ export function looksLikeHtml(value: string) {
 
 export function ProductTypeLabel({type}: {type?: string | null}) {
   switch (type) {
+    case 'telegram_access': return <Trans message="Telegram access" />;
     case 'course': return <Trans message="Course" />;
     case 'ebook': return <Trans message="Ebook" />;
     case 'audio': return <Trans message="Audio" />;

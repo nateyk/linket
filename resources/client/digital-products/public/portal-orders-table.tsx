@@ -18,7 +18,8 @@ import {
   ReceiptIcon,
   StarIcon,
 } from 'lucide-react';
-import {useState} from 'react';
+import {lazy, Suspense, useState} from 'react';
+const TelegramPurchaseAccessDialog = lazy(() => import('./telegram-purchase-access-dialog').then(module => ({default: module.TelegramPurchaseAccessDialog})));
 import {PortalOrderCourseLink} from './my-portal-library-ui';
 import {PortalPaymentDisputeDialog} from './portal-payment-dispute-dialog';
 
@@ -55,6 +56,7 @@ function OrderStatus({status}: {status?: string}) {
 }
 
 function ProductTypeLabel({type}: {type?: string | null}) {
+  if (type === 'telegram_access') return <Trans message="Telegram access" />;
   if (type === 'course') {
     return <Trans message="Course" />;
   }
@@ -72,13 +74,16 @@ export function PortalOrdersTable({
   busy,
   onResend,
   onReview,
+  allowTelegramAccess = false,
 }: {
   orders: PortalOrdersTableOrder[];
   busy?: string;
   onResend: (order: PortalOrdersTableOrder) => Promise<void>;
   onReview?: (order: PortalOrdersTableOrder) => void;
+  allowTelegramAccess?: boolean;
 }) {
   const [disputeOrder, setDisputeOrder] = useState<PortalOrdersTableOrder>();
+  const [telegramOrder, setTelegramOrder] = useState<PortalOrdersTableOrder>();
 
   const titles = new Set<string>();
   const repeated = new Set<string>();
@@ -164,6 +169,7 @@ export function PortalOrdersTable({
                   </span>
                 </div>
                 <PortalOrderCourseLink order={order} />
+                {allowTelegramAccess && order.product_type === 'telegram_access' && !order.is_demo && (!order.status || order.status === 'completed') && <Button size="sm" variant="outline" className="mt-2 min-h-11" onClick={() => setTelegramOrder(order)}><Trans message="Manage Telegram access" /></Button>}
               </th>
               <td className="hidden px-3 py-3 text-muted-foreground md:table-cell">
                 {order.paid_at ? <FormattedDate date={order.paid_at} /> : '—'}
@@ -190,6 +196,7 @@ export function PortalOrdersTable({
           ))}
         </tbody>
       </table>
+      {telegramOrder && <Suspense fallback={<p role="status" className="p-3 text-sm"><Trans message="Loading Telegram access..." /></p>}><TelegramPurchaseAccessDialog orderId={telegramOrder.id} title={telegramOrder.product_title ?? 'Telegram access'} onClose={() => setTelegramOrder(undefined)} /></Suspense>}
       {disputeOrder ? (
         <PortalPaymentDisputeDialog
           orderId={disputeOrder.id}

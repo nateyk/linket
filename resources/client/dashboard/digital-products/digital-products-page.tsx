@@ -13,6 +13,7 @@ import {formatMoney} from '@ui/i18n/format-money';
 import {FormattedCurrency} from '@ui/i18n/formatted-currency';
 import {message} from '@ui/i18n/message';
 import {Trans} from '@ui/i18n/trans';
+import {getBootstrapData} from '@ui/bootstrap-data/bootstrap-data-store';
 import {useTrans} from '@ui/i18n/use-trans';
 import {toast} from '@ui/toast/toast';
 import useClipboard from '@ui/utils/hooks/use-clipboard';
@@ -421,7 +422,7 @@ function ProductCard({
   const isCourse = product.type === 'course' || product.is_course === true;
   const editPath = isCourse
     ? `/dashboard/items/${product.id}/course`
-    : `/dashboard/items/${product.id}/edit`;
+    : product.type === 'telegram_access' ? `/dashboard/items/${product.id}/telegram` : `/dashboard/items/${product.id}/edit`;
   const showSales =
     product.status === 'approved' ||
     product.sales_count > 0 ||
@@ -486,6 +487,8 @@ function ProductCard({
               <span className="text-muted-foreground">
                 {isCourse ? (
                   <Trans message="Course" />
+                ) : product.type === 'telegram_access' ? (
+                  <Trans message="Telegram access" />
                 ) : product.type === 'ebook' ? (
                   <Trans message="E-book" />
                 ) : product.type === 'audio' ? (
@@ -581,7 +584,7 @@ function ProductActions({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const hasSales = product.sales_count > 0;
   const publishedStores =
-    product.status === 'approved' ? product.biolinks : undefined;
+    product.status === 'approved' && (product.type !== 'telegram_access' || getBootstrapData()?.telegram_access_sales_enabled) ? product.biolinks : undefined;
   const primaryStore = publishedStores?.[0];
   const [, copyToClipboard] = useClipboard(
     primaryStore ? productPublicUrl(product, primaryStore) : '',
@@ -615,7 +618,7 @@ function ProductActions({
 
           {canSubmit && (
             <Dropdown.Item
-              disabled={submitting || busy || (!isCourse && !product.files?.length)}
+              disabled={submitting || busy || (!isCourse && product.type !== 'telegram_access' && !product.files?.length)}
               onClick={onSubmit}
             >
               <SendIcon />
@@ -629,10 +632,10 @@ function ProductActions({
             </Dropdown.Item>
           )}
 
-          <Dropdown.Item disabled={busy} onClick={onDuplicate}>
+          {product.type !== 'telegram_access' && <Dropdown.Item disabled={busy} onClick={onDuplicate}>
             <CopyPlusIcon />
             <Trans message="Duplicate" />
-          </Dropdown.Item>
+          </Dropdown.Item>}
 
           {product.status === 'archived' ? (
             <Dropdown.Item disabled={busy} onClick={onUnarchive}>

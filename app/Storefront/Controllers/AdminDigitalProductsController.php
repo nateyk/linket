@@ -514,6 +514,7 @@ class AdminDigitalProductsController extends Controller
         bool $approve,
         bool $isUpdate,
     ): void {
+        app(\App\TelegramAccess\TelegramOfferService::class)->assertModerationReady($product, $approve);
         $snapshot = $product->pending_review_snapshot;
         $restoringSnapshot = !$approve && $isUpdate && is_array($snapshot);
         $targetStatus = $approve || $restoringSnapshot ? 'approved' : 'rejected';

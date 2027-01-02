@@ -72,6 +72,9 @@ class DigitalProductsController extends Controller
         $data = $this->validated($request);
         $creator = $request->user();
         $entitlements = app(Entitlements::class);
+        if (($data['type'] ?? null) === \App\TelegramAccess\TelegramAccessGrantService::PRODUCT_TYPE) {
+            app(\App\TelegramAccess\TelegramOfferService::class)->verifyNewOffer($creator, ActiveWorkspace::get()->id, $data);
+        }
 
         $product = $this->mutations->create(
             $data,
@@ -112,6 +115,7 @@ class DigitalProductsController extends Controller
     public function submit(Request $request, DigitalProduct $digitalProduct)
     {
         $this->assertOwner($digitalProduct, $request);
+        app(\App\TelegramAccess\TelegramOfferService::class)->verifySubmission($digitalProduct);
         $product = DB::transaction(function () use ($request, $digitalProduct): DigitalProduct {
             $quota = app(ProductQuota::class);
             [$creator, $product] = $this->lockOwnedProduct($quota, $request, $digitalProduct);
@@ -159,6 +163,11 @@ class DigitalProductsController extends Controller
 
     private function prepareSubmission(DigitalProduct $product, ProductSettings $policy, bool $wasApproved): bool
     {
+        if ($product->isTelegramAccess()) {
+            app(\App\TelegramAccess\TelegramOfferService::class)->assertReady($product);
+
+            return true;
+        }
         if (!$product->isCourse()) {
             abort_if($product->files()->doesntExist(), 422, __('Add at least one downloadable file before submitting.'));
 
@@ -286,6 +295,9 @@ class DigitalProductsController extends Controller
     private function validated(Request $request, ?DigitalProduct $existing = null): array
     {
         $type = $request->input('type', $existing?->type ?? 'digital');
+        if ($type === \App\TelegramAccess\TelegramAccessGrantService::PRODUCT_TYPE || $existing?->isTelegramAccess()) {
+            return app(\App\TelegramAccess\TelegramOfferInput::class)->validate($request, $existing);
+        }
         $isCourse = $type === 'course';
         $rules = [
             ...\App\Core\Seo\ProductSearchOverrides::rules(),
@@ -323,6 +335,9 @@ class DigitalProductsController extends Controller
      *  price policy is enforced by update()/submit(), not by keystroke saves. */
     private function validatedDraft(Request $request, DigitalProduct $existing): array
     {
+        if ($existing->isTelegramAccess()) {
+            return app(\App\TelegramAccess\TelegramOfferInput::class)->validate($request, $existing, draft: true);
+        }
         $data = $request->validate([
             ...\App\Core\Seo\ProductSearchOverrides::rules(),
             'title' => 'sometimes|nullable|string|max:160',

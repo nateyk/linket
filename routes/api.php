@@ -171,6 +171,17 @@ Route::group(['prefix' => 'v1'], function() {
                 ->middleware('throttle:30,1');
         });
 
+        // Paid Telegram access has separate credentials, identity and private routes.
+        Route::middleware('auth')->prefix('telegram-access')->group(function () {
+            Route::get('identity', [\App\TelegramAccess\Http\TelegramIdentityController::class, 'show']);
+            Route::post('identity/start', [\App\TelegramAccess\Http\TelegramIdentityController::class, 'start'])->middleware('throttle:5,1');
+            Route::post('identity/confirm', [\App\TelegramAccess\Http\TelegramIdentityController::class, 'confirm'])->middleware('throttle:10,1');
+            Route::get('purchases/{uuid}', [\App\TelegramAccess\Http\TelegramPurchaseController::class, 'show'])->whereUuid('uuid');
+            Route::post('purchases/{uuid}/join', [\App\TelegramAccess\Http\TelegramPurchaseController::class, 'join'])->whereUuid('uuid')->middleware('throttle:5,1');
+            Route::get('chats', [\App\TelegramAccess\Http\TelegramCreatorChatController::class, 'index']);
+            Route::post('chats/connect', [\App\TelegramAccess\Http\TelegramCreatorChatController::class, 'connect'])->middleware('throttle:5,1');
+        });
+
         // TELEGRAM CREATOR NOTIFICATIONS
         Route::middleware('auth')->prefix('integrations/telegram')->group(function () {
             Route::get('/', [TelegramConnectionController::class, 'show']);

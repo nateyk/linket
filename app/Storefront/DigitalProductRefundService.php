@@ -340,6 +340,7 @@ class DigitalProductRefundService
 
     private function revokeCustomerAccess(StorefrontOrder $order): void
     {
+        app(\App\TelegramAccess\TelegramAccessCommerce::class)->revokeFullRefund($order);
         $order->entitlements()->update(['revoked_at' => now()]);
         ProductReview::query()
             ->where('storefront_order_id', $order->id)

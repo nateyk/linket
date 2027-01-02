@@ -59,6 +59,7 @@ type AdminProductDetail = {
   learning_outcomes?: string[] | null;
   type?: string;
   is_course?: boolean;
+  telegram_access?: {duration_days: number; chat_type: string; connected: boolean; listing_enabled: boolean} | null;
   status: AdminDigitalProductStatus;
   rejection_reason?: string | null;
   review_requested_at?: string | null;
@@ -161,7 +162,7 @@ export function Component() {
     product.status === 'pending_approval' || !!product.has_pending_update;
   const isPublished = product.status === 'approved' && !product.has_pending_update;
   const primaryStore = product.stores?.[0];
-  const isListed = product.status === 'approved' && (product.is_course
+  const isListed = product.status === 'approved' && (product.type === 'telegram_access' ? !!product.telegram_access?.connected && !!product.telegram_access?.listing_enabled : product.is_course
     ? !!product.course?.published_at
     : !!product.files?.length);
   const publicUrl = primaryStore && isListed
@@ -437,7 +438,18 @@ function DetailsPanel({product}: {product: AdminProductDetail}) {
         </Card.Root>
       )}
 
-      <Card.Root size="sm" className="min-w-0">
+      {product.type === 'telegram_access' ? (
+        <Card.Root size="sm" className="min-w-0">
+          <Card.Header><h2 className="font-semibold"><Trans message="Telegram access" /></h2></Card.Header>
+          <Card.Content className="flex flex-col gap-2 text-sm">
+            <DetailRow label="Chat type">{product.telegram_access?.chat_type ?? '—'}</DetailRow>
+            <DetailRow label="Duration">{product.telegram_access?.duration_days === 0 ? <Trans message="No fixed expiry" /> : product.telegram_access?.duration_days ? <Trans message=":count days" values={{count: product.telegram_access.duration_days}} /> : '—'}</DetailRow>
+            <DetailRow label="Connection">{product.telegram_access?.connected ? <Trans message="Verified connection recorded" /> : <Trans message="Unavailable" />}</DetailRow>
+            <DetailRow label="Public listing">{product.telegram_access?.listing_enabled ? <Trans message="Enabled" /> : <Trans message="Not enabled" />}</DetailRow>
+            <p className="text-xs text-muted-foreground"><Trans message="Bot permissions and private chat ownership are checked again before checkout and membership operations." /></p>
+          </Card.Content>
+        </Card.Root>
+      ) : (<Card.Root size="sm" className="min-w-0">
         <Card.Header>
           <h2 className="font-semibold"><Trans message="Files" /> <span className="font-normal text-muted-foreground">({product.files?.length ?? 0})</span></h2>
         </Card.Header>
@@ -455,7 +467,7 @@ function DetailsPanel({product}: {product: AdminProductDetail}) {
             <p className="text-sm text-muted-foreground"><Trans message="No files attached." /></p>
           )}
         </Card.Content>
-      </Card.Root>
+      </Card.Root>)}
 
       {product.is_course && product.course && (
         <Card.Root size="sm" className="min-w-0">

@@ -5,11 +5,11 @@ import {ArrowLeftIcon, ArrowRightIcon} from 'lucide-react';
 import {Link, useNavigate} from 'react-router';
 import {useState} from 'react';
 import {productTypeCreateUrl} from './product-create-flow';
-import {ProductTypePicker, type ProductType} from './product-type-picker';
+import {ProductTypePicker, type SelectableProductType} from './product-type-picker';
 
 export function Component() {
   const navigate = useNavigate();
-  const [selectedType, setSelectedType] = useState<ProductType | null>(null);
+  const [selectedType, setSelectedType] = useState<SelectableProductType | null>(null);
 
   const handleContinue = () => {
     const destination = productTypeCreateUrl(selectedType);
@@ -34,7 +34,7 @@ export function Component() {
               <Trans message="Choose a type to open its editor." />
             </p>
           </div>
-          <ProductTypePicker value={selectedType} onValueChange={setSelectedType} />
+          <ProductTypePicker allowTelegramAccess value={selectedType} onValueChange={setSelectedType} />
           <div className="flex items-center justify-between border-t border-border/60 pt-4">
             <Button variant="ghost" className="min-h-11 sm:min-h-10" render={<Link to="/dashboard/items" />}>
               <ArrowLeftIcon data-icon="inline-start" />

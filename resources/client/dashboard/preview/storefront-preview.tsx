@@ -55,7 +55,8 @@ export type ProductPreviewDraft = {
   priceCents: number;
   freeAccess?: boolean;
   currency: string;
-  type: 'digital' | 'ebook' | 'audio' | 'course';
+  type: 'digital' | 'ebook' | 'audio' | 'course' | 'telegram_access';
+  telegramDurationDays?: number;
   coverUrl?: string | null;
   fileCount?: number;
   outcomes?: string[];
@@ -76,6 +77,7 @@ export function productPreviewData(draft: ProductPreviewDraft): PublicDigitalPro
     payment_mode: (draft.freeAccess ?? draft.priceCents === 0) ? 'free' : 'chapa',
     cover: draft.coverUrl ? {url: draft.coverUrl} : null,
     files_count: draft.fileCount ?? 0,
+    telegram_duration_days: draft.type === 'telegram_access' ? draft.telegramDurationDays : undefined,
     learning_outcomes: draft.outcomes,
     chapters_count: chapters.length,
     lessons_count: chapters.reduce((sum, chapter) => sum + chapter.lessons.length, 0),

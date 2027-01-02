@@ -27,6 +27,7 @@ class DigitalProductResource extends JsonResource
             'currency' => $this->currency,
             'type' => $this->type ?? 'digital',
             'is_course' => ($this->type ?? 'digital') === 'course',
+            'telegram_access' => $this->when($this->resource->isTelegramAccess(), fn () => app(\App\TelegramAccess\TelegramOfferService::class)->creatorTerms($this->resource)),
             'status' => $this->status,
             'rejection_reason' => $this->rejection_reason,
             'sales_count' => (int) ($this->sales_count ?? 0),

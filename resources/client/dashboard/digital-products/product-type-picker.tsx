@@ -11,29 +11,29 @@ import {
   DownloadIcon,
   GraduationCapIcon,
   HeadphonesIcon,
+  SendIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type {ReactNode} from 'react';
 
 export type ProductType = 'digital' | 'ebook' | 'audio' | 'course';
 
+export type SelectableProductType = ProductType | 'telegram_access';
+
 type ProductTypeOption = {
-  id: ProductType;
+  id: SelectableProductType;
   icon: LucideIcon;
   title: ReactNode;
   description: ReactNode;
   iconColor: string;
 };
 
-interface ProductTypePickerProps {
-  value: ProductType | null;
-  onValueChange: (value: ProductType | null) => void;
-}
+type ProductTypePickerProps =
+  | {allowTelegramAccess?: false; value: ProductType | null; onValueChange: (value: ProductType | null) => void}
+  | {allowTelegramAccess: true; value: SelectableProductType | null; onValueChange: (value: SelectableProductType | null) => void};
 
-export function ProductTypePicker({
-  value,
-  onValueChange,
-}: ProductTypePickerProps) {
+export function ProductTypePicker(props: ProductTypePickerProps) {
+  const {value} = props;
   const {trans} = useTrans();
   const formats = getBootstrapData()?.product_file_formats;
 
@@ -67,19 +67,26 @@ export function ProductTypePicker({
       description: <Trans message="Online learning" />,
     },
   ];
+  if (props.allowTelegramAccess && getBootstrapData()?.telegram_access_enabled) {
+    PRODUCT_TYPES.push({id: 'telegram_access', icon: SendIcon, iconColor: 'text-primary',
+      title: <Trans message="Telegram access" />, description: <Trans message="Paid private groups and channels" />});
+  }
 
   return (
     <RadioGroup
       orientation="vertical"
       value={value ?? ''}
-      onValueChange={next => onValueChange(next as ProductType)}
+      onValueChange={next => {
+        if (props.allowTelegramAccess) props.onValueChange(next as SelectableProductType);
+        else if (next !== 'telegram_access') props.onValueChange(next as ProductType);
+      }}
       aria-label={trans({message: 'Product type'})}
       className="grid w-full min-w-0 auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3"
     >
       {PRODUCT_TYPES.map(option => {
         const selected = value === option.id;
         const Icon = option.icon;
-        const extensions = formats?.[option.id]?.extensions;
+        const extensions = option.id === 'telegram_access' ? undefined : formats?.[option.id]?.extensions;
         const detail = option.id === 'course'
           ? (formats ? <Trans message="Lessons and videos" /> : null)
           : extensions?.map(extension => extension.toUpperCase()).join(' · ');

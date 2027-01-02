@@ -8,6 +8,7 @@ use App\Storefront\Models\StorefrontOrder;
 use App\Storefront\Jobs\SendStorefrontReceipt;
 use App\Storefront\Notifications\ChapaCreatorSaleNotification;
 use App\Storefront\Notifications\CreatorFinanceNotifications;
+use App\TelegramAccess\TelegramAccessCommerce;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -39,6 +40,13 @@ class StorefrontWebhookHandler
             $locked = StorefrontOrder::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->status === 'paid') return;
 
+            $telegram = app(TelegramAccessCommerce::class);
+            $telegramOrder = $telegram->handlesOrder($locked);
+            if ($telegramOrder && $locked->status === 'refunded') return;
+            if ($telegramOrder) {
+                $telegram->assertVerifiedSettlement($locked, $gatewayAttributes, $verifiedMode);
+            }
+
             $locked->update([
                 'status' => 'paid',
                 'buyer_email' => $buyerEmail ?? $locked->buyer_email,
@@ -46,14 +54,25 @@ class StorefrontWebhookHandler
                 ...$gatewayAttributes,
             ]);
             $order = $locked;
-        $fresh = $order->fresh('product');
-        Log::info('store.order.fulfilled', [
-            'store_id' => $order->store_id ?? $order->biolink_id,
-            'workspace_id' => $fresh?->product?->workspace_id ?? $order->product?->workspace_id ?? null,
-            'order_id' => $order->id,
-            'product_id' => $order->digital_product_id,
-        ]);
-        app(DigitalProductFinance::class)->creditOrder($fresh ?? $order->fresh('product'));
+            $fresh = $order->fresh('product');
+            Log::info('store.order.fulfilled', [
+                'store_id' => $order->store_id ?? $order->biolink_id,
+                'workspace_id' => $fresh?->product?->workspace_id ?? $order->product?->workspace_id ?? null,
+                'order_id' => $order->id,
+                'product_id' => $order->digital_product_id,
+            ]);
+            app(DigitalProductFinance::class)->creditOrder($fresh ?? $order->fresh('product'));
+            if ($telegramOrder) {
+                $telegram->queueDelivery($order);
+            } else {
+                $this->deliverExistingProduct($order, $fresh);
+            }
+            $this->notifyChapaSale($order, $verifiedMode);
+        });
+    }
+
+    private function deliverExistingProduct(StorefrontOrder $order, ?StorefrontOrder $fresh): void
+    {
         $order->loadMissing('product.files');
         foreach ($order->product->files as $file) {
             DownloadEntitlement::firstOrCreate([
@@ -86,13 +105,21 @@ class StorefrontWebhookHandler
         }
 
         SendStorefrontReceipt::dispatch($order->id)->afterCommit();
-        if (($order->payment_gateway ?? '') === 'chapa') {
-            app(CreatorFinanceNotifications::class)->sale($order, $verifiedMode);
-            if ($verifiedMode !== ChapaProfileMode::Test) {
-                $order->loadMissing('creator');
-                $order->creator?->notify(new ChapaCreatorSaleNotification($order->id, telegramViaOutbox: $verifiedMode !== null));
-            }
-        }
-        });
     }
+
+    private function notifyChapaSale(StorefrontOrder $order, ?ChapaProfileMode $verifiedMode): void
+    {
+        if (($order->payment_gateway ?? '') !== 'chapa') {
+            return;
+        }
+
+        app(CreatorFinanceNotifications::class)->sale($order, $verifiedMode);
+        if ($verifiedMode === ChapaProfileMode::Test) {
+            return;
+        }
+
+        $order->loadMissing('creator');
+        $order->creator?->notify(new ChapaCreatorSaleNotification($order->id, telegramViaOutbox: $verifiedMode !== null));
+    }
+
 }

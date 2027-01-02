@@ -217,7 +217,7 @@ describe('digital product list submission', () => {
     expect(source).toContain('page,');
   });
 
-  test('does not require downloadable files before submitting a course', () => {
+  test('does not require downloadable files for a course or Telegram access', () => {
     const source = fs.readFileSync(
       path.resolve(
         'resources/client/dashboard/digital-products/digital-products-page.tsx',
@@ -226,7 +226,7 @@ describe('digital product list submission', () => {
     );
 
     expect(source).toContain(
-      'disabled={submitting || busy || (!isCourse && !product.files?.length)}',
+      'disabled={submitting || busy || (!isCourse && product.type !== \'telegram_access\' && !product.files?.length)}',
     );
   });
 });

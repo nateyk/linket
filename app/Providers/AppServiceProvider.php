@@ -95,14 +95,7 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->booted(function (): void {
-            if (app()->bound('clockwork')) {
-                app('clockwork')->shouldCollect()->except([
-                    '/api/v1/public/(?:stores|biolinks)/[^/]+/digital-products/[^/]+/checkout',
-                    '/api/v1/(?:storefront/products|digital-products)/[^/]+/checkout',
-                ]);
-            }
-        });
+        $this->excludeSensitiveClockworkRoutes();
 
         Event::listen(FileUploaded::class, ConvertUploadedLinkImageToWebp::class);
         $this->registerTelegramNotificationListeners();
@@ -207,6 +200,20 @@ class AppServiceProvider extends ServiceProvider
         $this->registerProductStatisticsRoutes();
     }
 
+    private function excludeSensitiveClockworkRoutes(): void
+    {
+        $this->app->booted(function (): void {
+            if (app()->bound('clockwork')) {
+                app('clockwork')->shouldCollect()->except([
+                    '/api/v1/public/(?:stores|biolinks)/[^/]+/digital-products/[^/]+/checkout',
+                    '/api/v1/(?:storefront/products|digital-products)/[^/]+/checkout',
+                    '/api/v1/telegram-access/.*',
+                    '/integrations/telegram-access/webhook',
+                ]);
+            }
+        });
+    }
+
     private function registerCourseRoutes(): void
     {
         \Illuminate\Support\Facades\Route::prefix('api/v1')->middleware(['api', 'optionalAuth:sanctum', 'verified', 'verifyApiAccess'])->group(function () {
@@ -306,6 +313,8 @@ class AppServiceProvider extends ServiceProvider
             DeleteOldWebhookDeliveries::class,
             \App\Telegram\Commands\PruneTelegramRecords::class,
             \App\Telegram\Commands\DrainTelegramDeliveries::class,
+            \App\TelegramAccess\Commands\DrainTelegramAccess::class,
+            \App\TelegramAccess\Commands\ConfigureTelegramAccessQaWebhook::class,
             ArchiveExpiredLinkeables::class,
             DisableExpiredLeapLinks::class,
             \App\Storefront\Commands\ReconcileMarketplaceFinancesCommand::class,

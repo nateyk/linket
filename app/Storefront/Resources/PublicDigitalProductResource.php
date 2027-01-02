@@ -38,6 +38,7 @@ class PublicDigitalProductResource extends JsonResource
             'checkout_blocker' => $blocker,
             'payment_mode' => $this->price_cents === 0 ? 'free' : ($chapaEnabled ? 'chapa' : 'unavailable'),
             'type' => $this->type ?? 'digital',
+            'telegram_duration_days' => $this->when($this->resource->isTelegramAccess(), fn () => $this->telegramDuration()),
             'is_course' => $isCourse,
             'course_id' => $courseId,
             'files_count' => $this->whenCounted('files'),
@@ -54,6 +55,14 @@ class PublicDigitalProductResource extends JsonResource
             ]),
             'samples' => $this->publicSamples(),
         ];
+    }
+
+    private function telegramDuration(): ?int
+    {
+        $offer = $this->resource->relationLoaded('telegramOffer')
+            ? $this->resource->telegramOffer : $this->resource->telegramOffer()->first();
+
+        return $offer?->duration_days;
     }
 
     /** @return array{0: ?int, 1: ?int, 2: ?int} */
